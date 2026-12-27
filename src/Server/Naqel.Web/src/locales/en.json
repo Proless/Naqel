@@ -838,7 +838,7 @@
       "linkNotAbsolute": "Enter a full link, such as https://…",
       "noDestination": "Choose a destination, or set a default location",
       "writeMode": "Invalid option for existing files",
-      "cannotSaveThere": "{resolver} can't save to this destination. Choose a location of type Folder",
+      "cannotSaveThere": "{resolver} can't save to this destination. Choose a location",
       "nothingUploads": "Can't save to {destination}: uploading to {scheme} links isn't supported",
       "noSuchResolver": "Resolver {resolver} isn't available",
       "resolverDoesntTake": "{resolver} doesn't support {link}",

@@ -108,6 +108,7 @@ Naqel.Plugins.PluginAction.EntryKind.get -> string?
 Naqel.Plugins.SettingDefinition.Multiline.get -> bool
 Naqel.Plugins.SettingDefinition.Multiline.init -> void
 Naqel.Plugins.IPluginRegistry.AddStorageKind(string! kind, string! title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! settings, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, Naqel.Storage.IStorage!>! create, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>! prepare) -> void
+const Naqel.Storage.StorageMetadata.PartialPath = "partialPath" -> string!
 const Naqel.Storage.StorageMetadata.Path = "path" -> string!
 Naqel.Storage.StorageMetadata
 Naqel.Plugins.JobRequest.WriteMode.get -> Naqel.Storage.WriteMode
@@ -782,3 +783,7 @@ Naqel.Plugins.IJobFiles.FindAsync(System.Collections.Generic.IReadOnlyCollection
 Naqel.Plugins.IJobFiles.CompleteAsync(Naqel.Plugins.SavedFile! file, long length, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.SavedFile!>!
 Naqel.Plugins.IJobFiles.DeleteAsync(Naqel.Plugins.SavedFile! file, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Plugins.IJobFiles.ForgetMissingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SavedFile!>!>!
+Naqel.SourceInfo.MayPause.get -> bool
+Naqel.SourceInfo.MayPause.init -> void
+Naqel.Plugins.IJobFiles.RandomAccess.get -> bool
+Naqel.Plugins.IJobFiles.SaveAsync(Naqel.ITransferSource! content, string! path, string? tag, System.IProgress<Naqel.TransferProgress!>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.SavedFile!>!

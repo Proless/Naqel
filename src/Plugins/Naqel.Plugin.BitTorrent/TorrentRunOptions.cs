@@ -18,6 +18,21 @@ internal sealed record TorrentRunOptions
     /// <summary>How long one that has shared enough waits at most for its peers to get the last of what it sent them.</summary>
     public TimeSpan LastWait { get; init; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// How much of a file that's saved while it's downloaded is kept back at most as long as its next piece is missing, and
+    /// has to be there before the file is begun.
+    /// </summary>
+    public long Reserve { get; init; } = 4 * 1024 * 1024;
+
+    /// <summary>How long a server that takes a file gets nothing at most, while there's some of what's kept back.</summary>
+    public TimeSpan ReserveInterval { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>How much of what's kept back it gets then.</summary>
+    public int ReserveStep { get; init; } = 16 * 1024;
+
+    /// <summary>How long a file whose saving broke off waits before it's sent again.</summary>
+    public TimeSpan SendAgainAfter { get; init; } = TimeSpan.FromSeconds(5);
+
     /// <summary>How long a torrent's trackers are waited for as it stops.</summary>
     public TimeSpan StopTime { get; init; } = TimeSpan.FromSeconds(5);
 

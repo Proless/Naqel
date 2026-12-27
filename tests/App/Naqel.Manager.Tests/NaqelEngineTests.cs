@@ -54,7 +54,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         }
     }
 
-    private async Task<JobManager> StartAsync(TransferOptions? transfers = null, int maxActive = 10)
+    private async Task<JobManager> StartAsync(TransferOptions? transfers = null, int maxActive = 10, IJobPlacement? placement = null)
     {
         var engineOptions = new NaqelEngineOptions
         {
@@ -71,7 +71,8 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         engineOptions.SourceResolvers.Add(new FileSourceResolver());
         engineOptions.TargetResolvers.Add(_locations);
         engineOptions.TargetResolvers.Add(new FileTargetResolver());
-        var options = new JobManagerOptions { Store = _store, Locations = _locations, MaxActiveJobs = maxActive };
+        engineOptions.TargetResolvers.Add(new UploadLinks());
+        var options = new JobManagerOptions { Store = _store, Locations = _locations, MaxActiveJobs = maxActive, Placement = placement };
         options.Engines.Add(new NaqelEngine(engineOptions));
         var manager = new JobManager(options);
         _managers.Add(manager);
@@ -437,6 +438,43 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var second = await manager.AddAsync(new Uri(source), StorageLocations.UriOf("cloud"), cancellationToken: Token);
         await StateAsync(manager, second.Id, JobState.Completed);
         Assert.Equal(0, target.Reads);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_an_upload_that_was_stopped_left_goes_once_it_starts_over_or_its_job_is_removed(bool removed)
+    {
+        var root = Path.Combine(_temp, "cloud");
+        _locations.Add("cloud", new CloudStorage(new FileStorage(root)) { Wrap = target => new LeavingTarget(target) });
+        var source = Slow("film.mkv", 20_000, delayMs: 0);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        source.Gate = held.Task;
+        var manager = await StartAsync(placement: new Placement());
+        // The user's rules say that it goes there only once it's known what it is
+        var job = await manager.AddAsync(new Uri("slow:film.mkv"), new Uri("https://example.test/upload"), data: new Dictionary<string, string> { [JobData.ByRules] = "true" }, cancellationToken: Token);
+        await EventuallyAsync(manager, job.Id, _ => Directory.Exists(root) && FilesIn(root).Length > 0, "it's being uploaded");
+        await manager.PauseAsync(job.Id, Token);
+        await StateAsync(manager, job.Id, JobState.Paused);
+        Assert.EndsWith(".naqel-part", Assert.Single(FilesIn(root)), StringComparison.Ordinal);
+
+        if (removed)
+        {
+            await manager.RemoveAsync(job.Id, cancellationToken: Token);
+        }
+        else
+        {
+            held.SetResult();
+            await manager.ResumeAsync(job.Id, Token);
+            await StateAsync(manager, job.Id, JobState.Completed);
+        }
+
+        Assert.Equal(removed ? [] : ["films/film.mkv"], FilesIn(root));
+    }
+
+    private sealed class Placement : IJobPlacement
+    {
+        public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content) => StorageLocations.UriOf("cloud", "films");
     }
 
     [Fact]

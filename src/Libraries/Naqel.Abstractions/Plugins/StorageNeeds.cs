@@ -15,6 +15,8 @@ public enum StorageNeeds
 
     /// <summary>
     /// Reading and writing anywhere in files, in any order, such as a torrent's pieces (<see cref="IStorageRandomAccess"/>).
+    /// Where the destination takes files only from their start to their end, as a WebDAV server and a link that's uploaded to
+    /// do, the engine has its content come in that order (<see cref="IJobFiles.RandomAccess"/>).
     /// </summary>
     RandomAccess,
 

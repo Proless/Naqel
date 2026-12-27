@@ -6,8 +6,8 @@ namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// BitTorrent for the Naqel app: an engine on MonoTorrent for <c>magnet:</c> links and <c>.torrent</c> files,
-/// saving straight into storages that are written anywhere, seeding from there until a ratio, with DHT, port forwarding
-/// and local peer discovery, each a setting.
+/// saving straight into storages that are written anywhere, and through a buffer into those that take a file only from its
+/// start to its end, seeding from there until a ratio, with DHT, port forwarding and local peer discovery, each a setting.
 /// </summary>
 public sealed class BitTorrentPlugin : INaqelPlugin
 {
@@ -26,11 +26,20 @@ public sealed class BitTorrentPlugin : INaqelPlugin
     /// <summary>The setting for finding peers on the local network.</summary>
     public const string LocalPeerDiscoverySetting = "localPeerDiscovery";
 
+    /// <summary>The setting for how large a torrent's buffer is, in megabytes, where its files are only written in order.</summary>
+    public const string BufferSizeSetting = "bufferSize";
+
     /// <summary>The group of the settings for seeding.</summary>
     public const string SeedingGroup = "seeding";
 
     /// <summary>The group of the settings for the network.</summary>
     public const string NetworkGroup = "network";
+
+    /// <summary>The group of the settings for what's kept on Naqel's own disk.</summary>
+    public const string StorageGroup = "storage";
+
+    /// <summary>The size of a torrent's buffer in megabytes, unless the settings say another.</summary>
+    public const int DefaultBufferSize = 512;
 
     /// <summary>The port other peers connect to, unless the settings say another.</summary>
     public const int DefaultPort = 6881;
@@ -42,6 +51,7 @@ public sealed class BitTorrentPlugin : INaqelPlugin
         ArgumentNullException.ThrowIfNull(context);
         registry.AddSettingGroup(new SettingGroup(SeedingGroup, "Seeding") { Description = "Upload behavior after a download completes." });
         registry.AddSettingGroup(new SettingGroup(NetworkGroup, "Network") { Description = "Peer discovery and incoming connections." });
+        registry.AddSettingGroup(new SettingGroup(StorageGroup, "Storage") { Description = "Disk space for torrents saved to WebDAV locations and upload links." });
         registry.AddSettings(
         [
             new SettingDefinition(SeedRatioSetting, "Seeding ratio", SettingKind.Number)
@@ -73,6 +83,12 @@ public sealed class BitTorrentPlugin : INaqelPlugin
                 Description = "Finds peers on the local network.",
                 Default = "true",
                 Group = NetworkGroup
+            },
+            new SettingDefinition(BufferSizeSetting, "Buffer size (MB)", SettingKind.Number)
+            {
+                Description = "Maximum disk space per torrent. Files larger than half the buffer are downloaded again if the upload is interrupted.",
+                Default = DefaultBufferSize.ToString(CultureInfo.InvariantCulture),
+                Group = StorageGroup
             }
         ]);
         var engine = new BitTorrentEngine(BitTorrentOptions.From(context.Settings), Path.Combine(context.DataDirectory, "engine"));

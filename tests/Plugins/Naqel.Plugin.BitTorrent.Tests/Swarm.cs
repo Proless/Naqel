@@ -141,7 +141,6 @@ internal sealed class Swarm : IAsyncDisposable
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
-
     /// <summary>Stops the seed, so the swarm's other peers are all there is to download from.</summary>
     public async Task StopSeedAsync()
     {
@@ -161,7 +160,11 @@ internal sealed class Swarm : IAsyncDisposable
         return [.. Files.Select(file => File.ReadAllBytes(Path.Combine(folder, file.Path)))];
     }
 
-    private async Task<string> FetchTorrentAsync(CancellationToken cancellationToken = default)
+    /// <summary>Downloads some pieces of the torrent as another peer of the swarm, from whoever has them.</summary>
+    public Task FetchPiecesAsync(IReadOnlyCollection<int> pieces, CancellationToken cancellationToken) =>
+        FetchTorrentAsync(cancellationToken, manager => pieces.All(piece => manager.Bitfield[piece]));
+
+    private async Task<string> FetchTorrentAsync(CancellationToken cancellationToken = default, Func<TorrentManager, bool>? enough = null)
     {
         var directory = Path.Combine(_directory, "other");
         using var other = new ClientEngine(new EngineSettingsBuilder
@@ -179,7 +182,7 @@ internal sealed class Swarm : IAsyncDisposable
         await manager.StartAsync();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
-        while (!manager.Complete)
+        while (enough != null ? !enough(manager) : !manager.Complete)
         {
             await Task.Delay(20, timeout.Token);
         }
@@ -274,8 +277,8 @@ internal sealed class Swarm : IAsyncDisposable
         return creator.Create(new TorrentFileSource(folder)).Encode();
     }
 
-    // A torrent of a folder of files, their pieces over all of them in order
-    private static byte[] TorrentOf(string name, IReadOnlyList<(string Path, byte[] Content)> files, int pieceLength, Uri announce)
+    /// <summary>A torrent of a folder of files, their pieces over all of them in order.</summary>
+    public static byte[] TorrentOf(string name, IReadOnlyList<(string Path, byte[] Content)> files, int pieceLength, Uri announce)
     {
         var list = files.Select(file => Concat(
             Encoding.ASCII.GetBytes($"d6:lengthi{file.Content.Length}e4:pathl"),

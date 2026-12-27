@@ -91,20 +91,9 @@ internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
         return storage.OpenWrite(path, mode, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = length }, token), cancellationToken);
     }
 
-    /// <summary>Deletes an unfinished file, which only the storage's own session does, as nothing else shows it.</summary>
-    public static async Task DeleteUnfinishedAsync(IStorage storage, string unfinished, CancellationToken cancellationToken)
-    {
-        try
-        {
-            // Whatever it was to be called
-            await using var session = await OpenSessionAsync(storage, RelativePath.Combine(ParentOf(unfinished), "file"), WriteMode.KeepBoth, unfinished, length: null, cancellationToken).ConfigureAwait(false);
-            await session.AbortAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (TransferException ex) when (ex.Kind == TransferErrorKind.NotFound)
-        {
-            // Gone already
-        }
-    }
+    /// <summary>Deletes an unfinished file, which nothing else shows. One that's gone already is deleted too.</summary>
+    public static Task DeleteUnfinishedAsync(IStorageDelete storage, string unfinished, CancellationToken cancellationToken) =>
+        storage.DeleteAsync(new StorageItem(unfinished, unfinished[(unfinished.LastIndexOf('/') + 1)..], IsFolder: false), cancellationToken);
 
     private async Task DeleteAsync(JobInfo job, IReadOnlyList<JobFileEntry> kept, CancellationToken cancellationToken)
     {
@@ -113,7 +102,7 @@ internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
             return;
         }
         var files = new List<string>();
-        foreach (var (file, unfinished) in kept)
+        foreach (var (file, unfinished, _) in kept)
         {
             if (file.StoragePath is not { } path)
             {
@@ -122,7 +111,7 @@ internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
             files.Add(path);
             if (unfinished)
             {
-                await DeleteUnfinishedAsync(storage, path, cancellationToken).ConfigureAwait(false);
+                await DeleteUnfinishedAsync(deleter, path, cancellationToken).ConfigureAwait(false);
             }
             else if (await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { IsFolder: false } item)
             {
@@ -156,7 +145,8 @@ internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
 /// <summary>A file of a job, as the manager keeps it.</summary>
 /// <param name="File">Where it is</param>
 /// <param name="IsUnfinished">Whether the job is still writing it, under a name of its own</param>
-internal sealed record JobFileEntry(SavedFile File, bool IsUnfinished = false);
+/// <param name="IsPartial">Whether that's a transfer's partial file, which only the transfer goes on with, if anything does</param>
+internal sealed record JobFileEntry(SavedFile File, bool IsUnfinished = false, bool IsPartial = false);
 
 /// <summary>
 /// One job's files, in the order they were added, read once and kept as each changes.
@@ -180,11 +170,19 @@ internal sealed class SavedFileList(IJobStore store, string jobId)
     public Task<IReadOnlyList<JobFileEntry>> GetAsync(CancellationToken cancellationToken) =>
         InTurnAsync<IReadOnlyList<JobFileEntry>>(files => Task.FromResult<IReadOnlyList<JobFileEntry>>([.. files.OfType<JobFileEntry>()]), cancellationToken);
 
-    /// <summary>Adds a file.</summary>
-    public Task AddAsync(JobFileEntry file, CancellationToken cancellationToken) => InTurnAsync(async files =>
+    /// <summary>
+    /// Adds a file, in the place of the unfinished one at <paramref name="insteadOf"/> where there's one.
+    /// </summary>
+    public Task AddAsync(JobFileEntry file, string? insteadOf, CancellationToken cancellationToken) => InTurnAsync(async files =>
     {
-        files.Add(file);
-        await KeepAsync(files, files.Count - 1, cancellationToken).ConfigureAwait(false);
+        var place = insteadOf == null ? -1 : FindUnfinished(files, insteadOf);
+        if (place < 0)
+        {
+            place = files.Count;
+            files.Add(null);
+        }
+        files[place] = file;
+        await KeepAsync(files, place, cancellationToken).ConfigureAwait(false);
         return true;
     }, cancellationToken);
 
@@ -193,7 +191,7 @@ internal sealed class SavedFileList(IJobStore store, string jobId)
     /// </summary>
     public Task ReplaceUnfinishedAsync(string storagePath, JobFileEntry? file, CancellationToken cancellationToken) => InTurnAsync(async files =>
     {
-        var place = files.FindIndex(kept => kept is { IsUnfinished: true } && kept.File.StoragePath == storagePath);
+        var place = FindUnfinished(files, storagePath);
         if (place >= 0)
         {
             files[place] = file;
@@ -220,6 +218,9 @@ internal sealed class SavedFileList(IJobStore store, string jobId)
         }
         return true;
     }, cancellationToken);
+
+    private static int FindUnfinished(List<JobFileEntry?> files, string storagePath) =>
+        files.FindIndex(kept => kept is { IsUnfinished: true } && kept.File.StoragePath == storagePath);
 
     private async Task<T> InTurnAsync<T>(Func<List<JobFileEntry?>, Task<T>> action, CancellationToken cancellationToken)
     {

@@ -83,11 +83,11 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Assert.Empty(set.Failures);
         var plugin = Assert.Single(set.Plugins, plugin => plugin.Manifest.Id == "Naqel.Plugin.BitTorrent");
         Assert.Equal(
-            [BitTorrentPlugin.SeedRatioSetting, BitTorrentPlugin.PortSetting, BitTorrentPlugin.DhtSetting, BitTorrentPlugin.PortForwardingSetting, BitTorrentPlugin.LocalPeerDiscoverySetting],
+            [BitTorrentPlugin.SeedRatioSetting, BitTorrentPlugin.PortSetting, BitTorrentPlugin.DhtSetting, BitTorrentPlugin.PortForwardingSetting, BitTorrentPlugin.LocalPeerDiscoverySetting, BitTorrentPlugin.BufferSizeSetting],
             plugin.SettingDefinitions.Select(setting => setting.Key));
-        // Seeding's settings, and the network's
-        Assert.Equal([BitTorrentPlugin.SeedingGroup, BitTorrentPlugin.NetworkGroup], plugin.SettingGroups.Select(group => group.Key));
-        Assert.Equal([BitTorrentPlugin.SeedingGroup, .. Enumerable.Repeat(BitTorrentPlugin.NetworkGroup, 4)], plugin.SettingDefinitions.Select(setting => setting.Group));
+        // Seeding's settings, the network's, and what's kept on Naqel's own disk
+        Assert.Equal([BitTorrentPlugin.SeedingGroup, BitTorrentPlugin.NetworkGroup, BitTorrentPlugin.StorageGroup], plugin.SettingGroups.Select(group => group.Key));
+        Assert.Equal([BitTorrentPlugin.SeedingGroup, .. Enumerable.Repeat(BitTorrentPlugin.NetworkGroup, 4), BitTorrentPlugin.StorageGroup], plugin.SettingDefinitions.Select(setting => setting.Group));
         var engine = Assert.Single(set.Engines);
         Assert.Equal(BitTorrentEngine.EngineName, engine.Name);
         Assert.True(engine.Capabilities.Seeding);
@@ -175,13 +175,13 @@ public sealed class BitTorrentPluginTests : TorrentTests
     public void Its_options_follow_the_settings_with_adr_0023s_defaults()
     {
         var defaults = BitTorrentOptions.From(new Settings());
-        Assert.Equal(new BitTorrentOptions { SeedRatio = 1, Port = BitTorrentPlugin.DefaultPort, Dht = true, PortForwarding = true, LocalPeerDiscovery = true }, defaults);
+        Assert.Equal(new BitTorrentOptions { SeedRatio = 1, Port = BitTorrentPlugin.DefaultPort, Dht = true, PortForwarding = true, LocalPeerDiscovery = true, BufferSize = 512 * 1024 * 1024 }, defaults);
 
-        var set = BitTorrentOptions.From(new Settings(("seedRatio", "2.5"), ("port", "51413"), ("dht", "false"), ("portForwarding", "False"), ("localPeerDiscovery", "false")));
-        Assert.Equal(new BitTorrentOptions { SeedRatio = 2.5, Port = 51413, Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, set);
+        var set = BitTorrentOptions.From(new Settings(("seedRatio", "2.5"), ("port", "51413"), ("dht", "false"), ("portForwarding", "False"), ("localPeerDiscovery", "false"), ("bufferSize", "64")));
+        Assert.Equal(new BitTorrentOptions { SeedRatio = 2.5, Port = 51413, Dht = false, PortForwarding = false, LocalPeerDiscovery = false, BufferSize = 64 * 1024 * 1024 }, set);
 
         // What can't be read is the default
-        Assert.Equal(defaults, BitTorrentOptions.From(new Settings(("seedRatio", "-1"), ("port", "70000"), ("dht", "maybe"))));
+        Assert.Equal(defaults, BitTorrentOptions.From(new Settings(("seedRatio", "-1"), ("port", "70000"), ("dht", "maybe"), ("bufferSize", "0"))));
     }
 
     [Theory]
@@ -199,24 +199,28 @@ public sealed class BitTorrentPluginTests : TorrentTests
     }
 
     [Fact]
-    public async Task A_torrent_for_anything_but_a_folder_is_refused_at_once_saying_why()
+    public async Task A_torrent_for_where_nothing_can_be_saved_is_refused_at_once_saying_why()
     {
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Downloads));
         locations.Add("cloud", new CloudStorage(new FileStorage(Path.Combine(Temp, "cloud"))));
+        // Without an engine that uploads
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }, locations, localFiles: false);
         await manager.StartAsync(Token);
         var magnet = new Uri("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=film");
 
-        var cloud = await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(magnet, new Uri("location://cloud/"), cancellationToken: Token));
-        Assert.Contains("BitTorrent can't save to location://cloud/", cloud.Message, StringComparison.Ordinal);
+        var link = await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(magnet, new Uri("https://example.test/in/"), cancellationToken: Token));
+        Assert.Contains("BitTorrent can't save to https://example.test/in/", link.Message, StringComparison.Ordinal);
         // A server's own files are out of reach but through its locations
         await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(magnet, new Uri(Downloads + "/"), cancellationToken: Token));
         Assert.Empty(manager.Jobs);
 
-        var job = await manager.AddAsync(magnet, new Uri("location://downloads/"), cancellationToken: Token);
-        Assert.Equal(BitTorrentEngine.EngineName, job.Engine);
-        await manager.RemoveAsync(job.Id, cancellationToken: Token);
+        foreach (var location in new[] { "downloads", "cloud" })
+        {
+            var job = await manager.AddAsync(magnet, new Uri($"location://{location}/"), cancellationToken: Token);
+            Assert.Equal(BitTorrentEngine.EngineName, job.Engine);
+            await manager.RemoveAsync(job.Id, cancellationToken: Token);
+        }
     }
 
     [Fact]

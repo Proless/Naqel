@@ -66,8 +66,8 @@ public sealed record TransferOptions
 
     /// <summary>
     /// How long a part can go without moving any bytes before it fails as stalled. Time spent waiting for the speed
-    /// limit doesn't count, and neither does the time after the target has read the whole part, which
-    /// <see cref="ResponseTimeout"/> covers.
+    /// limit doesn't count, nor for a source whose content is still being made (<see cref="SourceInfo.MayPause"/>), and
+    /// neither does the time after the target has read the whole part, which <see cref="ResponseTimeout"/> covers.
     /// </summary>
     public TimeSpan IdleTimeout
     {

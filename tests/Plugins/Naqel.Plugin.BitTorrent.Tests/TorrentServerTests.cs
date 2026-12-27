@@ -61,6 +61,41 @@ public sealed class TorrentServerTests : TorrentTests
         AssertSaved(storage);
     }
 
+    [Fact]
+    public async Task One_in_order_interrupted_and_started_again_is_whole_on_a_WebDAV_server_and_shared_from_it()
+    {
+        Swarm = await Swarm.StartAsync(Temp, 256 * 1024, TorrentType.V1Only, ("films/one.mkv", Scale * 2_500_000), ("films/one.srt", 60_000), ("films/two.mkv", Scale * 1_300_001), ("info.nfo", 700), ("empty", 0));
+        using var storage = new StorageUnderTest(StorageKind.WebDav);
+        var locations = new StorageLocations();
+        locations.Add("nas", storage.Storage);
+        // The first film is larger than that
+        var options = new BitTorrentOptions { SeedRatio = 1, BufferSize = Scale * 1_048_576 };
+        var total = Swarm.Files.Sum(file => (long)file.Content.Length);
+        string id;
+        await using (var manager = Manager(options, locations, run: Quick))
+        {
+            await manager.StartAsync(Token);
+            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new JobLimits { MaxBytesPerSecond = Scale * 1_500_000 }, cancellationToken: Token)).Id;
+            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 4, () => $"it downloads {Now(manager, id)}");
+        }
+
+        Assert.All(storage.Files().Where(file => !StorageFileNames.IsPartial(file.Key)), file => Assert.Equal(ContentOf(file.Key), file.Value));
+        Assert.InRange(new DirectoryInfo(WorkDirectory).EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length), 1, options.BufferSize);
+        await using (var manager = Manager(options, locations, run: Quick))
+        {
+            await manager.StartAsync(Token);
+            await manager.SetJobLimitsAsync(id, JobLimits.None, Token);
+            await UntilAsync(manager, id, JobState.Seeding);
+
+            AssertSaved(storage);
+            await Swarm.StopSeedAsync();
+            var fetched = await Swarm.FetchFilesAsync(Token);
+            Assert.All(Swarm.Files.Zip(fetched), file => Assert.True(file.First.Content.AsSpan().SequenceEqual(file.Second), file.First.Path));
+            await UntilAsync(manager, id, JobState.Completed);
+        }
+        AssertSaved(storage);
+    }
+
     // What to know of one that doesn't go on
     private static string Now(JobManager manager, string id) => $"({manager.Find(id)!.State} with {manager.Find(id)!.Progress.Transferred} bytes, {manager.Find(id)!.Error?.Message})";
 

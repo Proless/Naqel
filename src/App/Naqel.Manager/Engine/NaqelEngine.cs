@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using Naqel.Files;
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Manager;
 
@@ -130,6 +132,32 @@ public sealed class NaqelEngine : ITransferEngine
 
     /// <summary>Reads what a resolver needs of other links, with the engine's own resolvers.</summary>
     internal ILinkReader Reader => new LinkReader(this);
+
+    /// <summary>Whether one of its resolvers uploads to a link.</summary>
+    internal bool UploadsTo(Uri link) => Array.Exists(_resolvers.Targets, resolver => resolver.CanResolve(link));
+
+    /// <summary>The target of what a job of another engine uploads to the link it goes to.</summary>
+    /// <param name="request">The job</param>
+    /// <param name="path">The content's path within that link, or empty for what the link itself stands for</param>
+    /// <param name="info">What's known of the content</param>
+    /// <param name="cancellationToken">Stops resolving</param>
+    internal Task<ITransferTarget> UploadAsync(JobRequest request, string path, SourceInfo info, CancellationToken cancellationToken) =>
+        Resolve.TargetAsync(request.Destination, path, info, TargetsFor(request.Resolver), ContextOf(request), cancellationToken).AsTask();
+
+    /// <summary>What a job's resolvers go by: they can ask the user about the job, read other links, and write with its mode.</summary>
+    internal ResolveContext ContextOf(JobRequest request) => ResolveContext.Default
+        .With(new JobContext(request.JobId, Host.PromptFor(request.JobId)))
+        .With(Reader)
+        .With(new StorageResolveOptions { Mode = request.WriteMode })
+        .With(new FileResolveOptions
+        {
+            Conflict = request.WriteMode switch
+            {
+                WriteMode.Fail => FileConflict.Fail,
+                WriteMode.KeepBoth => FileConflict.KeepBoth,
+                _ => FileConflict.Overwrite
+            }
+        });
 
     /// <summary>
     /// The plugins a job's current or last run used: those whose resolvers resolved its reference or destination, and

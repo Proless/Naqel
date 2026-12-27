@@ -374,7 +374,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         {
             return;
         }
-        Writer.Use(manager, store: null);
+        Writer.Use(manager, content: null);
         job.Use(null);
         await Engine.RemoveAsync(manager, RemoveMode.CacheDataOnly).ConfigureAwait(false);
         var directory = FilesDirectoryOf(job.Id);

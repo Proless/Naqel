@@ -36,6 +36,13 @@ public sealed record SourceInfo
     public bool IsRepeatable { get; init; } = true;
 
     /// <summary>
+    /// Whether the content is still being made while it's read, such as by a program or by a download it's passed on from,
+    /// so a read can wait for more of it for any time. The engine then doesn't count that as the source having stalled
+    /// (<c>TransferOptions.IdleTimeout</c>): whoever makes the content ends the read when nothing more comes.
+    /// </summary>
+    public bool MayPause { get; init; }
+
+    /// <summary>
     /// The most connections that may read the content at once, such as 1 for a file host's free account, or
     /// <c>null</c> for no limit. The engine uses the smaller of this and <c>TransferOptions.MaxConnections</c>.
     /// </summary>

@@ -15,6 +15,7 @@ public sealed class MemorySource(byte[] content) : ITransferSource
     public bool SupportsRanges { get; init; } = true;
     public bool IsRepeatable { get; init; } = true;
     public bool ReportsLength { get; init; } = true;
+    public bool MayPause { get; init; }
     public int? MaxConnections { get; init; }
 
     /// <summary>
@@ -56,6 +57,7 @@ public sealed class MemorySource(byte[] content) : ITransferSource
         SupportsRanges = SupportsRanges,
         IsRepeatable = IsRepeatable,
         Identity = Identity,
+        MayPause = MayPause,
         MaxConnections = MaxConnections,
         Version = Version,
         Name = "memory.bin",

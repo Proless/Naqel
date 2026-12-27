@@ -79,7 +79,7 @@ public sealed class JobManager : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         _locations = options.Locations;
-        _routes = new StorageRoutes(options.Locations, options.LocalFiles);
+        _routes = new StorageRoutes(options.Locations, options.LocalFiles, () => _engines?.OfType<NaqelEngine>().FirstOrDefault());
         _initialObservers = [.. options.Observers];
         _startFollowUps = options.StartFollowUps;
         _checkSavedFiles = options.CheckSavedFiles;

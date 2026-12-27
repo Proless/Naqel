@@ -13,6 +13,12 @@ internal enum StorageRoute
     /// <summary>The engine writes it into the destination's storage as it comes.</summary>
     Direct,
 
+    /// <summary>
+    /// The engine writes each file from its start to its end, where that's all the destination takes, whatever order its
+    /// content comes in.
+    /// </summary>
+    InOrder,
+
     /// <summary>The engine writes it into a folder of the job's own, from which each file is saved once it's whole.</summary>
     WorkFolder
 }
@@ -23,7 +29,8 @@ internal enum StorageRoute
 /// </summary>
 /// <param name="locations">The storage locations</param>
 /// <param name="localFiles">Whether jobs save to and read from paths of this computer</param>
-internal sealed class StorageRoutes(StorageLocations locations, bool localFiles)
+/// <param name="uploader">Naqel's own engine, whose resolvers upload to links, as it is now</param>
+internal sealed class StorageRoutes(StorageLocations locations, bool localFiles, Func<NaqelEngine?> uploader)
 {
     /// <summary>
     /// The storage and the path in it that <paramref name="reference"/> stands for: a link into a location, or, where jobs
@@ -47,6 +54,13 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles)
     }
 
     /// <summary>
+    /// What uploads to <paramref name="destination"/>, or <c>null</c> where it isn't a link that something uploads to, such as
+    /// one to a storage, which <see cref="TryLocate"/> finds.
+    /// </summary>
+    public NaqelEngine? UploaderTo(Uri destination) =>
+        destination is { IsAbsoluteUri: true, IsFile: false } && destination.Scheme != StorageLocations.Scheme && uploader() is { } engine && engine.UploadsTo(destination) ? engine : null;
+
+    /// <summary>
     /// How an engine with <paramref name="needs"/> saves to <paramref name="destination"/>, or <c>null</c> where it can't.
     /// </summary>
     public StorageRoute? Find(StorageNeeds needs, Uri destination)
@@ -56,7 +70,8 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles)
         {
             StorageNeeds.Transfers => StorageRoute.Direct,
             StorageNeeds.LocalFolder when storage != null => StorageRoute.WorkFolder,
-            StorageNeeds.RandomAccess when storage != null && StorageAbilities.Of(storage).RandomAccess => StorageRoute.Direct,
+            StorageNeeds.RandomAccess when storage != null => StorageAbilities.Of(storage).RandomAccess ? StorageRoute.Direct : StorageRoute.InOrder,
+            StorageNeeds.RandomAccess when UploaderTo(destination) != null => StorageRoute.InOrder,
             _ => null
         };
     }

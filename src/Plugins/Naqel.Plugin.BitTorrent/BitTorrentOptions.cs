@@ -9,6 +9,8 @@ namespace Naqel.Plugin.BitTorrent;
 /// </summary>
 public sealed record BitTorrentOptions
 {
+    private const long Megabyte = 1024 * 1024;
+
     /// <summary>How much to upload, as a share of what was downloaded, before a torrent completes; 0 completes it at once.</summary>
     public double SeedRatio { get; init; } = 1;
 
@@ -23,6 +25,12 @@ public sealed record BitTorrentOptions
 
     /// <summary>Whether to find peers on the local network.</summary>
     public bool LocalPeerDiscovery { get; init; } = true;
+
+    /// <summary>
+    /// The size of the buffer in the job's work folder that a torrent's pieces go through where files are only written from
+    /// their start to their end, as on a WebDAV server and to a link that's uploaded to, in bytes; each such torrent has one.
+    /// </summary>
+    public long BufferSize { get; init; } = BitTorrentPlugin.DefaultBufferSize * Megabyte;
 
     /// <summary>How long looking at a magnet link waits for a peer to send what the torrent holds; not a setting.</summary>
     public TimeSpan MetadataTimeout { get; init; } = TimeSpan.FromSeconds(30);
@@ -45,7 +53,10 @@ public sealed record BitTorrentOptions
                 : defaults.Port,
             Dht = FlagOf(settings.GetValue(BitTorrentPlugin.DhtSetting), defaults.Dht),
             PortForwarding = FlagOf(settings.GetValue(BitTorrentPlugin.PortForwardingSetting), defaults.PortForwarding),
-            LocalPeerDiscovery = FlagOf(settings.GetValue(BitTorrentPlugin.LocalPeerDiscoverySetting), defaults.LocalPeerDiscovery)
+            LocalPeerDiscovery = FlagOf(settings.GetValue(BitTorrentPlugin.LocalPeerDiscoverySetting), defaults.LocalPeerDiscovery),
+            BufferSize = int.TryParse(settings.GetValue(BitTorrentPlugin.BufferSizeSetting), NumberStyles.Integer, CultureInfo.InvariantCulture, out var megabytes) && megabytes > 0
+                ? megabytes * Megabyte
+                : defaults.BufferSize
         };
     }
 

@@ -6,9 +6,20 @@ using ReusableTasks;
 
 namespace Naqel.Plugin.BitTorrent;
 
+/// <summary>Where a torrent's content goes and comes from while it runs, by a file's place in the torrent.</summary>
+internal interface ITorrentContent
+{
+    /// <summary>Writes a block of a file; it completes once it's kept, or never will be, and doesn't fail.</summary>
+    Task WriteAsync(int place, long offset, ReadOnlyMemory<byte> content);
+
+    /// <summary>Reads a file until <paramref name="buffer"/> is full.</summary>
+    /// <exception cref="Exception">It couldn't be read, or has less than that</exception>
+    Task ReadAsync(int place, long offset, Memory<byte> buffer);
+}
+
 /// <summary>
-/// What MonoTorrent reads and writes files with, one for all torrents: it hands each file's to the store of its torrent
-/// (<see cref="TorrentStore"/>). What a torrent without one writes, such as a magnet link's while it only learns what it
+/// What MonoTorrent reads and writes files with, one for all torrents: it hands each file's to the content of its torrent
+/// (<see cref="ITorrentContent"/>). What a torrent without one writes, such as a magnet link's while it only learns what it
 /// holds, goes nowhere.
 /// </summary>
 internal sealed class TorrentPieceWriter : IPieceWriter
@@ -21,18 +32,18 @@ internal sealed class TorrentPieceWriter : IPieceWriter
     /// <inheritdoc />
     public int MaximumOpenFiles { get; private set; }
 
-    /// <summary>Has the files of a torrent in <paramref name="store"/> from now on, or in none.</summary>
-    public void Use(TorrentManager manager, TorrentStore? store)
+    /// <summary>Has the files of a torrent in <paramref name="content"/> from now on, or in none.</summary>
+    public void Use(TorrentManager manager, ITorrentContent? content)
     {
         for (var place = 0; place < manager.Files.Count; place++)
         {
-            if (store == null)
+            if (content == null)
             {
                 _places.Remove(manager.Files[place]);
             }
             else
             {
-                _places.AddOrUpdate(manager.Files[place], new Place(store, place));
+                _places.AddOrUpdate(manager.Files[place], new Place(content, place));
             }
         }
     }
@@ -44,7 +55,7 @@ internal sealed class TorrentPieceWriter : IPieceWriter
         {
             return 0;
         }
-        await place.Store.ReadAsync(place.Index, offset, buffer).ConfigureAwait(false);
+        await place.Content.ReadAsync(place.Index, offset, buffer).ConfigureAwait(false);
         return buffer.Length;
     }
 
@@ -53,7 +64,7 @@ internal sealed class TorrentPieceWriter : IPieceWriter
     {
         if (_places.TryGetValue(file, out var place))
         {
-            await place.Store.WriteAsync(place.Index, offset, buffer).ConfigureAwait(false);
+            await place.Content.WriteAsync(place.Index, offset, buffer).ConfigureAwait(false);
         }
     }
 
@@ -62,7 +73,7 @@ internal sealed class TorrentPieceWriter : IPieceWriter
     public ReusableTask<bool> ExistsAsync(ITorrentManagerFile file) => ReusableTask.FromResult(_places.TryGetValue(file, out _));
 
     /// <inheritdoc />
-    /// <remarks>The store closes and flushes them.</remarks>
+    /// <remarks>What has them closes and flushes them.</remarks>
     public ReusableTask CloseAsync(ITorrentManagerFile file) => default;
 
     /// <inheritdoc cref="CloseAsync"/>
@@ -83,5 +94,5 @@ internal sealed class TorrentPieceWriter : IPieceWriter
     {
     }
 
-    private sealed record Place(TorrentStore Store, int Index);
+    private sealed record Place(ITorrentContent Content, int Index);
 }

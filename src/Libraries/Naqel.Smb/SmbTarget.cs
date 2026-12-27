@@ -97,7 +97,11 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
 
         public string? Location => storage.Describe().TrimEnd('/') + "/" + file.Path;
 
-        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = file.Path };
+        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string>
+        {
+            [StorageMetadata.Path] = file.Path,
+            [StorageMetadata.PartialPath] = file.PartialPath
+        };
 
         public long DurableFrom(long position) => _durable.LengthFrom(position);
 

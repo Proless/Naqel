@@ -838,7 +838,7 @@
       "linkNotAbsolute": "Geben Sie einen vollständigen Link ein, etwa https://…",
       "noDestination": "Wählen Sie ein Ziel, oder legen Sie einen Standardspeicherort fest",
       "writeMode": "Ungültige Option für vorhandene Dateien",
-      "cannotSaveThere": "{resolver} kann an diesem Ziel nicht speichern. Wählen Sie einen Speicherort vom Typ Ordner",
+      "cannotSaveThere": "{resolver} kann an diesem Ziel nicht speichern. Wählen Sie einen Speicherort",
       "nothingUploads": "Speichern in {destination} nicht möglich: Hochladen zu {scheme}-Links wird nicht unterstützt",
       "noSuchResolver": "Der Resolver {resolver} ist nicht verfügbar",
       "resolverDoesntTake": "{resolver} unterstützt {link} nicht",

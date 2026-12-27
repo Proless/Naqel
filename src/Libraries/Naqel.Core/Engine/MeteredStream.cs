@@ -183,9 +183,9 @@ internal sealed class MeteredStream : Stream
         }
         finally
         {
+            Touch();
             Volatile.Write(ref _readPending, 0);
         }
-        Touch();
 
         if (read == 0)
         {
