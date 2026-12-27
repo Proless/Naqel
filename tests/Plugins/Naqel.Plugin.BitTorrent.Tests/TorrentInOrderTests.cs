@@ -551,11 +551,12 @@ public sealed class TorrentInOrderTests : TorrentTests
         string id;
         await using (var manager = await StartAsync(configure: Preferring))
         {
-            id = await AddAsync(manager, limit: 1_000_000);
-            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > Total / 2, "half of it is there");
+            id = await AddAsync(manager, limit: 300_000);
+            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > Total / 4, "some of it is there");
         }
         var sent = Swarm.Sent;
-        Assert.InRange(sent, Total / 2, Total - PieceLength);
+        // Far from all, as it's slow, or there'd be nothing to go on with
+        Assert.InRange(sent, Total / 4, Total * 3 / 4);
         _server.BytesPerSecond = 0;
         await using (var manager = await StartAsync())
         {
