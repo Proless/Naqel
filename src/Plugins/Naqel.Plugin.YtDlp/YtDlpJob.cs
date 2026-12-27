@@ -65,6 +65,10 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     // What the yt-dlp that runs now says, and how much there was when it began
     private YtDlpOutput? _output;
     private long _earlier;
+    // Whether yt-dlp waits for others of the job's videos to be saved first, as there's no room for the next
+    private bool _waitsForRoom;
+    // Why the last video that's too large for the work folder was passed over
+    private TransferException? _tooLarge;
     // How far the file is that's being saved
     private Delivery _delivery;
     // Stops the yt-dlp that runs now, to run it anew with other limits
@@ -335,12 +339,13 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 _snapshot = _snapshot with { Facts = [EngineFact.TextOf("leftOut", "Ignored options", string.Join(", ", choices.Extra.LeftOut.Select(option => option.Option)))] };
             }
         }
-        // Nobody can say yet how much it will be
-        using var room = await files.ReserveAsync(0, cancellationToken).ConfigureAwait(false);
+        // Makes the job's folder; how much each video needs, yt-dlp says before it downloads it
+        using var folder = await files.ReserveAsync(0, cancellationToken).ConfigureAwait(false);
+        using var room = new VideoRoom(files);
         // What earlier runs made goes first, so no site is asked for more while that still can't be saved
         foreach (var file in made.Files)
         {
-            files = await SaveAsync(file, made, files, choices, cancellationToken).ConfigureAwait(false);
+            files = await SaveAsync(file, made, files, room, choices, cancellationToken).ConfigureAwait(false);
         }
         if (made.IsAll)
         {
@@ -353,10 +358,10 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         // Saving goes on beside yt-dlp, which is at the next video meanwhile
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var whole = Channel.CreateUnbounded<MadeFile>();
-        var saving = SaveEachAsync(whole.Reader, made, files, choices, stopping, cancellationToken);
+        var saving = SaveEachAsync(whole.Reader, made, files, room, choices, stopping, cancellationToken);
         try
         {
-            var (output, exit) = await RunYtDlpAsync(choices, playlist, files.WorkFolder, made, whole.Writer, stopping.Token).ConfigureAwait(false);
+            var (output, exit) = await RunYtDlpAsync(choices, playlist, files.WorkFolder, made, room, whole.Writer, stopping.Token).ConfigureAwait(false);
             whole.Writer.Complete();
             await saving.ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
@@ -389,7 +394,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     }
 
     // Runs yt-dlp until it ends, anew where its limits change meanwhile, and hands on each file it ends with
-    private async Task<(YtDlpOutput Output, int Exit)> RunYtDlpAsync(DownloadChoices choices, PlaylistChoices playlist, string folder, MadeFiles made, ChannelWriter<MadeFile> whole, CancellationToken cancellationToken)
+    private async Task<(YtDlpOutput Output, int Exit)> RunYtDlpAsync(DownloadChoices choices, PlaylistChoices playlist, string folder, MadeFiles made, VideoRoom room, ChannelWriter<MadeFile> whole, CancellationToken cancellationToken)
     {
         // The user's own options last, so they win
         IReadOnlyList<string> arguments = [.. playlist.Arguments, .. choices.Arguments];
@@ -405,18 +410,22 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 before = [.. _saved.Where(file => file.Last).Select(file => file.Id).Concat(made.Files.Select(file => file.Id)).OfType<string>().Distinct(StringComparer.Ordinal)];
                 _earlier = _saved.Sum(file => file.Saved.Length ?? 0) + LeftOf(made).Sum(part => part.Length);
                 _output = output = new YtDlpOutput(before.Count, choices.IsPart);
+                _tooLarge = null;
                 _download = run;
                 limits = _runningLimits = LimitsNow();
             }
-            var ended = Channel.CreateUnbounded<YtDlpFile>();
-            var keeping = KeepEachAsync(ended.Reader, folder, choices, output, made, whole);
+            // Both in the order it says them, so what a video needed is given back before there's a question for the next
+            var said = Channel.CreateUnbounded<(YtDlpFile? File, YtDlpQuestion? Question)>();
+            var answers = NewAnswers(folder);
+            var hearing = HearAsync(said.Reader, folder, answers, choices, output, made, room, whole, run, cancellationToken);
             try
             {
                 var taken = 0;
+                YtDlpQuestion? asked = null;
                 int exit;
                 try
                 {
-                    exit = await _engine.RunAsync(await ArgumentsAsync(folder, arguments, playlist.Links, before, limits, cancellationToken).ConfigureAwait(false), line =>
+                    exit = await _engine.RunAsync(await ArgumentsAsync(folder, arguments, playlist.Links, before, answers, limits, cancellationToken).ConfigureAwait(false), line =>
                     {
                         if (!output.Take(line))
                         {
@@ -426,19 +435,34 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                         foreach (var file in output.Files.Skip(taken))
                         {
                             taken++;
-                            ended.Writer.TryWrite(file);
+                            said.Writer.TryWrite((file, null));
+                        }
+                        if (output.Question is { } question && question != asked)
+                        {
+                            asked = question;
+                            said.Writer.TryWrite((null, question));
                         }
                     }, output.TakeError, run.Token).ConfigureAwait(false);
                 }
                 finally
                 {
-                    // Before another run, which is told to pass over them
-                    ended.Writer.Complete();
-                    await keeping.ConfigureAwait(false);
-                    lock (_lock)
+                    // Before another run, which is told to pass over what this one made
+                    said.Writer.Complete();
+                    try
                     {
-                        _download = null;
-                        _output = null;
+                        await hearing.ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        room.GiveBack();
+                        lock (_lock)
+                        {
+                            _download = null;
+                            _output = null;
+                            _waitsForRoom = false;
+                        }
+                        // One that still waits for an answer ends without it
+                        DeleteAnswers(answers);
                     }
                 }
                 if (exit is 0 or EnoughExitCode && (made.Files.Count > 0 || Saved.Count > 0))
@@ -463,13 +487,15 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         return (rate > 0 && share > 0 ? Math.Min(rate, share) : Math.Max(rate, share), Math.Clamp(_limits.MaxConnections ?? DefaultConnections, 1, MostConnections));
     }
 
-    private async Task<IReadOnlyList<string>> ArgumentsAsync(string folder, IReadOnlyList<string> choices, IReadOnlyList<Uri> links, IReadOnlyList<string> before, (long BytesPerSecond, int Connections) limits, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> ArgumentsAsync(string folder, IReadOnlyList<string> choices, IReadOnlyList<Uri> links, IReadOnlyList<string> before, string answers, (long BytesPerSecond, int Connections) limits, CancellationToken cancellationToken)
     {
         // What's there is passed over, by yt-dlp's own archive of what it downloaded, made anew from what really was
         var archive = Path.Combine(folder, ".saved");
         await File.WriteAllLinesAsync(archive, before, cancellationToken).ConfigureAwait(false);
         // With file names every system and storage takes
-        List<string> arguments = [.. _engine.CommonArguments(Playlist), "--windows-filenames", .. choices, "--download-archive", archive];
+        List<string> arguments = [.. _engine.CommonArguments(Playlist), "--windows-filenames", .. choices, "--download-archive", archive,
+            // Asks for a video's room before it downloads it, by a plugin of yt-dlp's own
+            "--plugin-dirs", await _engine.Sites.PluginsAsync(cancellationToken).ConfigureAwait(false), "--use-postprocessor", $"NaqelRoom:when=before_dl;answers={Path.GetFileName(answers)}"];
         // A stream's pieces, several at once; a file in one piece is read over one connection whatever this says
         arguments.AddRange(["--concurrent-fragments", limits.Connections.ToString(CultureInfo.InvariantCulture)]);
         if (limits.BytesPerSecond > 0)
@@ -485,32 +511,114 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         return arguments;
     }
 
-    // Keeps each file yt-dlp ends with, before it's its turn to be saved, which may take longer than the next video. What it
-    // said is kept also as it's stopped
-    private static async Task KeepEachAsync(ChannelReader<YtDlpFile> ended, string folder, DownloadChoices choices, YtDlpOutput output, MadeFiles made, ChannelWriter<MadeFile> whole)
+    // Goes by what yt-dlp says, one after another: keeps each file it ends with, also as it's stopped, before it's that one's
+    // turn to be saved, which may take longer than the next video; and answers whether there's room for the next
+    private async Task HearAsync(ChannelReader<(YtDlpFile? File, YtDlpQuestion? Question)> said, string folder, string answers, DownloadChoices choices, YtDlpOutput output, MadeFiles made, VideoRoom room, ChannelWriter<MadeFile> whole, CancellationTokenSource run, CancellationToken cancellationToken)
     {
-        var within = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
-        await foreach (var file in ended.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+        try
         {
-            // Only what's in the job's folder, whatever an option of the user's has yt-dlp say
-            if (!File.Exists(file.Path) || !Path.GetFullPath(file.Path).StartsWith(within, StringComparison.Ordinal))
+            await foreach (var (file, question) in said.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
             {
-                continue;
+                if (question != null)
+                {
+                    await AnswerAsync(question, answers, output, room, run.Token).ConfigureAwait(false);
+                }
+                else if (file != null && MadeOf(file, folder, choices, output) is { } kept)
+                {
+                    await made.AddAsync(kept, CancellationToken.None).ConfigureAwait(false);
+                    try
+                    {
+                        // Also where only its limits change, as it's saved nonetheless
+                        await room.KeepAsync(kept, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        // Then nothing comes after it
+                    }
+                    whole.TryWrite(kept);
+                }
             }
-            var kept = new MadeFile(PathIn(folder, file.Path), new FileInfo(file.Path).Length, file.Id, file.Video, output.IsPlaylist, PartsOf(folder, file.Path, choices.KeepsSubtitles));
-            await made.AddAsync(kept, CancellationToken.None).ConfigureAwait(false);
-            whole.TryWrite(kept);
+        }
+        catch
+        {
+            // It would wait for an answer that doesn't come
+            await run.CancelAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    // Only what's in the job's folder, whatever an option of the user's has yt-dlp say
+    private static MadeFile? MadeOf(YtDlpFile file, string folder, DownloadChoices choices, YtDlpOutput output) =>
+        File.Exists(file.Path) && Path.GetFullPath(file.Path).StartsWith(Path.GetFullPath(folder) + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            ? new MadeFile(PathIn(folder, file.Path), new FileInfo(file.Path).Length, file.Id, file.Video, output.IsPlaylist, PartsOf(folder, file.Path, choices.KeepsSubtitles))
+            : null;
+
+    // Has yt-dlp download its next video once there's room for it, or pass over one there's never enough for, as a playlist's
+    // others may fit
+    private async Task AnswerAsync(YtDlpQuestion question, string answers, YtDlpOutput output, VideoRoom room, CancellationToken cancellationToken)
+    {
+        var refusal = "";
+        lock (_lock)
+        {
+            _waitsForRoom = true;
+        }
+        try
+        {
+            await room.TakeAsync(question.Needs, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TransferException ex) when (ex is { Kind: TransferErrorKind.InsufficientStorage, IsTransient: false })
+        {
+            refusal = ex.Message;
+            output.PassOver();
+            lock (_lock)
+            {
+                _tooLarge = ex;
+            }
+        }
+        lock (_lock)
+        {
+            _waitsForRoom = false;
+        }
+        // There at once with all it says, as yt-dlp reads it as soon as it finds it
+        var answer = Path.Combine(answers, question.Answer.ToString(CultureInfo.InvariantCulture));
+        await File.WriteAllTextAsync(answer + ".new", refusal, cancellationToken).ConfigureAwait(false);
+        File.Move(answer + ".new", answer);
+    }
+
+    // The folder a run's answers go into, of a name of its own: a yt-dlp of before that's still there, as Naqel was stopped
+    // without it, ends once its folder is gone, rather than write beside this one
+    private static string NewAnswers(string folder)
+    {
+        const string prefix = ".answers-";
+        foreach (var before in Directory.GetDirectories(folder, prefix + "*"))
+        {
+            DeleteAnswers(before);
+        }
+        var answers = Path.Combine(folder, prefix + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(answers);
+        return answers;
+    }
+
+    private static void DeleteAnswers(string answers)
+    {
+        try
+        {
+            Directory.Delete(answers, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // It goes with the job's folder
         }
     }
 
     // Saves what yt-dlp made, one after another; what can't be saved stops yt-dlp
-    private async Task SaveEachAsync(ChannelReader<MadeFile> whole, MadeFiles made, IJobFiles files, DownloadChoices choices, CancellationTokenSource stopping, CancellationToken cancellationToken)
+    private async Task SaveEachAsync(ChannelReader<MadeFile> whole, MadeFiles made, IJobFiles files, VideoRoom room, DownloadChoices choices, CancellationTokenSource stopping, CancellationToken cancellationToken)
     {
         try
         {
             await foreach (var file in whole.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
-                files = await SaveAsync(file, made, files, choices, cancellationToken).ConfigureAwait(false);
+                files = await SaveAsync(file, made, files, room, choices, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -525,7 +633,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     }
 
     // Saves what's left of a video, keeping each of its files once it's there, and forgets what was made of it
-    private async Task<IJobFiles> SaveAsync(MadeFile file, MadeFiles made, IJobFiles files, DownloadChoices choices, CancellationToken cancellationToken)
+    private async Task<IJobFiles> SaveAsync(MadeFile file, MadeFiles made, IJobFiles files, VideoRoom room, DownloadChoices choices, CancellationToken cancellationToken)
     {
         files = await PlaceAsync(file, files, cancellationToken).ConfigureAwait(false);
         var folder = file.Path[..(file.Path.LastIndexOf('/') + 1)];
@@ -540,6 +648,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 : part.Path == file.Path ? whole : Path.GetFileNameWithoutExtension(whole) + part.Ending;
             var last = part == file.Parts[^1];
             var saved = await files.SaveAsync(Path.Combine(files.WorkFolder, part.Path), target, VideoFile.TagOf(file.Id, last, part.Path), new InlineProgress(Delivering), cancellationToken).ConfigureAwait(false);
+            room.Free([part]);
             lock (_lock)
             {
                 _saved = [.. _saved, new VideoFile(saved, file.Id, last, part.Path)];
@@ -554,6 +663,8 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             ReportProgress();
         }
         await made.ForgetAsync(file, CancellationToken.None).ConfigureAwait(false);
+        // Also of those an earlier run had saved
+        room.Free(file.Parts);
         return files;
     }
 
@@ -568,7 +679,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 TransferState.Transferring => null,
                 _ => _delivery.Checked
             });
-            if (_output != null)
+            if (_output != null && !_waitsForRoom)
             {
                 // It says how far the job is while it runs
                 return;
@@ -642,9 +753,14 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     }
 
     // What went wrong: with a video what yt-dlp says, with a playlist how many of its videos are missing, and why
-    private static TransferException Failure(YtDlpOutput output, int exit, int saved)
+    private TransferException Failure(YtDlpOutput output, int exit, int saved)
     {
         var failure = output.Failure(exit);
+        lock (_lock)
+        {
+            // Which yt-dlp only repeats
+            failure = _tooLarge?.Message == failure.Message ? _tooLarge : failure;
+        }
         // It says how many there are only with one it could look at, and passes over what's left out without a word
         var total = Math.Max(output.Count, saved + output.Errors.Count);
         return total > 1 && total > saved ? new SomeMissingException(Math.Clamp(output.Errors.Count, 1, total - saved), total, failure) : failure;
@@ -676,7 +792,8 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             State = JobState.Transferring,
             Transferred = _earlier + output.Transferred,
             Total = output.Total + _earlier,
-            Rate = output.Rate,
+            // Where it waits for others to be saved first, that's what moves
+            Rate = _waitsForRoom ? _delivery.Rate : output.Rate,
             Saved = null,
             Checked = null,
             // Until yt-dlp says what it's at again, what it was at before

@@ -639,6 +639,148 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         }
     }
 
+    [Theory]
+    [InlineData(300_000, 2)]
+    // Each alone, where nothing says how large they are
+    [InlineData(null, 1)]
+    public async Task A_playlist_larger_than_the_work_folder_goes_through_it(int? needs, int atOnce)
+    {
+        const long limit = 700_000;
+        _ytDlp.Playlist = ["One", "Two", "Three", "Four"];
+        _ytDlp.Needs = _ => needs;
+        var saves = HoldSaving();
+        var largest = 0L;
+        await using var manager = await ManagerAsync(limit: limit);
+        _ytDlp.Made = () => largest = Math.Max(largest, manager.MeasureWorkFolder());
+
+        var job = await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), new Uri("location://server/"), cancellationToken: Token);
+        // It asks for the next, and waits until one of those before is saved
+        await Wait.UntilAsync(() => _ytDlp.Asked == atOnce + 1, () => $"{atOnce} are downloaded");
+        await Task.Delay(200, Token);
+        Assert.Equal((atOnce + 1, JobState.Transferring), (_ytDlp.Asked, manager.Find(job.Id)!.State));
+        Assert.Equal(atOnce, Directory.GetFiles(Path.Combine(Work, job.Id, FakeYtDlp.PlaylistTitle)).Length);
+        saves.Set();
+        var done = await UntilAsync(manager, job.Id, JobState.Completed);
+
+        Assert.Equal(["Four [v3].mp4", "One [v0].mp4", "Three [v2].mp4", "Two [v1].mp4"], NamesIn(Path.Combine(ServerFolder, FakeYtDlp.PlaylistTitle)));
+        Assert.Equal((4, (long?)(_ytDlp.Content.Length * 4)), (done.Progress.Files.Count, done.Progress.Total));
+        Assert.Single(_ytDlp.Downloads);
+        Assert.InRange(largest, _ytDlp.Content.Length, limit);
+    }
+
+    [Fact]
+    public async Task While_a_video_waits_for_room_other_limits_and_a_pause_leave_what_is_there_to_be_saved()
+    {
+        _ytDlp.Playlist = ["One", "Two", "Three"];
+        var saves = HoldSaving();
+        await using var manager = await ManagerAsync(limit: 400_000);
+        // Just as the first is whole, too
+        _ytDlp.Made = () =>
+        {
+            _ytDlp.Made = null;
+            manager.SetJobLimitsAsync(Assert.Single(manager.Jobs).Id, new JobLimits { MaxConnections = 2 }, Token).GetAwaiter().GetResult();
+            Thread.Sleep(100);
+        };
+        var job = await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), new Uri("location://server/"), cancellationToken: Token);
+        await Wait.UntilAsync(() => _ytDlp.Asked == 3, () => "the second asks for room again, run anew");
+        await manager.SetJobLimitsAsync(job.Id, new JobLimits { MaxConnections = 3 }, Token);
+        await Wait.UntilAsync(() => _ytDlp.Asked == 4, () => "it asks once more");
+        Assert.Equal(["fake v0"], _ytDlp.Archives[^1]);
+        saves.Set();
+        await Wait.UntilAsync(() => NamesIn(Path.Combine(ServerFolder, FakeYtDlp.PlaylistTitle)).Any(), () => "the first is saved");
+        await manager.PauseAsync(job.Id, Token);
+        await manager.ResumeAsync(job.Id, Token);
+
+        await UntilAsync(manager, job.Id, JobState.Completed);
+        Assert.Equal(["One [v0].mp4", "Three [v2].mp4", "Two [v1].mp4"], NamesIn(Path.Combine(ServerFolder, FakeYtDlp.PlaylistTitle)));
+    }
+
+    [Fact]
+    public async Task One_whose_own_videos_fill_the_work_folder_goes_on_with_those_after_they_couldnt_be_saved()
+    {
+        _ytDlp.Playlist = ["One", "Two"];
+        _server.Asked = (what, _) =>
+        {
+            if (what == "complete")
+            {
+                // Once the next has found no room beside it
+                Assert.True(SpinWait.SpinUntil(() => _ytDlp.Asked == 2, TimeSpan.FromSeconds(30)));
+                Thread.Sleep(100);
+                throw new TransferException("Nothing more is taken", TransferErrorKind.Unauthorized);
+            }
+        };
+        await using var manager = await ManagerAsync(limit: 400_000);
+        var job = await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), new Uri("location://server/"), cancellationToken: Token);
+        Assert.Equal("Nothing more is taken", (await UntilAsync(manager, job.Id, JobState.Failed)).Error!.Message);
+
+        _server.Asked = null;
+        await manager.ResumeAsync(job.Id, Token);
+
+        await UntilAsync(manager, job.Id, JobState.Completed);
+        Assert.Equal(["One [v0].mp4", "Two [v1].mp4"], NamesIn(Path.Combine(ServerFolder, FakeYtDlp.PlaylistTitle)));
+    }
+
+    [Fact]
+    public async Task While_others_have_the_room_a_video_waits_in_the_queue()
+    {
+        _ytDlp.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var manager = await ManagerAsync(limit: 500_000);
+        var first = await manager.AddAsync(Clip, Downloads, cancellationToken: Token);
+        await _ytDlp.Halfway.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        var second = await manager.AddAsync(Clip, Downloads, cancellationToken: Token);
+        var waiting = await UntilAsync(manager, second.Id, JobState.Queued, info => info.Error != null);
+        Assert.Equal((WorkFolderErrors.FullKey, "300000", "200000", 1),
+            (waiting.Error!.Key, waiting.Error.Arguments["needed"], waiting.Error.Arguments["available"], _ytDlp.Stopped));
+
+        _ytDlp.Hold.SetResult();
+        await UntilAsync(manager, first.Id, JobState.Completed);
+        await UntilAsync(manager, second.Id, JobState.Completed);
+        Assert.Equal(2, NamesIn(DownloadsFolder).Count());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_video_larger_than_the_work_folder_is_passed_over_saying_so(bool playlist)
+    {
+        const string reason = "Not enough space in the work folder: 2 MB needed, 1 MB at most";
+        _ytDlp.Playlist = playlist ? ["One", "Two", "Three"] : null;
+        _ytDlp.Needs = place => place == (playlist ? 1 : 0) ? 2_000_000 : 300_000;
+        await using var manager = await ManagerAsync(limit: 1_000_000);
+
+        var job = await manager.AddAsync(playlist ? new Uri("https://www.youtube.com/playlist?list=PL1") : Clip, Downloads, cancellationToken: Token);
+        var failed = await UntilAsync(manager, job.Id, JobState.Failed);
+
+        var error = failed.Error!;
+        Assert.Equal((TransferErrorKind.InsufficientStorage, false), (error.Kind, error.IsTransient));
+        if (playlist)
+        {
+            Assert.Equal(("errors.missing", "1", "3", reason), (error.Key, error.Arguments["count"], error.Arguments["total"], error.Arguments["reason"]));
+            Assert.Equal(["One [v0].mp4", "Three [v2].mp4"], NamesIn(Path.Combine(DownloadsFolder, FakeYtDlp.PlaylistTitle)));
+            Assert.Equal(["One [v0].mp4", "Three [v2].mp4"], failed.Progress.Files.Select(file => file.Name));
+        }
+        else
+        {
+            Assert.Equal((WorkFolderErrors.TooLargeKey, reason, "2000000", "1000000"), (error.Key, error.Message, error.Arguments["needed"], error.Arguments["most"]));
+            Assert.Empty(NamesIn(DownloadsFolder));
+        }
+    }
+
+    // Has the server take no more than a file's content, until it's set
+    private ManualResetEventSlim HoldSaving()
+    {
+        var saves = new ManualResetEventSlim();
+        _server.Asked = (what, _) =>
+        {
+            if (what == "complete")
+            {
+                saves.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+            }
+        };
+        return saves;
+    }
+
     [Fact]
     public async Task While_its_saved_and_read_back_it_says_how_far()
     {
@@ -1540,14 +1682,14 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         return engine;
     }
 
-    private async Task<JobManager> ManagerAsync(bool localFiles = true, IJobPlacement? placement = null, bool check = false, IJobObserver? observer = null)
+    private async Task<JobManager> ManagerAsync(bool localFiles = true, IJobPlacement? placement = null, bool check = false, IJobObserver? observer = null, long? limit = null)
     {
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(DownloadsFolder));
         // Slow to read what it was given
         locations.Add("cloud", new CloudStorage(new FileStorage(CloudFolder)) { Wrap = target => new ReadBackTarget(target, _ => { Thread.Sleep(300); return null; }) });
         locations.Add("server", _server);
-        var options = new JobManagerOptions { Locations = locations, LocalFiles = localFiles, WorkFolder = Work, CheckSavedFiles = check, Store = _store, Placement = placement, Engines = { Engine(), new NaqelEngine(new NaqelEngineOptions { TargetResolvers = { _links } }) } };
+        var options = new JobManagerOptions { Locations = locations, LocalFiles = localFiles, WorkFolder = Work, WorkFolderLimit = limit, CheckSavedFiles = check, Store = _store, Placement = placement, Engines = { Engine(), new NaqelEngine(new NaqelEngineOptions { TargetResolvers = { _links } }) } };
         if (observer != null)
         {
             options.Observers.Add(observer);

@@ -43,31 +43,45 @@ internal sealed class MadeFiles : IDisposable
         return new MadeFiles(state, jobId, folder, new Kept(kept.IsAll && there.Count == kept.Files.Count, there));
     }
 
-    /// <summary>Keeps a file yt-dlp ended with, instead of an earlier one of the same path.</summary>
-    public Task AddAsync(MadeFile file, CancellationToken cancellationToken) =>
-        ChangeAsync(kept => kept with { Files = [.. kept.Files.Where(other => other.Path != file.Path), file] }, cancellationToken);
+    /// <summary>
+    /// Keeps a file yt-dlp ended with, instead of an earlier one of the same path, and deletes what isn't saved of it, such as
+    /// subtitles it has in it now, or all of a video that's saved by its chapters.
+    /// </summary>
+    public async Task AddAsync(MadeFile file, CancellationToken cancellationToken)
+    {
+        await ChangeAsync(kept => kept with { Files = [.. kept.Files.Where(other => other.Path != file.Path), file] }, cancellationToken).ConfigureAwait(false);
+        DeleteBut([.. file.Parts.Select(part => part.Path)], file.Path);
+    }
 
     /// <summary>Keeps that yt-dlp made all the job asked for.</summary>
     public Task HasAllAsync(CancellationToken cancellationToken) => ChangeAsync(kept => kept with { IsAll = true }, cancellationToken);
 
-    /// <summary>Forgets a file once it's saved, and deletes what's left of it, such as subtitles it has in it now.</summary>
+    /// <summary>Forgets a file once it's saved, and deletes what's left of it.</summary>
     public async Task ForgetAsync(MadeFile file, CancellationToken cancellationToken)
     {
         await ChangeAsync(kept => kept with { Files = [.. kept.Files.Where(other => other.Path != file.Path)] }, cancellationToken).ConfigureAwait(false);
-        var folder = Path.GetDirectoryName(Path.Combine(_folder, file.Path))!;
-        var name = Path.GetFileNameWithoutExtension(file.Path);
+        DeleteBut([], file.Path);
+    }
+
+    // Deletes what yt-dlp left of a video, but for some of it
+    private void DeleteBut(IReadOnlyCollection<string> kept, string path)
+    {
+        var folder = Path.GetDirectoryName(Path.Combine(_folder, path))!;
+        var name = Path.GetFileNameWithoutExtension(path);
+        var stays = kept.Select(each => Path.GetFullPath(Path.Combine(_folder, each))).ToHashSet(StringComparer.Ordinal);
         try
         {
             if (Directory.Exists(folder))
             {
-                foreach (var left in Directory.GetFiles(folder).Where(left => Path.GetFileName(left).StartsWith(name + ".", StringComparison.Ordinal)))
+                foreach (var left in Directory.GetFiles(folder).Where(left => Path.GetFileName(left).StartsWith(name + ".", StringComparison.Ordinal) && !stays.Contains(Path.GetFullPath(left))))
                 {
                     File.Delete(left);
                 }
             }
-            if (Directory.Exists(Path.Combine(folder, name)))
+            var chapters = Path.Combine(folder, name);
+            if (Directory.Exists(chapters) && !Directory.GetFiles(chapters).Any(left => stays.Contains(Path.GetFullPath(left))))
             {
-                Directory.Delete(Path.Combine(folder, name), recursive: true);
+                Directory.Delete(chapters, recursive: true);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

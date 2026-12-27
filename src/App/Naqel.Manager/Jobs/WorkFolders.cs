@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Naqel.Plugins;
 
 namespace Naqel.Manager;
@@ -31,7 +32,7 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
     // The jobs that have content in a folder they were in before, and which
     private readonly Dictionary<string, string> _elsewhere = new(StringComparer.Ordinal);
     private readonly List<Reservation> _reserved = [];
-    // How much each job that found no room waits for, until it has it
+    // How much each job that waits in the queue for room needs, until it has it
     private readonly Dictionary<string, long> _waiting = new(StringComparer.Ordinal);
     private string _root = root;
     private long? _limit = limit;
@@ -143,7 +144,8 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         while (true)
         {
             var room = RoomFor(jobId, length);
-            if (length > room.Most)
+            // What's written already is there, however large
+            if (length > room.Most && room.Lacking > 0)
             {
                 throw new JobErrorException(WorkFolderErrors.TooLargeFor(length, room.Most), TransferSide.Engine);
             }
@@ -156,7 +158,6 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
                 }
                 if (room.Lacking > 0)
                 {
-                    _waiting[jobId] = length;
                     throw new JobErrorException(room.ErrorFor(length), TransferSide.Engine);
                 }
                 _waiting.Remove(jobId);
@@ -168,7 +169,22 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         }
     }
 
-    /// <summary>What a job that found no room waits with, until there's enough; <c>null</c> for one that doesn't wait.</summary>
+    /// <summary>
+    /// Has a job that failed as it found no room wait for it. Not every one that finds none: it may go on with what it has,
+    /// and what that takes is what it lacked.
+    /// </summary>
+    public void Wait(string jobId, JobError full)
+    {
+        if (long.TryParse(full.Arguments.GetValueOrDefault(WorkFolderErrors.NeededArgument), NumberStyles.None, CultureInfo.InvariantCulture, out var length))
+        {
+            lock (_lock)
+            {
+                _waiting[jobId] = length;
+            }
+        }
+    }
+
+    /// <summary>What a job that waits for room waits with, until there's enough; <c>null</c> for one that doesn't wait.</summary>
     public JobError? WaitOf(string jobId)
     {
         long length;

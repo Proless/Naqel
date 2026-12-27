@@ -22,6 +22,12 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
     /// <summary>The start of the line with a file yt-dlp ended with, as JSON: its path, its video's id, and what its name can have.</summary>
     public const string FilePrefix = "[naqel-file] ";
 
+    /// <summary>
+    /// The start of the line that asks for a video's room before it's downloaded, as JSON: how much it needs at most, or none
+    /// where nothing says it, and the number of the answer. A plugin of yt-dlp's own prints it (<c>Sites/naqel_room.py</c>).
+    /// </summary>
+    public const string RoomPrefix = "[naqel-room] ";
+
     /// <summary>How long a transfer waits when a site says it's asked too much, before it's tried again.</summary>
     public static readonly TimeSpan RateLimitDelay = TimeSpan.FromMinutes(20);
 
@@ -41,6 +47,7 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
     private int _count;
     private double _rate;
     private readonly List<YtDlpFile> _files = [];
+    private YtDlpQuestion? _question;
     private readonly List<string> _errors = [];
     private bool _inPlaylist;
 
@@ -158,6 +165,30 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
         }
     }
 
+    /// <summary>What yt-dlp asked last, and waits for the answer to before it goes on, if it asked anything.</summary>
+    public YtDlpQuestion? Question
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _question;
+            }
+        }
+    }
+
+    /// <summary>Leaves out the video started last, which is passed over, as there's no room for it: it isn't among what's to come.</summary>
+    public void PassOver()
+    {
+        lock (_lock)
+        {
+            if (_videos.Count > 0)
+            {
+                _videos.RemoveAt(_videos.Count - 1);
+            }
+        }
+    }
+
     /// <summary>
     /// Whether yt-dlp said the link names a playlist besides a video in it, which it does when it's run with <c>-v</c>,
     /// whichever of them it was told to take.
@@ -231,6 +262,16 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
                     return false;
                 }
                 _files.Add(new YtDlpFile(path, IdOf(file)) { Video = VideoOf(file) });
+                _rate = 0;
+                return true;
+            }
+            if (line.StartsWith(RoomPrefix, StringComparison.Ordinal))
+            {
+                if (Read(line[RoomPrefix.Length..]) is not { } question || NumberOf(question, "answer") is not { } answer)
+                {
+                    return false;
+                }
+                _question = new YtDlpQuestion(answer, NumberOf(question, "needs"));
                 _rate = 0;
                 return true;
             }
@@ -361,6 +402,13 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
             ? (long)number
             : null;
 }
+
+/// <summary>
+/// Whether there's room for a video, which yt-dlp asks before it downloads it.
+/// </summary>
+/// <param name="Answer">The number of the answer, by which its file is named</param>
+/// <param name="Needs">How many bytes it needs at most, or <c>null</c> where nothing says it</param>
+public sealed record YtDlpQuestion(long Answer, long? Needs);
 
 /// <summary>
 /// A file yt-dlp ended with.
