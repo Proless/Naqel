@@ -25,6 +25,12 @@ public sealed record JobSnapshot
     /// </summary>
     public long? Checked { get; init; }
 
+    /// <summary>
+    /// While the job is <see cref="JobState.Saving"/>, the bytes that are where it goes so far, across all files, for an engine
+    /// that says; otherwise <c>null</c>.
+    /// </summary>
+    public long? Saved { get; init; }
+
     /// <summary>The current rate in bytes per second.</summary>
     public double Rate { get; init; }
 

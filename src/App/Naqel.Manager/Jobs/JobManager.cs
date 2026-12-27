@@ -58,6 +58,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly WrittenFiles _files;
     private readonly SavedFiles _saved;
     private readonly WorkFolders _workFolders;
+    private readonly Deliveries _deliveries;
     private readonly JobFolders _folders;
     private readonly JobSchedule _schedule;
     private readonly CompletionRunner _completion;
@@ -97,6 +98,7 @@ public sealed class JobManager : IAsyncDisposable
         _jobs.Emitted += Dispatch;
         _saved = new SavedFiles(_store, _routes);
         _workFolders = new WorkFolders(options.WorkFolder, options.WorkFolderLimit, options.FormerWorkFolders, options.WorkFolderMissing, options.DiskOf, () => _reports.Writer.TryWrite(new QueueChanged()));
+        _deliveries = new Deliveries(jobId => _jobs.Find(jobId)?.Limits ?? JobLimits.None, () => (_routes.Engine?.TransferOptions ?? TransferOptions.Default).MaxConnections);
         _moves = new FileMoves(_jobs, _saved, OnFaulted);
         _files = new WrittenFiles(() => _reports.Writer.TryWrite(new QueueChanged()));
         _folders = new JobFolders(_locations, options.LocalFiles);
@@ -213,7 +215,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, () => _checkSavedFiles, PlaceAsync);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, _deliveries, () => _checkSavedFiles, PlaceAsync);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {
@@ -580,6 +582,7 @@ public sealed class JobManager : IAsyncDisposable
             await _saved.DeleteUnfinishedAsync(job.Info, _shutdown.Token).ConfigureAwait(false);
         }
         _saved.Forget(job.Info.Id);
+        _files.Forget(job.Info.Id);
         await _workFolders.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
     }
 
@@ -605,20 +608,25 @@ public sealed class JobManager : IAsyncDisposable
     /// </summary>
     /// <exception cref="KeyNotFoundException">There's no such job</exception>
     /// <exception cref="NotSupportedException">The job's engine can't limit single jobs</exception>
-    public Task SetJobLimitsAsync(string jobId, JobLimits limits, CancellationToken cancellationToken = default) => WithJobAsync(jobId, async job =>
+    public async Task SetJobLimitsAsync(string jobId, JobLimits limits, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(limits);
-        if (job.Engine is { Capabilities.JobLimits: false } engine)
+        await WithJobAsync(jobId, async job =>
         {
-            throw new NotSupportedException($"The engine {engine.Name} can't limit single jobs");
-        }
-        if (job.EngineJob != null)
-        {
-            await job.EngineJob.SetLimitsAsync(limits, _shutdown.Token).ConfigureAwait(false);
-        }
-        job.Info = job.Info with { Limits = limits };
-        await _jobs.SaveAsync(job).ConfigureAwait(false);
-    }, cancellationToken);
+            if (job.Engine is { Capabilities.JobLimits: false } engine)
+            {
+                throw new NotSupportedException($"The engine {engine.Name} can't limit single jobs");
+            }
+            if (job.EngineJob != null)
+            {
+                await job.EngineJob.SetLimitsAsync(limits, _shutdown.Token).ConfigureAwait(false);
+            }
+            job.Info = job.Info with { Limits = limits };
+            await _jobs.SaveAsync(job).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+        // Only now does whoever looks at the job find its new limits, so none that begins meanwhile keeps the old ones
+        _deliveries.Update(jobId);
+    }
 
     /// <summary>
     /// Changes the limits of every engine that can limit its jobs together. Each engine gets the whole limit.

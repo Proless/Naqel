@@ -90,7 +90,6 @@ internal sealed class NaqelJob : IEngineJob
                 Trace.TraceWarning($"What's left of the job {Id} couldn't be deleted: {ex.Message}");
             }
         }
-        _engine.Files.Forget(Id);
         _engine.Forget(this);
     }
 

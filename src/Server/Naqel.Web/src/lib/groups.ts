@@ -13,6 +13,7 @@ const byState: Record<JobState, Group> = {
   Preparing: 'in-progress',
   Checking: 'in-progress',
   Transferring: 'in-progress',
+  Saving: 'in-progress',
   Finishing: 'in-progress',
   Queued: 'queue',
   Paused: 'queue',

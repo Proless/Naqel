@@ -3163,6 +3163,14 @@
             "description": "While the job is JobState.Checking, the bytes that were checked so far, across all files, for an engine\nthat says; otherwise `null`.",
             "format": "int64"
           },
+          "saved": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "While the job is JobState.Saving, the bytes that are where it goes so far, across all files, for an engine\nthat says; otherwise `null`.",
+            "format": "int64"
+          },
           "rate": {
             "type": "number",
             "description": "The current rate in bytes per second.",
@@ -3211,7 +3219,8 @@
           "Finishing",
           "Seeding",
           "Completed",
-          "Failed"
+          "Failed",
+          "Saving"
         ],
         "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued and JobState.Finishing, which no engine reports."
       },

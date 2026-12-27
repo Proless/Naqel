@@ -38,5 +38,11 @@ public enum JobState
     Completed,
 
     /// <summary>Stopped by an error, which the job's error describes; it can be resumed to try again.</summary>
-    Failed
+    Failed,
+
+    /// <summary>
+    /// All of its content is on this computer, in the folder its engine works in, from where it's put where the job goes
+    /// (<see cref="IJobFiles.SaveAsync(string, string, string, IProgress{TransferProgress}, CancellationToken)"/>).
+    /// </summary>
+    Saving
 }
