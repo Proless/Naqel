@@ -20,12 +20,16 @@ namespace Naqel.Smb;
 /// SMBLibrary's client blocks while the server answers, and mixes up requests made at once, which writes wrong content.
 /// So each connection has a thread of its own that makes its requests one after another, and keeps none of the thread
 /// pool's waiting. A request cancelled has a moment to end; otherwise the connection is given up, as its answer could
-/// still come.
+/// still come. SMBLibrary also waits out the whole time for an answer where the server hung up properly, as one does that
+/// stops, so that's looked for here.
 /// </remarks>
 internal sealed class SmbLibraryConnection : ISmbConnection
 {
     // Requests end within milliseconds, so waiting for one that's cancelled nearly always saves the connection
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(2);
+
+    // How often a request that takes longer looks whether the server is still there
+    private static readonly TimeSpan Look = TimeSpan.FromMilliseconds(500);
 
     private const ShareAccess Shared = ShareAccess.Read | ShareAccess.Write | ShareAccess.Delete;
     private const AccessMask ReadAttributes = (AccessMask)FileAccessMask.FILE_READ_ATTRIBUTES;
@@ -34,6 +38,7 @@ internal sealed class SmbLibraryConnection : ISmbConnection
     private readonly Client _client;
     private readonly TimeSpan _timeout;
     private SMB2FileStore? _share;
+    private volatile bool _connected;
     private volatile bool _broken;
 
     private SmbLibraryConnection(TimeSpan timeout)
@@ -127,6 +132,7 @@ internal sealed class SmbLibraryConnection : ISmbConnection
                 ? SmbErrors.Of(NTStatus.STATUS_IO_TIMEOUT, $"{options.Host}:{options.Port}")
                 : new TransferException($"{options.Host}:{options.Port} didn't agree to speak SMB 2 or 3", TransferErrorKind.Protocol, isTransient: true);
         }
+        _connected = true;
         Check(_client.Login(options.Domain.Trim(), options.User, options.Password), options.Host);
         var share = _client.TreeConnect(options.Share, out var status);
         if (status == NTStatus.STATUS_BAD_NETWORK_NAME)
@@ -328,19 +334,30 @@ internal sealed class SmbLibraryConnection : ISmbConnection
             }
         });
 
-        if (cancellationToken.CanBeCanceled && !done.Task.IsCompleted)
+        var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = cancellationToken.Register(() => cancelled.TrySetResult(true));
+        var gone = false;
+        while (!done.Task.IsCompleted && await Task.WhenAny(done.Task, cancelled.Task, Task.Delay(Look, CancellationToken.None)).ConfigureAwait(false) != done.Task)
         {
-            var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var registration = cancellationToken.Register(() => cancelled.TrySetResult(true));
-            if (await Task.WhenAny(done.Task, cancelled.Task).ConfigureAwait(false) != done.Task &&
-                await Task.WhenAny(done.Task, Task.Delay(Grace, CancellationToken.None)).ConfigureAwait(false) != done.Task &&
-                done.TrySetCanceled(cancellationToken))
+            if (cancelled.Task.IsCompleted)
+            {
+                if (await Task.WhenAny(done.Task, Task.Delay(Grace, CancellationToken.None)).ConfigureAwait(false) != done.Task && done.TrySetCanceled(cancellationToken))
+                {
+                    Dispose();
+                }
+                break;
+            }
+            // Only the second time, as the answer may have come just before
+            if (gone && done.TrySetException(Failure(NTStatus.STATUS_NETWORK_NAME_DELETED, what)))
             {
                 Dispose();
             }
+            gone = HungUp;
         }
         return await done.Task.ConfigureAwait(false);
     }
+
+    private bool HungUp => _connected && !_client.IsConnected;
 
     private void Post(Action request)
     {

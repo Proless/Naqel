@@ -4,6 +4,7 @@ using Naqel.Core.Tests.Fakes;
 using Naqel.Files;
 using sftp::Naqel.Sftp;
 using Naqel.Storage;
+using Renci.SshNet.Common;
 
 namespace Naqel.Core.Tests.Storage;
 
@@ -173,5 +174,45 @@ public sealed class SftpStorageTests
         _server.Space = null;
         details = await Storage("/srv/media").GetDetailsAsync(Token);
         Assert.Equal(("/srv/media", null), (details.Path, details.Available));
+    }
+
+    // SSH.NET has several ways to say that the server is gone, not all of a type of their own
+    public static TheoryData<Exception> Lost =>
+    [
+        new SshConnectionException("Client not connected."),
+        new SshException("Connection was closed by the server."),
+        new SshException("Channel was closed."),
+        new InvalidOperationException("The session is not open."),
+        new InvalidOperationException("The channel is closed."),
+        new ObjectDisposedException("SftpClient")
+    ];
+
+    [Theory]
+    [MemberData(nameof(Lost), DisableDiscoveryEnumeration = true)]
+    public void A_connection_that_was_lost_is_worth_another_try_however_its_told(Exception error)
+    {
+        var told = Assert.IsType<TransferException>(SshNetConnection.Map(error, "film.mkv", gone: false));
+
+        Assert.True(told.IsTransient);
+        Assert.Equal(TransferErrorKind.Network, told.Kind);
+    }
+
+    [Fact]
+    public void Whatever_goes_wrong_once_the_connection_is_gone_is_worth_another_try()
+    {
+        var told = Assert.IsType<TransferException>(SshNetConnection.Map(new ArgumentNullException("waitObject"), "film.mkv", gone: true));
+
+        Assert.True(told.IsTransient);
+        Assert.Equal(TransferErrorKind.Network, told.Kind);
+        Assert.Equal(TransferErrorKind.NotFound, Assert.IsType<TransferException>(SshNetConnection.Map(new SftpPathNotFoundException(), "film.mkv", gone: true)).Kind);
+    }
+
+    [Fact]
+    public void What_the_server_refuses_isnt_tried_again()
+    {
+        var told = Assert.IsType<TransferException>(SshNetConnection.Map(new SshException("Subsystem 'sftp' could not be executed."), "nas.local:22", gone: false));
+
+        Assert.False(told.IsTransient);
+        Assert.Equal(TransferErrorKind.Protocol, told.Kind);
     }
 }
