@@ -800,3 +800,9 @@ Naqel.ICopyingTarget.CanCopy(Naqel.ITransferSource! source) -> bool
 Naqel.ICopyingSession.CopyAsync(Naqel.ITransferSource! source, Naqel.ByteRange range, System.IProgress<long>! copied, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 Naqel.ResolvedFolder
 Naqel.ResolvedFolder.ResolvedFolder(string! path) -> void
+Naqel.Storage.IStorageMove.TryMoveFromAsync(Naqel.Storage.IStorage! from, Naqel.Storage.StorageItem! item, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem?>!
+Naqel.Plugins.SavedFile.LocationName.get -> string?
+Naqel.Plugins.SavedFile.LocationName.init -> void
+Naqel.Plugins.JobRequest.Move.init -> void
+Naqel.Plugins.JobRequest.Move.get -> bool
+Naqel.Plugins.JobInfo.Move.get -> bool

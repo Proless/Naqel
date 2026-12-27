@@ -94,7 +94,7 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
         }
     }
 
-    private static bool IsDue(ManagedJob job, DateTimeOffset now) => job.Info.State == JobState.Queued && !(job.Info.WaitsUntil > now);
+    private static bool IsDue(ManagedJob job, DateTimeOffset now) => job.Info.State == JobState.Queued && job.Holds == 0 && !(job.Info.WaitsUntil > now);
 
     // A queued job has an error only while it waits: for a time, or, without one, for a location's storage, for a file or for
     // room in the work folder or on the disk

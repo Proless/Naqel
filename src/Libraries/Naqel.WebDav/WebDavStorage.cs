@@ -264,7 +264,18 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     }
 
     /// <inheritdoc />
-    public async Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken)
+    public async Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken) =>
+        await MoveAsync(this, item, path, cancellationToken).ConfigureAwait(false) ??
+            throw new TransferException($"The server can't move '{item.Path}' to '{path}'", TransferErrorKind.Unsupported, side: TransferSide.Target);
+
+    /// <inheritdoc />
+    public async Task<StorageItem?> TryMoveFromAsync(IStorage from, StorageItem item, string path, CancellationToken cancellationToken) =>
+        from is WebDavStorage other && SharesServerWith(other) && await SignsInAsAsync(other, cancellationToken).ConfigureAwait(false)
+            ? await MoveAsync(other, item, path, cancellationToken).ConfigureAwait(false)
+            : null;
+
+    // null where the server says it can't do that between these folders
+    private async Task<StorageItem?> MoveAsync(WebDavStorage from, StorageItem item, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         var to = SafePath(path);
@@ -275,9 +286,17 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         await MakeFoldersAsync(Parent(to), cancellationToken).ConfigureAwait(false);
         // Never over what's there, as a folder storage doesn't either
         using var held = await PathLock.AcquireAsync(Root.AbsoluteUri, to, cancellationToken).ConfigureAwait(false);
-        if (!await SendToAsync(item, to, replace: false, cancellationToken).ConfigureAwait(false))
+        using (var response = await ChangeAsync(() => To(Move, from.UriOf(item.Path, item.IsFolder), UriOf(to, item.IsFolder), replace: false), cancellationToken).ConfigureAwait(false))
         {
-            throw AlreadyExists(to);
+            // To another server or disk (RFC 4918, section 9.9.4), or for want of the method
+            if ((int)response.StatusCode is 502 or 405 or 501 && await from.GetAsync(item.Path, cancellationToken).ConfigureAwait(false) != null)
+            {
+                return null;
+            }
+            if (!await HasMovedAsync(response, item, to, replace: false, cancellationToken).ConfigureAwait(false))
+            {
+                throw AlreadyExists(to);
+            }
         }
         return await GetAsync(to, cancellationToken).ConfigureAwait(false)
             ?? throw new TransferException($"The server reported moving '{item.Path}' to '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);
@@ -287,7 +306,13 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     private async Task<bool> SendToAsync(StorageItem item, string to, bool replace, CancellationToken cancellationToken)
     {
         using var response = await ChangeAsync(() => To(Move, UriOf(item.Path, item.IsFolder), UriOf(to, item.IsFolder), replace), cancellationToken).ConfigureAwait(false);
-        if (response.IsSuccessStatusCode)
+        return await HasMovedAsync(response, item, to, replace, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<bool> HasMovedAsync(HttpResponseMessage response, StorageItem item, string to, bool replace, CancellationToken cancellationToken)
+    {
+        // Not 207, which says what of a folder couldn't be moved
+        if (response.IsSuccessStatusCode && (int)response.StatusCode != 207)
         {
             return true;
         }

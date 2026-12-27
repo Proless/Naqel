@@ -10,13 +10,16 @@ namespace Naqel.Manager;
 /// become the storages they're in.
 /// </summary>
 internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Prompts prompts, StorageLocations locations, StorageRoutes routes, WrittenFiles files, SavedFiles saved, WorkFolders workFolders, Deliveries deliveries,
-    Func<bool> checkSavedFiles, Func<JobRequest, JobContent, CancellationToken, Task<Uri>> place)
+    Func<bool> checkSavedFiles, Func<JobRequest, JobContent, CancellationToken, Task<Uri>> place, FileMoves moves)
     : IEngineHost, IEngineState
 {
     public IEngineState State => this;
 
     /// <summary>The files Naqel's own engine writes, by which the queue has a job wait.</summary>
     public WrittenFiles Files => files;
+
+    /// <summary>Keeps the jobs in step with the files a job moves.</summary>
+    public FileMoves Moves => moves;
 
     /// <summary>Whether what jobs save is read back and compared, as the user has it now.</summary>
     public bool CheckSavedFiles => checkSavedFiles();
@@ -41,7 +44,7 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
     public async Task<IJobFiles> OpenFilesAsync(JobRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return await JobFiles.OpenAsync(request, new JobFileParts(workFolders, saved, routes, files, deliveries, this, checkSavedFiles), token => CheckStorageAsync(request.Destination, token), cancellationToken).ConfigureAwait(false);
+        return await JobFiles.OpenAsync(request, new JobFileParts(workFolders, saved, routes, files, deliveries, this, checkSavedFiles, CheckStorageAsync), token => CheckStorageAsync(request.Destination, token), cancellationToken).ConfigureAwait(false);
     }
 
     public bool TryLocate(Uri reference, [NotNullWhen(true)] out IStorage? storage, [NotNullWhen(true)] out string? path)

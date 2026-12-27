@@ -703,3 +703,5 @@ Naqel.Contracts.NextDeviceRangeRequest.IsLeaving.get -> bool
 Naqel.Contracts.NextDeviceRangeRequest.IsLeaving.init -> void
 Naqel.Contracts.NextDeviceRangeRequest.SenderId.init -> void
 Naqel.Contracts.NextDeviceRangeRequest.SenderId.get -> string?
+Naqel.Contracts.AddJobRequest.Move.init -> void
+Naqel.Contracts.AddJobRequest.Move.get -> bool

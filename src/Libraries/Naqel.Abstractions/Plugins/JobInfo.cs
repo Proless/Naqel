@@ -58,6 +58,13 @@ public sealed record JobInfo
     /// </summary>
     public string? Title => Data.TryGetValue("title", out var title) ? title : null;
 
+    /// <summary>
+    /// Whether it moves files from one storage location to another, or within one, rather than copying them: each original is
+    /// deleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never
+    /// deletes it. Kept in <see cref="Data"/> as <c>move</c>.
+    /// </summary>
+    public bool Move => Data.ContainsKey("move");
+
     /// <summary>When the job was added.</summary>
     public DateTimeOffset Added { get; init; }
 

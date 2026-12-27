@@ -878,6 +878,9 @@
       "noDestination": "Choose a destination, or set a default location",
       "writeMode": "Invalid option for existing files",
       "cannotSaveThere": "{resolver} can't save to this destination. Choose a location",
+      "moveFrom": "Only files and folders in a location can be moved",
+      "moveTo": "Choose a location to move the files to",
+      "moveNowhere": "{path} is already in this folder",
       "nothingUploads": "Can't save to {destination}: uploading to {scheme} links isn't supported",
       "noSuchResolver": "Resolver {resolver} isn't available",
       "resolverDoesntTake": "{resolver} doesn't support {link}",
@@ -1044,6 +1047,10 @@
     "naqel": {
       "jobs": {
         "fileInUse": "Another transfer is saving {name}. This transfer continues when the other one finishes."
+      },
+      "move": {
+        "inUse": "{name} is used by other transfers that aren't completed: {transfers}. Wait until they finish, or remove them, then try again.",
+        "changed": "{name} was changed while it was being moved. The original wasn't deleted."
       },
       "locations": {
         "missing": "Location {name} is unavailable: {backend} isn't mounted",

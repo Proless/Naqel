@@ -1239,6 +1239,12 @@ export interface components {
              *     for each of what one link holds together (string ViewItem.Folder); empty for none.
              */
             folder?: string;
+            /**
+             * @description Whether to move what Uri AddJobRequest.Reference leads to, a file or folder in a location, to Uri? AddJobRequest.Destination, in
+             *     the same location or another, rather than copy it: each original is deleted once its copy is there and was compared with
+             *     it. Removing the job never deletes what it moved.
+             */
+            move?: boolean;
             /** @description What to call it until its files say, such as string ViewItem.Title, or `null`. */
             title?: null | string;
             /** @description Labels for the job. */
@@ -1629,6 +1635,12 @@ export interface components {
              *     where that wasn't known; kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `title`.
              */
             title?: null | string;
+            /**
+             * @description Whether it moves files from one storage location to another, or within one, rather than copying them: each original is
+             *     deleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never
+             *     deletes it. Kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `move`.
+             */
+            move?: boolean;
             /**
              * Format: date-time
              * @description When the job was added.

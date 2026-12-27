@@ -242,7 +242,38 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
     }
 
     /// <inheritdoc />
-    public async Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken)
+    public Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken) => MoveAsync(this, item, path, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The server renames only on one disk, and says no more than that it failed where it doesn't, so what's still where it
+    /// was then is taken for that.
+    /// </remarks>
+    public async Task<StorageItem?> TryMoveFromAsync(IStorage from, StorageItem item, string path, CancellationToken cancellationToken)
+    {
+        if (from is not SftpStorage other || !SharesServerWith(other))
+        {
+            return null;
+        }
+        try
+        {
+            return await MoveAsync(other, item, path, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Protocol)
+        {
+            if (await other.GetAsync(item.Path, cancellationToken).ConfigureAwait(false) != null)
+            {
+                return null;
+            }
+            throw;
+        }
+    }
+
+    // Whether another is of the same server, signed in to as the same user
+    private bool SharesServerWith(SftpStorage other) =>
+        string.Equals(Options.Host, other.Options.Host, StringComparison.OrdinalIgnoreCase) && Options.Port == other.Options.Port && Options.User == other.Options.User;
+
+    private async Task<StorageItem> MoveAsync(SftpStorage from, StorageItem item, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         var to = SafePath(path);
@@ -259,7 +290,7 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
             throw new TransferException($"There's something at '{to}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
         }
         await MakeFoldersAsync(lease.Connection, Parent(to), cancellationToken).ConfigureAwait(false);
-        await lease.Connection.RenameAsync(FullPath(item.Path), FullPath(to), replace: false, cancellationToken).ConfigureAwait(false);
+        await lease.Connection.RenameAsync(from.FullPath(item.Path), FullPath(to), replace: false, cancellationToken).ConfigureAwait(false);
         return ItemOf(to, await lease.Connection.GetAsync(FullPath(to), cancellationToken).ConfigureAwait(false)
             ?? throw new TransferException($"The server reported moving '{item.Path}' to '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target));
     }

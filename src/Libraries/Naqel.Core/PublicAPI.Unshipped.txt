@@ -42,3 +42,4 @@ Naqel.SingleConnectionReason.CopiedByTarget = 10 -> Naqel.SingleConnectionReason
 Naqel.Storage.StorageTarget.CanCopy(Naqel.ITransferSource! source) -> bool
 Naqel.Files.FileTarget.CanCopy(Naqel.ITransferSource! source) -> bool
 static Naqel.Resolve.ItemsAsync(System.Uri! reference, System.Collections.Generic.IReadOnlyList<Naqel.ISourceResolver!>! resolvers, Naqel.ResolveContext? context = null, int maxDepth = 8, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Resolved!>!
+Naqel.Files.FileStorage.TryMoveFromAsync(Naqel.Storage.IStorage! from, Naqel.Storage.StorageItem! item, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem?>!

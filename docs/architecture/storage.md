@@ -17,7 +17,7 @@ Afterwards, a new storage works with every engine and a new engine with every st
 | Link → location | Works | Same |
 | Location → link | Works | Same |
 | Location → location, copy | Works, always through Naqel; empty folders are left out | On the server where the storage can; empty folders too (23a, done) |
-| Location → location, move | Only within one location | Between any two (23b) |
+| Location → location, move | Between any two, by renaming where one disk, share or server holds both (23b, done) | Same |
 | Video → location | Works, but its last copy into a storage that isn't a folder shows no progress and starts over when interrupted | Shows progress, and continues where the storage can (21e, done) |
 | Torrent → location | Any that can be written to, without its space on Naqel's computer: *Folder*, SMB and SFTP directly (21c), WebDAV in order (21d) | Same |
 | Video or torrent → upload link | A torrent works, and can't seed (21d); a video is refused | Both work (21e) |
@@ -47,7 +47,7 @@ What stays as it is: sources and targets with their parts, retries and checkpoin
 | Write anywhere in a file | Yes | Yes | Yes | No | No |
 | A real path for other programs | Yes | No | No | No | No |
 | Copy on the server | By the system | Yes, if the server can, also into another share | No: SSH.NET doesn't offer it | Yes | Yes |
-| Move on the server | Same disk | Same share | Same server | Yes | No |
+| Move on the server | Same disk | Same share | Same server, signed in as the same user | Same server, signed in as the same user | No |
 
 `StorageAbilities.Of` reads them in one place: the first two from the target a storage opens (`TargetCapabilities`), the others from small interfaces a storage has or doesn't. `LocationInfo.Abilities` tells the UIs. Whether a WebDAV server lets a file be read from its middle, only its answers say, so that isn't among them.
 
@@ -147,6 +147,8 @@ public interface ICopyingSession                      // what its sessions are t
 **A copy on the server is a transfer like any other** (23a): the engine asks the target before it reads anything, so what holds for transfers holds for it too, such as its partial file, its retries, its progress and *If the file exists*. An operation of the storage's own would have needed all that again. How it works is in [the libraries' architecture](libraries.md#55-copies-the-target-makes).
 
 **`SaveAsync` does all that engines did for themselves:** it takes the job's write mode and the next free name, moves the file where that's on the same disk or else copies it, and keeps where it went. So the manager, not the engine, knows a job's saved files, deletes them with the job, and follows them when the user moves them.
+
+**A move on the server is the storage's** (23b): `IStorageMove.TryMoveFromAsync(from, item, path)` renames an item of another storage, a folder with everything in it, and never replaces anything. `null` says it can't, as the two are on different disks, shares or servers: nothing has changed then, and the item is copied. A move is a job of Naqel's own engine whose request says so (`JobRequest.Move`).
 
 **What went with 21b:** `LocalPath`, `CannotSaveTo`, and what `NaqelJob` and `YtDlpJob` did to save, delete and follow files. **What went with 21c:** `TorrentPlaces`, which kept where a torrent's files are, `ITransferEngine.FilesMovedAsync`, and MonoTorrent's resume data. An engine reads a file such as a `.torrent` through its storage, so one in any location can be opened, not only in a *Folder*.
 
@@ -315,19 +317,20 @@ Both are transfers, with a queue, progress, pause and retry, for files and whole
 
 ### Moving
 
-1. **On the server where possible:** within one storage, one disk, one share or one server, a move is a rename and takes a moment.
-2. **Otherwise file by file:** copy it, check the copy, note that it's there, and only then delete the original. Never in another order, so whatever happens halfway, each file is whole in at least one of the two places.
-3. **The check:** the original hasn't changed since it was read, and the copy is read back from its storage and compared as a whole (section 8), which takes about as long again. A move on the server has no copy to check.
-4. **A folder** is deleted once it's empty. A file that couldn't be moved stays with its folders, and the transfer fails saying which.
+1. **On the server where possible:** within one storage, one disk, one share or one server, a move is a rename and takes a moment: of the whole folder where nothing is at its destination, or else of each file. It's noted before it's done, so a restart in between finds what was renamed.
+2. **Otherwise file by file:** copy it, check the copy, note that it's there, have the other transfers follow, and only then delete the original. Never in another order, so whatever happens halfway, each file is whole in at least one of the two places.
+3. **The check:** the original hasn't changed since it was read, by its version, size and date, and the copy is read back from its storage and compared as a whole (section 8), which takes about as long again. A move on the server has no copy to check. An original that changed is copied again, twice at most, and then stays, and the transfer fails.
+4. **A folder** is deleted once it's empty. A file that couldn't be moved stays with its folders while the others go on, and the transfer fails saying which.
 5. **After a restart**, a file whose original is gone and whose copy was noted counts as moved.
+6. **One file reached through two locations** is never replaced by itself: where a file of the same name and size is at the destination, a small file made beside the original and looked for beside the other tells whether the two folders are one.
 
 **What protects the user's files**
 
-- Files that a transfer not yet completed uses can't be moved, as today.
-- Completed transfers follow their files into the other location, and a torrent seeds on from there where that storage can (21c), or else stops seeding, which is said before.
-- **Removing a move from the list never deletes files.** The option isn't offered, as what it moved may be the only copy.
+- Files that a transfer not yet completed uses can't be moved: the move fails, naming the transfer. Those that use them after they completed, such as a torrent that seeds, stop until the move is done.
+- Completed transfers follow their files into the other location, each as soon as it's there, and a torrent seeds on from there where that storage can (21c), or else stops seeding, which is said before (23c).
+- **Removing a move from the list never deletes files.** The option isn't offered, and does nothing when it's asked for, as what it moved may be the only copy.
 - A location, or a folder into itself, can't be moved.
-- *If the file exists* applies to each file: keep both, replace or fail. Folders with the same name are merged.
+- *If the file exists* applies to each file: keep both, replace or fail. A file is replaced only by a whole one that's checked. Folders with the same name are merged.
 
 ## 8. Whole files, whatever happens
 
@@ -410,7 +413,7 @@ After 21, every engine saves into every location, whatever room there is on Naqe
 | Part | What | Done when |
 |---|---|---|
 | 23a (done) | Copies on the server, also between locations; empty folders | A copy within WebDAV moves no content through Naqel, and a server that can't is copied through it |
-| 23b | Moves, with the checks and the order of section 7 | Stopped at every step in tests, no file is ever missing from both places |
+| 23b (done) | Moves, with the checks and the order of section 7 | Stopped at every step in tests, no file is ever missing from both places |
 | 23c | *Copy to…* and *Move to…* in the UI | Browser tests, for files, folders and several at once |
 
 Moving comes last of these, as it's the only part that deletes the user's files, and builds on all the others.

@@ -146,6 +146,9 @@ public sealed class FakeStorage(StorageCapabilities? capabilities = null) : ISto
         }
     }
 
+    public async Task<StorageItem?> TryMoveFromAsync(IStorage from, StorageItem item, string path, CancellationToken cancellationToken) =>
+        from == this ? await MoveAsync(item, path, cancellationToken) : null;
+
     public Task<StorageItem?> GetByIdAsync(string id, CancellationToken cancellationToken)
     {
         lock (_lock)

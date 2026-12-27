@@ -19,6 +19,7 @@ internal static class AtomicFile
     private const int CloseOnExec = 0x80000; // O_CLOEXEC
     private const int Exists = 17; // EEXIST
     private const int OtherFileSystem = 18; // EXDEV
+    private const int NotSameDevice = unchecked((int)0x80070011); // ERROR_NOT_SAME_DEVICE
 
     /// <summary>How a move ended.</summary>
     public enum Outcome
@@ -51,6 +52,57 @@ internal static class AtomicFile
             FlushName(to);
         }
         return outcome;
+    }
+
+    /// <summary>
+    /// Renames a folder with everything in it, never over what's there, and puts its new name on the disk.
+    /// </summary>
+    public static async Task<Outcome> MoveFolderAsync(string from, string to, CancellationToken cancellationToken)
+    {
+        using var held = await PathLock.AcquireAsync(Path.GetDirectoryName(to)!, Path.GetFileName(to), cancellationToken).ConfigureAwait(false);
+        var outcome = MoveFolder(from, to);
+        if (outcome == Outcome.Moved && !OperatingSystem.IsWindows())
+        {
+            FlushName(to);
+        }
+        return outcome;
+    }
+
+    private static Outcome MoveFolder(string from, string to)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            if (!string.Equals(Path.GetPathRoot(Path.GetFullPath(from)), Path.GetPathRoot(Path.GetFullPath(to)), StringComparison.OrdinalIgnoreCase))
+            {
+                return Outcome.OtherFileSystem;
+            }
+        }
+        else
+        {
+            switch (Rename(from, to, NoReplace))
+            {
+                case 0:
+                    return Outcome.Moved;
+                case Exists:
+                    return Outcome.NameTaken;
+                case OtherFileSystem:
+                    return Outcome.OtherFileSystem;
+            }
+        }
+        try
+        {
+            Directory.Move(from, to);
+            return Outcome.Moved;
+        }
+        catch (IOException) when (Directory.Exists(from) && IsTaken(to))
+        {
+            return Outcome.NameTaken;
+        }
+        catch (IOException ex) when (ex.HResult == NotSameDevice)
+        {
+            // A disk mounted in a folder of another
+            return Outcome.OtherFileSystem;
+        }
     }
 
     /// <summary>
