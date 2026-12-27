@@ -20,6 +20,10 @@
     "localPeerDiscovery": {
       "title": "Lokale Peer-Erkennung",
       "description": "Findet Peers im lokalen Netzwerk."
+    },
+    "bufferSize": {
+      "title": "Puffergröße (MB)",
+      "description": "Maximaler Speicherplatz pro Torrent. Dateien, die größer als der halbe Puffer sind, werden nach einem unterbrochenen Upload erneut heruntergeladen."
     }
   },
   "settingGroups": {
@@ -30,6 +34,10 @@
     "network": {
       "title": "Netzwerk",
       "description": "Peer-Erkennung und eingehende Verbindungen."
+    },
+    "storage": {
+      "title": "Speicher",
+      "description": "Speicherplatz für Torrents, die auf WebDAV-Speicherorten oder über Upload-Links gespeichert werden."
     }
   },
   "jobSettings": {

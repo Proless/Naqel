@@ -114,7 +114,7 @@ internal static class TorrentView
         {
             facts.Add(EngineFact.NumberOf("pieces", "Pieces", FactKind.Count, torrent.PieceCount));
             facts.Add(EngineFact.NumberOf("pieceSize", "Piece size", FactKind.Bytes, torrent.PieceLength));
-            facts.Add(EngineFact.NumberOf("has", "Downloaded", FactKind.Percent, (manager?.Bitfield.PercentComplete ?? progress.All.PercentComplete) / 100));
+            facts.Add(EngineFact.NumberOf("has", "Downloaded", FactKind.Percent, DownloadedOf(job, torrent, progress, manager)));
             if (Said(torrent.CreatedBy) is { } createdBy)
             {
                 facts.Add(EngineFact.TextOf("createdBy", "Created by", createdBy));
@@ -126,6 +126,11 @@ internal static class TorrentView
         }
         return facts;
     }
+
+    // The share of its pieces that came, though those that are only saved and can't be shared MonoTorrent doesn't have
+    private static double DownloadedOf(TorrentJob job, Torrent torrent, TorrentProgress progress, TorrentManager? manager) =>
+        progress.Complete ? (double)job.Layout!.Needed.Count(needed => needed) / torrent.PieceCount
+            : job.InOrder?.Downloaded ?? (manager?.Bitfield ?? progress.All!).PercentComplete / 100;
 
     // A peer's address, as an IP address and a port
     private static string AddressOf(Uri peer) => string.Create(CultureInfo.InvariantCulture, $"{peer.Host}:{peer.Port}");

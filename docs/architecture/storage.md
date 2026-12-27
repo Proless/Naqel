@@ -1,7 +1,7 @@
 # Any storage, any engine
 
 - **Date:** 2026-12-26
-- **Status:** approved on 2026-12-26; its first part, whole files, is built, 21a's trial says torrents can go both ways, 21b and 21c are built, and 21d is next
+- **Status:** approved on 2026-12-26; its first part, whole files, is built, 21a's trial says torrents can go both ways, 21b to 21d are built, and 21e is next
 - **Phases:** 21 to 23 of [the app's plan](app.md#8-phases)
 
 Naqel is meant to carry anything from anywhere to anywhere. For links and files it does: Naqel's own engine moves any source to any storage. This plan makes the same true for the other engines, for files on the user's own device, and for copying and moving between locations.
@@ -19,8 +19,8 @@ Afterwards, a new storage works with every engine and a new engine with every st
 | Location → location, copy | Works, always through Naqel; empty folders are left out | On the server where the storage can; empty folders too (23a) |
 | Location → location, move | Only within one location | Between any two (23b) |
 | Video → location | Works, but its last copy into a storage that isn't a folder shows no progress and starts over when interrupted | Shows progress, and continues where the storage can (21e) |
-| Torrent → location | *Folder*, SMB and SFTP, needing no space on Naqel's computer (21c); any, through Real-Debrid | Any that can be written to, still without that space (21d) |
-| Video or torrent → upload link | Refused | Works; such a torrent can't seed (21d, 21e) |
+| Torrent → location | Any that can be written to, without its space on Naqel's computer: *Folder*, SMB and SFTP directly (21c), WebDAV in order (21d) | Same |
+| Video or torrent → upload link | A torrent works, and can't seed (21d); a video is refused | Both work (21e) |
 | The computer's files → location, desktop app | Works through *Choose files*, not by dropping them | Both (22c) |
 | The device's files → location or upload link, browser | Refused, but for files a plugin opens, such as a torrent file | Works (22) |
 
@@ -113,7 +113,10 @@ public interface IJobFiles
     Task<IStorageFile> OpenReadBackAsync(SavedFile file, CancellationToken cancellationToken);
     Task<IReadOnlyList<SavedFile>> FindAsync(IReadOnlyCollection<string> paths, CancellationToken cancellationToken);   // what's there already
     Task<IReadOnlyList<SavedFile>> ForgetMissingAsync(CancellationToken cancellationToken);   // what the user deleted
-    // With 21d: one to write from its start to its end
+
+    // Whether the four above work where the job goes; otherwise content is saved from its start to its end, as it comes
+    bool RandomAccess { get; }
+    Task<SavedFile> SaveAsync(ITransferSource content, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken);
 }
 
 public interface IStorageRandomAccess                 // Folder, SMB, SFTP
@@ -242,11 +245,15 @@ Built with 21c. MonoTorrent lets its disk writer be replaced (`Factories.WithPie
 
 ### In order: WebDAV and upload links
 
-These take a file only from its start to its end, and a torrent's pieces come in any order. So Naqel asks the peers for the pieces in order:
+Built with 21d. These take a file only from its start to its end, and a torrent's pieces come in any order. So Naqel asks the peers for the pieces in order:
 
-- **The buffer**, in the work folder, holds the pieces asked for but not yet passed on. Each is checked against the torrent before it goes to the storage. When the storage is slower than the peers, Naqel asks for no more until there's room again.
+- **The buffer** is a file of a fixed size in the job's work folder, 512 MB unless the user sets another (*Buffer size*, which counts from a torrent's next start). It holds the pieces asked for but not yet passed on, each checked against the torrent before it goes to the storage. When the storage is slower than the peers, Naqel asks for no more until there's room again. After a restart, what's in it is found by the torrent's hashes.
 - MonoTorrent has a mode for watching a video while it downloads, but that also fetches pieces from further on, so it isn't bounded. What chooses the pieces can be replaced too (`ChangePickerAsync`), and ours stays within the buffer.
-- **What it costs:** it can be slower, as Naqel can't take whichever piece is at hand; less is shared while downloading, as only what's in the buffer or saved can be; and when an upload to WebDAV breaks off, that one file starts over and is downloaded again. *New transfer* says so for a torrent with such a destination.
+- **Files are saved in the torrent's order,** the first as its pieces come, and up to three after it that are whole in the buffer. Each goes the way of every other transfer (`IJobFiles.SaveAsync` with a source): under a name of its own first, read back and compared, with the job's *If the file exists*.
+- **When an upload breaks off**, that file starts over once the server answers: out of the buffer where that holds all of it, as it does for one of up to half its size, and otherwise it's downloaded again. After three times the transfer fails, saying that the file is too large for the buffer.
+- **What it costs:** it can be slower, as Naqel can't take whichever piece is at hand, and less is shared while downloading: only the files that are saved already, as what's in the buffer is gone from it before a peer could read it. *New transfer* will say so for a torrent with such a destination (21f).
+- **A file that's there already** with the same name and length is compared where it is, if the server lets it be read from anywhere: where it's the torrent's, it's taken as it is, and otherwise it's dealt with as the transfer says.
+- **An upload link** gets each file by itself, and nothing can be read back from it, so the torrent completes without seeding.
 
 ### Seeding
 
@@ -368,7 +375,7 @@ Each is reviewed before the next starts. Each part is a branch of its own, with 
 | 21a (done) | The trial of section 6; its result is written there | The table there has its answers |
 | 21b (done) | Abilities, needs, routes, a job's saved files and reading back in the contracts and the manager; one set of tests every storage passes | Folder, SMB, SFTP and WebDAV pass the same tests, and `LocationInfo` says what each can |
 | 21c (done) | Reading and writing anywhere on SMB and SFTP; torrents directly there, their unfinished files under names of their own, in a *Folder* too; seeding from storages | A torrent goes to SMB and SFTP and seeds from there with nothing on Naqel's disk, and survives the server being gone |
-| 21d | Torrents in order, to WebDAV and upload links | A torrent larger than the free space arrives on a slow WebDAV server, within its buffer, and seeds from there |
+| 21d (done) | Torrents in order, to WebDAV and upload links | A torrent larger than the free space arrives on a slow WebDAV server, within its buffer, and seeds from there |
 | 21e | The work folder: the default, `NAQEL_WORKFOLDER`, changing it while transfers run, its limit and its test; delivery; yt-dlp, and with *When there's room* torrents and files, on them | A playlist larger than the limit is saved whole into WebDAV; a delivery into SMB continues after a restart; a container with `/work` mounted uses it from its first start; and with the mount gone, nothing is written below it |
 | 21f | Room counted for each disk, waiting for space, and all of it in the UI | A full disk has transfers wait and go on, in browser tests |
 

@@ -99,6 +99,8 @@ Links to try with:
 | Turn off *Automatically open downloaded torrent files* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |
 | Pause a torrent, quit Naqel (or restart the container), start it again, resume | It continues where it was, not from the start |
 | Add a torrent of several gigabytes with an SMB or SFTP location under *To*, restart that server while it downloads, and once more while it seeds | It goes on by itself, after a moment in the queue if the server is gone for more than a minute, and doesn't start over. While it seeds, its details say that its files can't be reached until the server is back. In the location its files are there one by one, each once it's whole, and Naqel's own disk doesn't fill |
+| Add a torrent of several gigabytes with a WebDAV location under *To*, restart that server while it downloads, and once more while it seeds | Its files are saved one after another, in the torrent's order, and Naqel's own disk never holds more of it than *Buffer size* in *Settings* › *Plugins* › *BitTorrent* (512 MB). The file being uploaded as the server stopped is uploaded again from its start, and downloaded again where it's larger than half the buffer; those saved before stay. It seeds from the server, also what's saved while the rest still downloads |
+| Add a torrent with an upload link under *To* | Each of its files is uploaded to the link, and it completes without seeding |
 | On the server, with port 6881 published | Peers connect to it as well as from it; a torrent finds peers faster |
 
 ### File hosts through Real-Debrid (both)

@@ -16,7 +16,7 @@ namespace Naqel.Plugin.BitTorrent;
 /// the store failed (<see cref="Failure"/>), and takes blocks without keeping them (<see cref="Lost"/>), as MonoTorrent
 /// couldn't stop in order if they failed: whoever runs the torrent stops it then.
 /// </remarks>
-internal sealed class TorrentStore : IAsyncDisposable
+internal sealed class TorrentStore : ITorrentContent, IAsyncDisposable
 {
     private readonly TorrentLayout _layout;
     private readonly IJobFiles _files;
@@ -106,7 +106,7 @@ internal sealed class TorrentStore : IAsyncDisposable
         }
     }
 
-    /// <summary>Writes a block of a file; it completes once the storage has it, or never will.</summary>
+    /// <inheritdoc />
     public Task WriteAsync(int place, long offset, ReadOnlyMemory<byte> content)
     {
         if (_layout.Locate(place, offset) is not { } at)
@@ -136,8 +136,7 @@ internal sealed class TorrentStore : IAsyncDisposable
         return write.Done.Task;
     }
 
-    /// <summary>Reads a file, by its place, until <paramref name="buffer"/> is full.</summary>
-    /// <exception cref="TransferException">It couldn't be read, or has less than that</exception>
+    /// <inheritdoc />
     public async Task ReadAsync(int place, long offset, Memory<byte> buffer)
     {
         if (_layout.Locate(place, offset) is not { } at)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs what every storage guarantees (StorageTests, WholeFileTests and WholeFilePropertyTests) against real servers in
 # containers of its own: OpenSSH, Samba, and Apache and then rclone for WebDAV; and whole torrents (TorrentServerTests) on
-# the first two, which are killed and started again every few seconds meanwhile. Needs only Docker.
+# all of them, which are killed and started again every few seconds meanwhile. Needs only Docker.
 #
 #   build/test-storage-servers.sh
 #   build/test-storage-servers.sh --filter-class "*.StorageTests"
@@ -47,13 +47,15 @@ test_with "$servers;http://apache/|/servers/apache" Libraries/Naqel.Core.Tests "
 echo "rclone"
 test_with "http://rclone/|/servers/rclone" Libraries/Naqel.Core.Tests "$@"
 if [ -n "$torrents" ]; then
-    echo "Torrents, on OpenSSH and Samba as they're killed and come back"
     while sleep 6; do
-        docker kill "$run-sftp" "$run-smb" >/dev/null 2>&1 || true
+        docker kill "$run"-{sftp,smb,apache,rclone} >/dev/null 2>&1 || true
         sleep 2
-        docker start "$run-sftp" "$run-smb" >/dev/null 2>&1 || true
+        docker start "$run"-{sftp,smb,apache,rclone} >/dev/null 2>&1 || true
     done &
     killing=$!
-    test_with "$servers" Plugins/Naqel.Plugin.BitTorrent.Tests --filter-class "*.TorrentServerTests"
+    echo "Torrents, on OpenSSH, Samba and Apache as they're killed and come back"
+    test_with "$servers;http://apache/|/servers/apache" Plugins/Naqel.Plugin.BitTorrent.Tests --filter-class "*.TorrentServerTests"
+    echo "Torrents, on rclone as it's killed and comes back"
+    test_with "http://rclone/|/servers/rclone" Plugins/Naqel.Plugin.BitTorrent.Tests --filter-method "*TorrentServerTests.One_in_order*"
 fi
 exit "$status"

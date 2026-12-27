@@ -80,6 +80,9 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
     /// <summary>MonoTorrent's, while it has the torrent.</summary>
     public TorrentManager? Manager { get; private set; }
 
+    /// <summary>How far it is where its files are written from their start to their end, while it runs.</summary>
+    public IInOrderProgress? InOrder { get; set; }
+
     /// <summary>Whether what it shares can't be read now, as its storage is gone.</summary>
     public bool StorageUnavailable { get; set; }
 
@@ -368,7 +371,7 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
             Transferred = files.Sum(file => file.Transferred),
             Total = size,
             Checked = _phase == JobState.Checking && !complete ? Interlocked.Read(ref _checked) : null,
-            Rate = manager == null ? 0 : complete ? manager.Monitor.UploadRate : manager.Monitor.DownloadRate,
+            Rate = manager == null ? 0 : complete ? manager.Monitor.UploadRate : InOrder?.SendingRate ?? manager.Monitor.DownloadRate,
             ContentComplete = complete,
             Files = files,
             Error = _error,
@@ -386,6 +389,10 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         if (progress.Complete)
         {
             return _wholeFiles ??= [.. layout.Wanted.Select(place => FileOf(torrent, place, torrent.Files[place].Length, done: true))];
+        }
+        if (InOrder is { } inOrder)
+        {
+            return [.. layout.Wanted.Select(place => _saved.ContainsKey(place) ? FileOf(torrent, place, torrent.Files[place].Length, done: true) : FileOf(torrent, place, inOrder.TransferredOf(place), done: false))];
         }
         // MonoTorrent's once it has the torrent, as it knows first
         ReadOnlyBitField pieces = Manager is { HasMetadata: true } manager ? manager.Bitfield : progress.All!;
