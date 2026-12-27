@@ -15,6 +15,7 @@ public sealed class RemoteStorage(string root) : IStorage, IStorageDelete, IStor
     private int _open;
     private int _largestWrite;
     private int _writes;
+    private long _written;
 
     /// <summary>Whether the server doesn't answer.</summary>
     public volatile bool Gone;
@@ -33,6 +34,9 @@ public sealed class RemoteStorage(string root) : IStorage, IStorageDelete, IStor
 
     /// <summary>How many writes there were.</summary>
     public int Writes => Volatile.Read(ref _writes);
+
+    /// <summary>How many bytes were written, those written again too.</summary>
+    public long Written => Interlocked.Read(ref _written);
 
     /// <summary>The most bytes written at once.</summary>
     public int LargestWrite => Volatile.Read(ref _largestWrite);
@@ -122,6 +126,7 @@ public sealed class RemoteStorage(string root) : IStorage, IStorageDelete, IStor
                 storage._unflushed.Add((path, position, before));
                 storage._largestWrite = Math.Max(storage._largestWrite, content.Length);
                 storage._writes++;
+                storage._written += content.Length;
             }
             await file.WriteAsync(position, storage.Spoil?.Invoke(path, position, content.ToArray()) ?? content, cancellationToken);
         }
