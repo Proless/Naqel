@@ -78,8 +78,9 @@ public sealed class TorrentInOrderTests : TorrentTests
         AssertSaved();
         AssertNothingHere();
         Assert.InRange(_mostUsed, 1, BufferSize);
-        // Nothing came twice, and what's between files that begin with a piece is zeros
-        Assert.InRange(Swarm.Sent, Total, (Torrent.Load(Swarm.TorrentFile).PieceCount + 2) * PieceLength);
+        // Nothing came twice but what was on its way as a connection broke off, which is no more than the buffer has room for,
+        // and what's between files that begin with a piece is zeros
+        Assert.InRange(Swarm.Sent, Total, (Torrent.Load(Swarm.TorrentFile).PieceCount + 2) * PieceLength + (Swarm.Connections - 1) * BufferSize);
         await Swarm.StopSeedAsync();
         await AssertSharedAsync();
         await UntilAsync(manager, id, JobState.Completed);

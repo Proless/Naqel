@@ -23,6 +23,7 @@ internal sealed class Swarm : IAsyncDisposable
     private readonly ClientEngine _seed;
     private TorrentManager? _seedManager;
     private readonly int _seedPort;
+    private int _connections;
     private readonly string _directory;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, bool> _announced = new();
     private volatile bool _seeding = true;
@@ -120,6 +121,7 @@ internal sealed class Swarm : IAsyncDisposable
         swarm._answering = Task.Run(swarm.AnswerAsync);
         var torrent = await Torrent.LoadAsync(swarm.TorrentFile);
         var manager = swarm._seedManager = await swarm._seed.AddAsync(torrent, Path.Combine(directory, "seed"));
+        manager.PeerConnected += (_, _) => Interlocked.Increment(ref swarm._connections);
         await manager.StartAsync();
         // A peer that connects while the seed still checks its file is turned away, and doesn't try again for a while
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -132,6 +134,9 @@ internal sealed class Swarm : IAsyncDisposable
 
     /// <summary>How many bytes of the torrent's content the seed has sent.</summary>
     public long Sent => _seedManager!.Monitor.DataBytesSent;
+
+    /// <summary>How often a peer connected to the seed, or it to one: what was on its way as one broke off is sent again.</summary>
+    public int Connections => Volatile.Read(ref _connections);
 
     /// <summary>A port nothing on this machine listens on now.</summary>
     public static int FreePort()
