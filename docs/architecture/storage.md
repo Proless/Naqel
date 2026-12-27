@@ -21,7 +21,7 @@ Afterwards, a new storage works with every engine and a new engine with every st
 | Video → location | Works, but its last copy into a storage that isn't a folder shows no progress and starts over when interrupted | Shows progress, and continues where the storage can (21e, done) |
 | Torrent → location | Any that can be written to, without its space on Naqel's computer: *Folder*, SMB and SFTP directly (21c), WebDAV in order (21d) | Same |
 | Video or torrent → upload link | A torrent works, and can't seed (21d); a video is refused | Both work (21e) |
-| The computer's files → location, desktop app | Works through *Choose files*, not by dropping them | Both (22c) |
+| The computer's files → location, desktop app | Works through *Choose files*, not by dropping them | Both (22c, done) |
 | The device's files → location or upload link, browser | Refused, but for files a plugin opens, such as a torrent file | Works (22) |
 
 Four things in the code cause the gaps:
@@ -214,7 +214,7 @@ Done for yt-dlp, whose files also go to upload links this way:
 
 Naqel can't fetch these: the browser has to send them, and may be gone halfway. So the device becomes a source like any other, which Naqel's own engine reads from, and everything else follows from that: the queue, progress, limits, rules, labels and any destination, an upload link included.
 
-Built with 22a, the source, the API and `Naqel.Client`, and 22b, the web UI (`stores/device-files.ts`).
+Built with 22a, the source, the API and `Naqel.Client`, 22b, the web UI (`stores/device-files.ts`), and 22c, the desktop app (`DroppedItems`).
 
 ```text
 POST /api/v1/device-files                          the paths, sizes and dates of files; answers an id and a link for each file or folder
@@ -234,7 +234,7 @@ POST /api/v1/device-files/{id}/{file}/refuse       the file was changed or delet
 
 - **A file a plugin opens**, such as a torrent file, is opened. Its row can switch to sending the file itself, and back.
 - **The type** of these transfers is *Upload*, wherever they go.
-- **The desktop app** reads the computer's files itself, so nothing needs to stay open. For dropped files it needs their paths, which the web view may not give; 22c finds out, and otherwise sends them as a browser does.
+- **The desktop app** reads the computer's files itself, so nothing needs to stay open. For dropped files it needs their paths, which the page never gets. On Linux the window takes what's dropped and has the paths (22c); with a server shown, the app sends the files there itself, for as long as it runs. On Windows the web view takes what's dropped on the page, and keeps the paths behind an interface Avalonia doesn't expose, so the page sends the files as in a browser. *Choose files* reads them by their paths on both.
 - **`Naqel.Client`** has the same (`DeviceFileSender`), for the desktop app's servers, the later Android app and scripts.
 - **Security:** the same sign-in as the rest of the API; only ranges Naqel asked for are taken, never more than the file's stated size; names are checked as paths within the destination; and what belongs to no transfer is forgotten after a day.
 
@@ -396,7 +396,7 @@ After 21, every engine saves into every location, whatever room there is on Naqe
 |---|---|---|
 | 22a (done) | The device as a source, the API, and `Naqel.Client` | A file larger than the free space arrives identical, also after the connection was lost and the server restarted |
 | 22b (done) | Dropping and choosing files and folders in the web UI, waiting for the device, choosing a file again | Browser tests: a folder into SMB, a file into WebDAV, a reload in the middle |
-| 22c | Files dropped on the desktop app | A dropped file is copied; by its path if the web view gives it |
+| 22c (done) | Files dropped on the desktop app | A dropped file is copied, on Linux by its path, on Windows sent as a browser does |
 
 ### 23. Copying and moving between locations
 

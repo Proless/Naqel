@@ -387,7 +387,7 @@ Its third step has the app follow the server shown:
 
 - **Notifications:** the app follows this computer's Naqel always, as its downloads go on whatever the window shows, and the server shown, through `Naqel.Client` with its key (`FollowedNaqels`); a server's notifications start with its name, such as "NAS: Download complete". A lost connection to a server is tried again, after 2 seconds, then 5, 15 and a minute.
 - **The tray** pauses and resumes everything on the Naqel shown, and says which ("Pause all on NAS").
-- **Links handed over,** such as a magnet link the system opens Naqel with, open in New on the Naqel shown: through the bridge on this computer's page, and on a server by opening its transfers with them in the address (`transfers?add=`, one per line), which fills in New, and drops them from the address. A server can't read this computer's files, so a `.torrent` file handed over to it fails there, saying why.
+- **Links handed over,** such as a magnet link the system opens Naqel with, open in New on the Naqel shown: through the bridge on this computer's page, and on a server by opening its transfers with them in the address (`transfers?add=`, one per line), which fills in New, and drops them from the address. A server can't read this computer's files, so a `.torrent` file handed over to it fails there, saying why. Files, folders and links dropped on the window are handed over the same way (22c), by their paths; for a server, the app sends the files itself (`DroppedItems`, with `Naqel.Client`'s `DeviceFileSender`). On Windows the web view takes what's dropped on the page before the window does, and the page sends it as in a browser.
 
 ### 6.9 The server (in Naqel.Server)
 

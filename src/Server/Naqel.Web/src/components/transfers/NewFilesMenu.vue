@@ -16,15 +16,24 @@ const { t } = useI18n()
 const choosing = ref(false)
 const items = computed<DropdownMenuItem[]>(() => [
   { label: t('transfers.adding.fromLocation'), icon: 'i-lucide-folder', onSelect: () => (choosing.value = true) },
-  desktop.available
-    ? { label: t('transfers.adding.fromComputer'), icon: 'i-lucide-monitor', onSelect: () => void pickOfComputer() }
-    : { label: t('transfers.adding.filesOfDevice'), icon: 'i-lucide-file-up', onSelect: () => void pickOfDevice(false) },
-  { label: t('transfers.adding.folderOfDevice'), icon: 'i-lucide-folder-up', onSelect: () => void pickOfDevice(true) },
+  ...(desktop.available
+    ? [
+        { label: t('transfers.adding.filesOfComputer'), icon: 'i-lucide-monitor', onSelect: () => void pickOfComputer() },
+        { label: t('transfers.adding.folderOfComputer'), icon: 'i-lucide-folder-search', onSelect: () => void pickFolderOfComputer() },
+      ]
+    : [
+        { label: t('transfers.adding.filesOfDevice'), icon: 'i-lucide-file-up', onSelect: () => void pickOfDevice(false) },
+        { label: t('transfers.adding.folderOfDevice'), icon: 'i-lucide-folder-up', onSelect: () => void pickOfDevice(true) },
+      ]),
 ])
 
 async function pickOfComputer(): Promise<void> {
   const files = await desktop.pickFiles(t('transfers.adding.chooseFiles')).catch(() => [])
   draft.addFiles(files.map(({ name, uri }) => ({ name, uri, isFolder: false, size: null })))
+}
+async function pickFolderOfComputer(): Promise<void> {
+  const folder = await desktop.pickFolder(t('transfers.adding.chooseFolder')).catch(() => null)
+  if (folder) draft.start(folder.uri)
 }
 async function pickOfDevice(folder: boolean): Promise<void> {
   const files = await pickFiles(folder)
