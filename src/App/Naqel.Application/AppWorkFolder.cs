@@ -1,0 +1,285 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using Naqel.Contracts;
+using Naqel.Files;
+using Naqel.Manager;
+using Naqel.Plugins;
+using Naqel.Storage;
+
+namespace Naqel.Application;
+
+/// <summary>
+/// The folder transfers work in where what they do needs one: which it is, by the user's settings, by how Naqel was
+/// started, or <c>work</c> in Naqel's data folder, and whether it can be used. In any other than that one Naqel has a folder
+/// of its own, so several can share it, and never makes the folder itself: where a share isn't mounted, nothing is written
+/// below it.
+/// </summary>
+/// <param name="options">How Naqel was started</param>
+/// <param name="data">Naqel's data folder</param>
+/// <param name="settings">The user's settings, and where it's kept which folders there were</param>
+/// <param name="mounts">Say whether what they're on is there</param>
+internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSettingsStore settings, FolderMounts mounts)
+{
+    /// <summary>The most bytes transfers have in the one in the data folder, unless told otherwise, as it's on the disk of Naqel's own data.</summary>
+    public const long DefaultLimit = 10_000_000_000;
+
+    // How long a folder has to answer, as a share whose server is off may never do
+    private static readonly TimeSpan s_answersWithin = TimeSpan.FromSeconds(10);
+
+    // Each folder as a storage, by its path, as the mounts know them again by that
+    private readonly ConcurrentDictionary<string, FileStorage> _folders = new(StringComparer.Ordinal);
+    private readonly string? _configured = options.WorkFolder is { } configured ? Checked(configured) : null;
+    private string _instance = "";
+    // The folders of Naqel's own in those the user named, that in use and those before it that transfers may have content in
+    private volatile IReadOnlyList<string> _roots = [];
+
+    private string Default => Path.Combine(data, "work");
+
+    /// <summary>Where the jobs' folders are now, and the most bytes they may have there together, if there's a limit.</summary>
+    public (string Root, long? Limit) Current => (RootOf(FolderOf(settings.Current)), LimitOf(settings.Current));
+
+    /// <summary>Where the jobs' folders were before.</summary>
+    public IReadOnlyList<string> Formers => [.. _roots.Prepend(Default).Where(root => root != Current.Root)];
+
+    /// <summary>Reads which folders there were, as Naqel starts, maybe with another than it had.</summary>
+    public async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        await mounts.LoadAsync(cancellationToken).ConfigureAwait(false);
+        _instance = await settings.LoadInstanceAsync(cancellationToken).ConfigureAwait(false);
+        _roots = await settings.LoadWorkFoldersAsync(cancellationToken).ConfigureAwait(false);
+        await KeepAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Forgets the folders of before that are gone, once the manager has looked what jobs have in them.</summary>
+    public async Task ForgetFormersAsync(CancellationToken cancellationToken)
+    {
+        var left = new List<string>();
+        foreach (var root in _roots)
+        {
+            var folder = NamedOf(root)!;
+            // One that can't be reached now may have a job's content
+            if (root == Current.Root || await mounts.MissingAsync(folder, StorageOf(folder), fresh: false, cancellationToken).ConfigureAwait(false) != null || Directory.Exists(root))
+            {
+                left.Add(root);
+            }
+            else
+            {
+                await mounts.ForgetAsync(folder, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        if (left.Count != _roots.Count)
+        {
+            _roots = left;
+            await settings.SaveWorkFoldersAsync(left, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Has jobs work where the settings say now.</summary>
+    public async Task ApplyAsync(JobManager manager, CancellationToken cancellationToken)
+    {
+        await KeepAsync(cancellationToken).ConfigureAwait(false);
+        var (root, limit) = Current;
+        await manager.SetWorkFolderAsync(root, limit, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Why the jobs' folders can't be used where they are, or <c>null</c> where they can: what the folder is on isn't there, or
+    /// it isn't itself.
+    /// </summary>
+    public async Task<JobError?> MissingAsync(string root, bool fresh, CancellationToken cancellationToken)
+    {
+        if (NamedOf(root) is not { } folder)
+        {
+            return null;
+        }
+        if (await mounts.MissingAsync(folder, StorageOf(folder), fresh, cancellationToken).ConfigureAwait(false) is { } missing)
+        {
+            return JobErrorOf(ErrorFor(missing, folder));
+        }
+        return Directory.Exists(folder) ? null : JobErrorOf(ErrorMessages.Create(NaqelErrorCode.InvalidState, "workFolder.notFound", ("path", folder)));
+    }
+
+    /// <summary>What's known of the folder in use.</summary>
+    public async Task<WorkFolderInfo> DescribeAsync(JobManager manager, CancellationToken cancellationToken)
+    {
+        var now = settings.Current;
+        var folder = FolderOf(now);
+        var started = new NaqelSettings();
+        var info = new WorkFolderInfo(folder, now.WorkFolder != null ? WorkFolderSource.Settings : _configured != null ? WorkFolderSource.Configuration : WorkFolderSource.Default)
+        {
+            Limit = LimitOf(now),
+            StartedWith = FolderOf(started),
+            LimitStartedWith = LimitOf(started)
+        };
+        if (await MissingAsync(Current.Root, fresh: true, cancellationToken).ConfigureAwait(false) is { } problem)
+        {
+            return info with { Problem = problem };
+        }
+        try
+        {
+            return await Task.Run(async () =>
+            {
+                var details = await StorageOf(folder).GetDetailsAsync(CancellationToken.None).ConfigureAwait(false);
+                return info with { Used = manager.MeasureWorkFolder(), Backend = details.Backend, BackendType = details.BackendType, Available = details.Available, Total = details.Total };
+            }, CancellationToken.None).WaitAsync(s_answersWithin, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return info with { Problem = JobErrorOf(ErrorFor(new MissingStorage(folder, Silent: true), folder)) };
+        }
+    }
+
+    /// <summary>
+    /// Tries whether transfers can work in a folder: writes a file there, reads it back, renames and deletes it.
+    /// </summary>
+    /// <returns>What holds it, and how much room it has</returns>
+    /// <exception cref="NaqelException">They can't</exception>
+    public async Task<LocationDetails> TestAsync(string path, CancellationToken cancellationToken)
+    {
+        var folder = Checked(path);
+        // Of one transfers are or were in it's known what it was on, so it isn't taken for what's on the disk below that
+        if (_roots.Contains(RootOf(folder)) && await mounts.MissingAsync(folder, StorageOf(folder), fresh: true, cancellationToken).ConfigureAwait(false) is { } missing)
+        {
+            throw ErrorFor(missing, folder);
+        }
+        try
+        {
+            return await Task.Run(async () =>
+            {
+                Try(folder);
+                var details = await StorageOf(folder).GetDetailsAsync(CancellationToken.None).ConfigureAwait(false);
+                return new LocationDetails { Path = folder, Backend = details.Backend, BackendType = details.BackendType, Available = details.Available, Total = details.Total };
+            }, CancellationToken.None).WaitAsync(s_answersWithin, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "workFolder.testTimedOut", ("path", folder), ("seconds", (int)s_answersWithin.TotalSeconds));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "workFolder.failed", ex, ("path", folder), ("reason", ex.Message));
+        }
+    }
+
+    /// <summary>Goes on with a folder without what it was on, which won't be back: what it's on now is what it's on from here on.</summary>
+    public async Task<LocationDetails> UseWithoutMountAsync(string path, CancellationToken cancellationToken)
+    {
+        await mounts.ForgetAsync(Checked(path), cancellationToken).ConfigureAwait(false);
+        return await TestAsync(path, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Says in the log why transfers can't work in the folder Naqel was started with, if they can't.</summary>
+    public async Task CheckAsync(CancellationToken cancellationToken)
+    {
+        var folder = FolderOf(settings.Current);
+        try
+        {
+            if (await MissingAsync(Current.Root, fresh: true, cancellationToken).ConfigureAwait(false) is { } problem)
+            {
+                Trace.TraceWarning($"{problem.Message}. Transfers that need it wait until it's there.");
+            }
+            else if (folder != Default)
+            {
+                await TestAsync(folder, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (NaqelException ex)
+        {
+            Trace.TraceWarning(ex.Message);
+        }
+        catch (OperationCanceledException)
+        {
+            // Naqel stops
+        }
+    }
+
+    /// <summary>A folder as it's kept: its full path, without a separator at its end.</summary>
+    /// <exception cref="NaqelException">It isn't a full path</exception>
+    public static string Checked(string path) =>
+        path is { Length: > 0 } && Path.IsPathFullyQualified(path) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0
+            ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))
+            : throw Errors.Invalid("workFolder.notAPath", ("path", path));
+
+    private string FolderOf(NaqelSettings now) => now.WorkFolder ?? _configured ?? Default;
+
+    // Another folder than the one Naqel was started with has a limit only if the user gives it one
+    private long? LimitOf(NaqelSettings now) =>
+        (now.WorkFolderLimit ?? (now.WorkFolder == null ? options.WorkFolderLimit : null) ?? (FolderOf(now) == Default ? DefaultLimit : 0)) is > 0 and var limit ? limit : null;
+
+    private string RootOf(string folder) => folder == Default ? folder : Path.Combine(folder, StorageLocations.WorkFolder, _instance);
+
+    // The folder the user named that one of Naqel's own is in, or null for the one in the data folder
+    private string? NamedOf(string root) => root == Default ? null : Path.GetDirectoryName(Path.GetDirectoryName(root));
+
+    private FileStorage StorageOf(string folder) => _folders.GetOrAdd(folder, static folder => new FileStorage(folder));
+
+    // Before anything is written there, so it's found again whenever Naqel ends. The one in the data folder always is.
+    private async Task KeepAsync(CancellationToken cancellationToken)
+    {
+        var root = Current.Root;
+        if (root != Default && !_roots.Contains(root))
+        {
+            _roots = [.. _roots, root];
+            await settings.SaveWorkFoldersAsync(_roots, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private void Try(string folder)
+    {
+        // The one in the data folder is Naqel's to make
+        if (folder != Default && !Directory.Exists(folder))
+        {
+            throw Errors.Invalid("workFolder.notFound", ("path", folder));
+        }
+        var root = RootOf(folder);
+        Directory.CreateDirectory(root);
+        var file = Path.Combine(root, $"test-{Guid.NewGuid():N}");
+        var renamed = file + ".renamed";
+        try
+        {
+            var content = RandomNumberGenerator.GetBytes(4096);
+            using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
+            {
+                stream.Write(content);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(file, renamed);
+            if (!File.ReadAllBytes(renamed).AsSpan().SequenceEqual(content))
+            {
+                throw new IOException("What was written isn't what was read back");
+            }
+            File.Delete(renamed);
+        }
+        finally
+        {
+            DeleteUnused(file, renamed, root);
+        }
+    }
+
+    // What a test leaves, and the folders made for it, but for those jobs may be about to work in
+    private void DeleteUnused(string file, string renamed, string root)
+    {
+        try
+        {
+            File.Delete(file);
+            File.Delete(renamed);
+            if (root != Default && !_roots.Contains(root))
+            {
+                Directory.Delete(root);
+                Directory.Delete(Path.GetDirectoryName(root)!);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Another Naqel's is there too, or what made the test fail has this fail as well
+        }
+    }
+
+    private static NaqelException ErrorFor(MissingStorage missing, string folder) =>
+        ErrorMessages.Create(NaqelErrorCode.InvalidState, missing.Silent ? "workFolder.silent" : "workFolder.missing", ("backend", missing.Backend), ("path", folder));
+
+    // What a job that needs the folder waits with, which the UIs word themselves, whatever engine runs the job
+    private static JobError JobErrorOf(NaqelException error) =>
+        new(TransferErrorKind.Network, error.Message, IsTransient: true) { Key = $"naqel.{error.Key}", Arguments = error.Arguments.ToDictionary(StringComparer.Ordinal) };
+}

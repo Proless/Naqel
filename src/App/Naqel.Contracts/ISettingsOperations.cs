@@ -1,3 +1,4 @@
+using Naqel.Plugins;
 using Naqel.Storage;
 
 namespace Naqel.Contracts;
@@ -18,6 +19,36 @@ public interface ISettingsOperations
     /// <returns>The settings as they are now</returns>
     /// <exception cref="NaqelException">A value isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
     Task<NaqelSettings> SetAsync(NaqelSettings settings, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The folder transfers work in where what they do needs one, such as a video's while it's downloaded: which it is, what
+    /// holds it and how much room it has.
+    /// </summary>
+    Task<WorkFolderInfo> GetWorkFolderAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tries whether transfers can work in a folder of the computer Naqel runs on, as is done before the settings keep it
+    /// (<see cref="NaqelSettings.WorkFolder"/>): writes a file there, reads it back, renames and deletes it.
+    /// </summary>
+    /// <param name="path">The folder's full path; it must be there</param>
+    /// <param name="cancellationToken">Stops waiting</param>
+    /// <returns>What holds it, and how much room it has</returns>
+    /// <exception cref="NaqelException">It isn't a folder (<see cref="NaqelErrorCode.InvalidArgument"/>), can't be used
+    /// (<see cref="NaqelErrorCode.Failed"/>), or is one transfers worked in whose share or disk isn't there now
+    /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
+    Task<LocationDetails> TestWorkFolderAsync(string path, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Goes on with a work folder whose share or disk isn't there and won't be back, by what's there now, so the transfers that
+    /// wait for it start. What they had on it isn't found anymore. Until then nothing is written in the folder, as that would
+    /// fill the disk below it.
+    /// </summary>
+    /// <param name="path">The folder's full path, which <see cref="WorkFolderInfo.Problem"/> is about</param>
+    /// <param name="cancellationToken">Stops waiting</param>
+    /// <returns>What holds it now, and how much room it has</returns>
+    /// <exception cref="NaqelException">It isn't a folder (<see cref="NaqelErrorCode.InvalidArgument"/>), or can't be used
+    /// (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<LocationDetails> UseWorkFolderWithoutMountAsync(string path, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -81,6 +112,21 @@ public sealed record NaqelSettings
     public bool CheckSavedFiles { get; init; }
 
     /// <summary>
+    /// The full path of the folder transfers work in where what they do needs one, such as a video's while it's downloaded:
+    /// one that's there on the computer Naqel runs on, which may be on another disk or a mounted share. Naqel has a folder
+    /// of its own in it. <c>null</c> for the one Naqel was started with (<see cref="WorkFolderInfo.StartedWith"/>).
+    /// Transfers that have content in the one before finish there.
+    /// </summary>
+    public string? WorkFolder { get; init; }
+
+    /// <summary>
+    /// The most bytes transfers may have in the work folder together, or 0 for no limit but its disk's, of which 2 GB always
+    /// stay available. <c>null</c> for no limit in <see cref="WorkFolder"/>, or, where that's <c>null</c> too, for the one
+    /// Naqel was started with (<see cref="WorkFolderInfo.LimitStartedWith"/>).
+    /// </summary>
+    public long? WorkFolderLimit { get; init; }
+
+    /// <summary>
     /// Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
     /// folders of packages, each with a name and turned on or off.
     /// </summary>
@@ -95,6 +141,68 @@ public sealed record NaqelSettings
     /// browser's does.
     /// </summary>
     public string? Language { get; init; }
+}
+
+/// <summary>
+/// The folder transfers work in where what they do needs one.
+/// </summary>
+/// <param name="Path">Its full path, on the computer Naqel runs on</param>
+/// <param name="Source">Where it's set</param>
+public sealed record WorkFolderInfo(string Path, WorkFolderSource Source)
+{
+    /// <summary>The most bytes transfers may have there together, or <c>null</c> for no limit but its disk's.</summary>
+    public long? Limit { get; init; }
+
+    /// <summary>The bytes transfers have there now, those of transfers that finish in one before not included.</summary>
+    public long Used { get; init; }
+
+    /// <summary>What holds it, such as <c>/dev/sda1</c> or <c>10.0.0.2:/work</c>, or <c>null</c> where that isn't known.</summary>
+    public string? Backend { get; init; }
+
+    /// <summary>The backend's file system, such as <c>ext4</c> or <c>nfs4</c>, or <c>null</c> where that isn't known.</summary>
+    public string? BackendType { get; init; }
+
+    /// <summary>The bytes its disk or share has available, or <c>null</c> where that isn't known.</summary>
+    public long? Available { get; init; }
+
+    /// <summary>All the bytes its disk or share has, or <c>null</c> where that isn't known.</summary>
+    public long? Total { get; init; }
+
+    /// <summary>
+    /// Why transfers can't work there now, such as as its share isn't mounted, with which those that need it wait, or
+    /// <c>null</c>.
+    /// </summary>
+    public JobError? Problem { get; init; }
+
+    /// <summary>
+    /// The one Naqel was started with, which the settings go back to with none of their own: a server's as it's configured, or
+    /// <c>work</c> in Naqel's data folder.
+    /// </summary>
+    public string StartedWith { get; init; } = "";
+
+    /// <summary>The limit of <see cref="StartedWith"/>, or <c>null</c> for none.</summary>
+    public long? LimitStartedWith { get; init; }
+}
+
+/// <summary>
+/// A folder to try as the work folder, or to go on with as it is.
+/// </summary>
+/// <param name="Path">Its full path, on the computer Naqel runs on</param>
+public sealed record WorkFolderRequest(string Path);
+
+/// <summary>
+/// Where a work folder is set.
+/// </summary>
+public enum WorkFolderSource
+{
+    /// <summary>Nowhere: it's <c>work</c> in Naqel's data folder.</summary>
+    Default,
+
+    /// <summary>In how Naqel was started, such as a server's configuration.</summary>
+    Configuration,
+
+    /// <summary>In the settings (<see cref="NaqelSettings.WorkFolder"/>).</summary>
+    Settings
 }
 
 /// <summary>

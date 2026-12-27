@@ -22,12 +22,17 @@ services:
       NAQEL_PASSWORD: "change this to a long password"
       # Behind a reverse proxy that gives it HTTPS:
       # ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      # A work folder other than the 10 GB in the data volume, and the most transfers may have there:
+      # NAQEL_WORKFOLDER: /work
+      # NAQEL_WORKFOLDERLIMIT: 500GB
     volumes:
       - naqel-data:/data
       # Folders to save to, writable by the server's user (id 1654), added as storage locations
       - /srv/downloads:/downloads
       # A network share the host mounts, seen even where it's mounted after the container started:
       # - /mnt/downloads:/downloads:rslave
+      # Another disk or share for videos to download into before they're saved, with NAQEL_WORKFOLDER above:
+      # - /mnt/nas/naqel-work:/work:rslave
 
 volumes:
   naqel-data:

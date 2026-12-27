@@ -787,3 +787,7 @@ Naqel.SourceInfo.MayPause.get -> bool
 Naqel.SourceInfo.MayPause.init -> void
 Naqel.Plugins.IJobFiles.RandomAccess.get -> bool
 Naqel.Plugins.IJobFiles.SaveAsync(Naqel.ITransferSource! content, string! path, string? tag, System.IProgress<Naqel.TransferProgress!>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.SavedFile!>!
+Naqel.Plugins.JobErrorException
+Naqel.Plugins.IJobFiles.ReserveAsync(long length, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.IDisposable!>!
+Naqel.Plugins.JobErrorException.Error.get -> Naqel.Plugins.JobError!
+Naqel.Plugins.JobErrorException.JobErrorException(Naqel.Plugins.JobError! error, Naqel.TransferSide side = Naqel.TransferSide.Unknown, System.Exception? innerException = null) -> void

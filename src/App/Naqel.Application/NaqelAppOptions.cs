@@ -60,6 +60,18 @@ public sealed class NaqelAppOptions
     public string? DefaultLocation { get; init; }
 
     /// <summary>
+    /// The full path of the folder transfers work in where they need one, such as a video's while it's downloaded, until the
+    /// user sets another; one that's there, as Naqel doesn't make it. <c>null</c> for <c>work</c> in the data folder.
+    /// </summary>
+    public string? WorkFolder { get; init; }
+
+    /// <summary>
+    /// The most bytes transfers may have in <see cref="WorkFolder"/> together, or 0 for no limit but its disk's, of which
+    /// 2 GB always stay available. <c>null</c> for no limit in a folder named, and 10 GB in the data folder.
+    /// </summary>
+    public long? WorkFolderLimit { get; init; }
+
+    /// <summary>
     /// What the host builds in besides Naqel's own, registered like a plugin and ordered with the plugins.
     /// </summary>
     public IList<BuiltInPlugin> BuiltIns { get; } = new List<BuiltInPlugin>();

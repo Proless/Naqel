@@ -61,7 +61,12 @@ public sealed class ErrorMessagesTests
         {
             [FileInUse.Key] = FileInUse.Template,
             ["naqel.locations.missing"] = ErrorMessages.Templates["locations.missing"],
-            ["naqel.locations.silent"] = ErrorMessages.Templates["locations.silent"]
+            ["naqel.locations.silent"] = ErrorMessages.Templates["locations.silent"],
+            [WorkFolderErrors.FullKey] = WorkFolderErrors.Full,
+            [WorkFolderErrors.TooLargeKey] = WorkFolderErrors.TooLarge,
+            ["naqel.workFolder.missing"] = ErrorMessages.Templates["workFolder.missing"],
+            ["naqel.workFolder.silent"] = ErrorMessages.Templates["workFolder.silent"],
+            ["naqel.workFolder.notFound"] = ErrorMessages.Templates["workFolder.notFound"]
         };
 
         Assert.Equal(english.OrderBy(message => message.Key), Catalog("builtIn", "naqel").Select(message => KeyValuePair.Create("naqel." + message.Key, message.Value)).OrderBy(message => message.Key));

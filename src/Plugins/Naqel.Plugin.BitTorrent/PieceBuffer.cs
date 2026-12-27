@@ -68,6 +68,9 @@ internal sealed class PieceBuffer : IDisposable
     /// <summary>How many pieces it has room for.</summary>
     public int Slots { get; }
 
+    /// <summary>How large its file gets at most.</summary>
+    public long Size => (long)Slots * _layout.PieceLength;
+
     /// <summary>Why it takes nothing anymore, once it doesn't, such as as the disk is full.</summary>
     public Exception? Failure => _failure;
 
@@ -236,10 +239,10 @@ internal sealed class PieceBuffer : IDisposable
         {
             var file = Open();
             length = RandomAccess.GetLength(file);
-            if (length > (long)Slots * _layout.PieceLength)
+            if (length > Size)
             {
                 // It was larger before
-                RandomAccess.SetLength(file, (long)Slots * _layout.PieceLength);
+                RandomAccess.SetLength(file, Size);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

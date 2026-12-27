@@ -41,7 +41,7 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
     public async Task<IJobFiles> OpenFilesAsync(JobRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return await JobFiles.OpenAsync(request, workFolders.Of(request.JobId), saved, routes, token => CheckStorageAsync(request.Destination, token), checkSavedFiles, cancellationToken).ConfigureAwait(false);
+        return await JobFiles.OpenAsync(request, workFolders, saved, routes, token => CheckStorageAsync(request.Destination, token), checkSavedFiles, cancellationToken).ConfigureAwait(false);
     }
 
     public bool TryLocate(Uri reference, [NotNullWhen(true)] out IStorage? storage, [NotNullWhen(true)] out string? path)

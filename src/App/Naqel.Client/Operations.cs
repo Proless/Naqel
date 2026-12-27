@@ -216,4 +216,13 @@ internal sealed class SettingsOperations(ServerApi api) : ISettingsOperations
 
     public Task<NaqelSettings> SetAsync(NaqelSettings settings, CancellationToken cancellationToken = default) =>
         api.SendAsync<NaqelSettings>(HttpMethod.Put, "settings", settings, cancellationToken);
+
+    public Task<WorkFolderInfo> GetWorkFolderAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<WorkFolderInfo>("settings/work-folder", cancellationToken);
+
+    public Task<LocationDetails> TestWorkFolderAsync(string path, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationDetails>(HttpMethod.Post, "settings/work-folder/test", new WorkFolderRequest(path), cancellationToken);
+
+    public Task<LocationDetails> UseWorkFolderWithoutMountAsync(string path, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationDetails>(HttpMethod.Post, "settings/work-folder/use-without-mount", new WorkFolderRequest(path), cancellationToken);
 }

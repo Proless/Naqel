@@ -238,7 +238,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
 
     private async Task ThrowIfMissingAsync(StorageLocation location, CancellationToken cancellationToken)
     {
-        if (await app.Mounts.MissingAsync(location, fresh: true, cancellationToken).ConfigureAwait(false) is { } missing)
+        if (await app.MissingAsync(location, fresh: true, cancellationToken).ConfigureAwait(false) is { } missing)
         {
             throw missing.For(TitleOf(location.Name));
         }
@@ -250,7 +250,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         ArgumentNullException.ThrowIfNull(name);
         var location = Available(name);
-        if (await app.Mounts.MissingAsync(location, fresh: true, cancellationToken).ConfigureAwait(false) is { } missing)
+        if (await app.MissingAsync(location, fresh: true, cancellationToken).ConfigureAwait(false) is { } missing)
         {
             // Its folder's, not what the disk below it has room for
             return new LocationDetails { Path = (location.Storage as FileStorage)?.Root, Missing = missing.Backend, Silent = missing.Silent };
@@ -302,7 +302,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
         await foreach (var item in location.Storage.ListAsync(path, recursive: false, cancellationToken).ConfigureAwait(false))
         {
-            if (!Trash.Holds(item.Path))
+            if (!StorageLocations.IsNaqels(item.Path))
             {
                 items.Add(ToItem(name, item));
             }
@@ -390,7 +390,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     private static string PathOf(string? path, bool needed = false)
     {
         var asked = (path ?? "").Trim('/');
-        return asked.Length == 0 && !needed || RelativePath.IsValid(asked) && asked.Length > 0 && !Trash.Holds(asked)
+        return asked.Length == 0 && !needed || RelativePath.IsValid(asked) && asked.Length > 0 && !StorageLocations.IsNaqels(asked)
             ? asked
             : throw Errors.Invalid("locations.notAPath", ("path", path));
     }

@@ -35,14 +35,42 @@ public sealed record JobError(TransferErrorKind Kind, string Message, bool IsTra
     public override int GetHashCode() => HashCode.Combine(Kind, Message, IsTransient, Key, RetryDelay);
 
     /// <summary>
-    /// The error for <paramref name="exception"/>: a <see cref="TransferException"/> keeps its kind, whether it's
-    /// transient and how long it asks to wait; anything else is a non-transient <see cref="TransferErrorKind.Unknown"/>.
+    /// The error for <paramref name="exception"/>: a <see cref="JobErrorException"/>'s own, a <see cref="TransferException"/>
+    /// keeps its kind, whether it's transient and how long it asks to wait; anything else is a non-transient
+    /// <see cref="TransferErrorKind.Unknown"/>.
     /// </summary>
     public static JobError From(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        return exception is TransferException transfer
-            ? new JobError(transfer.Kind, transfer.Message, transfer.IsTransient) { RetryDelay = transfer.RetryDelay }
-            : new JobError(TransferErrorKind.Unknown, exception.Message, IsTransient: false);
+        return exception switch
+        {
+            JobErrorException named => named.Error,
+            TransferException transfer => new JobError(transfer.Kind, transfer.Message, transfer.IsTransient) { RetryDelay = transfer.RetryDelay },
+            _ => new JobError(TransferErrorKind.Unknown, exception.Message, IsTransient: false)
+        };
     }
+}
+
+/// <summary>
+/// An error with words of its own (<see cref="JobError.Key"/>), which a job that fails with it has as its own
+/// (<see cref="JobError.From"/>).
+/// </summary>
+#pragma warning disable CA1032 // It's nothing without its error
+public class JobErrorException : TransferException
+#pragma warning restore CA1032
+{
+    /// <summary>
+    /// Creates an exception.
+    /// </summary>
+    /// <param name="error">The job's error</param>
+    /// <param name="side">Which side the error came from, when the thrower knows</param>
+    /// <param name="innerException">The error that caused this one</param>
+    public JobErrorException(JobError error, TransferSide side = TransferSide.Unknown, Exception? innerException = null)
+        : base((error ?? throw new ArgumentNullException(nameof(error))).Message, error.Kind, error.IsTransient, side, error.RetryDelay, innerException) =>
+        Error = error;
+
+    /// <summary>
+    /// The job's error.
+    /// </summary>
+    public JobError Error { get; }
 }

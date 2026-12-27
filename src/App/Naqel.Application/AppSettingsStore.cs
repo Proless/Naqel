@@ -18,6 +18,8 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
     private const string DisabledPlugins = "disabledPlugins";
     private const string BundledPlugins = "bundledPlugins";
     private const string DefaultLocationMade = "defaultLocationMade";
+    private const string Instance = "instance";
+    private const string WorkFolders = "workFolders";
 
     // Each setting by its key: how it's kept, and what's read back, which leaves the default for what isn't one
     private static readonly Field[] Fields =
@@ -42,6 +44,10 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             (settings, text) => ReadList<string>(text) is { } order ? settings with { ResolverOrder = order } : settings),
         new("writeMode", settings => settings.WriteMode.ToString(),
             (settings, text) => TryEnum<WriteMode>(text, out var mode) ? settings with { WriteMode = mode } : settings),
+        new("workFolder", settings => settings.WorkFolder,
+            (settings, text) => Path.IsPathFullyQualified(text) ? settings with { WorkFolder = text } : settings),
+        new("workFolderLimit", settings => settings.WorkFolderLimit is { } limit ? Text(limit) : null,
+            (settings, text) => TryNumber(text, out var number) && number >= 0 ? settings with { WorkFolderLimit = number } : settings),
         new("pluginSources", settings => Json(settings.PluginSources),
             (settings, text) => ReadList<PluginSource>(text) is { } sources ? settings with { PluginSources = sources } : settings),
         new("scheme", settings => settings.Scheme.ToString(),
@@ -86,6 +92,24 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
     public Task<bool> IsDefaultLocationMadeAsync(CancellationToken cancellationToken) => ReadAsync<bool>(DefaultLocationMade, cancellationToken);
 
     public Task SetDefaultLocationMadeAsync(CancellationToken cancellationToken) => WriteAsync(DefaultLocationMade, true, cancellationToken);
+
+    /// <summary>An id of this Naqel's own, made as it first starts, by which it knows what's its own where several share a folder.</summary>
+    public async Task<string> LoadInstanceAsync(CancellationToken cancellationToken)
+    {
+        if (await ReadAsync<string>(Instance, cancellationToken).ConfigureAwait(false) is { Length: > 0 } instance)
+        {
+            return instance;
+        }
+        var made = Guid.NewGuid().ToString("N");
+        await WriteAsync(Instance, made, cancellationToken).ConfigureAwait(false);
+        return made;
+    }
+
+    /// <summary>The folders transfers may have content in that they worked in.</summary>
+    public async Task<IReadOnlyList<string>> LoadWorkFoldersAsync(CancellationToken cancellationToken) =>
+        await ReadAsync<List<string>>(WorkFolders, cancellationToken).ConfigureAwait(false) ?? [];
+
+    public Task SaveWorkFoldersAsync(IReadOnlyList<string> folders, CancellationToken cancellationToken) => WriteAsync(WorkFolders, folders, cancellationToken);
 
     private async Task<T?> ReadAsync<T>(string key, CancellationToken cancellationToken) =>
         (await store.GetAllAsync(Scope, cancellationToken).ConfigureAwait(false)).TryGetValue(key, out var text) ? JsonSerializer.Deserialize<T>(text) : default;

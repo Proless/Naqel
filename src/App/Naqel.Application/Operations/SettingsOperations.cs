@@ -14,7 +14,7 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             throw Errors.Invalid("settings.maxActiveJobs");
         }
-        if (settings.MaxActiveJobsPerHost < 0 || settings.MaxBytesPerSecond < 0)
+        if (settings.MaxActiveJobsPerHost < 0 || settings.MaxBytesPerSecond < 0 || settings.WorkFolderLimit < 0)
         {
             throw Errors.Invalid("settings.negativeLimit");
         }
@@ -63,6 +63,12 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         }
 
         var before = app.AppSettings.Current;
+        settings = settings with { WorkFolder = settings.WorkFolder == null ? null : AppWorkFolder.Checked(settings.WorkFolder) };
+        if (settings.WorkFolder is { } workFolder && workFolder != before.WorkFolder)
+        {
+            // Only one that works is kept; one kept already may be gone for now, and other settings can still be changed
+            await app.WorkFolder.TestAsync(workFolder, cancellationToken).ConfigureAwait(false);
+        }
         var kept = settings with { PluginSources = [.. settings.PluginSources.Select(source => source with { Name = source.Name.Trim(), Address = source.Address.Trim() })] };
         await app.SaveSettingsAsync(kept, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });
@@ -80,6 +86,10 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             await app.Manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, CancellationToken.None).ConfigureAwait(false);
         }
+        if (settings.WorkFolder != before.WorkFolder || settings.WorkFolderLimit != before.WorkFolderLimit)
+        {
+            await app.WorkFolder.ApplyAsync(app.Manager, CancellationToken.None).ConfigureAwait(false);
+        }
         app.Manager.StartFollowUps = settings.StartFollowUps;
         app.Manager.CheckSavedFiles = settings.CheckSavedFiles;
         app.Manager.Resolvers.Order = kept.ResolverOrder;
@@ -89,6 +99,19 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         }
         return kept;
     }, cancellationToken);
+
+    public Task<WorkFolderInfo> GetWorkFolderAsync(CancellationToken cancellationToken = default) =>
+        Errors.Guard(() => app.WorkFolder.DescribeAsync(app.Manager, cancellationToken));
+
+    public Task<LocationDetails> TestWorkFolderAsync(string path, CancellationToken cancellationToken = default) =>
+        Errors.Guard(() => app.WorkFolder.TestAsync(path, cancellationToken));
+
+    public Task<LocationDetails> UseWorkFolderWithoutMountAsync(string path, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        var details = await app.WorkFolder.UseWithoutMountAsync(path, cancellationToken).ConfigureAwait(false);
+        await app.Manager.CheckQueueAsync(cancellationToken).ConfigureAwait(false);
+        return details;
+    });
 
     private static string KeyOf(DestinationRule rule) => System.Text.Json.JsonSerializer.Serialize(rule with { Enabled = true }, NaqelJson.Options);
 

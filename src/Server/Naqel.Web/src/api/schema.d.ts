@@ -880,6 +880,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/work-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The folder transfers work in where they need one, what holds it, how much room it has, and why it can't be used where it can't. */
+        get: operations["GetWorkFolder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/work-folder/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tries whether transfers can work in a folder, as is done before the settings keep it: writes a file there, reads it back, renames and deletes it. */
+        post: operations["TestWorkFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/work-folder/use-without-mount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Goes on with a work folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on. */
+        post: operations["UseWorkFolderWithoutMount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/engines": {
         parameters: {
             query?: never;
@@ -1733,6 +1784,20 @@ export interface components {
              */
             checkSavedFiles?: boolean;
             /**
+             * @description The full path of the folder transfers work in where what they do needs one, such as a video's while it's downloaded:
+             *     one that's there on the computer Naqel runs on, which may be on another disk or a mounted share. Naqel has a folder
+             *     of its own in it. `null` for the one Naqel was started with (string WorkFolderInfo.StartedWith).
+             *     Transfers that have content in the one before finish there.
+             */
+            workFolder?: null | string;
+            /**
+             * Format: int64
+             * @description The most bytes transfers may have in the work folder together, or 0 for no limit but its disk's, of which 2 GB always
+             *     stay available. `null` for no limit in string? NaqelSettings.WorkFolder, or, where that's `null` too, for the one
+             *     Naqel was started with (long? WorkFolderInfo.LimitStartedWith).
+             */
+            workFolderLimit?: null | number;
+            /**
              * @description Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
              *     folders of packages, each with a name and turned on or off.
              */
@@ -2584,6 +2649,58 @@ export interface components {
              */
             folder?: string;
         };
+        /** @description The folder transfers work in where what they do needs one. */
+        WorkFolderInfo: {
+            /** @description Its full path, on the computer Naqel runs on */
+            path: string;
+            /** @description Where it's set */
+            source: components["schemas"]["WorkFolderSource"];
+            /**
+             * Format: int64
+             * @description The most bytes transfers may have there together, or `null` for no limit but its disk's.
+             */
+            limit?: null | number;
+            /**
+             * Format: int64
+             * @description The bytes transfers have there now, those of transfers that finish in one before not included.
+             */
+            used?: number;
+            /** @description What holds it, such as `/dev/sda1` or `10.0.0.2:/work`, or `null` where that isn't known. */
+            backend?: null | string;
+            /** @description The backend's file system, such as `ext4` or `nfs4`, or `null` where that isn't known. */
+            backendType?: null | string;
+            /**
+             * Format: int64
+             * @description The bytes its disk or share has available, or `null` where that isn't known.
+             */
+            available?: null | number;
+            /**
+             * Format: int64
+             * @description All the bytes its disk or share has, or `null` where that isn't known.
+             */
+            total?: null | number;
+            problem?: null | components["schemas"]["JobError"];
+            /**
+             * @description The one Naqel was started with, which the settings go back to with none of their own: a server's as it's configured, or
+             *     `work` in Naqel's data folder.
+             */
+            startedWith?: string;
+            /**
+             * Format: int64
+             * @description The limit of string WorkFolderInfo.StartedWith, or `null` for none.
+             */
+            limitStartedWith?: null | number;
+        };
+        /** @description A folder to try as the work folder, or to go on with as it is. */
+        WorkFolderRequest: {
+            /** @description Its full path, on the computer Naqel runs on */
+            path: string;
+        };
+        /**
+         * @description Where a work folder is set.
+         * @enum {unknown}
+         */
+        WorkFolderSource: "Default" | "Configuration" | "Settings";
         /**
          * @description What a write does when a file is there already.
          * @enum {unknown}
@@ -3955,6 +4072,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NaqelSettings"];
+                };
+            };
+        };
+    };
+    GetWorkFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkFolderInfo"];
+                };
+            };
+        };
+    };
+    TestWorkFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkFolderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetails"];
+                };
+            };
+        };
+    };
+    UseWorkFolderWithoutMount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkFolderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetails"];
                 };
             };
         };

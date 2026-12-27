@@ -96,13 +96,13 @@ public sealed class JobManager : IAsyncDisposable
         _jobs = new JobTable(_store, options.TimeProvider, _shutdown.Token);
         _jobs.Emitted += Dispatch;
         _saved = new SavedFiles(_store, _routes);
-        _workFolders = new WorkFolders(options.WorkFolder);
+        _workFolders = new WorkFolders(options.WorkFolder, options.WorkFolderLimit, options.FormerWorkFolders, options.WorkFolderMissing, options.DiskOf, () => _reports.Writer.TryWrite(new QueueChanged()));
         _moves = new FileMoves(_jobs, _saved, OnFaulted);
         _files = new WrittenFiles(() => _reports.Writer.TryWrite(new QueueChanged()));
         _folders = new JobFolders(_locations, options.LocalFiles);
         _engines = [.. options.Engines];
         Resolvers = new ResolverCatalog(() => _engines, options.ResolverOrder);
-        _schedule = new JobSchedule(_jobs, Resolvers, _locations, _files, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
+        _schedule = new JobSchedule(_jobs, Resolvers, _locations, _files, _workFolders, _routes, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
         {
             MaxActive = options.MaxActiveJobs,
             MaxActivePerHost = options.MaxActiveJobsPerHost
@@ -232,7 +232,7 @@ public sealed class JobManager : IAsyncDisposable
         _engines = [.. _engines.Where(engine => failed.All(failure => failure.Engine != engine))];
 
         var kept = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _workFolders.DeleteOthers(kept.Select(stored => stored.Job.Id).ToHashSet(StringComparer.Ordinal));
+        await _workFolders.OpenAsync(kept.Select(stored => stored.Job.Id).ToHashSet(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
         await _jobs.TogetherAsync(async () =>
         {
             foreach (var stored in kept)
@@ -580,7 +580,7 @@ public sealed class JobManager : IAsyncDisposable
             await _saved.DeleteUnfinishedAsync(job.Info, _shutdown.Token).ConfigureAwait(false);
         }
         _saved.Forget(job.Info.Id);
-        _workFolders.Delete(job.Info.Id);
+        await _workFolders.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -653,6 +653,21 @@ public sealed class JobManager : IAsyncDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(maxActiveJobsPerHost);
         return SetMaximumAsync(() => _schedule.MaxActivePerHost = maxActiveJobsPerHost, cancellationToken);
     }
+
+    /// <summary>
+    /// Has jobs work in another folder (<see cref="JobManagerOptions.WorkFolder"/>), of this manager alone too, or with another
+    /// limit (<see cref="JobManagerOptions.WorkFolderLimit"/>). Those that have content in the folder they're in now finish
+    /// there, after which it's deleted.
+    /// </summary>
+    public async Task SetWorkFolderAsync(string workFolder, long? limit, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(workFolder);
+        await _workFolders.ChangeAsync(workFolder, limit, cancellationToken).ConfigureAwait(false);
+        await CheckQueueAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>How many bytes jobs have in the folder they work in now.</summary>
+    public long MeasureWorkFolder() => _workFolders.Measure();
 
     /// <summary>
     /// Starts the queued jobs that may start now, such as after a plugin's setting for how many run at once from its host
@@ -1077,7 +1092,7 @@ public sealed class JobManager : IAsyncDisposable
         if (snapshot.ContentComplete)
         {
             job.Info = info;
-            _workFolders.Delete(job.Info.Id);
+            await _workFolders.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
             await _completion.BeginAsync(job).ConfigureAwait(false);
         }
         else if (snapshot.State == JobState.Failed)

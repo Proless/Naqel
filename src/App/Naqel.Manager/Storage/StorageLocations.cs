@@ -30,6 +30,12 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     /// </summary>
     public const string TrashFolder = ".naqel-trash";
 
+    /// <summary>
+    /// The folder in one the user gives Naqel to work in, which may be in a location, that everything Naqel works on is in; a
+    /// job that reads the whole location leaves it out too.
+    /// </summary>
+    public const string WorkFolder = ".naqel-work";
+
     private readonly Lock _lock = new();
     private volatile Entry[] _entries = [];
 
@@ -128,7 +134,7 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
         var whole = reference.AbsolutePath.Trim('/').Length == 0;
         await foreach (var resolved in entry.Sources.ResolveAsync(reference, context, cancellationToken).ConfigureAwait(false))
         {
-            if (whole && resolved is ResolvedSource source && source.Path.StartsWith(TrashFolder + "/", StringComparison.Ordinal))
+            if (whole && resolved is ResolvedSource source && IsNaqels(source.Path))
             {
                 continue;
             }
@@ -164,6 +170,17 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
 
     /// <summary>What a transfer fails with where its location's storage is missing.</summary>
     internal static TransferException Gone(JobError missing, TransferSide side) => new(missing.Message, missing.Kind, isTransient: missing.IsTransient, side: side);
+
+    /// <summary>
+    /// Whether what's at a path in a location is Naqel's own, the trash and what it works on, which isn't shown among the
+    /// user's files, whatever case the storage takes it in.
+    /// </summary>
+    public static bool IsNaqels(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var top = path.Contains('/', StringComparison.Ordinal) ? path[..path.IndexOf('/', StringComparison.Ordinal)] : path;
+        return top.Equals(TrashFolder, StringComparison.OrdinalIgnoreCase) || top.Equals(WorkFolder, StringComparison.OrdinalIgnoreCase);
+    }
 
     private async Task ThrowIfMissingAsync(Uri reference, TransferSide side, CancellationToken cancellationToken)
     {

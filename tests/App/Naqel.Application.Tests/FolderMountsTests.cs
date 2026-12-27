@@ -3,9 +3,9 @@ using Naqel.Storage;
 namespace Naqel.Application.Tests;
 
 /// <summary>
-/// When what a location's folder was on counts as gone, from what the system says it's on now.
+/// When what a folder was on counts as gone, from what the system says it's on now.
 /// </summary>
-public sealed class LocationMountsTests
+public sealed class FolderMountsTests
 {
     private static readonly StorageDetails System = new() { Mount = "/data", Backend = "/dev/sda1", BackendType = "ext4", Available = 1 };
 
@@ -28,18 +28,18 @@ public sealed class LocationMountsTests
     [InlineData("/mnt/nas", "nas:/films", "nfs4", true, "/mnt/nas", "systemd-1", "autofs", true)]
     public void Whats_gone_is_told_from_whats_there_now(string mount, string backend, string type, bool apart, string nowMount, string nowBackend, string nowType, bool gone)
     {
-        var was = new LocationMounts.HeldBy(mount + "/films", mount, backend, type, apart);
+        var was = new FolderMounts.HeldBy(mount + "/films", mount, backend, type, apart);
         var now = new StorageDetails { Mount = nowMount, Backend = nowBackend, BackendType = nowType, Available = 1 };
 
-        Assert.Equal(gone, LocationMounts.IsGone(was, now, System));
+        Assert.Equal(gone, FolderMounts.IsGone(was, now, System));
     }
 
     [Fact]
     public void A_drive_nothing_can_be_said_of_is_gone()
     {
-        var was = new LocationMounts.HeldBy(@"E:\films", @"E:\", @"E:\", "NTFS", Apart: true);
+        var was = new FolderMounts.HeldBy(@"E:\films", @"E:\", @"E:\", "NTFS", Apart: true);
 
-        Assert.True(LocationMounts.IsGone(was, new StorageDetails(), System));
-        Assert.False(LocationMounts.IsGone(was, new StorageDetails { Available = 1 }, System));
+        Assert.True(FolderMounts.IsGone(was, new StorageDetails(), System));
+        Assert.False(FolderMounts.IsGone(was, new StorageDetails { Available = 1 }, System));
     }
 }

@@ -92,6 +92,12 @@ internal static partial class ErrorMessages
         ["settings.scheme"] = "The color mode must be System, Light or Dark",
         ["settings.writeMode"] = "Invalid option for existing files",
         ["settings.language"] = "Unknown language",
+        ["workFolder.notAPath"] = "“{path}” isn't a full path to a folder",
+        ["workFolder.notFound"] = "Work folder {path} doesn't exist",
+        ["workFolder.missing"] = "Work folder {path} is unavailable: {backend} isn't mounted",
+        ["workFolder.silent"] = "Work folder {path} is unavailable: {backend} isn't responding",
+        ["workFolder.failed"] = "Work folder {path} can't be used: {reason}",
+        ["workFolder.testTimedOut"] = "Work folder {path} didn't respond within {seconds} seconds",
     };
 
     /// <summary>Creates an error with its message key, its arguments and its English message.</summary>

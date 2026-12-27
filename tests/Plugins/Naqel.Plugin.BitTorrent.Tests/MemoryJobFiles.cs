@@ -34,6 +34,8 @@ internal sealed class MemoryJobFiles : IJobFiles
 
     public string WorkFolder => throw new NotSupportedException();
 
+    public Task<IDisposable> ReserveAsync(long length, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public string? FileName => null;
 
     /// <summary>What a file has.</summary>

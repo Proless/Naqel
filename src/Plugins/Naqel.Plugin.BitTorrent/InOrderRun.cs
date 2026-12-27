@@ -41,6 +41,8 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
     private CancellationTokenSource _ending = new();
     private TorrentStore? _store;
     private InOrderPicker? _picker;
+    // What the buffer has on the work folder's disk, until all is saved
+    private IDisposable? _room;
     // Whether what's saved can be read from anywhere in it, once that's known
     private bool? _reads;
     private bool _looked;
@@ -149,6 +151,7 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
         {
             Job.InOrder = null;
             _buffer.Dispose();
+            _room?.Dispose();
             _ending.Dispose();
         }
         base.Dispose(disposing);
@@ -170,6 +173,7 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
     private async Task PrepareAsync(TorrentStore store, CancellationToken cancellationToken)
     {
         Job.Enter(JobState.Preparing);
+        _room ??= await Files.ReserveAsync(_buffer.Size, cancellationToken).ConfigureAwait(false);
         await store.InsistAsync(Files.ForgetMissingAsync, cancellationToken).ConfigureAwait(false);
         await TakeFilesAsync(store, cancellationToken).ConfigureAwait(false);
         await FindFilesAsync(store, cancellationToken).ConfigureAwait(false);
@@ -539,6 +543,8 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
         await KeepAsync(cancellationToken).ConfigureAwait(false);
         _buffer.MoveOn(null);
         _buffer.Delete();
+        _room?.Dispose();
+        _room = null;
         Job.Report();
     }
 
