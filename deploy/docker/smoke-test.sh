@@ -19,6 +19,8 @@ chmod 777 "$downloads" "$work"
 cleanup() {
     docker rm -f "$name" >/dev/null 2>&1 || true
     docker volume rm "$name" >/dev/null 2>&1 || true
+    # What Naqel made in the work folder is its own user's, whom only root can delete it for
+    docker run --rm --user 0 --entrypoint rm -v "$work:/work" "$image" -rf /work/.naqel-work >/dev/null 2>&1 || true
     rm -rf "$downloads" "$work" "$cookies"
 }
 trap cleanup EXIT
