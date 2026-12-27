@@ -16,7 +16,7 @@ internal sealed class LocalFile : IStorageFile
     private readonly Microsoft.Win32.SafeHandles.SafeFileHandle _file;
 
     public LocalFile(string path, bool write) =>
-        _file = File.OpenHandle(path, ModeOf(write), AccessOf(write), FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous);
+        _file = File.OpenHandle(path, FileMode.Open, AccessOf(write), FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous);
 
     private async Task<int> ReadSomeAsync(long position, Memory<byte> buffer, CancellationToken cancellationToken) =>
         await RandomAccess.ReadAsync(_file, buffer, position, cancellationToken).ConfigureAwait(false);
@@ -38,7 +38,7 @@ internal sealed class LocalFile : IStorageFile
     private readonly SemaphoreSlim _turns = new(1, 1);
 
     public LocalFile(string path, bool write) =>
-        _file = new FileStream(path, ModeOf(write), AccessOf(write), FileShare.ReadWrite | FileShare.Delete, bufferSize: 1, useAsync: true);
+        _file = new FileStream(path, FileMode.Open, AccessOf(write), FileShare.ReadWrite | FileShare.Delete, bufferSize: 1, useAsync: true);
 
     private Task<int> ReadSomeAsync(long position, Memory<byte> buffer, CancellationToken cancellationToken) => AtAsync(position, async () =>
     {
@@ -85,8 +85,6 @@ internal sealed class LocalFile : IStorageFile
         return default;
     }
 #endif
-
-    private static FileMode ModeOf(bool write) => write ? FileMode.OpenOrCreate : FileMode.Open;
 
     private static FileAccess AccessOf(bool write) => write ? FileAccess.ReadWrite : FileAccess.Read;
 

@@ -179,9 +179,15 @@ internal sealed class SmbLibraryConnection : ISmbConnection
 
     public Task<ISmbFile> OpenAsync(string path, SmbOpenMode mode, CancellationToken cancellationToken) => RunAsync(path, () =>
     {
-        var access = mode == SmbOpenMode.Read
-            ? (AccessMask)FileAccessMask.FILE_READ_DATA | ReadAttributes
-            : (AccessMask)(FileAccessMask.FILE_WRITE_DATA | FileAccessMask.FILE_WRITE_ATTRIBUTES) | ReadAttributes;
+        var access = ReadAttributes;
+        if (mode is SmbOpenMode.Read or SmbOpenMode.ReadWrite)
+        {
+            access |= (AccessMask)FileAccessMask.FILE_READ_DATA;
+        }
+        if (mode != SmbOpenMode.Read)
+        {
+            access |= (AccessMask)(FileAccessMask.FILE_WRITE_DATA | FileAccessMask.FILE_WRITE_ATTRIBUTES);
+        }
         var handle = Open(path, access, mode == SmbOpenMode.Create ? CreateDisposition.FILE_CREATE : CreateDisposition.FILE_OPEN, CreateOptions.FILE_NON_DIRECTORY_FILE);
         if (mode == SmbOpenMode.Create)
         {

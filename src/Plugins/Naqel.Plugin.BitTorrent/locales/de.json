@@ -56,6 +56,10 @@
     "noMetadata": {
       "title": "Metadaten nicht verfügbar",
       "text": "Die Metadaten des Torrents konnten nicht rechtzeitig abgerufen werden. Alle Dateien werden heruntergeladen."
+    },
+    "storageUnavailable": {
+      "title": "Speicher nicht verfügbar",
+      "text": "Das Teilen wird fortgesetzt, sobald der Speicher wieder verfügbar ist."
     }
   },
   "groups": {

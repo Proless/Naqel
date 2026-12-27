@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using MonoTorrent;
 using MonoTorrent.Client;
@@ -6,40 +7,83 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
-/// One torrent as a job: what MonoTorrent's manager does becomes the job's snapshot, and once the content is complete
-/// it seeds until it has uploaded the engine's seed ratio of its size, then stops and completes.
+/// One torrent as a job: it runs (<see cref="TorrentRun"/>) from when it's added or resumed until it's paused, has shared
+/// enough or fails, and says what it's doing meanwhile, also while MonoTorrent doesn't have it.
 /// </summary>
 internal sealed class TorrentJob : IEngineJob, IDisposable
 {
-    /// <summary>The engine state's key for what the torrent uploaded before the engine last started, for its ratio.</summary>
+    /// <summary>The engine state's key for what the torrent uploaded, for its ratio.</summary>
     public const string UploadedKey = "uploaded";
 
     private readonly BitTorrentEngine _engine;
-    private JobRequest _request;
     private readonly Lock _lock = new();
-    // MonoTorrent refuses to stop a torrent that's stopping, so starting and stopping it take turns
+    // Pausing, resuming and removing it take turns
     private readonly SemaphoreSlim _control = new(1, 1);
+    private readonly ConcurrentDictionary<int, SavedFile> _saved = new();
+    private CancellationTokenSource _stopping = new();
+    private Task _run = Task.CompletedTask;
+    private bool _runs;
+    private JobState _phase;
+    private JobError? _error;
+    private JobSnapshot _snapshot = JobSnapshot.Empty;
+    private IReadOnlyList<JobFile>? _wholeFiles;
     private long _uploaded;
     private long _sentSinceStart;
-    private bool _completed;
-    private bool _filesChosen;
-    private volatile bool _moving;
-    private JobSnapshot _snapshot = JobSnapshot.Empty;
+    private long _checked;
 
-    public TorrentJob(BitTorrentEngine engine, JobRequest request, TorrentManager manager, long uploadedBefore)
+    /// <summary>A torrent's job, which doesn't run yet (<see cref="Start"/>).</summary>
+    /// <param name="engine">The engine</param>
+    /// <param name="request">The job</param>
+    /// <param name="id">The torrent's info hash</param>
+    /// <param name="magnet">The link it's known by</param>
+    /// <param name="torrent">The torrent, or <c>null</c> until a peer sent what the link stands for</param>
+    /// <param name="progress">What was kept of its pieces</param>
+    /// <param name="uploaded">What it uploaded before</param>
+    public TorrentJob(BitTorrentEngine engine, JobRequest request, string id, MagnetLink? magnet, Torrent? torrent, string? progress, long uploaded)
     {
         _engine = engine;
-        _request = request;
-        Manager = manager;
-        _uploaded = uploadedBefore;
-        Id = BitTorrentEngine.IdOf(manager);
-        manager.TorrentStateChanged += (_, e) => OnStateChanged(e.NewState);
+        Request = request;
+        Limits = request.Limits;
+        Id = id;
+        Magnet = magnet;
+        _uploaded = uploaded;
+        if (torrent != null)
+        {
+            Learned(torrent, progress);
+        }
+        _phase = Progress?.Complete == true ? JobState.Completed : JobState.Paused;
     }
 
     public string Id { get; }
 
-    public TorrentManager Manager { get; }
+    /// <summary>The job, with where it goes once that's known.</summary>
+    public JobRequest Request { get; private set; }
 
+    /// <summary>Its limits, as they are now.</summary>
+    public JobLimits Limits { get; private set; }
+
+    /// <summary>The link it was added with, if it was one.</summary>
+    public MagnetLink? Magnet { get; }
+
+    /// <summary>The torrent, once it's known.</summary>
+    public Torrent? Torrent { get; private set; }
+
+    /// <summary>Where its content goes, once it's known.</summary>
+    public TorrentLayout? Layout { get; private set; }
+
+    /// <summary>What it has of it.</summary>
+    public TorrentProgress? Progress { get; private set; }
+
+    /// <summary>Whether it's known where it goes, as the user's rules say.</summary>
+    public bool Placed { get; private set; }
+
+    /// <summary>MonoTorrent's, while it has the torrent.</summary>
+    public TorrentManager? Manager { get; private set; }
+
+    /// <summary>Whether what it shares can't be read now, as its storage is gone.</summary>
+    public bool StorageUnavailable { get; set; }
+
+    /// <summary>What it's doing.</summary>
     public JobSnapshot Snapshot
     {
         get
@@ -51,237 +95,87 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         }
     }
 
-    /// <summary>All it uploaded, across the engine's restarts.</summary>
+    /// <summary>All it uploaded.</summary>
     public long Uploaded
     {
         get
         {
             lock (_lock)
             {
-                var sent = Manager.Monitor.DataBytesSent;
-                // The monitor starts again from 0 when the torrent starts again
-                if (sent < _sentSinceStart)
+                if (Manager is { } manager)
                 {
-                    _sentSinceStart = 0;
+                    var sent = manager.Monitor.DataBytesSent;
+                    // The monitor starts again from 0 when the torrent stops
+                    if (sent < _sentSinceStart)
+                    {
+                        _sentSinceStart = 0;
+                    }
+                    _uploaded += sent - _sentSinceStart;
+                    _sentSinceStart = sent;
                 }
-                _uploaded += sent - _sentSinceStart;
-                _sentSinceStart = sent;
                 return _uploaded;
             }
         }
     }
 
+    /// <summary>Whether it has uploaded the seed ratio of its size, once all of it is there.</summary>
+    public bool SharedEnough => _engine.Options.SeedRatio <= 0 || Layout is { } layout && Uploaded >= _engine.Options.SeedRatio * layout.Total;
+
+    /// <summary>Runs it, unless it does already.</summary>
+    public void Start()
+    {
+        lock (_lock)
+        {
+            if (_runs)
+            {
+                return;
+            }
+            _runs = true;
+            (_phase, _error) = (JobState.Preparing, null);
+        }
+        _stopping.Dispose();
+        _stopping = new CancellationTokenSource();
+        var stopping = _stopping.Token;
+        Report();
+        _run = Task.Run(() => RunAsync(stopping), CancellationToken.None);
+    }
+
     public async Task PauseAsync(CancellationToken cancellationToken)
     {
-        await StopTorrentAsync().ConfigureAwait(false);
-        await KeepUploadedAsync(cancellationToken).ConfigureAwait(false);
+        await StopAsync().ConfigureAwait(false);
         Report();
     }
 
     public async Task ResumeAsync(CancellationToken cancellationToken)
     {
-        lock (_lock)
-        {
-            _completed = false;
-        }
         await _control.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (Manager.State is TorrentState.Stopped or TorrentState.Paused or TorrentState.Error)
+            bool runs;
+            lock (_lock)
             {
-                await Manager.StartAsync().ConfigureAwait(false);
+                runs = _runs;
+            }
+            if (!runs)
+            {
+                await _run.ConfigureAwait(false);
+                Start();
             }
         }
         finally
         {
             _control.Release();
         }
-        Report();
     }
 
-    public Task RemoveAsync(bool deleteData, CancellationToken cancellationToken) => _engine.RemoveAsync(this, deleteData);
-
-    /// <summary>Its peers, its trackers and the torrent itself, as they are now (<see cref="TorrentView"/>).</summary>
-    public async Task<PluginView?> GetViewAsync(CancellationToken cancellationToken) =>
-        TorrentView.Of(Manager, await Manager.GetPeersAsync().ConfigureAwait(false));
-
-    public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(limits);
-        return Manager.UpdateSettingsAsync(BitTorrentEngine.SettingsOf(limits));
-    }
-
-    /// <summary>
-    /// Leaves out the files the job didn't choose, once the torrent's files are known: at once for a torrent file, and
-    /// for a magnet link once a peer has sent what it holds. MonoTorrent doesn't keep the choice, so it's made again
-    /// whenever the torrent is added to the engine.
-    /// </summary>
-    public async Task ChooseFilesAsync()
-    {
-        if (_filesChosen || !Manager.HasMetadata)
-        {
-            return;
-        }
-        _filesChosen = true;
-        var chosen = TorrentFiles.ChosenOrAll(_request.Settings, Manager.Files.Count);
-        await PlaceAsync(chosen).ConfigureAwait(false);
-        if (chosen == null)
-        {
-            return;
-        }
-        for (var i = 0; i < Manager.Files.Count; i++)
-        {
-            if (!chosen.Contains(i))
-            {
-                await Manager.SetFilePriorityAsync(Manager.Files[i], Priority.DoNotDownload).ConfigureAwait(false);
-            }
-        }
-    }
-
-    // Where the user's rules say what it holds goes, if they say, which for a magnet link is known only now, before
-    // anything of it is downloaded: MonoTorrent moves only a torrent that's stopped
-    private async Task PlaceAsync(IReadOnlySet<int>? chosen)
-    {
-        var destination = await _engine.Host.PlaceAsync(_request, TorrentFiles.ContentOf(Manager.Torrent!, chosen), CancellationToken.None).ConfigureAwait(false);
-        if (destination == _request.Destination || BitTorrentEngine.LocalPathOf(_engine.Host, destination) is not { } folder)
-        {
-            return;
-        }
-        var runs = Manager.State is not (TorrentState.Stopped or TorrentState.Paused or TorrentState.Error);
-        _moving = true;
-        try
-        {
-            // MonoTorrent takes where the files themselves go, which for several is a folder of the torrent's name
-            var files = Path.GetFullPath(Path.Combine(folder, Path.GetRelativePath(Manager.SavePath, Manager.ContainingDirectory)));
-            var before = Folders();
-            await StopTorrentAsync().ConfigureAwait(false);
-            await Manager.MoveFilesAsync(files, overWriteExisting: false).ConfigureAwait(false);
-            DeleteEmpty(before);
-            _request = _request with { Destination = destination };
-            if (runs)
-            {
-                await Manager.StartAsync().ConfigureAwait(false);
-            }
-        }
-        finally
-        {
-            _moving = false;
-        }
-    }
-
-    /// <summary>
-    /// Goes on with its files where the user moved them, their full paths in the torrent's order. MonoTorrent takes a file
-    /// that isn't where it was as moved, and moves only those of a torrent that's stopped, as the manager stopped it.
-    /// </summary>
-    public async Task MovedAsync(Uri destination, IReadOnlyList<string> files)
-    {
-        await StopTorrentAsync().ConfigureAwait(false);
-        for (var i = 0; i < Manager.Files.Count; i++)
-        {
-            if (Manager.Files[i].FullPath != files[i])
-            {
-                await Manager.MoveFileAsync(Manager.Files[i], files[i]).ConfigureAwait(false);
-            }
-        }
-        _request = _request with { Destination = destination };
-    }
-
-    /// <summary>
-    /// The folders its files are in now, with those they're in, below the one it saves to: the torrent's own, and none for
-    /// a file the user moved elsewhere. MonoTorrent leaves them when it moves or deletes the files (<see cref="DeleteEmpty"/>).
-    /// </summary>
-    public IReadOnlyList<string> Folders()
-    {
-        if (BitTorrentEngine.LocalPathOf(_engine.Host, _request.Destination) is not { } destination)
-        {
-            return [];
-        }
-        var within = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination)) + Path.DirectorySeparatorChar;
-        var folders = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var file in Manager.Files)
-        {
-            for (var folder = Path.GetDirectoryName(file.FullPath); folder != null && folder.StartsWith(within, StringComparison.Ordinal) && folders.Add(folder);)
-            {
-                folder = Path.GetDirectoryName(folder);
-            }
-        }
-        return [.. folders];
-    }
-
-    /// <summary>Deletes those of its folders nothing is in anymore; one that can't be deleted stays, as it's only a folder.</summary>
-    public static void DeleteEmpty(IReadOnlyList<string> folders)
-    {
-        // The innermost first, which their own may be empty without
-        foreach (var folder in folders.OrderByDescending(folder => folder.Length))
-        {
-            try
-            {
-                if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
-                {
-                    Directory.Delete(folder);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
-        }
-    }
-
-    /// <summary>Reports its progress, and completes a seeding torrent that has uploaded its share, once.</summary>
-    public async Task TickAsync(CancellationToken cancellationToken)
-    {
-        await ChooseFilesAsync().ConfigureAwait(false);
-        var shared = Manager.State == TorrentState.Seeding && SharedEnough;
-        bool completing;
-        lock (_lock)
-        {
-            completing = shared && !_completed;
-            _completed |= shared;
-        }
-        if (completing)
-        {
-            try
-            {
-                await StopTorrentAsync().ConfigureAwait(false);
-            }
-            catch
-            {
-                // Still seeding, so the next check stops it
-                lock (_lock)
-                {
-                    _completed = false;
-                }
-                throw;
-            }
-            await KeepUploadedAsync(cancellationToken).ConfigureAwait(false);
-        }
-        Report();
-    }
-
-    /// <summary>Stops the torrent, unless it's stopped already.</summary>
-    public async Task StopTorrentAsync()
+    /// <summary>Stops its run, if it has one, once its files are closed.</summary>
+    public async Task StopAsync()
     {
         await _control.WaitAsync().ConfigureAwait(false);
         try
         {
-            // MonoTorrent fails to wait for a torrent to stop that's still starting, such as one paused right after it was
-            // resumed, so it's let start first, and asked again where that wasn't seen in time
-            for (var tries = 0; Manager.State is not (TorrentState.Stopped or TorrentState.Error); tries++)
-            {
-                for (var waits = 0; Manager.State == TorrentState.Starting && waits < 100; waits++)
-                {
-                    await Task.Delay(20).ConfigureAwait(false);
-                }
-                try
-                {
-                    await Manager.StopAsync().ConfigureAwait(false);
-                    break;
-                }
-                catch (ObjectDisposedException) when (tries < 5)
-                {
-                    await Task.Delay(50).ConfigureAwait(false);
-                }
-            }
+            await _stopping.CancelAsync().ConfigureAwait(false);
+            await _run.ConfigureAwait(false);
         }
         finally
         {
@@ -289,107 +183,226 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         }
     }
 
-    public void Dispose() => _control.Dispose();
-
-    // A torrent that's done seeds only until it has shared enough, which it may have at once, as with a ratio of 0; that
-    // waits for no tick, so nobody downloads from a torrent that shouldn't seed
-    private void OnStateChanged(TorrentState state)
+    /// <summary>Forgets the torrent; Naqel deletes its files itself, where it's to.</summary>
+    public async Task RemoveAsync(bool deleteData, CancellationToken cancellationToken)
     {
-        Report();
-        if (state == TorrentState.Seeding)
+        await StopAsync().ConfigureAwait(false);
+        _engine.Forget(this);
+    }
+
+    /// <summary>Its peers, its trackers and the torrent itself, as they are now (<see cref="TorrentView"/>).</summary>
+    public async Task<PluginView?> GetViewAsync(CancellationToken cancellationToken)
+    {
+        var manager = Manager;
+        return TorrentView.Of(this, manager, manager == null ? [] : await manager.GetPeersAsync().ConfigureAwait(false));
+    }
+
+    public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        Limits = limits;
+        return Manager?.UpdateSettingsAsync(BitTorrentEngine.SettingsOf(limits)) ?? Task.CompletedTask;
+    }
+
+    /// <summary>It's known what the torrent holds, and what's there of it.</summary>
+    public void Learned(Torrent torrent, string? progress)
+    {
+        Layout = LayoutOf(torrent, fileName: null);
+        Progress = TorrentProgress.Deserialize(progress, torrent.PieceCount);
+        Torrent = torrent;
+    }
+
+    /// <summary>It's known where the job goes.</summary>
+    public void GoesTo(Uri destination)
+    {
+        Request = Request with { Destination = destination };
+        Placed = true;
+    }
+
+    /// <summary>It's known what its files are called.</summary>
+    /// <param name="fileName">The name the job's destination gives a file, if it does</param>
+    public TorrentLayout Named(string? fileName) => Layout = LayoutOf(Torrent!, fileName);
+
+    /// <summary>MonoTorrent has the torrent from now on, or doesn't anymore.</summary>
+    public void Use(TorrentManager? manager)
+    {
+        lock (_lock)
         {
-            _ = _engine.TickAsync(this);
+            _ = Uploaded;
+            Manager = manager;
+            _sentSinceStart = 0;
         }
     }
 
-    /// <summary>Keeps what it uploaded, so its ratio counts it after a restart.</summary>
-    public Task KeepUploadedAsync(CancellationToken cancellationToken) =>
-        _engine.Host.State.SetAsync(_request.JobId, UploadedKey, Uploaded.ToString(CultureInfo.InvariantCulture), cancellationToken);
+    /// <summary>What it's doing now, which it reports where that changed.</summary>
+    public void Enter(JobState phase)
+    {
+        lock (_lock)
+        {
+            if (_phase == phase)
+            {
+                return;
+            }
+            _phase = phase;
+        }
+        Report();
+    }
+
+    /// <summary>So many bytes were compared.</summary>
+    public void AddChecked(long bytes) => Interlocked.Add(ref _checked, bytes);
+
+    /// <summary>So many bytes needn't be compared (anymore).</summary>
+    public void SetChecked(long bytes) => Interlocked.Exchange(ref _checked, bytes);
+
+    /// <summary>These are the files it saved, by their places.</summary>
+    public void SetSaved(IEnumerable<(int Place, SavedFile File)> files)
+    {
+        _saved.Clear();
+        foreach (var (place, file) in files)
+        {
+            _saved[place] = file;
+        }
+        _wholeFiles = null;
+    }
+
+    /// <summary>It saved a file.</summary>
+    public void AddSaved(int place, SavedFile file)
+    {
+        _saved[place] = file;
+        _wholeFiles = null;
+    }
 
     /// <summary>Tells the manager what it's doing now.</summary>
     public void Report()
     {
-        // Stopped for a moment, to go on elsewhere, isn't paused
-        if (_moving)
-        {
-            return;
-        }
-        var snapshot = SnapshotOf();
+        // One after another, so that the manager's is the latest
         lock (_lock)
         {
-            _snapshot = snapshot;
+            _snapshot = SnapshotOf();
+            _engine.Host.Report(Request.JobId, _snapshot);
         }
-        _engine.Host.Report(_request.JobId, snapshot);
     }
 
-    // The files it downloads: those chosen, once they're known
-    private IEnumerable<ITorrentManagerFile> Wanted => Manager.Files.Where(file => file.Priority != Priority.DoNotDownload);
-
-    // All it downloads is there: the whole torrent, or every file chosen of it, after which MonoTorrent seeds
-    private bool ContentComplete => Manager.HasMetadata && (Manager.Complete || Wanted.All(file => file.BitField.AllTrue));
-
-    private bool SharedEnough
+    public void Dispose()
     {
-        get
+        _stopping.Dispose();
+        _control.Dispose();
+    }
+
+    private TorrentLayout LayoutOf(Torrent torrent, string? fileName) =>
+        new(torrent, TorrentFiles.ChosenOrAll(Request.Settings, torrent.Files.Count), fileName);
+
+    private async Task RunAsync(CancellationToken cancellationToken)
+    {
+        JobState ended;
+        JobError? error = null;
+        using var ending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var reporting = ReportAsync(ending.Token);
+        try
         {
-            var size = Manager.HasMetadata ? Wanted.Sum(file => file.Length) : 0;
-            return _engine.Options.SeedRatio <= 0 || size > 0 && Uploaded >= _engine.Options.SeedRatio * size;
+            await TorrentRun.RunAsync(_engine, this, cancellationToken).ConfigureAwait(false);
+            ended = JobState.Completed;
+        }
+        catch (Exception ex) when (ex is OperationCanceledException && cancellationToken.IsCancellationRequested || Progress?.Complete == true)
+        {
+            // What's saved is, whatever ended its sharing
+            ended = Progress?.Complete == true ? JobState.Completed : JobState.Paused;
+        }
+        catch (Exception ex)
+        {
+            ended = JobState.Failed;
+            error = JobError.From(ex);
+            if (error is { IsTransient: true, RetryDelay: null })
+            {
+                error = error with { RetryDelay = _engine.RunOptions.RetryDelay };
+            }
+        }
+        await ending.CancelAsync().ConfigureAwait(false);
+        await reporting.ConfigureAwait(false);
+        lock (_lock)
+        {
+            (_phase, _error, _runs) = (ended, error, false);
+        }
+        Report();
+    }
+
+    // Its rates, peers and progress as they go; what it's doing it reports at once
+    private async Task ReportAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(BitTorrentEngine.ReportInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                Report();
+            }
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 
     private JobSnapshot SnapshotOf()
     {
-        bool completed;
-        lock (_lock)
-        {
-            completed = _completed;
-        }
-        var torrent = Manager.Torrent;
-        var files = Wanted.Select(file => new JobFile(
-            file.Path.Replace('\\', '/'),
-            Path.GetFileName(file.Path),
-            file.Length,
-            file.BytesDownloaded(),
-            file.BitField.AllTrue)).ToList();
-        var complete = ContentComplete;
+        var manager = Manager;
+        var complete = Progress?.Complete == true;
+        var files = FilesNow();
         var uploaded = Uploaded;
-        var size = torrent != null ? files.Sum(file => file.Length ?? 0) : 0;
+        var size = Layout?.Total;
         // A row shows the first few: the seeds and peers it's connected to, and its ratio once its size is known
         List<EngineFact> facts =
         [
-            EngineFact.NumberOf("seeds", "Seeds", FactKind.Count, Manager.Peers.Seeds),
-            EngineFact.NumberOf("peers", "Peers", FactKind.Count, Manager.Peers.Leechs)
+            EngineFact.NumberOf("seeds", "Seeds", FactKind.Count, manager?.Peers.Seeds ?? 0),
+            EngineFact.NumberOf("peers", "Peers", FactKind.Count, manager?.Peers.Leechs ?? 0)
         ];
         if (size > 0)
         {
-            facts.Add(EngineFact.NumberOf("ratio", "Ratio", FactKind.Ratio, (double)uploaded / size));
+            facts.Add(EngineFact.NumberOf("ratio", "Ratio", FactKind.Ratio, (double)uploaded / size.Value));
         }
         facts.Add(EngineFact.NumberOf("uploaded", "Uploaded", FactKind.Bytes, uploaded));
-        facts.Add(EngineFact.NumberOf("uploading", "Uploading", FactKind.Rate, Manager.Monitor.UploadRate));
+        facts.Add(EngineFact.NumberOf("uploading", "Uploading", FactKind.Rate, manager?.Monitor.UploadRate ?? 0));
         return new JobSnapshot
         {
-            // Until it has stopped, MonoTorrent has its files open, which on Windows keeps others from moving or opening them
-            State = !completed ? StateOf(Manager.State, complete)
-                : Manager.State is TorrentState.Stopped or TorrentState.Error ? JobState.Completed
-                : JobState.Seeding,
+            // Until it has stopped its files are open, which on Windows keeps others from moving or opening them
+            State = complete && _runs ? JobState.Seeding : _phase,
             Transferred = files.Sum(file => file.Transferred),
-            Total = torrent != null ? size : null,
-            Rate = Manager.State == TorrentState.Seeding ? Manager.Monitor.UploadRate : Manager.Monitor.DownloadRate,
+            Total = size,
+            Checked = _phase == JobState.Checking && !complete ? Interlocked.Read(ref _checked) : null,
+            Rate = manager == null ? 0 : complete ? manager.Monitor.UploadRate : manager.Monitor.DownloadRate,
             ContentComplete = complete,
             Files = files,
-            Error = Manager.Error is { } error ? new JobError(TransferErrorKind.Unknown, error.Exception.Message, IsTransient: false) : null,
+            Error = _error,
             Facts = facts
         };
     }
 
-    private static JobState StateOf(TorrentState state, bool complete) => state switch
+    // The files it downloads, once they're known, with what's there of each
+    private IReadOnlyList<JobFile> FilesNow()
     {
-        TorrentState.Starting or TorrentState.Metadata or TorrentState.FetchingHashes => JobState.Preparing,
-        TorrentState.Hashing => JobState.Checking,
-        TorrentState.Downloading => JobState.Transferring,
-        TorrentState.Seeding => JobState.Seeding,
-        TorrentState.Error => JobState.Failed,
-        // Stopped, paused, stopping, or hashing paused: a torrent that's complete and stopped has done its seeding
-        _ => complete ? JobState.Completed : JobState.Paused
-    };
+        if (Torrent is not { } torrent || Layout is not { } layout || Progress is not { } progress)
+        {
+            return [];
+        }
+        if (progress.Complete)
+        {
+            return _wholeFiles ??= [.. layout.Wanted.Select(place => FileOf(torrent, place, torrent.Files[place].Length, done: true))];
+        }
+        // MonoTorrent's once it has the torrent, as it knows first
+        ReadOnlyBitField pieces = Manager is { HasMetadata: true } manager ? manager.Bitfield : progress.All!;
+        return
+        [
+            .. layout.Wanted.Select(place =>
+            {
+                var file = torrent.Files[place];
+                var done = _saved.ContainsKey(place);
+                return FileOf(torrent, place, done ? file.Length : file.Length * layout.PiecesOf(place).Count(piece => pieces[piece]) / Math.Max(file.PieceCount, 1), done);
+            })
+        ];
+    }
+
+    private JobFile FileOf(Torrent torrent, int place, long transferred, bool done)
+    {
+        var path = torrent.Files[place].Path.ToString().Replace('\\', '/');
+        return new JobFile(path, path[(path.LastIndexOf('/') + 1)..], torrent.Files[place].Length, transferred, done, _saved.GetValueOrDefault(place)?.Location);
+    }
 }

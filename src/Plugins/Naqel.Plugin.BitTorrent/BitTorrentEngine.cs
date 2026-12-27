@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Runtime.CompilerServices;
 using MonoTorrent;
 using MonoTorrent.Client;
 using MonoTorrent.Dht;
@@ -10,13 +11,13 @@ namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// BitTorrent on MonoTorrent: <c>magnet:</c> links, and <c>.torrent</c> files on this computer or in any
-/// location, saved into folders only, as MonoTorrent writes its files itself. A job is one torrent,
+/// location, saved to any storage files can be written to in any order, straight there. A job is one torrent,
 /// whose id is its info hash; it seeds after its content is complete, until it has uploaded its share, then completes.
 /// </summary>
 /// <remarks>
-/// MonoTorrent keeps what it needs to continue a torrent, its fast-resume data and a magnet link's metadata, in the
-/// engine's folder, where a <c>.torrent</c> file's content is kept too, so a job continues after a restart even when
-/// its file is gone.
+/// MonoTorrent speaks with trackers and peers, and Naqel reads and writes the files (<see cref="TorrentPieceWriter"/>). What
+/// a torrent holds is kept in the engine's folder, so a job continues after a restart even when its <c>.torrent</c> file is
+/// gone, and what's there of it in the engine state (<see cref="TorrentProgress"/>).
 /// </remarks>
 public sealed class BitTorrentEngine : ITransferEngine
 {
@@ -32,23 +33,26 @@ public sealed class BitTorrentEngine : ITransferEngine
     // More than any torrent file has, so that another file named as one isn't read into memory
     private const int MostTorrentBytes = 50_000_000;
 
+    // For the blocks of all torrents on servers
+    private const long CacheBytes = 32 * 1024 * 1024;
+
     private readonly string _directory;
     private readonly ConcurrentDictionary<string, TorrentJob> _jobs = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stopping = new();
+    private readonly BlockCache _cache = new(CacheBytes);
     private readonly Func<IDhtEngine> _createDht;
     // MonoTorrent's settings are changed one after another, each from those before
     private readonly SemaphoreSlim _changing = new(1, 1);
     private volatile BitTorrentOptions _options;
     private ClientEngine? _engine;
     private IEngineHost? _host;
-    private Task? _reporting;
     private readonly ConcurrentDictionary<string, Lazy<Task<byte[]?>>> _metadata = new(StringComparer.Ordinal);
 
     /// <summary>
     /// An engine that keeps its state in <paramref name="directory"/>.
     /// </summary>
     /// <param name="options">The port, the network features and the seed ratio, until others apply (<see cref="ApplyAsync"/>)</param>
-    /// <param name="directory">Where the engine keeps fast-resume data, magnet metadata and torrent files</param>
+    /// <param name="directory">Where the engine keeps torrent files and what MonoTorrent keeps</param>
     /// <param name="createDht">Makes the DHT; MonoTorrent's, unless a test has its own</param>
     public BitTorrentEngine(BitTorrentOptions options, string directory, Func<IDhtEngine>? createDht = null)
     {
@@ -95,6 +99,12 @@ public sealed class BitTorrentEngine : ITransferEngine
     /// <summary>The options it runs with (<see cref="ApplyAsync"/>).</summary>
     public BitTorrentOptions Options => _options;
 
+    /// <summary>How its torrents run.</summary>
+    internal TorrentRunOptions RunOptions { get; init; } = new();
+
+    /// <summary>What MonoTorrent reads and writes files with.</summary>
+    internal TorrentPieceWriter Writer { get; } = new();
+
     internal IEngineHost Host => _host ?? throw new InvalidOperationException("The engine hasn't started");
 
     private ClientEngine Engine => _engine ?? throw new InvalidOperationException("The engine hasn't started");
@@ -123,7 +133,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         }
         var magnet = MagnetOf(reference);
         // One that's a transfer already says what it holds, but can't be added again
-        if (_jobs.TryGetValue(IdOf(magnet), out var job) && job.Manager.Torrent is { } torrent)
+        if (_jobs.TryGetValue(IdOf(magnet.InfoHashes), out var job) && job.Torrent is { } torrent)
         {
             return TorrentFiles.ViewOf(torrent, JobSettings);
         }
@@ -155,11 +165,15 @@ public sealed class BitTorrentEngine : ITransferEngine
         var settings = new EngineSettingsBuilder
         {
             CacheDirectory = Path.Combine(_directory, "cache"),
-            AutoSaveLoadFastResume = true,
-            AutoSaveLoadMagnetLinkMetadata = true
+            // Naqel knows what's there of a torrent, and what's on the storage's disk of that
+            AutoSaveLoadFastResume = false,
+            AutoSaveLoadMagnetLinkMetadata = true,
+            // What it would keep in memory it takes for written
+            DiskCacheBytes = 0
         };
-        _engine = new ClientEngine(With(settings, _options), Factories.Default.WithDhtCreator(() => new OnDemandDhtEngine(_createDht)));
-        _reporting = Task.Run(ReportAsync, CancellationToken.None);
+        _engine = new ClientEngine(With(settings, _options), Factories.Default
+            .WithDhtCreator(() => new OnDemandDhtEngine(_createDht))
+            .WithPieceWriterCreator(_ => Writer));
         return Task.CompletedTask;
     }
 
@@ -214,120 +228,66 @@ public sealed class BitTorrentEngine : ITransferEngine
     public async Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        SavePathOf(request);
-        TorrentManager manager;
-        // A magnet link looked at is added with what a peer sent, as a torrent file is
         var magnet = IsMagnet(request.Reference) ? MagnetOf(request.Reference) : null;
-        var known = magnet != null && _metadata.TryRemove(IdOf(magnet), out var fetched) && fetched.IsValueCreated && fetched.Value.IsCompletedSuccessfully
-            ? fetched.Value.Result
+        // A magnet link looked at is added with what a peer sent, as a torrent file is
+        var content = magnet == null ? (await LoadAsync(request.Reference, cancellationToken).ConfigureAwait(false)).Content
+            : _metadata.TryRemove(IdOf(magnet.InfoHashes), out var fetching) && fetching is { IsValueCreated: true, Value.IsCompletedSuccessfully: true } ? fetching.Value.Result
             : null;
-        if (magnet != null && known == null)
+        var torrent = content == null ? null : Torrent.Load(content);
+        TorrentFiles.ChosenOf(request.Settings, torrent?.Files.Count);
+        var job = new TorrentJob(this, request, IdOf(torrent?.InfoHashes ?? magnet!.InfoHashes), magnet, torrent, progress: null, uploaded: 0);
+        if (!_jobs.TryAdd(job.Id, job))
         {
-            TorrentFiles.ChosenOf(request.Settings, count: null);
-            manager = await AddToEngineAsync(() => Engine.AddAsync(magnet, SavePathOf(request), SettingsOf(request.Limits))).ConfigureAwait(false);
+            job.Dispose();
+            throw new InvalidOperationException("This torrent has already been added");
         }
-        else
+        try
         {
-            var (torrent, content) = known != null ? (Torrent.Load(known), known) : await LoadAsync(request.Reference, cancellationToken).ConfigureAwait(false);
-            var chosen = TorrentFiles.ChosenOf(request.Settings, torrent.Files.Count);
-            request = request with { Destination = await Host.PlaceAsync(request, TorrentFiles.ContentOf(torrent, chosen), cancellationToken).ConfigureAwait(false) };
-            manager = await AddToEngineAsync(() => Engine.AddAsync(torrent, SavePathOf(request), SettingsOf(request.Limits))).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(TorrentFileOf(IdOf(manager)), content, cancellationToken).ConfigureAwait(false);
+            if (content != null)
+            {
+                await KeepAsync(job.Id, content, cancellationToken).ConfigureAwait(false);
+            }
         }
-
-        var job = new TorrentJob(this, request, manager, uploadedBefore: 0);
-        _jobs[job.Id] = job;
-        await job.ChooseFilesAsync().ConfigureAwait(false);
-        await manager.StartAsync().ConfigureAwait(false);
-        job.Report();
+        catch
+        {
+            Forget(job);
+            throw;
+        }
+        job.Start();
         return job;
     }
 
     /// <inheritdoc />
+    /// <remarks>It asks nothing of the job's storage, which may not be there.</remarks>
     public async Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrEmpty(engineJobId);
-        if (_jobs.TryGetValue(engineJobId, out var known))
+        if (_jobs.TryGetValue(engineJobId, out var known) && known.Request.JobId == request.JobId)
         {
             return known;
         }
-        if (LocalPathOf(Host, request.Destination) is not { } savePath)
-        {
-            return null;
-        }
-
-        // A torrent file's content was kept when the job was added; a magnet link's metadata, once fetched, MonoTorrent keeps
-        TorrentManager manager;
         var file = TorrentFileOf(engineJobId);
-        if (File.Exists(file))
-        {
-            var torrent = await Torrent.LoadAsync(file).ConfigureAwait(false);
-            manager = await AddToEngineAsync(() => Engine.AddAsync(torrent, savePath, SettingsOf(request.Limits))).ConfigureAwait(false);
-        }
-        else if (IsMagnet(request.Reference) && MagnetLink.TryParse(request.Reference.OriginalString, out var magnet))
-        {
-            manager = await AddToEngineAsync(() => Engine.AddAsync(magnet, savePath, SettingsOf(request.Limits))).ConfigureAwait(false);
-        }
-        else
+        var torrent = File.Exists(file) ? await Torrent.LoadAsync(file).ConfigureAwait(false) : null;
+        var magnet = IsMagnet(request.Reference) && MagnetLink.TryParse(request.Reference.OriginalString, out var link) ? link : null;
+        if (torrent == null && magnet == null)
         {
             return null;
         }
-
-        foreach (var (place, path) in await new TorrentPlaces(Host).ElsewhereAsync(request, cancellationToken).ConfigureAwait(false))
-        {
-            if (manager.HasMetadata)
-            {
-                await manager.MoveFileAsync(manager.Files[place], path).ConfigureAwait(false);
-            }
-        }
-
         var uploaded = long.TryParse(await Host.State.GetAsync(request.JobId, TorrentJob.UploadedKey, cancellationToken).ConfigureAwait(false), out var bytes) ? bytes : 0;
-        var job = new TorrentJob(this, request, manager, uploaded);
-        _jobs[job.Id] = job;
-        await job.ChooseFilesAsync().ConfigureAwait(false);
-        job.Report();
+        var job = new TorrentJob(this, request, engineJobId, magnet, torrent, await Host.State.GetAsync(request.JobId, TorrentProgress.Key, cancellationToken).ConfigureAwait(false), uploaded);
+        // Another job has the torrent where this one completed before, and keeps it when this one is removed
+        if (_jobs.TryAdd(engineJobId, job))
+        {
+            // Where a destination is a file's name, only its storage can say so
+            if (request.Destination.AbsolutePath.EndsWith('/'))
+            {
+                var files = await Host.OpenFilesAsync(request, cancellationToken).ConfigureAwait(false);
+                job.SetSaved(from saved in await files.GetSavedAsync(cancellationToken).ConfigureAwait(false) let place = TorrentStore.PlaceOf(saved) where place != null select (place.Value, saved));
+            }
+            job.Report();
+        }
         return job;
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        if (await TorrentOfAsync(engineJobId).ConfigureAwait(false) is not { } torrent)
-        {
-            return [];
-        }
-        var chosen = TorrentFiles.ChosenOrAll(request.Settings, torrent.Files.Count);
-        return [.. (await new TorrentPlaces(Host).OfAsync(request, torrent, cancellationToken).ConfigureAwait(false)).Where((_, place) => chosen?.Contains(place) != false)];
-    }
-
-    /// <inheritdoc />
-    public async Task FilesMovedAsync(JobRequest request, string engineJobId, ItemMove move, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(move);
-        if (await TorrentOfAsync(engineJobId).ConfigureAwait(false) is not { } torrent)
-        {
-            return;
-        }
-        var files = await new TorrentPlaces(Host).MoveAsync(request, torrent, move, cancellationToken).ConfigureAwait(false);
-        if (_jobs.TryGetValue(engineJobId, out var job))
-        {
-            await job.MovedAsync(move.Of(request.Destination), files).ConfigureAwait(false);
-        }
-    }
-
-    // A torrent as it's here, or for one that completed before Naqel started, as it's kept: a torrent file's content by
-    // the engine, a magnet link's metadata by MonoTorrent; null while a peer hasn't sent that yet
-    private async Task<Torrent?> TorrentOfAsync(string id)
-    {
-        if (_jobs.TryGetValue(id, out var job))
-        {
-            return job.Manager.Torrent;
-        }
-        var kept = new[] { TorrentFileOf(id), Path.Combine(_directory, "cache", "metadata", id.ToUpperInvariant() + ".torrent") }.FirstOrDefault(File.Exists);
-        return kept == null ? null : await Torrent.LoadAsync(kept).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -345,14 +305,9 @@ public sealed class BitTorrentEngine : ITransferEngine
     public async ValueTask DisposeAsync()
     {
         await _stopping.CancelAsync().ConfigureAwait(false);
-        if (_reporting != null)
-        {
-            await _reporting.ConfigureAwait(false);
-        }
+        await Task.WhenAll(_jobs.Values.Select(job => job.StopAsync())).ConfigureAwait(false);
         foreach (var job in _jobs.Values)
         {
-            await job.StopTorrentAsync().ConfigureAwait(false);
-            await job.KeepUploadedAsync(CancellationToken.None).ConfigureAwait(false);
             job.Dispose();
         }
         // Not while its settings change
@@ -362,17 +317,102 @@ public sealed class BitTorrentEngine : ITransferEngine
         _stopping.Dispose();
     }
 
-    /// <summary>Takes a torrent out of the engine, with its files and folders or without, and forgets it.</summary>
-    internal async Task RemoveAsync(TorrentJob job, bool deleteData)
+    /// <summary>
+    /// Has MonoTorrent take a job's torrent, or its magnet link until it's known what that stands for, stopped, with nothing of
+    /// it there.
+    /// </summary>
+    internal async Task<TorrentManager> AddAsync(TorrentJob job, CancellationToken cancellationToken)
     {
-        _jobs.TryRemove(job.Id, out _);
-        await job.StopTorrentAsync().ConfigureAwait(false);
-        var folders = deleteData ? job.Folders() : [];
-        await Engine.RemoveAsync(job.Manager, deleteData ? RemoveMode.CacheDataAndDownloadedData : RemoveMode.CacheDataOnly).ConfigureAwait(false);
-        TorrentJob.DeleteEmpty(folders);
-        File.Delete(TorrentFileOf(job.Id));
+        cancellationToken.ThrowIfCancellationRequested();
+        // Where MonoTorrent makes the files that are empty, as it has none written
+        var directory = FilesDirectoryOf(job.Id);
+        var manager = job.Torrent is { } torrent
+            ? await Engine.AddAsync(torrent, directory, SettingsOf(job.Limits)).ConfigureAwait(false)
+            : await Engine.AddAsync(job.Magnet!, directory, SettingsOf(job.Limits)).ConfigureAwait(false);
+        job.Use(manager);
+        // Those it has by now
+        await job.SetLimitsAsync(job.Limits, cancellationToken).ConfigureAwait(false);
+        return manager;
+    }
+
+    /// <summary>
+    /// Stops a torrent, waiting for its trackers only so long; one that can't be stopped is left.
+    /// </summary>
+    internal async Task StopAsync(TorrentManager manager)
+    {
+        // MonoTorrent fails to wait for a torrent to stop that's still starting, such as one paused right after it was
+        // resumed, or that fails meanwhile, so it's let start first, and asked again
+        for (var tries = 0; manager.State != TorrentState.Stopped && tries < 10; tries++)
+        {
+            for (var waits = 0; manager.State is TorrentState.Starting or TorrentState.Stopping && waits < 100; waits++)
+            {
+                await Task.Delay(20).ConfigureAwait(false);
+            }
+            try
+            {
+                await manager.StopAsync(RunOptions.StopTime).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or OperationCanceledException or TorrentException)
+            {
+                await Task.Delay(50).ConfigureAwait(false);
+            }
+        }
+        // What waits for a torrent's limit waits in one queue for all of them, and only a running one's limit lets it go on:
+        // one left there would hold up every other torrent with a limit
+        await manager.UpdateSettingsAsync(new TorrentSettings()).ConfigureAwait(false);
+        UpdateLimiters(manager);
+    }
+
+    // MonoTorrent does it while a torrent runs, and never once it stopped
+    [UnsafeAccessor(UnsafeAccessorKind.Method)]
+    private static extern void UpdateLimiters(TorrentManager manager);
+
+    /// <summary>Has MonoTorrent forget a torrent that stopped.</summary>
+    internal async Task RemoveAsync(TorrentJob job, TorrentManager? manager)
+    {
+        if (manager == null)
+        {
+            return;
+        }
+        Writer.Use(manager, store: null);
+        job.Use(null);
+        await Engine.RemoveAsync(manager, RemoveMode.CacheDataOnly).ConfigureAwait(false);
+        var directory = FilesDirectoryOf(job.Id);
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Nothing's in it but empty files
+        }
+    }
+
+    /// <summary>Forgets a job that doesn't run, with its torrent, unless another has that.</summary>
+    internal void Forget(TorrentJob job)
+    {
+        if (_jobs.TryRemove(KeyValuePair.Create(job.Id, job)))
+        {
+            File.Delete(TorrentFileOf(job.Id));
+        }
         job.Dispose();
     }
+
+    /// <summary>Keeps what a torrent holds, to go on with after a restart.</summary>
+    internal async Task KeepAsync(string id, byte[] content, CancellationToken cancellationToken)
+    {
+        // Whole or not at all, wherever Naqel ends
+        var file = TorrentFileOf(id);
+        await File.WriteAllBytesAsync(file + ".new", content, cancellationToken).ConfigureAwait(false);
+        File.Move(file + ".new", file, overwrite: true);
+    }
+
+    /// <summary>Keeps blocks of the files a job saves in memory, or <c>null</c> in a folder, as its system does.</summary>
+    internal BlockCache? CacheFor(Uri destination) =>
+        Host.TryLocate(destination, out var storage, out _) && storage is ILocalStorage ? null : _cache;
 
     internal static TorrentSettings SettingsOf(JobLimits limits)
     {
@@ -384,9 +424,11 @@ public sealed class BitTorrentEngine : ITransferEngine
         return builder.ToSettings();
     }
 
-    internal static string IdOf(TorrentManager manager) => manager.InfoHashes.V1OrV2.ToHex().ToLowerInvariant();
+    private static string IdOf(InfoHashes hashes) => hashes.V1OrV2.ToHex().ToLowerInvariant();
 
-    private static string IdOf(MagnetLink magnet) => magnet.InfoHashes.V1OrV2.ToHex().ToLowerInvariant();
+    /// <summary>What a magnet link stands for, where it's being looked at, or <c>null</c>.</summary>
+    internal async Task<byte[]?> FetchedAsync(string id, CancellationToken cancellationToken) =>
+        _metadata.TryRemove(id, out var fetching) && fetching.IsValueCreated ? await fetching.Value.WaitAsync(cancellationToken).ConfigureAwait(false) : null;
 
     // What the torrent holds, from a peer, or null where none sent it in time; asked once at a time for each torrent,
     // and kept for the few looked at last, to add it with
@@ -396,7 +438,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         {
             _metadata.Clear();
         }
-        var fetching = _metadata.GetOrAdd(IdOf(magnet), _ => new Lazy<Task<byte[]?>>(() => FetchMetadataAsync(magnet)));
+        var fetching = _metadata.GetOrAdd(IdOf(magnet.InfoHashes), _ => new Lazy<Task<byte[]?>>(() => FetchMetadataAsync(magnet)));
         return fetching.Value;
     }
 
@@ -411,7 +453,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         catch (Exception ex) when (ex is OperationCanceledException or TorrentException or InvalidOperationException)
         {
             // Asked again, it's fetched again
-            _metadata.TryRemove(IdOf(magnet), out _);
+            _metadata.TryRemove(IdOf(magnet.InfoHashes), out _);
             return null;
         }
     }
@@ -423,14 +465,9 @@ public sealed class BitTorrentEngine : ITransferEngine
 
     private string TorrentFileOf(string id) => Path.Combine(TorrentsDirectory, id + ".torrent");
 
+    private string FilesDirectoryOf(string id) => Path.Combine(_directory, "files", id);
+
     private static bool IsMagnet(Uri reference) => string.Equals(reference.Scheme, "magnet", StringComparison.OrdinalIgnoreCase);
-
-    private string SavePathOf(JobRequest request) =>
-        LocalPathOf(Host, request.Destination) ?? throw new ArgumentException($"BitTorrent can't save to {request.Destination}", nameof(request));
-
-    /// <summary>The path on this computer a link stands for, as MonoTorrent writes files itself, or <c>null</c> where it has none.</summary>
-    internal static string? LocalPathOf(IEngineHost host, Uri reference) =>
-        host.TryLocate(reference, out var storage, out var path) && storage is ILocalStorage folder ? folder.LocalPathOf(path) : null;
 
     private static MagnetLink MagnetOf(Uri reference) =>
         MagnetLink.TryParse(reference.OriginalString, out var magnet)
@@ -473,53 +510,5 @@ public sealed class BitTorrentEngine : ITransferEngine
             content.Write(buffer, 0, count);
         }
         return content.ToArray();
-    }
-
-    // A torrent the engine has already is a job already
-    private static async Task<TorrentManager> AddToEngineAsync(Func<Task<TorrentManager>> add)
-    {
-        try
-        {
-            return await add().ConfigureAwait(false);
-        }
-        catch (TorrentException ex)
-        {
-            throw new InvalidOperationException($"This torrent has already been added: {ex.Message}", ex);
-        }
-    }
-
-    /// <summary>
-    /// Reports a job's progress and completes it once it has seeded enough. A torrent that fails to stop is tried again
-    /// on the next tick, and one job's failure never stops the others' reports.
-    /// </summary>
-    internal async Task TickAsync(TorrentJob job)
-    {
-        try
-        {
-            await job.TickAsync(_stopping.Token).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !_stopping.IsCancellationRequested)
-        {
-            // MonoTorrent's own failures show in the job's state and error, which the next report carries
-        }
-    }
-
-    // Running torrents report as they go; a state change reports at once (TorrentJob)
-    private async Task ReportAsync()
-    {
-        using var timer = new PeriodicTimer(ReportInterval);
-        try
-        {
-            while (await timer.WaitForNextTickAsync(_stopping.Token).ConfigureAwait(false))
-            {
-                foreach (var job in _jobs.Values)
-                {
-                    await TickAsync(job).ConfigureAwait(false);
-                }
-            }
-        }
-        catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
-        {
-        }
     }
 }

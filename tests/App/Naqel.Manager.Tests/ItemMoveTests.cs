@@ -1,5 +1,3 @@
-using Naqel.Plugins;
-
 namespace Naqel.Manager.Tests;
 
 /// <summary>

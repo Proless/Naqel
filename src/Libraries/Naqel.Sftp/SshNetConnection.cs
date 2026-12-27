@@ -20,7 +20,21 @@ internal sealed class SshNetConnection : ISftpConnection
 
     private SshNetConnection(SftpClient client) => _client = client;
 
-    public bool IsConnected => _client.IsConnected;
+    public bool IsConnected
+    {
+        get
+        {
+            try
+            {
+                return _client.IsConnected;
+            }
+            catch (ObjectDisposedException)
+            {
+                // A broken one is closed while others may still have a file open over it, and ask
+                return false;
+            }
+        }
+    }
 
     /// <summary>
     /// Connects to the server <paramref name="options"/> name, tells <paramref name="hostKey"/> the fingerprint of its
@@ -329,11 +343,26 @@ internal sealed class SshNetConnection : ISftpConnection
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            var writes = inner.CanWrite;
+            try
             {
-                inner.Dispose();
+                if (disposing)
+                {
+                    inner.Dispose();
+                }
             }
-            base.Dispose(disposing);
+            catch (Exception ex)
+            {
+                // SSH.NET tells the server, which may be gone. What was read stands all the same; what was written may not
+                if (writes)
+                {
+                    throw Map(ex, path);
+                }
+            }
+            finally
+            {
+                base.Dispose(disposing);
+            }
         }
 
         private T Run<T>(Func<T> operation)

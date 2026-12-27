@@ -48,7 +48,7 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
             {
                 throw new TransferException($"There is no partial file '{token}' to continue", TransferErrorKind.NotFound, side: TransferSide.Target);
             }
-            await LearnToFlushAsync(connection, token, cancellationToken).ConfigureAwait(false);
+            await storage.LearnToFlushAsync(connection, token, cancellationToken).ConfigureAwait(false);
             return new SmbSession(storage, new PartialFile(storage.Describe(), token, path, mode), request);
         }
 
@@ -76,7 +76,7 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
                 _left = null;
                 continue;
             }
-            await LearnToFlushAsync(connection, partial, cancellationToken).ConfigureAwait(false);
+            await storage.LearnToFlushAsync(connection, partial, cancellationToken).ConfigureAwait(false);
             _left = null;
             return new SmbSession(storage, new PartialFile(storage.Describe(), partial, path, mode), request);
         }
@@ -88,24 +88,6 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
         (mode == WriteMode.KeepBoth
             ? string.Equals(SmbStorage.Parent(token), SmbStorage.Parent(path), StringComparison.OrdinalIgnoreCase)
             : StorageFileNames.IsPartialOf(token, path, ignoreCase: true));
-
-    // Asked once, with a file that has nothing to lose, as later a refusal means that something may be lost
-    private async Task LearnToFlushAsync(ISmbConnection connection, string partial, CancellationToken cancellationToken)
-    {
-        if (storage.CanFlush != null)
-        {
-            return;
-        }
-        var file = await connection.OpenAsync(storage.FullPath(partial), SmbOpenMode.Write, cancellationToken).ConfigureAwait(false);
-        try
-        {
-            storage.CanFlush = await file.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            await file.CloseAsync().ConfigureAwait(false);
-        }
-    }
 
     private sealed class SmbSession(SmbStorage storage, PartialFile file, TargetOpenRequest request) : ITargetSession, IDurableSession, IVerifiableSession
     {

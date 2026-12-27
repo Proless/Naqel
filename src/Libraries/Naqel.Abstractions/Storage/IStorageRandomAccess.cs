@@ -9,8 +9,9 @@ namespace Naqel.Storage;
 /// its peers have them.
 /// </summary>
 /// <remarks>
-/// What's written this way is there under the name it's opened by, whole or not: whoever writes it opens it under a name of
-/// its own (<see cref="StorageFileNames.CreatePartial"/>) and gives it the file's once it's whole.
+/// What's written this way is there under the name it's opened by, whole or not. So a new file is made by the storage's
+/// target (<see cref="IStorage.OpenWrite"/>), whose session gives it a name of its own, which is its
+/// <see cref="ITargetSession.ResumeToken"/>, and the file's once it's whole.
 /// </remarks>
 public interface IStorageRandomAccess
 {
@@ -18,9 +19,9 @@ public interface IStorageRandomAccess
     /// Opens the file at <paramref name="path"/>, also one that isn't listed as it's unfinished.
     /// </summary>
     /// <param name="path">The file</param>
-    /// <param name="write">Whether it's written too; it's made then when it isn't there, with the folders on the way</param>
+    /// <param name="write">Whether it's written too</param>
     /// <param name="cancellationToken">Stops opening</param>
-    /// <exception cref="TransferException">There's no such file to read (<see cref="TransferErrorKind.NotFound"/>), or it
+    /// <exception cref="TransferException">There's no such file (<see cref="TransferErrorKind.NotFound"/>), or it
     /// couldn't be opened</exception>
     Task<IStorageFile> OpenAsync(string path, bool write, CancellationToken cancellationToken);
 }

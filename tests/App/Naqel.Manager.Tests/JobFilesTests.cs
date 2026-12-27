@@ -17,12 +17,14 @@ public sealed class JobFilesTests : IAsyncDisposable
     private readonly FakeEngine _engine = new();
     private readonly StorageLocations _locations = new();
     private readonly List<JobManager> _managers = [];
+    private readonly RemoteStorage _server;
 
     public JobFilesTests()
     {
         Directory.CreateDirectory(_temp);
         _locations.Add("folder", new FileStorage(Path.Combine(_temp, "folder")));
         _locations.Add("cloud", new CloudStorage(new FileStorage(Path.Combine(_temp, "cloud"))));
+        _locations.Add("server", _server = new RemoteStorage(Path.Combine(_temp, "server")));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -321,6 +323,263 @@ public sealed class JobFilesTests : IAsyncDisposable
 
         Assert.Equal([job.Id, "photos"], Directory.GetDirectories(Work).Select(Path.GetFileName).OrderBy(name => name == "photos"));
         Assert.True(File.Exists(Path.Combine(Work, job.Id, "a.part")));
+    }
+
+    // Writes to a file of the job's where it goes, and flushes it
+    private static async Task WriteAsync(IJobFiles files, SavedFile file, string content, long position = 0)
+    {
+        await using var open = await files.OpenAsync(file, write: true, Token);
+        await open.WriteAsync(position, System.Text.Encoding.ASCII.GetBytes(content), Token);
+        await open.FlushAsync(Token);
+    }
+
+    private static async Task<string> ReadAsync(IStorageFile open)
+    {
+        await using (open)
+        {
+            var buffer = new byte[100];
+            return System.Text.Encoding.ASCII.GetString(buffer, 0, await open.ReadAsync(0, buffer, Token));
+        }
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("server")]
+    public async Task An_unfinished_file_is_written_anywhere_where_the_job_goes_and_gets_its_name_once_its_whole(string location)
+    {
+        var manager = await StartAsync(_engine);
+        var job = await AddAsync(manager, $"location://{location}/films/");
+        var files = await OpenAsync(job);
+
+        var made = await files.CreateAsync("list/a.mp4", "the first", Token);
+
+        Assert.Equal(("list/a.mp4", "the first", null, null), (made.Path, made.Tag, made.Location, made.Length));
+        Assert.True(StorageFileNames.IsPartial(made.StoragePath!));
+        Assert.Equal(["films", "films/list", made.StoragePath], In(location));
+        Assert.Equal([made], await files.GetUnfinishedAsync(Token));
+        Assert.Empty(await files.GetSavedAsync(Token));
+        await WriteAsync(files, made, "tent", position: 3);
+        // After a restart, it goes on where it was
+        await manager.DisposeAsync();
+        manager = await StartAsync(_engine);
+        files = await OpenAsync(manager.Find(job.Id)!);
+        made = Assert.Single(await files.GetUnfinishedAsync(Token));
+        await WriteAsync(files, made, "con");
+        Assert.Equal("content", await ReadAsync(await files.OpenAsync(made, write: false, Token)));
+        Assert.Equal("content", await ReadAsync(await files.OpenReadBackAsync(made, Token)));
+        // Its name was taken meanwhile
+        File.WriteAllText(Path.Combine(_temp, location, "films", "list", "a.mp4"), "another's");
+
+        var saved = await files.CompleteAsync(made, 7, Token);
+
+        Assert.Equal(("list/a.mp4", "films/list/a (1).mp4", 7, "the first"), (saved.Path, saved.StoragePath, saved.Length, saved.Tag));
+        Assert.EndsWith("a (1).mp4", saved.Location, StringComparison.Ordinal);
+        Assert.Equal(["films", "films/list", "films/list/a (1).mp4", "films/list/a.mp4"], In(location));
+        Assert.Equal("content", await ReadAsync(await files.OpenAsync(saved, write: false, Token)));
+        Assert.Equal([saved], await files.GetSavedAsync(Token));
+        Assert.Empty(await files.GetUnfinishedAsync(Token));
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("server")]
+    public async Task An_unfinished_file_is_cut_to_its_length_and_one_thats_shorter_isnt_complete(string location)
+    {
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), $"location://{location}/"));
+        var longer = await files.CreateAsync("a", null, Token);
+        await WriteAsync(files, longer, "content and more");
+        var shorter = await files.CreateAsync("b", null, Token);
+        await WriteAsync(files, shorter, "con");
+        var empty = await files.CreateAsync("c", null, Token);
+
+        await files.CompleteAsync(longer, 7, Token);
+        await files.CompleteAsync(empty, 0, Token);
+        var why = await Assert.ThrowsAnyAsync<TransferException>(() => files.CompleteAsync(shorter, 7, Token));
+
+        Assert.Equal(TransferErrorKind.Integrity, why.Kind);
+        Assert.Equal(("content", ""), (File.ReadAllText(Path.Combine(_temp, location, "a")), File.ReadAllText(Path.Combine(_temp, location, "c"))));
+        Assert.False(File.Exists(Path.Combine(_temp, location, "b")));
+        Assert.Equal([shorter], await files.GetUnfinishedAsync(Token));
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("server")]
+    public async Task An_unfinished_file_thats_gone_isnt_made_anew_and_is_forgotten_when_asked(string location)
+    {
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), $"location://{location}/"));
+        var there = await files.CreateAsync("a", null, Token);
+        var gone = await files.CreateAsync("b", null, Token);
+        await files.AddAsync(new SavedFile("c", "c", null, 1), Token);
+        File.Delete(Path.Combine(_temp, location, gone.StoragePath!));
+
+        foreach (var opening in new Func<Task>[] { () => files.OpenAsync(gone, write: true, Token), () => files.OpenAsync(gone, write: false, Token), () => files.OpenReadBackAsync(gone, Token), () => files.CompleteAsync(gone, 0, Token) })
+        {
+            Assert.Equal(TransferErrorKind.NotFound, (await Assert.ThrowsAnyAsync<TransferException>(opening)).Kind);
+        }
+
+        Assert.Equal([there.StoragePath], In(location));
+        Assert.Equal(["b", "c"], (await files.ForgetMissingAsync(Token)).Select(file => file.Path).Order());
+        Assert.Equal([there], await files.GetUnfinishedAsync(Token));
+        Assert.Empty(await files.GetSavedAsync(Token));
+    }
+
+    [Fact]
+    public async Task Nothing_is_forgotten_while_the_server_is_gone()
+    {
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://server/"));
+        await files.CreateAsync("a", null, Token);
+        _server.Gone = true;
+
+        Assert.True((await Assert.ThrowsAnyAsync<TransferException>(() => files.ForgetMissingAsync(Token))).IsTransient);
+
+        Assert.Single(await files.GetUnfinishedAsync(Token));
+    }
+
+    [Theory]
+    [InlineData("folder", false)]
+    [InlineData("folder", true)]
+    [InlineData("server", false)]
+    [InlineData("server", true)]
+    public async Task Unfinished_files_go_with_their_job_whatever_becomes_of_the_whole_ones(string location, bool deleteData)
+    {
+        var manager = await StartAsync(_engine);
+        var job = await AddAsync(manager, $"location://{location}/films/");
+        var files = await OpenAsync(job);
+        await files.CompleteAsync(await files.CreateAsync("list/a", null, Token), 0, Token);
+        await files.CreateAsync("list/more/b", null, Token);
+        await files.CreateAsync("c", null, Token);
+        var unneeded = await files.CreateAsync("d", null, Token);
+        await files.DeleteAsync(unneeded, Token);
+        Assert.Equal(["list/more/b", "c"], (await files.GetUnfinishedAsync(Token)).Select(file => file.Path));
+        Assert.DoesNotContain(unneeded.StoragePath, In(location));
+
+        await manager.RemoveAsync(job.Id, deleteData, Token);
+
+        Assert.Equal(deleteData ? ["films"] : ["films", "films/list", "films/list/a"], In(location));
+    }
+
+    [Fact]
+    public async Task A_job_whose_server_is_gone_is_removed_without_its_unfinished_files()
+    {
+        var manager = await StartAsync(_engine);
+        var job = await AddAsync(manager, "location://server/");
+        await (await OpenAsync(job)).CreateAsync("a", null, Token);
+        _server.Gone = true;
+
+        await manager.RemoveAsync(job.Id, cancellationToken: Token);
+
+        Assert.Empty(manager.Jobs);
+    }
+
+    [Fact]
+    public async Task Another_resolver_starts_without_the_files_of_the_one_before()
+    {
+        var other = new FakeEngine("other");
+        var manager = await StartAsync(_engine, other);
+        var job = await AddAsync(manager, "location://server/");
+        var files = await OpenAsync(job);
+        await files.CreateAsync("a", null, Token);
+        await SaveAsync(files, "b");
+        _engine.Job(job.Id).Fail();
+        await StateAsync(manager, job.Id, JobState.Failed);
+
+        await manager.SetResolverAsync(job.Id, "other", Token);
+
+        Assert.Empty(In("server"));
+        var anew = await other.Host!.OpenFilesAsync(_engine.Job(job.Id).Request, Token);
+        Assert.Empty(await anew.GetSavedAsync(Token));
+        Assert.Empty(await anew.GetUnfinishedAsync(Token));
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("server")]
+    public async Task Files_that_are_there_already_are_found_by_the_paths_they_would_get(string location)
+    {
+        var root = Path.Combine(_temp, location, "films");
+        Directory.CreateDirectory(Path.Combine(root, "many"));
+        Directory.CreateDirectory(Path.Combine(root, "few", "folder"));
+        foreach (var name in new[] { "many/1", "many/3", "many/5", "few/a", "few/con_ here" })
+        {
+            File.WriteAllText(Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar)), name);
+        }
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), $"location://{location}/films/"));
+        var lists = 0;
+        _server.Asked = (what, _) => lists += what == "list" ? 1 : 0;
+
+        // The names other systems don't take are as Naqel would have written them
+        var found = await files.FindAsync(["many/5", "many/4", "many/2", "many/3", "few/a", "few/folder", "few/con: here", "none/1", "none/2", "none/3", "none/4"], Token);
+
+        Assert.Equal(["many/5", "many/3", "few/a", "few/con: here"], found.Select(file => file.Path));
+        Assert.Equal(["films/many/5", "films/many/3", "films/few/a", "films/few/con_ here"], found.Select(file => file.StoragePath));
+        Assert.Equal([6, 6, 5, 13], found.Select(file => file.Length));
+        Assert.Equal("many/5", await ReadAsync(await files.OpenAsync(found[0], write: false, Token)));
+        // Nothing is the job's by being found
+        Assert.Empty(await files.GetSavedAsync(Token));
+        Assert.Equal(location == "server" ? 2 : 0, lists);
+    }
+
+    [Fact]
+    public async Task A_file_thats_there_fails_an_unfinished_one_before_anything_is_written_when_the_job_says_so()
+    {
+        Directory.CreateDirectory(Path.Combine(_temp, "server"));
+        File.WriteAllText(Path.Combine(_temp, "server", "a"), "another's");
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://server/", WriteMode.Fail));
+
+        Assert.Equal(TransferErrorKind.AlreadyExists, (await Assert.ThrowsAnyAsync<TransferException>(() => files.CreateAsync("a", null, Token))).Kind);
+
+        Assert.Empty(await files.GetUnfinishedAsync(Token));
+        Assert.Equal(["a"], In("server"));
+    }
+
+    [Fact]
+    public async Task Files_an_engine_writes_itself_are_read_back_on_a_server_and_in_a_folder_when_the_user_wants_that()
+    {
+        var manager = await StartAsync(_engine);
+        var folder = await OpenAsync(await AddAsync(manager, "location://folder/"));
+        var server = await OpenAsync(await AddAsync(manager, "location://server/"));
+
+        Assert.Equal((false, true), (folder.ReadsBack, server.ReadsBack));
+        manager.CheckSavedFiles = true;
+        Assert.Equal((true, true), (folder.ReadsBack, server.ReadsBack));
+    }
+
+    [Fact]
+    public async Task A_storage_that_cant_be_written_anywhere_in_a_file_says_so()
+    {
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://cloud/"));
+
+        Assert.Equal(TransferErrorKind.Unsupported, (await Assert.ThrowsAnyAsync<TransferException>(() => files.CreateAsync("a", null, Token))).Kind);
+
+        Assert.Empty(In("cloud"));
+    }
+
+    [Fact]
+    public async Task The_files_of_a_job_with_very_many_are_kept_across_restarts_and_moves()
+    {
+        var manager = await StartAsync(_engine);
+        var job = await AddAsync(manager, "location://server/films/");
+        var files = await OpenAsync(job);
+        var names = Enumerable.Range(0, 250).Select(number => $"{number:000}").ToList();
+        foreach (var name in names)
+        {
+            await files.AddAsync(new SavedFile(name, "films/" + name, null, 1), Token);
+        }
+        // One in the middle goes, and one added after it takes no other's place
+        var between = await files.CreateAsync("between", null, Token);
+        await files.AddAsync(new SavedFile("last", "films/last", null, 1), Token);
+        await files.DeleteAsync(between, Token);
+        _engine.Job(job.Id).Complete();
+        await StateAsync(manager, job.Id, JobState.Completed);
+
+        await manager.MoveFilesAsync(new ItemMove("server", "films", "videos"), deleting: false, () => Task.FromResult((true, "videos")), Token);
+        await manager.DisposeAsync();
+        manager = await StartAsync(_engine);
+
+        var kept = await (await OpenAsync(job)).GetSavedAsync(Token);
+        Assert.Equal([.. names, "last"], kept.Select(file => file.Path));
+        Assert.All(kept, file => Assert.Equal("videos/" + file.Path, file.StoragePath));
     }
 
     // A storage that refuses to delete, as one that became read-only

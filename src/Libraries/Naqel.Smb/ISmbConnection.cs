@@ -79,6 +79,9 @@ internal enum SmbOpenMode
     /// <summary>To write into one that's there.</summary>
     Write,
 
+    /// <summary>To read one that's there and write into it.</summary>
+    ReadWrite,
+
     /// <summary>To write one made anew, empty; it fails as <see cref="TransferErrorKind.AlreadyExists"/> when there's one.</summary>
     Create
 }

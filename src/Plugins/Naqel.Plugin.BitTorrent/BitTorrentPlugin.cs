@@ -6,8 +6,8 @@ namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// BitTorrent for the Naqel app: an engine on MonoTorrent for <c>magnet:</c> links and <c>.torrent</c> files,
-/// saving into folder locations, seeding until a ratio, with DHT, port forwarding and local peer discovery, each a
-/// setting.
+/// saving straight into storages that are written anywhere, seeding from there until a ratio, with DHT, port forwarding
+/// and local peer discovery, each a setting.
 /// </summary>
 public sealed class BitTorrentPlugin : INaqelPlugin
 {

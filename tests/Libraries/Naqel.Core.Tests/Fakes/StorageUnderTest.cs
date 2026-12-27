@@ -35,7 +35,7 @@ public sealed class StorageUnderTest : IDisposable
     private readonly Func<IEnumerable<string>> _paths;
     private readonly Func<string, byte[]?> _content;
     private readonly Action<string, byte[]> _put;
-    private readonly Action _breakConnections = () => { };
+    private readonly Action? _breakConnections;
     private readonly Action? _loseRenameAnswer;
     private readonly List<IDisposable> _owned = [];
 
@@ -113,8 +113,13 @@ public sealed class StorageUnderTest : IDisposable
     /// <summary>Writes a file as someone else does, whatever is there, with its folders.</summary>
     public void Put(string path, byte[] content) => _put(path, content);
 
-    /// <summary>Breaks every open connection; nothing where there are none, or on a real server.</summary>
-    public void BreakConnections() => _breakConnections();
+    /// <summary>Breaks every open connection, which nothing can where there are none or on a real server.</summary>
+    /// <returns>Whether it did</returns>
+    public bool BreakConnections()
+    {
+        _breakConnections?.Invoke();
+        return _breakConnections != null;
+    }
 
     /// <summary>
     /// Has the next rename done without an answer, which nothing can where a rename has its answer at once or on a real server.
@@ -159,5 +164,21 @@ public sealed class StorageUnderTest : IDisposable
     {
         _owned.Add(owned);
         return owned;
+    }
+}
+
+/// <summary>
+/// Makes files to write anywhere in.
+/// </summary>
+public static class NewFiles
+{
+    /// <summary>Makes an empty file, whole, as its storage makes every file, and opens it to be written anywhere in it.</summary>
+    public static async Task<IStorageFile> OpenNewAsync(this IStorage storage, string path, CancellationToken cancellationToken)
+    {
+        await using (var session = await storage.OpenWrite(path, WriteMode.Fail, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 0 }), cancellationToken))
+        {
+            await session.CompleteAsync(cancellationToken);
+        }
+        return await ((IStorageRandomAccess)storage).OpenAsync(path, write: true, cancellationToken);
     }
 }

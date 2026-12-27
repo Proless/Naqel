@@ -199,9 +199,9 @@ public sealed class FakeSftpServer
 
         public Task<Stream> OpenReadAsync(string path, long offset, CancellationToken cancellationToken) => Run(() =>
         {
-            var node = FileNode(path);
-            var copy = new MemoryStream(node.Content.ToArray()) { Position = offset };
-            return (Stream)copy;
+            var reader = new FileReader(server, this, FileNode(path));
+            reader.Seek(offset, SeekOrigin.Begin);
+            return (Stream)reader;
         });
 
         public Task<Stream> OpenWriteAsync(string path, bool create, long offset, CancellationToken cancellationToken) => Run(() =>
@@ -327,12 +327,72 @@ public sealed class FakeSftpServer
         }
     }
 
+    // Reads a file from its own position, and far ahead, which it keeps until it's moved away from there, as SSH.NET does
+    private sealed class FileReader(FakeSftpServer server, Connection connection, Node node) : Stream
+    {
+        private long _position;
+        private byte[]? _ahead;
+        private long _aheadFrom;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => true;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => _position;
+            set => Seek(value, SeekOrigin.Begin);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            lock (server._lock)
+            {
+                if (!connection.IsConnected)
+                {
+                    throw new TransferException("The connection to the server failed", TransferErrorKind.Network, isTransient: true);
+                }
+                if (_ahead == null || _aheadFrom + _ahead.Length == _position)
+                {
+                    _aheadFrom = _position;
+                    _ahead = [.. node.Content.ToArray().Skip((int)Math.Min(_position, int.MaxValue)).Take(100_000)];
+                }
+                var read = (int)Math.Min(count, _aheadFrom + _ahead.Length - _position);
+                Array.Copy(_ahead, _position - _aheadFrom, buffer, offset, read);
+                _position += read;
+                return read;
+            }
+        }
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            Assert.Equal(SeekOrigin.Begin, origin);
+            if (_ahead != null && (offset < _position || offset > _aheadFrom + _ahead.Length))
+            {
+                _ahead = null;
+            }
+            return _position = offset;
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+    }
+
     // Writes into a file at its own position, as a handle on the server does
     private sealed class FileWriter(FakeSftpServer server, Connection connection, Node node, long position) : Stream
     {
         public override bool CanRead => false;
 
-        public override bool CanSeek => false;
+        public override bool CanSeek => true;
 
         public override bool CanWrite => true;
 
@@ -341,7 +401,7 @@ public sealed class FakeSftpServer
         public override long Position
         {
             get => position;
-            set => throw new NotSupportedException();
+            set => position = value;
         }
 
         public override void Write(byte[] buffer, int offset, int count)
@@ -390,6 +450,10 @@ public sealed class FakeSftpServer
 
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            Assert.Equal(SeekOrigin.Begin, origin);
+            return position = offset;
+        }
     }
 }

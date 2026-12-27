@@ -33,7 +33,7 @@ API keys for scripts and apps are made in the web UI's *Access*, or by a signed-
 
 ### BitTorrent
 
-Other peers reach the server on port 6881, over TCP and UDP, which the image exposes and `compose.yaml` publishes; with `docker run`, add `-p 6881:6881 -p 6881:6881/udp`. Without it, torrents still download, from the peers this server reaches, but more slowly. The plugin's *Port* setting changes the port; publish the same one. Port forwarding (UPnP and NAT-PMP) asks the router from inside the container, which a Docker bridge network usually keeps from reaching it, so forward the port on the router by hand, or run the container with `--network host`. Torrents save only into folder locations; one added to another kind of location is refused, saying why.
+Other peers reach the server on port 6881, over TCP and UDP, which the image exposes and `compose.yaml` publishes; with `docker run`, add `-p 6881:6881 -p 6881:6881/udp`. Without it, torrents still download, from the peers this server reaches, but more slowly. The plugin's *Port* setting changes the port; publish the same one. Port forwarding (UPnP and NAT-PMP) asks the router from inside the container, which a Docker bridge network usually keeps from reaching it, so forward the port on the router by hand, or run the container with `--network host`. Torrents save into folder, SMB and SFTP locations, straight there; one added to another kind of location is refused, saying why.
 
 ### Folders and permissions
 
@@ -47,7 +47,6 @@ sudo chown -R 1654:1654 /srv/downloads
 
 An SMB share, such as a NAS's or a Windows computer's, needs nothing on the host: add a location of kind *SMB* with the server, the share, a user name and a password. The container only has to reach the server's port 445. Mount the share on the host instead, as below, for:
 
-- **BitTorrent,** which saves only into folder locations;
 - **NFS,** and SMB servers that speak only SMB 1 or need Kerberos;
 - **a network you don't trust:** Naqel signs every request with SMB 3.1.1, but with an older version only where the server asks for it, and can't tell which it is. Set the server to require signing or encryption, or use SFTP or a VPN.
 

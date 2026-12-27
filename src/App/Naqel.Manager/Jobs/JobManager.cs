@@ -575,6 +575,11 @@ public sealed class JobManager : IAsyncDisposable
         {
             await _saved.DeleteAsync(job.Info, _shutdown.Token).ConfigureAwait(false);
         }
+        else if (await _locations.MissingAsync(job.Info.Destination, fresh: true, _shutdown.Token).ConfigureAwait(false) == null)
+        {
+            await _saved.DeleteUnfinishedAsync(job.Info, _shutdown.Token).ConfigureAwait(false);
+        }
+        _saved.Forget(job.Info.Id);
         _workFolders.Delete(job.Info.Id);
     }
 

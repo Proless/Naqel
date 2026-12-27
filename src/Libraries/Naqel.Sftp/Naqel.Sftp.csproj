@@ -7,6 +7,8 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="Naqel.Core.Tests" />
+		<!-- Which has torrents on the fake servers too -->
+		<InternalsVisibleTo Include="Naqel.Plugin.BitTorrent.Tests" />
 	</ItemGroup>
 
 	<ItemGroup>

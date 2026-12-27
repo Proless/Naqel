@@ -7,6 +7,11 @@ namespace Naqel.Plugins;
 /// it saved, which Naqel keeps from then on: it deletes them with the job where the user wants that, and finds them where the
 /// user moves them, also after a restart, and without the engine.
 /// </summary>
+/// <remarks>
+/// An engine saves a file in one of two ways: whole, from its folder (<see cref="SaveAsync"/>), or, where it needs to write
+/// anywhere in it (<see cref="StorageNeeds.RandomAccess"/>), straight where the job goes: into an unfinished file with a name
+/// of its own (<see cref="CreateAsync"/>), which gets the one asked for once it's whole (<see cref="CompleteAsync"/>).
+/// </remarks>
 public interface IJobFiles
 {
     /// <summary>
@@ -40,9 +45,75 @@ public interface IJobFiles
     Task AddAsync(SavedFile file, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The files saved so far, in that order, where they are now, also by the job's runs before a restart.
+    /// The files saved so far, in the order they were begun, where they are now, also by the job's runs before a restart.
     /// </summary>
     Task<IReadOnlyList<SavedFile>> GetSavedAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether a file the engine writes itself is to be read back and compared before it's complete, where the engine knows
+    /// what it should hold: always in a storage that isn't a folder of this computer, and there where the user wants it.
+    /// </summary>
+    bool ReadsBack { get; }
+
+    /// <summary>
+    /// Makes an empty file where the job goes to read and write anywhere in (<see cref="OpenAsync"/>), under a name of its own
+    /// that no listing shows, and keeps it as unfinished: Naqel deletes it with the job, whatever becomes of what's whole.
+    /// </summary>
+    /// <param name="path">The path the file gets in the end, as with <see cref="SaveAsync"/></param>
+    /// <param name="tag">What the engine wants to know of the file later (<see cref="SavedFile.Tag"/>), if anything</param>
+    /// <param name="cancellationToken">Stops making it</param>
+    /// <exception cref="TransferException">It couldn't be made, or there's a file of that name and the job is to fail then</exception>
+    Task<SavedFile> CreateAsync(string path, string? tag, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The files made and not complete yet, where they are now, also by the job's runs before a restart.
+    /// </summary>
+    Task<IReadOnlyList<SavedFile>> GetUnfinishedAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Opens one of the job's files, or one that was found (<see cref="FindAsync"/>), to read, and an unfinished one to write
+    /// too, anywhere in it. Close it before it's completed or deleted.
+    /// </summary>
+    /// <exception cref="TransferException">It isn't there anymore (<see cref="TransferErrorKind.NotFound"/>), or couldn't be
+    /// opened</exception>
+    Task<IStorageFile> OpenAsync(SavedFile file, bool write, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Opens an unfinished file that was flushed to read what its storage has of it, rather than what this computer still has
+    /// in memory, as far as that can be asked for, to compare it with what it should hold (<see cref="ReadsBack"/>).
+    /// </summary>
+    /// <exception cref="TransferException">It isn't there anymore (<see cref="TransferErrorKind.NotFound"/>), or couldn't be
+    /// opened</exception>
+    Task<IStorageFile> OpenReadBackAsync(SavedFile file, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gives an unfinished file, whole, flushed and closed, the name it was made for, doing with one that's there as the job
+    /// says (<see cref="JobRequest.WriteMode"/>), and keeps it as saved.
+    /// </summary>
+    /// <param name="file">The unfinished file</param>
+    /// <param name="length">How many bytes it has to have; what's after them is cut off</param>
+    /// <param name="cancellationToken">Stops it; the file is still unfinished then, or complete, and not there under its own name anymore</param>
+    /// <returns>The file as it's saved</returns>
+    /// <exception cref="TransferException">It's shorter (<see cref="TransferErrorKind.Integrity"/>), isn't there anymore
+    /// (<see cref="TransferErrorKind.NotFound"/>), or couldn't get its name</exception>
+    Task<SavedFile> CompleteAsync(SavedFile file, long length, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes an unfinished file, such as one that isn't needed anymore, and forgets it.
+    /// </summary>
+    Task DeleteAsync(SavedFile file, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Those of the files that would get <paramref name="paths"/> that are there already, whoever made them, with their
+    /// lengths, so that an engine that can tell what they should hold needn't save them again. One that's right is kept with
+    /// <see cref="AddAsync"/>.
+    /// </summary>
+    Task<IReadOnlyList<SavedFile>> FindAsync(IReadOnlyCollection<string> paths, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forgets those of the job's files that aren't there anymore, such as ones the user deleted, and answers them.
+    /// </summary>
+    Task<IReadOnlyList<SavedFile>> ForgetMissingAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>

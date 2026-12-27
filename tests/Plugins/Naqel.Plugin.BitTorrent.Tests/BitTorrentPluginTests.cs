@@ -12,7 +12,7 @@ namespace Naqel.Plugin.BitTorrent.Tests;
 /// The BitTorrent plugin: loaded from its build output as the host loads it, and its engine under a real
 /// manager, downloading from a seed of the tests' own into a folder location, with nothing leaving the machine.
 /// </summary>
-public sealed class BitTorrentPluginTests : IAsyncLifetime
+public sealed class BitTorrentPluginTests : TorrentTests
 {
     private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "bittorrent-plugin");
 
@@ -48,44 +48,12 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         ("tables.trackers.columns.status.values.Failing", "Failing"),
         ("notices.noMetadata.title", "Metadata unavailable"),
         ("notices.noMetadata.text", "The torrent's metadata couldn't be retrieved in time. All files will be downloaded."),
+        ("notices.storageUnavailable.title", "Storage unavailable"),
+        ("notices.storageUnavailable.text", "Seeding resumes when the storage is available again."),
     ];
 
     // An album: a folder of two files, and a file beside it, each of whole pieces, so none shares a piece with another
     private static readonly (string Path, int Length)[] Album = [("disc/one.bin", 64 * 1024), ("disc/two.bin", 32 * 1024), ("cover.jpg", 16 * 1024)];
-
-    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelBitTorrentPluginTests", Guid.NewGuid().ToString("N"));
-    private readonly MemoryJobStore _store = new();
-    private Swarm? _swarm;
-
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
-    private string Downloads => Path.Combine(_temp, "downloads");
-
-    private string EngineDirectory => Path.Combine(_temp, "engine");
-
-    private Swarm Swarm => _swarm ?? throw new InvalidOperationException("No swarm yet");
-
-    public ValueTask InitializeAsync()
-    {
-        Directory.CreateDirectory(Downloads);
-        return default;
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_swarm != null)
-        {
-            await _swarm.DisposeAsync();
-        }
-        try
-        {
-            Directory.Delete(_temp, recursive: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // A loaded plugin's assembly stays open until the process ends
-        }
-    }
 
     [Fact]
     public void Its_manifest_is_built_for_these_plugin_contracts_and_it_brings_monotorrent()
@@ -101,7 +69,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task It_loads_from_its_folder_with_its_engine_and_settings()
     {
-        var directory = Path.Combine(_temp, "plugins", "bittorrent");
+        var directory = Path.Combine(Temp, "plugins", "bittorrent");
         Directory.CreateDirectory(directory);
         foreach (var file in Directory.GetFiles(Output, "*", SearchOption.AllDirectories))
         {
@@ -110,7 +78,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
             File.Copy(file, to);
         }
 
-        var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
+        var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(Temp, "plugins"), DataDirectory = Path.Combine(Temp, "data") }).LoadAsync(Token);
 
         Assert.Empty(set.Failures);
         var plugin = Assert.Single(set.Plugins, plugin => plugin.Manifest.Id == "Naqel.Plugin.BitTorrent");
@@ -130,16 +98,16 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task Settings_changed_while_it_runs_reach_its_engine()
     {
-        var directory = Path.Combine(_temp, "plugins", "bittorrent");
+        var directory = Path.Combine(Temp, "plugins", "bittorrent");
         foreach (var file in Directory.GetFiles(Output, "*", SearchOption.AllDirectories))
         {
             var to = Path.Combine(directory, Path.GetRelativePath(Output, file));
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             File.Copy(file, to);
         }
-        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") });
+        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(Temp, "plugins"), DataDirectory = Path.Combine(Temp, "data") });
         var engine = Assert.Single((await host.LoadAsync(Token)).Engines);
-        await using var manager = new JobManager(new JobManagerOptions { Store = _store, Engines = { engine } });
+        await using var manager = new JobManager(new JobManagerOptions { Store = Store, Engines = { engine } });
         await manager.StartAsync(Token);
         Assert.Equal(("6881", (double?)0), (engine.Facts[0].Text, engine.Facts[1].Number));
 
@@ -151,7 +119,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task Its_settings_apply_at_once_while_a_torrent_seeds_which_goes_on()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         var made = new List<FakeDht>();
         var options = new BitTorrentOptions { SeedRatio = 100, Port = Swarm.FreePort(), Dht = true, PortForwarding = false, LocalPeerDiscovery = false };
         var engine = new BitTorrentEngine(options, EngineDirectory, () =>
@@ -161,7 +129,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         });
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Downloads));
-        await using var manager = new JobManager(new JobManagerOptions { Locations = locations, Store = _store, Engines = { engine } });
+        await using var manager = new JobManager(new JobManagerOptions { Locations = locations, Store = Store, Engines = { engine } });
         await manager.StartAsync(Token);
         // Without a torrent there's no DHT, only the setting for it
         Assert.Empty(made);
@@ -235,7 +203,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     {
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Downloads));
-        locations.Add("cloud", new CloudStorage(new FileStorage(Path.Combine(_temp, "cloud"))));
+        locations.Add("cloud", new CloudStorage(new FileStorage(Path.Combine(Temp, "cloud"))));
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }, locations, localFiles: false);
         await manager.StartAsync(Token);
         var magnet = new Uri("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=film");
@@ -254,7 +222,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_torrent_file_downloads_from_a_seed_into_a_folder_location_and_completes_without_seeding_at_ratio_0()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
 
@@ -281,7 +249,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_torrent_is_completed_once_it_has_stopped_not_while_its_files_are_still_open()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         var (stopping, answer) = Swarm.HoldStops();
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
@@ -297,7 +265,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_finished_torrent_seeds_until_it_has_uploaded_its_ratio_then_completes()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 1 });
         await manager.StartAsync(Token);
         var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
@@ -319,7 +287,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_seeding_torrent_seeds_on_after_a_restart_without_its_file()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         string id;
         await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 1 }))
         {
@@ -353,7 +321,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_torrent_whose_files_the_user_moves_seeds_on_from_there_also_after_a_restart_and_is_deleted_there()
     {
-        _swarm = await Swarm.StartAsync(_temp, Album);
+        Swarm = await Swarm.StartAsync(Temp, Album);
         string id;
         await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 100 }))
         {
@@ -374,7 +342,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
             Assert.True(File.Exists(Path.Combine(Downloads, "covers", "front.jpg")));
             // It has all of it still, without downloading any again: the seed it came from is gone
             await Swarm.StopSeedAsync();
-            Assert.Equal(Swarm.Files.Select(file => file.Content), await Swarm.FetchFilesAsync());
+            Assert.Equal(Swarm.Files.Select(file => file.Content), await Swarm.FetchFilesAsync(Token));
         }
 
         await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 100 }))
@@ -395,7 +363,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [InlineData(true)]
     public async Task A_torrent_removed_with_its_files_leaves_no_folder_of_its_own_but_one_with_something_else_in_it(bool restarted)
     {
-        _swarm = await Swarm.StartAsync(_temp, Album);
+        Swarm = await Swarm.StartAsync(Temp, Album);
         var options = new BitTorrentOptions { SeedRatio = 0 };
         var manager = Manager(options);
         try
@@ -438,7 +406,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_completed_torrents_files_are_found_where_they_were_moved_after_a_restart()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         string id;
         await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }))
         {
@@ -461,7 +429,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_torrent_is_paused_and_resumed_with_its_limits_and_removed_with_what_it_downloaded()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
 
@@ -486,7 +454,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_torrent_file_downloaded_over_http_continues_as_a_torrent_and_both_jobs_stay()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Downloads));
         // Naqel's own engine, with HTTP and the locations, as the app has it, and BitTorrent before it
@@ -495,7 +463,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         naqelOptions.SourceResolvers.Add(new HttpSourceResolver(HttpTransport.Default, describe: false));
         naqelOptions.TargetResolvers.Add(locations);
         var torrents = new BitTorrentEngine(new BitTorrentOptions { SeedRatio = 0, Port = Swarm.FreePort(), Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory);
-        await using var manager = new JobManager(new JobManagerOptions { Locations = locations, Store = _store, Engines = { torrents, new NaqelEngine(naqelOptions) } });
+        await using var manager = new JobManager(new JobManagerOptions { Locations = locations, Store = Store, Engines = { torrents, new NaqelEngine(naqelOptions) } });
         await manager.StartAsync(Token);
 
         var download = await manager.AddAsync(Swarm.TorrentLink, new Uri("location://downloads/"), cancellationToken: Token);
@@ -517,7 +485,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task Looking_at_a_torrent_file_says_what_it_holds_and_offers_its_files_as_a_tree()
     {
-        _swarm = await Swarm.StartAsync(_temp, Album);
+        Swarm = await Swarm.StartAsync(Temp, Album);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
         var engine = manager.Engines.Single();
@@ -541,7 +509,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_torrent_of_one_file_has_nothing_to_choose_and_one_not_there_says_so()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
         var engine = manager.Engines.Single();
@@ -550,15 +518,15 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
 
         Assert.Equal(Swarm.FileName, view.Title);
         Assert.Empty(view.Blocks);
-        var missing = await Assert.ThrowsAsync<TransferException>(() => engine.InspectAsync(new Uri(Path.Combine(_temp, "gone.torrent")), new Dictionary<string, string>(), Token));
+        var missing = await Assert.ThrowsAsync<TransferException>(() => engine.InspectAsync(new Uri(Path.Combine(Temp, "gone.torrent")), new Dictionary<string, string>(), Token));
         Assert.Equal(TransferErrorKind.NotFound, missing.Kind);
     }
 
     [Fact]
     public async Task A_torrent_file_in_a_location_that_isnt_a_folder_starts_too_and_another_file_named_as_one_is_refused()
     {
-        _swarm = await Swarm.StartAsync(_temp);
-        var cloud = Directory.CreateDirectory(Path.Combine(_temp, "cloud", "torrents")).FullName;
+        Swarm = await Swarm.StartAsync(Temp);
+        var cloud = Directory.CreateDirectory(Path.Combine(Temp, "cloud", "torrents")).FullName;
         File.Copy(Swarm.TorrentFile, Path.Combine(cloud, "film.torrent"));
         await using (var file = File.Create(Path.Combine(cloud, "large.torrent")))
         {
@@ -566,7 +534,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         }
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Downloads));
-        locations.Add("cloud", new CloudStorage(new FileStorage(Path.Combine(_temp, "cloud"))));
+        locations.Add("cloud", new CloudStorage(new FileStorage(Path.Combine(Temp, "cloud"))));
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }, locations, localFiles: false);
         await manager.StartAsync(Token);
 
@@ -582,7 +550,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task Only_the_files_chosen_are_downloaded_counted_and_shared()
     {
-        _swarm = await Swarm.StartAsync(_temp, Album);
+        Swarm = await Swarm.StartAsync(Temp, Album);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
         var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files("1,2"), cancellationToken: Token);
@@ -603,7 +571,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [InlineData(",", "No files selected")]
     public async Task Files_that_arent_the_torrents_fail_its_transfer_before_it_downloads(string files, string message)
     {
-        _swarm = await Swarm.StartAsync(_temp, Album);
+        Swarm = await Swarm.StartAsync(Temp, Album);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
 
@@ -617,7 +585,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_magnet_link_looked_at_learns_its_files_from_a_peer_and_is_added_with_those_chosen()
     {
-        _swarm = await Swarm.StartAsync(_temp, Album);
+        Swarm = await Swarm.StartAsync(Temp, Album);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
 
@@ -638,7 +606,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [InlineData(true)]
     public async Task A_torrent_goes_where_the_rules_say_for_what_it_holds_also_a_magnet_links_once_a_peer_sent_that(bool magnet)
     {
-        _swarm = await Swarm.StartAsync(_temp, Album);
+        Swarm = await Swarm.StartAsync(Temp, Album);
         var rules = new ByTitle();
         var options = new BitTorrentOptions { SeedRatio = 0 };
         await using (var manager = Manager(options, placement: rules))
@@ -692,7 +660,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     [Fact]
     public async Task A_running_torrent_shows_its_peers_trackers_and_itself_as_they_are_now()
     {
-        _swarm = await Swarm.StartAsync(_temp);
+        Swarm = await Swarm.StartAsync(Temp);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 1 });
         await manager.StartAsync(Token);
         Assert.True(manager.Engines.Single().Capabilities.JobViews);
@@ -740,44 +708,8 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         await Assert.ThrowsAsync<KeyNotFoundException>(() => manager.GetViewAsync(job.Id, Token));
     }
 
-    // DHT, port forwarding and local peer discovery off, so the tests' swarm is all it knows
-    private JobManager Manager(BitTorrentOptions options, StorageLocations? locations = null, bool localFiles = true, IJobPlacement? placement = null)
-    {
-        if (locations == null)
-        {
-            locations = new StorageLocations();
-            locations.Add("downloads", new FileStorage(Downloads));
-        }
-        var engine = new BitTorrentEngine(options with { Port = Swarm.FreePort(), Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory);
-        return new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = _store, Placement = placement, Engines = { engine } });
-    }
-
     private static TableBlock Table(PluginView view, string key) =>
         view.Blocks.OfType<GroupBlock>().SelectMany(group => group.Blocks).OfType<TableBlock>().Single(table => table.Key == key);
-
-    // The files a transfer chooses, as BitTorrent's setting
-    private static Dictionary<string, IReadOnlyDictionary<string, string>> Files(string places) =>
-        new(StringComparer.Ordinal) { [BitTorrentEngine.EngineName] = new Dictionary<string, string> { ["files"] = places } };
-
-    private static Task UntilAsync(JobManager manager, string jobId, JobState state) =>
-        EventuallyAsync(() => manager.Find(jobId)?.State == state, $"the job is {state}, not {manager.Find(jobId)?.State} ({manager.Find(jobId)?.Error?.Message})");
-
-    private static async Task EventuallyAsync(Func<bool> condition, string because)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(60));
-        while (!condition())
-        {
-            try
-            {
-                await Task.Delay(50, timeout.Token);
-            }
-            catch (OperationCanceledException) when (!Token.IsCancellationRequested)
-            {
-                Assert.Fail($"Timed out waiting until {because}");
-            }
-        }
-    }
 
     private sealed class Settings(params (string Key, string Value)[] values) : IPluginSettings
     {

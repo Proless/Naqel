@@ -19,7 +19,8 @@ namespace Naqel.Smb;
 /// <remarks>
 /// <list type="bullet">
 /// <item>Each request, and each part being read or written, has a connection to itself, as requests can't share one:
-/// one that's open and free, or else a new one. A connection closes after <see cref="SmbOptions.IdleTimeout"/> with
+/// one that's open and free, or else a new one; the files opened to be read and written anywhere (<see cref="OpenAsync"/>)
+/// share a few, however many they are. A connection closes after <see cref="SmbOptions.IdleTimeout"/> with
 /// nothing to do, and one that broke isn't used again.</item>
 /// <item>With SMB 3.1.1 every request is signed, so nobody in between can change it; with an older version, only where
 /// the server asks for it. Content is encrypted where the server or the share asks for it. Which it is can't be told, so
@@ -33,7 +34,7 @@ namespace Naqel.Smb;
 /// name.</item>
 /// </list>
 /// </remarks>
-public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorageFolders, IStorageDetails, IDisposable
+public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorageFolders, IStorageRandomAccess, IStorageDetails, IDisposable
 {
     // Refused in names; a backslash would even be a folder
     private static readonly char[] Refused = ['\\', ':', '*', '?', '"', '<', '>', '|'];
@@ -42,6 +43,7 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
     private readonly object _lock = new();
     private readonly List<(ISmbConnection Connection, long Since)> _free = [];
     private readonly string _folder;
+    private readonly SmbFileConnections _files;
     private Timer? _idle;
     private bool _disposed;
     private bool? _canFlush;
@@ -65,6 +67,7 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
             throw new ArgumentException($"{options.Port} isn't a port", nameof(options));
         }
         _folder = options.FolderPath();
+        _files = new SmbFileConnections(this);
     }
 
     /// <summary>
@@ -191,6 +194,26 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Its reads and writes run at once over up to six connections, which all files opened this way share. After a connection
+    /// broke, the next request makes a new one, and <see cref="IStorageFile.FlushAsync"/> fails where the server may have lost
+    /// what it took over the one before.
+    /// </remarks>
+    public async Task<IStorageFile> OpenAsync(string path, bool write, CancellationToken cancellationToken)
+    {
+        // As it is there, or else under a name a server takes, as it was made
+        var found = await GetAsync(path, cancellationToken).ConfigureAwait(false) != null ? path : SafePath(path);
+        if (write)
+        {
+            using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
+            await LearnToFlushAsync(lease.Connection, found, cancellationToken).ConfigureAwait(false);
+        }
+        var file = new SmbStorageFile(this, _files, found, write);
+        await file.OpenAsync(cancellationToken).ConfigureAwait(false);
+        return file;
+    }
+
+    /// <inheritdoc />
     public async Task DeleteAsync(StorageItem item, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -308,6 +331,24 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
             _idle = null;
         }
         free.ForEach(each => each.Connection.Dispose());
+    }
+
+    // Asked once, with a file that has nothing to lose, as later a refusal means that something may be lost
+    internal async Task LearnToFlushAsync(ISmbConnection connection, string path, CancellationToken cancellationToken)
+    {
+        if (CanFlush != null)
+        {
+            return;
+        }
+        var file = await connection.OpenAsync(FullPath(path), SmbOpenMode.Write, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            CanFlush = await file.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await file.CloseAsync().ConfigureAwait(false);
+        }
     }
 
     // The folders on the way to a file, the storage's own too, from the first missing one

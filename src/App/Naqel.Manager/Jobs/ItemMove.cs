@@ -1,4 +1,6 @@
-namespace Naqel.Plugins;
+using Naqel.Plugins;
+
+namespace Naqel.Manager;
 
 /// <summary>
 /// A file or folder the user moved or renamed within a storage location, by its paths there; a folder with all that's

@@ -365,10 +365,6 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         }
         try
         {
-            if (write)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            }
             return Task.FromResult<IStorageFile>(new LocalFile(full, write));
         }
         catch (Exception ex) when (FileErrors.Map(ex, write ? TransferSide.Target : TransferSide.Source) is { } error)

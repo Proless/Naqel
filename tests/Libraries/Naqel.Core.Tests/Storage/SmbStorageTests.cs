@@ -274,4 +274,72 @@ public sealed class SmbStorageTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => patient.ConnectAsync(cancel.Token));
         Assert.True(clock.Elapsed < TimeSpan.FromMinutes(1));
     }
+
+    [Fact]
+    public async Task Files_opened_anywhere_in_them_share_a_few_connections_which_close_once_none_is_open()
+    {
+        using var storage = Storage(idle: TimeSpan.FromMilliseconds(200));
+        var files = await Task.WhenAll(Enumerable.Range(0, 30).Select(i => storage.OpenNewAsync($"album/{i}.bin", Token)));
+        // Making each took its own, over connections of requests as any other
+        await WaitUntilAsync(() => _server.Open <= SmbFileConnections.Most);
+        var connects = _server.Connects;
+
+        await Task.WhenAll(Enumerable.Range(0, 300).Select(i => files[i % 30].WriteAsync(i / 30 * 1_000, Content(1_000), Token)));
+        await Task.WhenAll(files.Select(async file =>
+        {
+            await file.FlushAsync(Token);
+            var read = new byte[2_000];
+            Assert.Equal(2_000, await file.ReadAsync(9_000 - 1_000, read, Token));
+            Assert.Equal([.. Content(1_000), .. Content(1_000)], read);
+        }));
+
+        Assert.InRange(_server.Connects, connects, connects + SmbFileConnections.Most);
+        Assert.InRange(_server.Open, 1, SmbFileConnections.Most);
+        foreach (var file in files)
+        {
+            await file.DisposeAsync();
+        }
+        Assert.Equal(0, _server.OpenFiles);
+        await WaitUntilAsync(() => _server.Open == 0);
+        Assert.All(Enumerable.Range(0, 30), i => Assert.Equal(10_000, _server.FileAt($"files/album/{i}.bin")!.Length));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task What_was_flushed_of_a_file_opened_anywhere_in_it_stays_when_the_power_fails_and_the_rest_is_said(bool flushes, bool noticed)
+    {
+        _server.Flushes = flushes;
+        using var storage = Storage();
+        await using var file = await storage.OpenNewAsync("film.bin", Token);
+        // Over several connections at once
+        await Task.WhenAll(Enumerable.Range(0, 40).Select(i => file.WriteAsync(i * 1_000, Content(1_000), Token)));
+        await file.FlushAsync(Token);
+        var flushed = _server.FileAt("files/film.bin");
+        await Task.WhenAll(Enumerable.Range(40, 40).Select(i => file.WriteAsync(i * 1_000, Content(1_000), Token)));
+
+        _server.LosePower(noticed);
+
+        await Assert.ThrowsAsync<TransferException>(() => file.FlushAsync(Token));
+        await file.FlushAsync(Token);
+        if (flushes)
+        {
+            Assert.Equal(flushed, _server.FileAt("files/film.bin")!.Take(40_000));
+        }
+    }
+
+    [Fact]
+    public async Task A_name_a_server_refuses_is_opened_as_it_was_written()
+    {
+        using var storage = Storage();
+        await using (var file = await storage.OpenNewAsync("a: b?.bin", Token))
+        {
+            await file.WriteAsync(0, Content(10), Token);
+        }
+
+        Assert.Equal(Content(10), _server.FileAt("files/a_ b_.bin"));
+        await using var reading = await storage.OpenAsync("a: b?.bin", write: false, Token);
+        Assert.Equal(10, await reading.ReadAsync(0, new byte[20], Token));
+    }
 }

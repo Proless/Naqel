@@ -23,12 +23,22 @@
 	<ItemGroup>
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\CloudStorage.cs" Link="Fakes\CloudStorage.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\PluginTranslationAssert.cs" Link="Fakes\PluginTranslationAssert.cs" />
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\RemoteStorage.cs" Link="Fakes\RemoteStorage.cs" />
+		<!-- The storages of the libraries' tests, on servers in memory or real ones -->
+		<Compile Include="..\..\Libraries\Naqel.Core.Tests\Fakes\FakeSftpServer.cs" Link="Fakes\FakeSftpServer.cs" />
+		<Compile Include="..\..\Libraries\Naqel.Core.Tests\Fakes\FakeSmbServer.cs" Link="Fakes\FakeSmbServer.cs" />
+		<Compile Include="..\..\Libraries\Naqel.Core.Tests\Fakes\FakeWebDavServer.cs" Link="Fakes\FakeWebDavServer.cs" />
+		<Compile Include="..\..\Libraries\Naqel.Core.Tests\Fakes\StorageUnderTest.cs" Link="Fakes\StorageUnderTest.cs" />
+		<Compile Include="..\..\Libraries\Naqel.Core.Tests\TempDirectory.cs" Link="Fakes\TempDirectory.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\src\App\Naqel.Manager\Naqel.Manager.csproj" />
 		<!-- Naqel's own engine downloads a torrent file over HTTP, which BitTorrent takes over -->
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.WebDav\Naqel.WebDav.csproj" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" Aliases="sftp" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Smb\Naqel.Smb.csproj" Aliases="smb" />
 		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.BitTorrent\Naqel.Plugin.BitTorrent.csproj" />
 	</ItemGroup>
 
