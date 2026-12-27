@@ -25,13 +25,30 @@ internal static class TorrentView
         [TrackerState.InvalidResponse] = "Failing"
     };
 
-    public static PluginView Of(TorrentManager manager, IReadOnlyList<PeerId> peers) => new()
+    /// <summary>A job's torrent, with MonoTorrent's manager while it has it, and the peers of that.</summary>
+    public static PluginView Of(TorrentJob job, TorrentManager? manager, IReadOnlyList<PeerId> peers) => new()
     {
         Blocks =
         [
+            .. job.StorageUnavailable
+                ? [new NoticeBlock(NoticeTone.Warning, "Storage unavailable") { Text = "Seeding resumes when the storage is available again.", Key = "notices.storageUnavailable" }]
+                : Array.Empty<ViewBlock>(),
             new GroupBlock("peers", "Peers", [PeersOf(peers)]),
-            new GroupBlock("trackers", "Trackers", [TrackersOf(manager)]),
-            new GroupBlock("torrent", "Torrent", [new FactsBlock(FactsOf(manager))])
+            new GroupBlock("trackers", "Trackers", [new TableBlock(
+                "trackers",
+                "Trackers",
+                [
+                    new TableColumn("address", "Address", FactKind.Text),
+                    new TableColumn("status", "Status", FactKind.Text),
+                    new TableColumn("seeds", "Seeds", FactKind.Count),
+                    new TableColumn("peers", "Peers", FactKind.Count),
+                    new TableColumn("message", "Message", FactKind.Text)
+                ],
+                [.. (manager == null ? TrackersOf(job) : TrackersOf(manager)).DistinctBy(row => row.Id)])
+            {
+                Empty = "No trackers. Peers are found through DHT and peer exchange."
+            }]),
+            new GroupBlock("torrent", "Torrent", [new FactsBlock(FactsOf(job, manager))])
         ]
     };
 
@@ -65,47 +82,39 @@ internal static class TorrentView
         Empty = "No connected peers."
     };
 
-    private static TableBlock TrackersOf(TorrentManager manager) => new(
-        "trackers",
-        "Trackers",
-        [
-            new TableColumn("address", "Address", FactKind.Text),
-            new TableColumn("status", "Status", FactKind.Text),
-            new TableColumn("seeds", "Seeds", FactKind.Count),
-            new TableColumn("peers", "Peers", FactKind.Count),
-            new TableColumn("message", "Message", FactKind.Text)
-        ],
-        [
-            .. manager.TrackerManager.Tiers.SelectMany(tier => tier.Trackers.Select(tracker =>
-            {
-                // What the tier's tracker last said of the swarm, for the one it uses
-                ScrapeInfo? scrape = tier.ActiveTracker == tracker && tier.ScrapeInfo.Count > 0 ? tier.ScrapeInfo.Values.First() : null;
-                return new TableRow(tracker.Uri.ToString(),
-                [
-                    TableCell.TextOf(tracker.Uri.ToString()),
-                    TableCell.TextOf(States.GetValueOrDefault(tracker.Status, "Waiting")),
-                    CountOf(scrape?.Complete),
-                    CountOf(scrape?.Incomplete),
-                    TableCell.TextOf(Said(tracker.FailureMessage) ?? Said(tracker.WarningMessage))
-                ]);
-            })).DistinctBy(row => row.Id)
-        ])
-    {
-        Empty = "No trackers. Peers are found through DHT and peer exchange."
-    };
+    private static IEnumerable<TableRow> TrackersOf(TorrentManager manager) =>
+        manager.TrackerManager.Tiers.SelectMany(tier => tier.Trackers.Select(tracker =>
+        {
+            // What the tier's tracker last said of the swarm, for the one it uses
+            ScrapeInfo? scrape = tier.ActiveTracker == tracker && tier.ScrapeInfo.Count > 0 ? tier.ScrapeInfo.Values.First() : null;
+            return new TableRow(tracker.Uri.ToString(),
+            [
+                TableCell.TextOf(tracker.Uri.ToString()),
+                TableCell.TextOf(States.GetValueOrDefault(tracker.Status, States[TrackerState.Unknown])),
+                CountOf(scrape?.Complete),
+                CountOf(scrape?.Incomplete),
+                TableCell.TextOf(Said(tracker.FailureMessage) ?? Said(tracker.WarningMessage))
+            ]);
+        }));
+
+    // While it's stopped, those it asks once it runs
+    private static IEnumerable<TableRow> TrackersOf(TorrentJob job) =>
+        (job.Torrent?.AnnounceUrls.SelectMany(tier => tier) ?? job.Magnet?.AnnounceUrls ?? [])
+            .Select(address => Uri.TryCreate(address, UriKind.Absolute, out var tracker) ? tracker.ToString() : address)
+            .Select(address => new TableRow(address, [TableCell.TextOf(address), TableCell.TextOf(States[TrackerState.Unknown]), new TableCell(), new TableCell(), new TableCell()]));
 
     // A tracker's count, which it leaves out as less than none
     private static TableCell CountOf(int? count) => count >= 0 ? TableCell.NumberOf(count.Value) : new TableCell();
 
     // The torrent's own, once its metadata is there
-    private static List<EngineFact> FactsOf(TorrentManager manager)
+    private static List<EngineFact> FactsOf(TorrentJob job, TorrentManager? manager)
     {
-        List<EngineFact> facts = [EngineFact.TextOf("infoHash", "Info hash", BitTorrentEngine.IdOf(manager))];
-        if (manager.Torrent is { } torrent)
+        List<EngineFact> facts = [EngineFact.TextOf("infoHash", "Info hash", job.Id)];
+        if (job is { Torrent: { } torrent, Progress: { } progress })
         {
             facts.Add(EngineFact.NumberOf("pieces", "Pieces", FactKind.Count, torrent.PieceCount));
             facts.Add(EngineFact.NumberOf("pieceSize", "Piece size", FactKind.Bytes, torrent.PieceLength));
-            facts.Add(EngineFact.NumberOf("has", "Downloaded", FactKind.Percent, manager.Bitfield.PercentComplete / 100));
+            facts.Add(EngineFact.NumberOf("has", "Downloaded", FactKind.Percent, (manager?.Bitfield.PercentComplete ?? progress.All.PercentComplete) / 100));
             if (Said(torrent.CreatedBy) is { } createdBy)
             {
                 facts.Add(EngineFact.TextOf("createdBy", "Created by", createdBy));

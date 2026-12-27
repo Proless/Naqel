@@ -498,29 +498,7 @@ Naqel.Plugins.JobContent.Values.init -> void
 Naqel.Plugins.JobContent.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Storage.IStorageFolders
 Naqel.Storage.IStorageFolders.CreateFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
-Naqel.Plugins.ItemMove.From.get -> string!
-Naqel.Plugins.ItemMove.From.init -> void
-Naqel.Plugins.ItemMove.To.get -> string!
-Naqel.Plugins.ItemMove.To.init -> void
-Naqel.Plugins.ItemMove.Location.get -> string!
-Naqel.Plugins.ItemMove.Location.init -> void
-Naqel.Plugins.ItemMove
-override Naqel.Plugins.ItemMove.ToString() -> string!
-static Naqel.Plugins.ItemMove.operator !=(Naqel.Plugins.ItemMove? left, Naqel.Plugins.ItemMove? right) -> bool
-static Naqel.Plugins.ItemMove.operator ==(Naqel.Plugins.ItemMove? left, Naqel.Plugins.ItemMove? right) -> bool
-override Naqel.Plugins.ItemMove.GetHashCode() -> int
-override Naqel.Plugins.ItemMove.Equals(object? obj) -> bool
-Naqel.Plugins.ItemMove.Equals(Naqel.Plugins.ItemMove? other) -> bool
-Naqel.Plugins.ItemMove.<Clone>$() -> Naqel.Plugins.ItemMove!
-Naqel.Plugins.ItemMove.Deconstruct(out string! Location, out string! From, out string! To) -> void
-Naqel.Plugins.ItemMove.ItemMove(string! Location, string! From, string! To) -> void
-Naqel.Plugins.ItemMove.Of(string! path) -> string!
-Naqel.Plugins.ItemMove.Moves(string! path) -> bool
-Naqel.Plugins.ItemMove.Of(System.Uri! reference) -> System.Uri!
-Naqel.Plugins.ItemMove.PathOf(System.Uri! reference) -> string?
 Naqel.Plugins.ITransferEngine.FilesOfAsync(Naqel.Plugins.JobRequest! request, string! engineJobId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
-Naqel.Plugins.ItemMove.Shown(string? shown, string! path) -> string?
-Naqel.Plugins.ITransferEngine.FilesMovedAsync(Naqel.Plugins.JobRequest! request, string! engineJobId, Naqel.Plugins.ItemMove! move, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Plugins.ILinkReader
 Naqel.Plugins.TransferResolver.Title.get -> string!
 Naqel.Plugins.TransferResolver.Title.init -> void
@@ -795,3 +773,12 @@ Naqel.TransferCheckpoint.Hashes.get -> System.Collections.Generic.IReadOnlyList<
 Naqel.IVerifiableSession.OpenReadAsync(Naqel.ByteRange range, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.IO.Stream!>!
 Naqel.Plugins.JobSnapshot.Checked.get -> long?
 Naqel.Plugins.JobSnapshot.Checked.init -> void
+Naqel.Plugins.IJobFiles.CreateAsync(string! path, string? tag, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.SavedFile!>!
+Naqel.Plugins.IJobFiles.ReadsBack.get -> bool
+Naqel.Plugins.IJobFiles.OpenAsync(Naqel.Plugins.SavedFile! file, bool write, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.IStorageFile!>!
+Naqel.Plugins.IJobFiles.GetUnfinishedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SavedFile!>!>!
+Naqel.Plugins.IJobFiles.OpenReadBackAsync(Naqel.Plugins.SavedFile! file, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.IStorageFile!>!
+Naqel.Plugins.IJobFiles.FindAsync(System.Collections.Generic.IReadOnlyCollection<string!>! paths, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SavedFile!>!>!
+Naqel.Plugins.IJobFiles.CompleteAsync(Naqel.Plugins.SavedFile! file, long length, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.SavedFile!>!
+Naqel.Plugins.IJobFiles.DeleteAsync(Naqel.Plugins.SavedFile! file, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Plugins.IJobFiles.ForgetMissingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SavedFile!>!>!

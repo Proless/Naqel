@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using Naqel.Plugins;
@@ -6,52 +7,126 @@ using Naqel.Storage;
 namespace Naqel.Manager;
 
 /// <summary>
-/// The files jobs saved, whatever engine they're of, kept with each job, so that the manager deletes them with it and
-/// finds them where the user moved them.
+/// The files jobs saved, and those they're writing, whatever engine they're of, kept with each job, so that the manager
+/// deletes them with it and finds them where the user moved them.
 /// </summary>
 /// <param name="store">Keeps them, among the engine's state for the job, which goes with it</param>
 /// <param name="routes">Say which storage a job saves to</param>
-#pragma warning disable CA1001 // As the jobs' lock, it holds nothing the collector doesn't free
 internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
-#pragma warning restore CA1001
 {
-    // Among the engine's keys, which none of them starts with this
-    private const string Key = "naqel.saved";
+    // The other jobs wait meanwhile, so not as long as a storage may take to find its server gone
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(15);
 
-    // Each job's are kept as one list, which is read, changed and kept again
-    private readonly SemaphoreSlim _turns = new(1, 1);
+    // Held by whoever has a job's files open, so those of a job that runs aren't read again for each of them
+    private readonly ConcurrentDictionary<string, WeakReference<SavedFileList>> _lists = new(StringComparer.Ordinal);
 
-    /// <summary>The files a job saved, in that order.</summary>
+    /// <summary>A job's files, the same for all who ask while any of them has them.</summary>
+    public SavedFileList ListOf(string jobId)
+    {
+        while (true)
+        {
+            var kept = _lists.GetOrAdd(jobId, _ => new WeakReference<SavedFileList>(new SavedFileList(store, jobId)));
+            if (kept.TryGetTarget(out var list))
+            {
+                return list;
+            }
+            _lists.TryRemove(new KeyValuePair<string, WeakReference<SavedFileList>>(jobId, kept));
+        }
+    }
+
+    /// <summary>All of a job's files, those it saved and those it's writing.</summary>
     public async Task<IReadOnlyList<SavedFile>> OfAsync(string jobId, CancellationToken cancellationToken) =>
-        await store.GetEngineStateAsync(jobId, Key, cancellationToken).ConfigureAwait(false) is { } kept ? JsonSerializer.Deserialize<List<SavedFile>>(kept) ?? [] : [];
-
-    /// <summary>Keeps one more file a job saved.</summary>
-    public Task AddAsync(string jobId, SavedFile file, CancellationToken cancellationToken) =>
-        ChangeAsync(jobId, saved => [.. saved, file], cancellationToken);
+        [.. (await ListOf(jobId).GetAsync(cancellationToken).ConfigureAwait(false)).Select(kept => kept.File)];
 
     /// <summary>Finds a job's files where the user moved them, from now on.</summary>
     public Task FollowAsync(string jobId, ItemMove move, CancellationToken cancellationToken) =>
-        ChangeAsync(jobId, saved => [.. saved.Select(file => file.StoragePath is { } path && move.Moves(path)
-            ? file with { StoragePath = move.Of(path), Location = move.Shown(file.Location, path) }
-            : file)], cancellationToken);
+        ListOf(jobId).ChangeAsync(kept => kept.File.StoragePath is { } path && move.Moves(path)
+            ? kept with { File = kept.File with { StoragePath = move.Of(path), Location = move.Shown(kept.File.Location, path) } }
+            : kept, cancellationToken);
 
     /// <summary>
-    /// Deletes the files a job saved, where their storage can, and the folders made for them that are empty then, but not the
+    /// Deletes a job's files, where their storage can, and the folders made for them that are empty then, but not the
     /// one the job saves to. One that's gone already is deleted too.
     /// </summary>
     /// <exception cref="TransferException">One couldn't be deleted; it and those after it stay</exception>
-    public async Task DeleteAsync(JobInfo job, CancellationToken cancellationToken)
+    public async Task DeleteAsync(JobInfo job, CancellationToken cancellationToken) =>
+        await DeleteAsync(job, await ListOf(job.Id).GetAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// Deletes the files a job was writing, which are of no use without it. Where that can't be done, such as with a server
+    /// that's gone, they stay, and don't keep the job from being removed.
+    /// </summary>
+    public async Task DeleteUnfinishedAsync(JobInfo job, CancellationToken cancellationToken)
     {
-        var files = (await OfAsync(job.Id, cancellationToken).ConfigureAwait(false)).Select(file => file.StoragePath).OfType<string>().ToList();
-        if (files.Count == 0 || !routes.TryLocate(job.Destination, out var storage, out var folder) || storage is not IStorageDelete deleter)
+        var kept = await ListOf(job.Id).GetAsync(cancellationToken).ConfigureAwait(false);
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        patience.CancelAfter(s_patience);
+        try
+        {
+            await DeleteAsync(job, [.. kept.Where(file => file.IsUnfinished)], patience.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is TransferException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            Trace.TraceWarning($"The unfinished files of the job {job.Id} couldn't be deleted: {ex.Message}");
+        }
+    }
+
+    /// <summary>Forgets a job's files, once the job, or what its engine kept for it, is gone.</summary>
+    public void Forget(string jobId) => _lists.TryRemove(jobId, out _);
+
+    /// <summary>
+    /// Opens what the storage writes a file with, which makes an unfinished one with a name of its own, or goes on with the
+    /// one there is.
+    /// </summary>
+    /// <param name="storage">Where the file goes</param>
+    /// <param name="path">The path it gets once it's whole</param>
+    /// <param name="mode">What to do with one that's there</param>
+    /// <param name="unfinished">The path of the unfinished one, or <c>null</c> to make one</param>
+    /// <param name="length">How long it's to be, when known</param>
+    /// <param name="cancellationToken">Stops opening</param>
+    public static Task<ITargetSession> OpenSessionAsync(IStorage storage, string path, WriteMode mode, string? unfinished, long? length, CancellationToken cancellationToken)
+    {
+        // A folder of this computer knows it by its full path
+        var token = unfinished != null && storage is ILocalStorage folder ? folder.LocalPathOf(unfinished) : unfinished;
+        return storage.OpenWrite(path, mode, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = length }, token), cancellationToken);
+    }
+
+    /// <summary>Deletes an unfinished file, which only the storage's own session does, as nothing else shows it.</summary>
+    public static async Task DeleteUnfinishedAsync(IStorage storage, string unfinished, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // Whatever it was to be called
+            await using var session = await OpenSessionAsync(storage, RelativePath.Combine(ParentOf(unfinished), "file"), WriteMode.KeepBoth, unfinished, length: null, cancellationToken).ConfigureAwait(false);
+            await session.AbortAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.NotFound)
+        {
+            // Gone already
+        }
+    }
+
+    private async Task DeleteAsync(JobInfo job, IReadOnlyList<JobFileEntry> kept, CancellationToken cancellationToken)
+    {
+        if (kept.Count == 0 || !routes.TryLocate(job.Destination, out var storage, out var folder) || storage is not IStorageDelete deleter)
         {
             return;
         }
-        foreach (var path in files)
+        var files = new List<string>();
+        foreach (var (file, unfinished) in kept)
         {
-            if (await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { IsFolder: false } file)
+            if (file.StoragePath is not { } path)
             {
-                await deleter.DeleteAsync(file, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+            files.Add(path);
+            if (unfinished)
+            {
+                await DeleteUnfinishedAsync(storage, path, cancellationToken).ConfigureAwait(false);
+            }
+            else if (await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { IsFolder: false } item)
+            {
+                await deleter.DeleteAsync(item, cancellationToken).ConfigureAwait(false);
             }
         }
         if (storage is not IStorageFolders folders)
@@ -76,22 +151,111 @@ internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
 
     /// <summary>The folder a path is in; empty for the storage's own.</summary>
     public static string ParentOf(string path) => path.LastIndexOf('/') is >= 0 and var slash ? path[..slash] : "";
+}
 
-    private async Task ChangeAsync(string jobId, Func<IReadOnlyList<SavedFile>, IReadOnlyList<SavedFile>> change, CancellationToken cancellationToken)
+/// <summary>A file of a job, as the manager keeps it.</summary>
+/// <param name="File">Where it is</param>
+/// <param name="IsUnfinished">Whether the job is still writing it, under a name of its own</param>
+internal sealed record JobFileEntry(SavedFile File, bool IsUnfinished = false);
+
+/// <summary>
+/// One job's files, in the order they were added, read once and kept as each changes.
+/// </summary>
+/// <remarks>
+/// They're kept in blocks, as a torrent can have thousands, and each of them is kept twice: as it's made and once it's whole.
+/// </remarks>
+#pragma warning disable CA1001 // As the jobs' lock, it holds nothing the collector doesn't free
+internal sealed class SavedFileList(IJobStore store, string jobId)
+#pragma warning restore CA1001
+{
+    // Among the engine's keys, which none of them starts with this
+    private const string Key = "naqel.saved";
+    private const int InBlock = 100;
+
+    private readonly SemaphoreSlim _turns = new(1, 1);
+    // One that isn't the job's anymore leaves its place, so the others keep theirs
+    private List<JobFileEntry?>? _files;
+
+    /// <summary>The files, in the order they were added.</summary>
+    public Task<IReadOnlyList<JobFileEntry>> GetAsync(CancellationToken cancellationToken) =>
+        InTurnAsync<IReadOnlyList<JobFileEntry>>(files => Task.FromResult<IReadOnlyList<JobFileEntry>>([.. files.OfType<JobFileEntry>()]), cancellationToken);
+
+    /// <summary>Adds a file.</summary>
+    public Task AddAsync(JobFileEntry file, CancellationToken cancellationToken) => InTurnAsync(async files =>
+    {
+        files.Add(file);
+        await KeepAsync(files, files.Count - 1, cancellationToken).ConfigureAwait(false);
+        return true;
+    }, cancellationToken);
+
+    /// <summary>
+    /// Puts <paramref name="file"/> in the place of the unfinished one at <paramref name="storagePath"/>, or takes that away.
+    /// </summary>
+    public Task ReplaceUnfinishedAsync(string storagePath, JobFileEntry? file, CancellationToken cancellationToken) => InTurnAsync(async files =>
+    {
+        var place = files.FindIndex(kept => kept is { IsUnfinished: true } && kept.File.StoragePath == storagePath);
+        if (place >= 0)
+        {
+            files[place] = file;
+            await KeepAsync(files, place, cancellationToken).ConfigureAwait(false);
+        }
+        return true;
+    }, cancellationToken);
+
+    /// <summary>Changes the files, or takes one away where <paramref name="change"/> answers <c>null</c>.</summary>
+    public Task ChangeAsync(Func<JobFileEntry, JobFileEntry?> change, CancellationToken cancellationToken) => InTurnAsync(async files =>
+    {
+        var changed = new SortedSet<int>();
+        for (var place = 0; place < files.Count; place++)
+        {
+            if (files[place] is { } file && change(file) is var now && now != file)
+            {
+                files[place] = now;
+                changed.Add(place / InBlock);
+            }
+        }
+        foreach (var block in changed)
+        {
+            await KeepAsync(files, block * InBlock, cancellationToken).ConfigureAwait(false);
+        }
+        return true;
+    }, cancellationToken);
+
+    private async Task<T> InTurnAsync<T>(Func<List<JobFileEntry?>, Task<T>> action, CancellationToken cancellationToken)
     {
         await _turns.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var saved = await OfAsync(jobId, cancellationToken).ConfigureAwait(false);
-            var changed = change(saved);
-            if (!changed.SequenceEqual(saved))
-            {
-                await store.SetEngineStateAsync(jobId, Key, JsonSerializer.Serialize(changed), cancellationToken).ConfigureAwait(false);
-            }
+            _files ??= await LoadAsync(cancellationToken).ConfigureAwait(false);
+            return await action(_files).ConfigureAwait(false);
+        }
+        catch
+        {
+            // As it's kept, whatever became of the change
+            _files = null;
+            throw;
         }
         finally
         {
             _turns.Release();
         }
     }
+
+    private async Task<List<JobFileEntry?>> LoadAsync(CancellationToken cancellationToken)
+    {
+        var files = new List<JobFileEntry?>();
+        while (files.Count % InBlock == 0 && await store.GetEngineStateAsync(jobId, KeyOf(files.Count / InBlock), cancellationToken).ConfigureAwait(false) is { } kept)
+        {
+            files.AddRange(JsonSerializer.Deserialize<List<JobFileEntry?>>(kept) ?? []);
+        }
+        return files;
+    }
+
+    private Task KeepAsync(List<JobFileEntry?> files, int place, CancellationToken cancellationToken)
+    {
+        var block = place / InBlock;
+        return store.SetEngineStateAsync(jobId, KeyOf(block), JsonSerializer.Serialize(files.Skip(block * InBlock).Take(InBlock)), cancellationToken);
+    }
+
+    private static string KeyOf(int block) => block == 0 ? Key : $"{Key}.{block}";
 }

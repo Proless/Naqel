@@ -8,7 +8,7 @@ namespace Naqel.Manager;
 /// </summary>
 /// <param name="jobs">The manager's jobs</param>
 /// <param name="saved">The files they saved</param>
-/// <param name="faulted">Hears of an engine that couldn't follow a move, or go on after it</param>
+/// <param name="faulted">Hears of a job whose files couldn't be followed, and of an engine that couldn't go on after a move</param>
 #pragma warning disable CA1001 // As the jobs' lock, it holds nothing the collector doesn't free
 internal sealed class FileMoves(JobTable jobs, SavedFiles saved, Action<Exception> faulted)
 #pragma warning restore CA1001
@@ -103,10 +103,6 @@ internal sealed class FileMoves(JobTable jobs, SavedFiles saved, Action<Exceptio
             try
             {
                 await saved.FollowAsync(job.Info.Id, moved, jobs.Shutdown).ConfigureAwait(false);
-                if (job is { Engine: { } engine, EngineJobId: { } engineJobId })
-                {
-                    await engine.FilesMovedAsync(job.Request, engineJobId, moved, jobs.Shutdown).ConfigureAwait(false);
-                }
             }
             catch (Exception ex) when (!jobs.Shutdown.IsCancellationRequested)
             {

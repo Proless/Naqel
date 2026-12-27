@@ -98,6 +98,7 @@ Links to try with:
 | Add the distribution's `.torrent` link (over HTTP) | The `.torrent` file downloads on *Direct*, then a torrent starts on *BitTorrent*; the download's details say *Continued as* the torrent, and the torrent's *Continues* the download; the `.torrent` file stays |
 | Turn off *Automatically open downloaded torrent files* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |
 | Pause a torrent, quit Naqel (or restart the container), start it again, resume | It continues where it was, not from the start |
+| Add a torrent of several gigabytes with an SMB or SFTP location under *To*, restart that server while it downloads, and once more while it seeds | It goes on by itself, after a moment in the queue if the server is gone for more than a minute, and doesn't start over. While it seeds, its details say that its files can't be reached until the server is back. In the location its files are there one by one, each once it's whole, and Naqel's own disk doesn't fill |
 | On the server, with port 6881 published | Peers connect to it as well as from it; a torrent finds peers faster |
 
 ### File hosts through Real-Debrid (both)

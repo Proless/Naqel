@@ -14,20 +14,21 @@ namespace Naqel.Plugin.BitTorrent.Tests;
 /// </summary>
 internal sealed class Swarm : IAsyncDisposable
 {
-    private const int PieceLength = 16 * 1024;
+    private const int UsualPieceLength = 16 * 1024;
 
     private readonly HttpListener _tracker = new();
     private readonly CancellationTokenSource _stopping = new();
     private readonly TaskCompletionSource _stopAnnounced = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task _stopsAnswered = Task.CompletedTask;
     private readonly ClientEngine _seed;
+    private TorrentManager? _seedManager;
     private readonly int _seedPort;
     private readonly string _directory;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, bool> _announced = new();
     private volatile bool _seeding = true;
     private Task? _answering;
 
-    private Swarm(string directory, byte[] content, IReadOnlyList<(string Path, byte[] Content)>? files)
+    private Swarm(string directory, byte[] content, IReadOnlyList<(string Path, byte[] Content)>? files, int pieceLength = UsualPieceLength, TorrentType type = TorrentType.V1Only)
     {
         Content = content;
         Files = files ?? [];
@@ -45,9 +46,11 @@ internal sealed class Swarm : IAsyncDisposable
         TorrentLink = new Uri($"http://127.0.0.1:{trackerPort}/{FileName}.torrent");
         TorrentFile = Path.Combine(directory, FileName + ".torrent");
         Announce = new Uri($"http://127.0.0.1:{trackerPort}/announce");
-        var torrent = files == null ? TorrentOf(FileName, content, Announce) : TorrentOf(FolderName, files, Announce);
+        var torrent = type != TorrentType.V1Only ? TorrentOf(Path.Combine(directory, "seed", FolderName), type, pieceLength, Announce)
+            : files == null ? TorrentOf(FileName, content, pieceLength, Announce)
+            : TorrentOf(FolderName, files, pieceLength, Announce);
         File.WriteAllBytes(TorrentFile, torrent);
-        InfoHash = Convert.ToHexStringLower(SHA1.HashData(InfoOf(torrent)));
+        InfoHash = Torrent.Load(torrent).InfoHashes.V1OrV2.ToHex().ToLowerInvariant();
 
         _seedPort = FreePort();
         _seed = new ClientEngine(new EngineSettingsBuilder
@@ -102,12 +105,19 @@ internal sealed class Swarm : IAsyncDisposable
     public static Task<Swarm> StartAsync(string directory, params (string Path, int Length)[] files) =>
         StartAsync(new Swarm(directory, [], [.. files.Select(file => (file.Path, RandomNumberGenerator.GetBytes(file.Length)))]), directory);
 
+    /// <summary>
+    /// Starts a swarm in <paramref name="directory"/> for a folder of files as they're given, in pieces of
+    /// <paramref name="pieceLength"/>, which several files can share, with its seed seeding.
+    /// </summary>
+    public static Task<Swarm> StartAsync(string directory, int pieceLength, TorrentType type, params (string Path, int Length)[] files) =>
+        StartAsync(new Swarm(directory, [], [.. files.Select(file => (file.Path, RandomNumberGenerator.GetBytes(file.Length)))], pieceLength, type), directory);
+
     private static async Task<Swarm> StartAsync(Swarm swarm, string directory)
     {
         swarm._tracker.Start();
         swarm._answering = Task.Run(swarm.AnswerAsync);
         var torrent = await Torrent.LoadAsync(swarm.TorrentFile);
-        var manager = await swarm._seed.AddAsync(torrent, Path.Combine(directory, "seed"));
+        var manager = swarm._seedManager = await swarm._seed.AddAsync(torrent, Path.Combine(directory, "seed"));
         await manager.StartAsync();
         // A peer that connects while the seed still checks its file is turned away, and doesn't try again for a while
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -117,6 +127,9 @@ internal sealed class Swarm : IAsyncDisposable
         }
         return swarm;
     }
+
+    /// <summary>How many bytes of the torrent's content the seed has sent.</summary>
+    public long Sent => _seedManager!.Monitor.DataBytesSent;
 
     /// <summary>A port nothing on this machine listens on now.</summary>
     public static int FreePort()
@@ -139,14 +152,14 @@ internal sealed class Swarm : IAsyncDisposable
     /// </summary>
     public async Task<byte[]> FetchAsync() => await File.ReadAllBytesAsync(Path.Combine(await FetchTorrentAsync(), FileName));
 
-    /// <summary>As <see cref="FetchAsync"/>, a torrent of several files, each as it was downloaded.</summary>
-    public async Task<IReadOnlyList<byte[]>> FetchFilesAsync()
+    /// <summary>As <see cref="FetchAsync"/>, a torrent of several files, each as it was downloaded, in the order of <see cref="Files"/>.</summary>
+    public async Task<IReadOnlyList<byte[]>> FetchFilesAsync(CancellationToken cancellationToken = default)
     {
-        var folder = Path.Combine(await FetchTorrentAsync(), FolderName);
+        var folder = Path.Combine(await FetchTorrentAsync(cancellationToken), FolderName);
         return [.. Files.Select(file => File.ReadAllBytes(Path.Combine(folder, file.Path)))];
     }
 
-    private async Task<string> FetchTorrentAsync()
+    private async Task<string> FetchTorrentAsync(CancellationToken cancellationToken = default)
     {
         var directory = Path.Combine(_directory, "other");
         using var other = new ClientEngine(new EngineSettingsBuilder
@@ -160,7 +173,8 @@ internal sealed class Swarm : IAsyncDisposable
         }.ToSettings());
         var manager = await other.AddAsync(await Torrent.LoadAsync(TorrentFile), directory);
         await manager.StartAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
         while (!manager.Complete)
         {
             await Task.Delay(20, timeout.Token);
@@ -243,14 +257,21 @@ internal sealed class Swarm : IAsyncDisposable
     }
 
     // A single-file torrent, its dictionaries' keys in order as bencoding wants them
-    private static byte[] TorrentOf(string name, byte[] content, Uri announce) =>
+    private static byte[] TorrentOf(string name, byte[] content, int pieceLength, Uri announce) =>
         Wrapped(announce, Concat(
-            Encoding.ASCII.GetBytes($"d6:lengthi{content.Length}e4:name{name.Length}:{name}12:piece lengthi{PieceLength}e"),
-            PiecesOf(content),
+            Encoding.ASCII.GetBytes($"d6:lengthi{content.Length}e4:name{name.Length}:{name}12:piece lengthi{pieceLength}e"),
+            PiecesOf(content, pieceLength),
             "e"u8.ToArray()));
 
+    // A torrent of a folder with version 2's hashes, as MonoTorrent makes it
+    private static byte[] TorrentOf(string folder, TorrentType type, int pieceLength, Uri announce)
+    {
+        var creator = new TorrentCreator(type) { PieceLength = pieceLength, Announce = announce.AbsoluteUri };
+        return creator.Create(new TorrentFileSource(folder)).Encode();
+    }
+
     // A torrent of a folder of files, their pieces over all of them in order
-    private static byte[] TorrentOf(string name, IReadOnlyList<(string Path, byte[] Content)> files, Uri announce)
+    private static byte[] TorrentOf(string name, IReadOnlyList<(string Path, byte[] Content)> files, int pieceLength, Uri announce)
     {
         var list = files.Select(file => Concat(
             Encoding.ASCII.GetBytes($"d6:lengthi{file.Content.Length}e4:pathl"),
@@ -259,17 +280,17 @@ internal sealed class Swarm : IAsyncDisposable
         return Wrapped(announce, Concat(
             "d5:filesl"u8.ToArray(),
             [.. list.SelectMany(file => file)],
-            Encoding.ASCII.GetBytes($"e4:name{name.Length}:{name}12:piece lengthi{PieceLength}e"),
-            PiecesOf([.. files.SelectMany(file => file.Content)]),
+            Encoding.ASCII.GetBytes($"e4:name{name.Length}:{name}12:piece lengthi{pieceLength}e"),
+            PiecesOf([.. files.SelectMany(file => file.Content)], pieceLength),
             "e"u8.ToArray()));
     }
 
-    private static byte[] PiecesOf(byte[] content)
+    private static byte[] PiecesOf(byte[] content, int pieceLength)
     {
         var pieces = new List<byte>();
-        for (var offset = 0; offset < content.Length; offset += PieceLength)
+        for (var offset = 0; offset < content.Length; offset += pieceLength)
         {
-            pieces.AddRange(SHA1.HashData(content.AsSpan(offset, Math.Min(PieceLength, content.Length - offset))));
+            pieces.AddRange(SHA1.HashData(content.AsSpan(offset, Math.Min(pieceLength, content.Length - offset))));
         }
         return Concat(Encoding.ASCII.GetBytes($"6:pieces{pieces.Count}:"), [.. pieces]);
     }
@@ -278,13 +299,6 @@ internal sealed class Swarm : IAsyncDisposable
     {
         var url = announce.AbsoluteUri;
         return Concat(Encoding.ASCII.GetBytes($"d8:announce{url.Length}:{url}4:info"), info, "e"u8.ToArray());
-    }
-
-    // The info dictionary of a torrent Wrapped made: all after its announce, but its closing e
-    private static byte[] InfoOf(byte[] torrent)
-    {
-        var start = Encoding.ASCII.GetString(torrent).IndexOf("4:info", StringComparison.Ordinal) + "4:info".Length;
-        return torrent[start..^1];
     }
 
     private static byte[] Concat(params byte[][] parts) => [.. parts.SelectMany(part => part)];

@@ -160,7 +160,10 @@ public sealed class JobManagerTests : IAsyncDisposable
     public async Task Files_move_only_once_no_job_that_isnt_completed_uses_them_and_each_job_they_are_from_follows()
     {
         var engine = new FakeEngine();
-        var manager = await StartAsync(Options(engine));
+        var store = new FlakyStore();
+        var options = Options(engine);
+        options.Store = store;
+        var manager = await StartAsync(options);
         var downloads = new Uri("location://downloads/");
         var first = await manager.AddAsync(Link(1), downloads, cancellationToken: Token);
         var second = await manager.AddAsync(Link(2), new Uri("location://downloads/films/"), cancellationToken: Token);
@@ -169,6 +172,12 @@ public sealed class JobManagerTests : IAsyncDisposable
         engine.Files[first.Id] = ["films/a.mkv", "b.mkv"];
         engine.Files[second.Id] = ["films/c.mkv"];
         engine.Files[elsewhere.Id] = ["films/d.mkv"];
+        var files = new Dictionary<string, IJobFiles>();
+        foreach (var job in engine.Jobs)
+        {
+            files[job.Request.JobId] = await engine.Host!.OpenFilesAsync(job.Request, Token);
+            await files[job.Request.JobId].AddAsync(new SavedFile("e.mkv", "films/e.mkv", null, 1), Token);
+        }
         var planned = new ItemMove("downloads", "films", "videos");
         var moves = 0;
         Task<string> MoveAsync(bool deleting = false) => manager.MoveFilesAsync(planned, deleting, () =>
@@ -190,15 +199,15 @@ public sealed class JobManagerTests : IAsyncDisposable
         await StateAsync(manager, second.Id, JobState.Seeding);
         Assert.True((await Assert.ThrowsAsync<FilesInUseException>(() => MoveAsync(deleting: true))).Sharing);
         Assert.Equal((0, 0), (moves, engine.Job(second.Id).Pauses));
-        engine.CantFollow = first.Id;
+        store.FailStateOf = first.Id;
         var faults = new List<Exception>();
         manager.Faulted += faults.Add;
         Assert.Equal("moved", await MoveAsync());
 
-        // One that couldn't follow keeps the other from nothing; the one elsewhere isn't asked to
-        Assert.Equal([first.Id, second.Id], engine.Moved.Select(moved => moved.JobId));
-        Assert.All(engine.Moved, moved => Assert.Equal(planned with { To = "videos_" }, moved.Move));
-        Assert.Equal("It can't follow", Assert.Single(faults).Message);
+        // One that couldn't follow keeps the other from nothing; the one elsewhere needn't
+        Assert.Equal("The disk is full", Assert.Single(faults).Message);
+        async Task<string?> PathAsync(JobInfo job) => Assert.Single(await files[job.Id].GetSavedAsync(Token)).StoragePath;
+        Assert.Equal(("films/e.mkv", "videos_/e.mkv", "films/e.mkv"), (await PathAsync(first), await PathAsync(second), await PathAsync(elsewhere)));
         Assert.Equal((1, 1, 1), (moves, engine.Job(second.Id).Pauses, engine.Job(second.Id).Resumes));
         Assert.Equal([downloads, new Uri("location://downloads/videos_/"), new Uri("location://nas/films/")], manager.Jobs.Select(job => job.Destination));
     }
@@ -1469,6 +1478,9 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         public bool FailNextSave { get; set; }
 
+        /// <summary>The job whose engine's state can't be kept, if any.</summary>
+        public string? FailStateOf { get; set; }
+
         /// <summary>How often jobs were kept or forgotten, one or several at a time.</summary>
         public int Writes { get; private set; }
 
@@ -1506,7 +1518,8 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         public Task<string?> GetEngineStateAsync(string jobId, string key, CancellationToken cancellationToken) => _inner.GetEngineStateAsync(jobId, key, cancellationToken);
 
-        public Task SetEngineStateAsync(string jobId, string key, string? value, CancellationToken cancellationToken) => _inner.SetEngineStateAsync(jobId, key, value, cancellationToken);
+        public Task SetEngineStateAsync(string jobId, string key, string? value, CancellationToken cancellationToken) =>
+            jobId == FailStateOf ? throw new IOException("The disk is full") : _inner.SetEngineStateAsync(jobId, key, value, cancellationToken);
     }
 
     #region Restarts
