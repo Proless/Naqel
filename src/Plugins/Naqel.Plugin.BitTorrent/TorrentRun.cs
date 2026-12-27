@@ -24,8 +24,6 @@ internal sealed class TorrentRun : IDisposable
     private const int MostAttempts = 3;
     private const int MostRecoveries = 3;
 
-    private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
-
     private readonly BitTorrentEngine _engine;
     private readonly TorrentJob _job;
     private readonly TorrentRunOptions _options;
@@ -436,10 +434,11 @@ internal sealed class TorrentRun : IDisposable
         var left = _layout.Wanted.Where(place => store.FileAt(place) is not { Whole: true }).ToHashSet();
         _job.SetChecked(_layout.Wanted.Where(place => !left.Contains(place)).Sum(_layout.LengthOf));
         var finishing = new Dictionary<int, Task<bool>>();
+        long? enough = null;
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
-            for (long kept = Stopwatch.GetTimestamp(), flushed = kept; ; await _changed.WaitAsync(Tick, cancellationToken).ConfigureAwait(false))
+            for (long kept = Stopwatch.GetTimestamp(), flushed = kept; ; await _changed.WaitAsync(_options.Interval, cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (store.Failure is { } failure)
@@ -457,9 +456,20 @@ internal sealed class TorrentRun : IDisposable
                     left.Remove(place);
                     _job.AddSaved(place, store.FileAt(place)!.Value.File);
                 }
-                if (left.Count == 0 && !_progress.Complete && !await CompleteAsync(store, manager, cancellationToken).ConfigureAwait(false) || IsDone)
+                if (left.Count == 0 && !_progress.Complete)
                 {
-                    return;
+                    if (!await CompleteAsync(store, manager, cancellationToken).ConfigureAwait(false) || IsDone)
+                    {
+                        return;
+                    }
+                }
+                else if (IsDone)
+                {
+                    enough ??= Stopwatch.GetTimestamp();
+                    if (Stopwatch.GetElapsedTime(enough.Value) >= _options.LastWait || !await IsDownloadedAsync(manager).ConfigureAwait(false))
+                    {
+                        return;
+                    }
                 }
                 foreach (var place in left.Where(place => !finishing.ContainsKey(place) && manager.Files[place].BitField.AllTrue).Take(FilesFinishedAtOnce - finishing.Count).ToList())
                 {
@@ -505,6 +515,10 @@ internal sealed class TorrentRun : IDisposable
             await ((Task)Task.WhenAll(finishing.Values)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
+
+    // Whether a peer has yet to get all of it: what was sent to it last may be on its way, and nobody else may have that
+    private static async Task<bool> IsDownloadedAsync(TorrentManager manager) =>
+        (await manager.GetPeersAsync().ConfigureAwait(false)).Exists(peer => peer.IsConnected && !peer.BitField.AllTrue);
 
     // All files are saved, and only shared from now on
     private async Task<bool> CompleteAsync(TorrentStore store, TorrentManager manager, CancellationToken cancellationToken)

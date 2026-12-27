@@ -6,11 +6,17 @@ internal sealed record TorrentRunOptions
     /// <summary>How its files are read and written.</summary>
     public TorrentStoreOptions Store { get; init; } = new();
 
+    /// <summary>How often it looks at how the torrent goes, if nothing has it look before.</summary>
+    public TimeSpan Interval { get; init; } = TimeSpan.FromSeconds(1);
+
     /// <summary>How often what it has is kept, for after a crash.</summary>
     public TimeSpan KeepInterval { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>How often what was written is put on the storage's disk.</summary>
     public TimeSpan FlushInterval { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long one that has shared enough waits at most for its peers to get the last of what it sent them.</summary>
+    public TimeSpan LastWait { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>How long a torrent's trackers are waited for as it stops.</summary>
     public TimeSpan StopTime { get; init; } = TimeSpan.FromSeconds(5);

@@ -8,7 +8,7 @@
 	-->
 	<PropertyGroup>
 		<!-- Its own version, raised when it changes; released on its own -->
-		<VersionPrefix>0.2.0</VersionPrefix>
+		<VersionPrefix>0.2.1</VersionPrefix>
 		<Title>BitTorrent</Title>
 		<Description>Downloads magnet links and torrent files over BitTorrent, and seeds them, with MonoTorrent.</Description>
 		<NaqelPluginCategory>protocol</NaqelPluginCategory>

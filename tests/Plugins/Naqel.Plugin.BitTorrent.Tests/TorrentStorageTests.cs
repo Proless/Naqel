@@ -524,6 +524,20 @@ public sealed class TorrentStorageTests : TorrentTests
     }
 
     [Fact]
+    public async Task One_that_has_shared_enough_goes_only_once_its_last_peer_has_all_of_it()
+    {
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed.Append(("large.bin", 3_000_000)).ToArray());
+        // It looks at once whether that's enough, when the last of it is still on its way
+        await using var manager = await StartAsync(Quick with { Interval = TimeSpan.FromMilliseconds(1), LastWait = TimeSpan.FromMinutes(10) }, ratio: 1);
+        var id = await AddAsync(manager, "folder");
+        await UntilAsync(manager, id, JobState.Seeding);
+        await Swarm.StopSeedAsync();
+
+        await AssertSharedAsync();
+        await UntilAsync(manager, id, JobState.Completed);
+    }
+
+    [Fact]
     public async Task One_that_shares_files_the_user_deleted_completes()
     {
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
