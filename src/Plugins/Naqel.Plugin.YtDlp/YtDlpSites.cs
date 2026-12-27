@@ -71,23 +71,26 @@ public sealed class YtDlpSites(IToolRunner runner, string directory)
     }
 
     /// <summary>
-    /// The folder yt-dlp is given as <c>--plugin-dirs</c>, for a link of Naqel's own (<see cref="Link"/>,
-    /// <see cref="NothingLink"/>), with the plugin of yt-dlp's that answers it.
+    /// The folder yt-dlp is given as <c>--plugin-dirs</c>, with Naqel's plugins of yt-dlp's: the one that answers a link of
+    /// Naqel's own (<see cref="Link"/>, <see cref="NothingLink"/>), and the one that asks for a video's room.
     /// </summary>
     internal async Task<string> PluginsAsync(CancellationToken cancellationToken)
     {
-        // yt-dlp looks for its plugins in this folder of a folder of theirs
         var plugins = Path.Combine(directory, "sites");
-        var module = Path.Combine(plugins, "naqel", "yt_dlp_plugins", "extractor", "naqel_sites.py");
-        var content = Resource("naqel_sites.py");
         await _writing.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            // Not again while it's as it should be, as another yt-dlp may be reading it
-            if (!File.Exists(module) || await File.ReadAllTextAsync(module, cancellationToken).ConfigureAwait(false) != content)
+            foreach (var (kind, name) in new[] { ("extractor", "naqel_sites.py"), ("postprocessor", "naqel_room.py") })
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(module)!);
-                await File.WriteAllTextAsync(module, content, cancellationToken).ConfigureAwait(false);
+                // yt-dlp looks for its plugins in this folder of a folder of theirs
+                var module = Path.Combine(plugins, "naqel", "yt_dlp_plugins", kind, name);
+                var content = Resource(name);
+                // Not again while it's as it should be, as another yt-dlp may be reading it
+                if (!File.Exists(module) || await File.ReadAllTextAsync(module, cancellationToken).ConfigureAwait(false) != content)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(module)!);
+                    await File.WriteAllTextAsync(module, content, cancellationToken).ConfigureAwait(false);
+                }
             }
         }
         finally

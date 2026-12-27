@@ -21,11 +21,14 @@ public static class WorkFolderErrors
     /// <summary>Its English, with how much the job <c>needed</c> and how much there can be at <c>most</c>.</summary>
     public const string TooLarge = "Not enough space in the work folder: {needed} needed, {most} at most";
 
+    // How many bytes the job needed
+    internal const string NeededArgument = "needed";
+
     private static readonly string[] Units = ["B", "KB", "MB", "GB", "TB"];
 
-    internal static JobError FullFor(long needed, long available) => ErrorFor(FullKey, Full, isTransient: true, ("needed", needed), ("available", available));
+    internal static JobError FullFor(long needed, long available) => ErrorFor(FullKey, Full, isTransient: true, (NeededArgument, needed), ("available", available));
 
-    internal static JobError TooLargeFor(long needed, long most) => ErrorFor(TooLargeKey, TooLarge, isTransient: false, ("needed", needed), ("most", most));
+    internal static JobError TooLargeFor(long needed, long most) => ErrorFor(TooLargeKey, TooLarge, isTransient: false, (NeededArgument, needed), ("most", most));
 
     private static JobError ErrorFor(string key, string template, bool isTransient, params (string Name, long Bytes)[] sizes) =>
         new(TransferErrorKind.InsufficientStorage, sizes.Aggregate(template, (text, size) => text.Replace($"{{{size.Name}}}", TextOf(size.Bytes), StringComparison.Ordinal)), isTransient)

@@ -189,7 +189,7 @@ A real folder Naqel can use where a protocol, an engine or a storage can't do wh
 **How much of it**
 
 - **The limit** is 10 GB for the default folder, as it shares the disk with Naqel's data. For a folder the user names, it's all that's free but 2 GB, unless they set one.
-- **One video at a time:** a playlist's next video is downloaded only once there's room for it, so a slow storage doesn't fill the folder. A video needs about twice its size, as its picture and sound are downloaded apart and then joined.
+- **One video at a time (done):** a playlist's next video is downloaded only once there's room for it, so a slow storage doesn't fill the folder. A video needs about twice its size, as its picture and sound are downloaded apart and then joined. yt-dlp asks before each, and waits for the answer; where nothing says how large one is, it's downloaded once it's the transfer's only one there. One that can never fit is passed over, and the transfer says so.
 - Everything is deleted as soon as it's delivered, or with its job. What belongs to no job is deleted as Naqel starts.
 
 **When it's a share or another disk**

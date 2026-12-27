@@ -12,7 +12,8 @@ namespace Naqel.Plugin.YtDlp.Tests;
 /// yt-dlp as the tests have it: says its version, describes a video of three heights, and downloads it into the folder
 /// it's given in two formats, a picture and a sound, printing what Naqel asks it to; or, asked for the playlist the link
 /// is in, each of <see cref="Playlist"/>'s videos into a folder of the playlist's name, but for those its archive has; or
-/// fails as told, with everything or some of a playlist's videos, or waits halfway until it's let go or stopped.
+/// fails as told, with everything or some of a playlist's videos, or waits halfway until it's let go or stopped. It asks
+/// Naqel for room before each video, and passes over those that are refused, as its plugin does.
 /// </summary>
 internal sealed class FakeYtDlp : IToolRunner
 {
@@ -81,6 +82,15 @@ internal sealed class FakeYtDlp : IToolRunner
 
     /// <summary>The videos of the playlist it can't get, by their places in it from 0, each with its error.</summary>
     public Dictionary<int, string> Broken { get; } = [];
+
+    /// <summary>How much room each video says it needs, by its place in the playlist from 0; its size unless a test says otherwise.</summary>
+    public Func<int, long?>? Needs { get; set; }
+
+    /// <summary>How often it asked for room.</summary>
+    public int Asked { get; private set; }
+
+    /// <summary>Called with each video that's whole, before it says so.</summary>
+    public Action? Made { get; set; }
 
     /// <summary>The place in the playlist, from 0, of the video <see cref="Hold"/> holds.</summary>
     public int HoldAt { get; set; }
@@ -260,7 +270,7 @@ internal sealed class FakeYtDlp : IToolRunner
             var places = arguments.Contains("--playlist-items")
                 ? ValueOf(arguments, "--playlist-items").Split(',').SelectMany(PlacesOf).Where(place => place < Playlist!.Count).ToHashSet()
                 : [.. Enumerable.Range(0, Playlist!.Count)];
-            var failed = false;
+            var (failed, asked) = (false, 0);
             for (var i = 0; i < Playlist!.Count; i++)
             {
                 var id = $"v{i.ToString(CultureInfo.InvariantCulture)}";
@@ -276,6 +286,15 @@ internal sealed class FakeYtDlp : IToolRunner
                 }
                 var path = Path.Combine(folder, PlaylistTitle, $"{Playlist[i]} [v{i.ToString(CultureInfo.InvariantCulture)}].{extension}");
                 output(VideoLine(Playlist[i], Content.Length, places.Count, id));
+                if (await AskAsync(arguments, ++asked, i, output, errors, cancellationToken) is { } refused)
+                {
+                    if (refused.Length == 0)
+                    {
+                        return 1;
+                    }
+                    failed = true;
+                    continue;
+                }
                 output($"[naqel-progress] 1024 {Content.Length} NA NA");
                 if (i == HoldAt)
                 {
@@ -284,6 +303,7 @@ internal sealed class FakeYtDlp : IToolRunner
                 output($"[naqel-progress] {Content.Length} {Content.Length} NA 2000");
                 await File.WriteAllBytesAsync(path, Content, cancellationToken);
                 await WriteBesideAsync(path, arguments, cancellationToken);
+                Made?.Invoke();
                 output(FileLine(path, id, Playlist[i], i + 1));
             }
             return failed ? 1 : 0;
@@ -296,6 +316,10 @@ internal sealed class FakeYtDlp : IToolRunner
             return 0;
         }
         output(VideoLine(Title, Content.Length));
+        if (await AskAsync(arguments, 1, 0, output, errors, cancellationToken) != null)
+        {
+            return 1;
+        }
         output($"[naqel-progress] 1024 {picture} NA NA");
         output($"[naqel-progress] {picture / 2} {picture} NA 1500.5");
         await HoldAsync(cancellationToken);
@@ -304,8 +328,51 @@ internal sealed class FakeYtDlp : IToolRunner
         output($"[naqel-progress] {sound} {sound} NA 2000");
         await File.WriteAllBytesAsync(file, Content, cancellationToken);
         await WriteBesideAsync(file, arguments, cancellationToken);
+        Made?.Invoke();
         output(FileLine(Says ?? file));
         return ExitCode;
+    }
+
+    // Asks for a video's room, as Naqel's plugin does, and waits for the answer: null once there's room, or else what it says,
+    // or nothing where nobody answers anymore
+    private async Task<string?> AskAsync(IReadOnlyList<string> arguments, int number, int place, Action<string> output, Action<string> errors, CancellationToken cancellationToken)
+    {
+        const string plugin = "NaqelRoom:when=before_dl;answers=";
+        Assert.True(File.Exists(Path.Combine(ValueOf(arguments, "--plugin-dirs"), "naqel", "yt_dlp_plugins", "postprocessor", "naqel_room.py")));
+        Assert.StartsWith(plugin, ValueOf(arguments, "--use-postprocessor"), StringComparison.Ordinal);
+        var answers = Path.Combine(ValueOf(arguments, "-P"), ValueOf(arguments, "--use-postprocessor")[plugin.Length..]);
+        lock (_lock)
+        {
+            Asked++;
+        }
+        output("[naqel-room] " + JsonSerializer.Serialize(new { answer = number, needs = Needs == null ? Content.Length : Needs(place) }));
+        var answer = Path.Combine(answers, number.ToString(CultureInfo.InvariantCulture));
+        try
+        {
+            while (!File.Exists(answer))
+            {
+                if (!Directory.Exists(answers))
+                {
+                    return "";
+                }
+                await Task.Delay(5, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            lock (_lock)
+            {
+                Stopped++;
+            }
+            throw;
+        }
+        var refusal = await File.ReadAllTextAsync(answer, cancellationToken);
+        if (refusal.Length == 0)
+        {
+            return null;
+        }
+        errors("ERROR: " + refusal);
+        return refusal;
     }
 
     // What yt-dlp leaves beside a video: subtitles also where they're only put into the file

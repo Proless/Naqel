@@ -75,6 +75,24 @@ public sealed class YtDlpOutputTests
     }
 
     [Fact]
+    public void It_says_what_room_a_video_needs_and_leaves_out_one_thats_passed_over()
+    {
+        var output = new YtDlpOutput();
+        output.Take(FakeYtDlp.VideoLine("One", 1000, count: 2, id: "v0"));
+        Assert.True(output.Take("""[naqel-room] {"answer": 1, "needs": 2000}"""));
+        Assert.Equal(new YtDlpQuestion(1, 2000), output.Question);
+        output.PassOver();
+        output.TakeError("ERROR: Not enough space");
+
+        output.Take(FakeYtDlp.VideoLine("Two", 500, count: 2, id: "v1"));
+        Assert.True(output.Take("""[naqel-room] {"answer": 2, "needs": null}"""));
+        Assert.False(output.Take("[naqel-room] nothing"));
+
+        Assert.Equal(new YtDlpQuestion(2, null), output.Question);
+        Assert.Equal((("Two", 500L), (long?)500), ((Assert.Single(output.Videos).Title!, output.Videos[0].Size!.Value), output.Total));
+    }
+
+    [Fact]
     public void A_playlists_size_is_known_once_whats_left_has_started_counting_whats_saved_and_what_cant_be_had()
     {
         var output = new YtDlpOutput(before: 1);

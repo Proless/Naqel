@@ -159,6 +159,10 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
         if (await MissingAsync(job, new Dictionary<string, JobError?>(StringComparer.Ordinal), fresh: true).ConfigureAwait(false) is { } missing
             || FileInUse.Is(missing = error) || missing.Key == WorkFolderErrors.FullKey)
         {
+            if (missing.Key == WorkFolderErrors.FullKey)
+            {
+                workFolders.Wait(job.Info.Id, missing);
+            }
             job.WaitingSince = null;
             await jobs.ChangeAsync(job, job.Info with { State = JobState.Queued, Error = missing, WaitsUntil = null }, JobEventKind.StateChanged).ConfigureAwait(false);
             return;
