@@ -523,7 +523,8 @@ public sealed class JobFilesTests : IAsyncDisposable
     [Fact]
     public async Task One_the_server_made_as_the_connection_broke_off_doesnt_stay_beside_the_one_made_after()
     {
-        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://server/"));
+        var job = await AddAsync(await StartAsync(_engine), "location://server/");
+        var files = await OpenAsync(job);
         var breaks = 2;
         _server.Asked = (what, _) =>
         {
@@ -535,6 +536,8 @@ public sealed class JobFilesTests : IAsyncDisposable
         await Assert.ThrowsAnyAsync<TransferException>(() => files.CreateAsync("a", null, Token));
         await Assert.ThrowsAnyAsync<TransferException>(() => files.CreateAsync("a", null, Token));
 
+        // Also by the job's next run
+        files = await OpenAsync(job);
         var made = await files.CreateAsync("a", null, Token);
 
         Assert.Equal([made.StoragePath], In("server"));

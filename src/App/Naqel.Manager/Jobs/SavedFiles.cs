@@ -211,6 +211,12 @@ internal sealed class SavedFileList(IJobStore store, string jobId)
     // One that isn't the job's anymore leaves its place, so the others keep theirs
     private List<JobFileEntry?>? _files;
 
+    /// <summary>
+    /// What failed to make an unfinished file, by its storage, its path there and what's done with one that's there: the server
+    /// may have made it all the same, which only this knows by its name, and deletes as it's asked again.
+    /// </summary>
+    public ConcurrentDictionary<(IStorage Storage, string Path, WriteMode Mode), ITransferTarget> FailedToCreate { get; } = new();
+
     /// <summary>The files, in the order they were added.</summary>
     public Task<IReadOnlyList<JobFileEntry>> GetAsync(CancellationToken cancellationToken) =>
         InTurnAsync<IReadOnlyList<JobFileEntry>>(files => Task.FromResult<IReadOnlyList<JobFileEntry>>([.. files.OfType<JobFileEntry>()]), cancellationToken);
