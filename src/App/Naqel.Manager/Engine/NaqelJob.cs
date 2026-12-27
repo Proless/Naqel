@@ -49,14 +49,25 @@ internal sealed class NaqelJob : IEngineJob
     {
         lock (_lock)
         {
-            if (_running is { IsCompleted: false })
+            // One that said that it ended may take a moment more, and what's asked of the job meanwhile counts
+            if (_running is { IsCompleted: false } && _snapshot.State is not (JobState.Failed or JobState.Completed))
             {
                 return;
             }
-            var run = new CancellationTokenSource();
+            var (before, run) = (_running, new CancellationTokenSource());
             _run = run;
-            _running = Task.Run(() => RunAsync(run.Token), CancellationToken.None);
+            _snapshot = _snapshot with { State = JobState.Preparing, Error = null };
+            _running = Task.Run(() => RunAfterAsync(before, run.Token), CancellationToken.None);
         }
+    }
+
+    private async Task RunAfterAsync(Task? before, CancellationToken token)
+    {
+        if (before != null)
+        {
+            await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+        await RunAsync(token).ConfigureAwait(false);
     }
 
     public async Task PauseAsync(CancellationToken cancellationToken)
