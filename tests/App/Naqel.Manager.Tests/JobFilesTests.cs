@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Naqel.Core.Tests.Fakes;
 using Naqel.Files;
 using Naqel.Manager.Tests.Fakes;
@@ -80,6 +82,12 @@ public sealed class JobFilesTests : IAsyncDisposable
 
     private static async Task<SavedFile> SaveAsync(IJobFiles files, string path, string? tag = null) =>
         await files.SaveAsync(Make(files, Path.GetFileName(path)), path, tag, Token);
+
+    // Hears of progress at once, unlike Progress<T>
+    private sealed class Heard(ConcurrentQueue<TransferProgress> progress) : IProgress<TransferProgress>
+    {
+        public void Report(TransferProgress value) => progress.Enqueue(value);
+    }
 
     // All there is in a location, by its paths there
     private string[] In(string location)
@@ -545,10 +553,78 @@ public sealed class JobFilesTests : IAsyncDisposable
         Assert.Equal((true, true), (folder.ReadsBack, server.ReadsBack));
     }
 
-    [Fact]
-    public async Task A_storage_that_cant_be_written_anywhere_in_a_file_says_so()
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("server")]
+    [InlineData("cloud")]
+    public async Task Content_goes_where_the_job_goes_as_it_comes_and_is_kept_as_saved_once_its_whole(string location)
     {
-        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://cloud/"));
+        Directory.CreateDirectory(Path.Combine(_temp, location, "films", "album"));
+        File.WriteAllText(Path.Combine(_temp, location, "films", "album", "a.mp4"), "another's");
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), $"location://{location}/films/"));
+        var content = RandomNumberGenerator.GetBytes(100_000);
+        var progress = new ConcurrentQueue<TransferProgress>();
+
+        // One that ends early leaves nothing, not even its unfinished file, and isn't kept
+        var broken = new MemorySource(content) { IsRepeatable = false, SupportsRanges = false, WrapContent = (_, _, _) => new MemoryStream(content, 0, 50_000) };
+        await Assert.ThrowsAsync<TransferFailedException>(() => files.SaveAsync(broken, "album/a.mp4", null, null, Token));
+        Assert.Equal(["films", "films/album", "films/album/a.mp4"], In(location));
+        Assert.Empty(await files.GetSavedAsync(Token));
+
+        var saved = await files.SaveAsync(new MemorySource(content) { IsRepeatable = false, SupportsRanges = false }, "album/a.mp4", "the first", new Heard(progress), Token);
+
+        Assert.Equal(("album/a.mp4", "films/album/a (1).mp4", 100_000, "the first"), (saved.Path, saved.StoragePath, saved.Length, saved.Tag));
+        Assert.Equal(content, File.ReadAllBytes(Path.Combine(_temp, location, saved.StoragePath!)));
+        Assert.Equal(["films", "films/album", "films/album/a (1).mp4", "films/album/a.mp4"], In(location));
+        Assert.Equal([saved], await files.GetSavedAsync(Token));
+        Assert.Equal(100_000, progress.Max(at => at.Transferred));
+        // And it's read anywhere, whatever its storage can do
+        await using var file = await files.OpenAsync(saved, write: false, Token);
+        var read = new byte[1_000];
+        Assert.Equal(1_000, await file.ReadAsync(70_000, read, Token));
+        Assert.Equal(content[70_000..71_000], read);
+        Assert.Equal(500, await file.ReadAsync(99_500, read, Token));
+        Assert.Equal(0, await file.ReadAsync(100_000, read, Token));
+    }
+
+    [Theory]
+    // The link is what the job's only file goes to, unless it's a folder
+    [InlineData("https://example.test/upload", "a.mp4", "https://example.test/upload")]
+    [InlineData("https://example.test/in/", "a.mp4", "https://example.test/in/a.mp4")]
+    [InlineData("https://example.test/in/", "album/a.mp4", "https://example.test/in/album/a.mp4")]
+    public async Task Content_is_uploaded_to_a_link_of_which_nothing_can_be_asked(string destination, string path, string uploadedTo)
+    {
+        var links = new UploadLinks();
+        var uploads = new NaqelEngineOptions { TargetResolvers = { links } };
+        _engine.Needs = StorageNeeds.RandomAccess;
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine, new NaqelEngine(uploads)), destination));
+        var content = RandomNumberGenerator.GetBytes(10_000);
+
+        var saved = await files.SaveAsync(new MemorySource(content) { IsRepeatable = false, SupportsRanges = false }, path, "the first", null, Token);
+
+        var (link, upload) = Assert.Single(links.Uploads);
+        Assert.Equal(new Uri(uploadedTo), link);
+        Assert.Equal(content, upload.Session.Data);
+        Assert.Equal((path, null, 10_000, "the first"), (saved.Path, saved.StoragePath, saved.Length, saved.Tag));
+        Assert.Equal([saved], await files.GetSavedAsync(Token));
+        Assert.False(files.RandomAccess);
+        Assert.Empty(await files.FindAsync([path], Token));
+        Assert.Empty(await files.ForgetMissingAsync(Token));
+        Assert.Equal(TransferErrorKind.Unsupported, (await Assert.ThrowsAnyAsync<TransferException>(() => files.CreateAsync("b", null, Token))).Kind);
+    }
+
+    [Theory]
+    [InlineData("folder", true)]
+    [InlineData("server", true)]
+    [InlineData("cloud", false)]
+    public async Task A_storage_that_cant_be_written_anywhere_in_a_file_says_so(string location, bool canBe)
+    {
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), $"location://{location}/"));
+        Assert.Equal(canBe, files.RandomAccess);
+        if (canBe)
+        {
+            return;
+        }
 
         Assert.Equal(TransferErrorKind.Unsupported, (await Assert.ThrowsAnyAsync<TransferException>(() => files.CreateAsync("a", null, Token))).Kind);
 

@@ -57,7 +57,7 @@ public sealed class JobManagerOptions
     /// <summary>
     /// Whether the files jobs save are read back and compared with what was transferred, before they get their names
     /// (<see cref="TransferOptions.ReadBack"/>): what Naqel's own engine transfers, and what others save through
-    /// <see cref="IJobFiles.SaveAsync"/> where that copies.
+    /// <see cref="IJobFiles"/> where that copies.
     /// </summary>
     public bool CheckSavedFiles { get; set; }
 

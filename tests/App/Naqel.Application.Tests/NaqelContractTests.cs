@@ -1721,23 +1721,23 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_destination_whose_storage_lacks_what_an_engine_needs_is_refused_for_its_jobs_and_a_rule_for_it_passed_over()
+    public async Task A_destination_an_engine_cant_save_to_is_refused_for_its_jobs_and_a_rule_for_it_passed_over()
     {
         var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.pieces", registry =>
         {
-            registry.AddEngine(new MembersEngine("pieces") { Needs = StorageNeeds.RandomAccess });
-            registry.AddStorageKind("shelf", "Shelf", [], _ => new ReadOnlyStorage(new FileStorage(Path.Combine(_temp, "shelf"))));
+            registry.AddEngine(new MembersEngine("pieces") { Needs = StorageNeeds.LocalFolder });
+            registry.AddTargetResolver(new UploadResolver(), ResolverRole.Protocol);
         }));
         await FolderAsync(naqel, "downloads", Downloads);
-        await naqel.Locations.AddAsync(new AddLocationRequest("shelf", "shelf"), Token);
-        Uri pieces = new("pieces:x"), shelf = new("location://shelf/");
+        // An upload link, which a program's files aren't saved to
+        Uri pieces = new("pieces:x"), link = new("upload://files.test/in/");
 
-        Assert.Equal("jobs.cannotSaveThere", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(pieces) { Destination = shelf }, Token)));
-        var gone = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(Path.Combine(_temp, "gone.txt"))) { Destination = shelf }, Token);
+        Assert.Equal("jobs.cannotSaveThere", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(pieces) { Destination = link }, Token)));
+        var gone = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(Path.Combine(_temp, "gone.txt"))) { Destination = link }, Token);
         await Eventually.Async(() => naqel.Jobs.GetAsync(gone.Id, Token).Result.State == JobState.Failed, "there's no such file");
         Assert.Equal("jobs.cannotSaveThere", await KeyOfAsync(() => naqel.Jobs.SetResolverAsync(gone.Id, "pieces", Token)));
 
-        await RulesAsync(naqel, new DestinationRule(shelf), new DestinationRule(ToDownloads) { Folder = "torrents" });
+        await RulesAsync(naqel, new DestinationRule(link), new DestinationRule(ToDownloads) { Folder = "torrents" });
         Assert.Equal(new Uri(ToDownloads, "torrents/"), (await naqel.Jobs.AddAsync(new AddJobRequest(pieces), Token)).Destination);
     }
 

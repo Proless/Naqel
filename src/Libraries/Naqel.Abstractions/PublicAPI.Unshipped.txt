@@ -784,3 +784,5 @@ Naqel.Plugins.IJobFiles.DeleteAsync(Naqel.Plugins.SavedFile! file, System.Thread
 Naqel.Plugins.IJobFiles.ForgetMissingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SavedFile!>!>!
 Naqel.SourceInfo.MayPause.get -> bool
 Naqel.SourceInfo.MayPause.init -> void
+Naqel.Plugins.IJobFiles.RandomAccess.get -> bool
+Naqel.Plugins.IJobFiles.SaveAsync(Naqel.ITransferSource! content, string! path, string? tag, System.IProgress<Naqel.TransferProgress!>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.SavedFile!>!

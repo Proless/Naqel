@@ -217,19 +217,7 @@ internal sealed class NaqelJob : IEngineJob
 
     private IEngineState State => _engine.Host.State;
 
-    // Resolvers can ask the user about this job through it, and write with the job's mode
-    private ResolveContext Context => ResolveContext.Default
-        .With(new JobContext(Id, _engine.Host.PromptFor(Id)))
-        .With(_engine.Reader)
-        .With(new StorageResolveOptions { Mode = _request.WriteMode })
-        .With(new FileResolveOptions { Conflict = ConflictOf(_request.WriteMode) });
-
-    private static FileConflict ConflictOf(WriteMode mode) => mode switch
-    {
-        WriteMode.Fail => FileConflict.Fail,
-        WriteMode.KeepBoth => FileConflict.KeepBoth,
-        _ => FileConflict.Overwrite
-    };
+    private ResolveContext Context => _engine.ContextOf(_request);
 
     private async Task RunAsync(CancellationToken token)
     {

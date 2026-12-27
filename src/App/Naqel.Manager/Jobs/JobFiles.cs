@@ -20,16 +20,19 @@ internal sealed class JobFiles : IJobFiles
     private readonly Func<CancellationToken, Task> _checkStorage;
     private readonly Func<bool> _checkSaved;
     private readonly IStorage? _storage;
+    // Where the destination is a link that's uploaded to
+    private readonly NaqelEngine? _uploader;
     // The folder in the storage that what's saved goes into
     private readonly string _folder;
 
-    private JobFiles(JobRequest request, string workFolder, SavedFileList files, Func<CancellationToken, Task> checkStorage, Func<bool> checkSaved, IStorage? storage, string folder, string? fileName)
+    private JobFiles(JobRequest request, string workFolder, SavedFileList files, Func<CancellationToken, Task> checkStorage, Func<bool> checkSaved, IStorage? storage, string folder, string? fileName, NaqelEngine? uploader = null)
     {
         _request = request;
         _files = files;
         _checkStorage = checkStorage;
         _checkSaved = checkSaved;
         _storage = storage;
+        _uploader = uploader;
         _folder = folder;
         WorkFolder = workFolder;
         FileName = fileName;
@@ -38,6 +41,8 @@ internal sealed class JobFiles : IJobFiles
     public string WorkFolder { get; }
 
     public string? FileName { get; }
+
+    public bool RandomAccess => _storage is IStorageRandomAccess;
 
     public bool ReadsBack => _storage is not ILocalStorage || _checkSaved();
 
@@ -54,7 +59,7 @@ internal sealed class JobFiles : IJobFiles
         var files = saved.ListOf(request.JobId);
         if (!routes.TryLocate(request.Destination, out var storage, out var path))
         {
-            return new JobFiles(request, workFolder, files, checkStorage, checkSaved, storage: null, folder: "", fileName: null);
+            return new JobFiles(request, workFolder, files, checkStorage, checkSaved, storage: null, folder: "", fileName: null, routes.UploaderTo(request.Destination));
         }
         // As for a transfer: a name that doesn't end as a folder's does is the file's, unless there's a folder of that name
         var isFolder = path.Length == 0 || request.Destination.AbsolutePath.EndsWith('/')
@@ -80,12 +85,35 @@ internal sealed class JobFiles : IJobFiles
         {
             var result = await Transfer.From(FileSource.At(file)).To(storage.OpenWrite(target, _request.WriteMode, null)).WithReadBack(_checkSaved())
                 .RunAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
-            var written = result.TargetMetadata.GetValueOrDefault(StorageMetadata.Path) ?? target;
-            saved = new SavedFile(path, written, result.Location ?? written, length) { Tag = tag };
+            saved = SavedAs(result, path, target, tag);
         }
         // It's there now, whatever comes, so it's kept as saved
         await AddAsync(saved, CancellationToken.None).ConfigureAwait(false);
         File.Delete(file);
+        return saved;
+    }
+
+    public async Task<SavedFile> SaveAsync(ITransferSource content, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        var info = await content.GetInfoAsync(cancellationToken).ConfigureAwait(false);
+        string? within = null;
+        ITransferTarget target;
+        if (_uploader != null)
+        {
+            // A job's only file is what the link stands for, unless that's a folder
+            var isLink = !path.Contains('/', StringComparison.Ordinal) && !_request.Destination.AbsolutePath.EndsWith('/');
+            target = await _uploader.UploadAsync(_request, isLink ? "" : path, info, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            within = RelativePath.Combine(_folder, path);
+            target = (await StorageAsync(cancellationToken).ConfigureAwait(false)).OpenWrite(within, _request.WriteMode, info);
+        }
+        var result = await Transfer.From(content).To(target).WithReadBack(ReadsBack).RunAsync(progress, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var saved = SavedAs(result, path, within, tag);
+        await AddAsync(saved, CancellationToken.None).ConfigureAwait(false);
         return saved;
     }
 
@@ -102,6 +130,11 @@ internal sealed class JobFiles : IJobFiles
     public async Task<IReadOnlyList<SavedFile>> FindAsync(IReadOnlyCollection<string> paths, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(paths);
+        if (_uploader != null)
+        {
+            // Nothing says what a link has
+            return [];
+        }
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
         var found = new ConcurrentDictionary<string, StorageItem>(StringComparer.Ordinal);
         var folders = paths.GroupBy(path => SavedFiles.ParentOf(RelativePath.Combine(_folder, path)), StringComparer.Ordinal);
@@ -144,7 +177,9 @@ internal sealed class JobFiles : IJobFiles
     {
         ArgumentNullException.ThrowIfNull(file);
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
-        return await RandomAccessOf(storage).OpenAsync(PathOf(file), write, cancellationToken).ConfigureAwait(false);
+        return !write && storage is not IStorageRandomAccess
+            ? await RangeFile.OpenAsync(storage, PathOf(file), cancellationToken).ConfigureAwait(false)
+            : await RandomAccessOf(storage).OpenAsync(PathOf(file), write, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IStorageFile> OpenReadBackAsync(SavedFile file, CancellationToken cancellationToken)
@@ -181,6 +216,10 @@ internal sealed class JobFiles : IJobFiles
 
     public async Task<IReadOnlyList<SavedFile>> ForgetMissingAsync(CancellationToken cancellationToken)
     {
+        if (_uploader != null)
+        {
+            return [];
+        }
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
         var missing = new ConcurrentDictionary<JobFileEntry, bool>();
         await Parallel.ForEachAsync((await _files.GetAsync(cancellationToken).ConfigureAwait(false)).Where(kept => kept.File.StoragePath != null),
@@ -203,10 +242,14 @@ internal sealed class JobFiles : IJobFiles
         {
             return await storage.GetAsync(kept.File.StoragePath!, cancellationToken).ConfigureAwait(false) is { IsFolder: false };
         }
-        // Nothing shows an unfinished one, but it can be opened
+        // Nothing shows an unfinished one, but it can be opened, unless the location had another storage when it was made
+        if (storage is not IStorageRandomAccess files)
+        {
+            return false;
+        }
         try
         {
-            await using var file = await RandomAccessOf(storage).OpenAsync(kept.File.StoragePath!, write: false, cancellationToken).ConfigureAwait(false);
+            await using var file = await files.OpenAsync(kept.File.StoragePath!, write: false, cancellationToken).ConfigureAwait(false);
             return true;
         }
         catch (TransferException ex) when (ex.Kind == TransferErrorKind.NotFound)
@@ -217,6 +260,13 @@ internal sealed class JobFiles : IJobFiles
 
     private async Task<IReadOnlyList<SavedFile>> GetAsync(bool unfinished, CancellationToken cancellationToken) =>
         [.. (await _files.GetAsync(cancellationToken).ConfigureAwait(false)).Where(kept => kept.IsUnfinished == unfinished).Select(kept => kept.File)];
+
+    // What a transfer wrote, at the path in the storage it says, or was asked for; at none for one that was uploaded to a link
+    private static SavedFile SavedAs(TransferResult result, string path, string? within, string? tag)
+    {
+        var written = within == null ? null : result.TargetMetadata.GetValueOrDefault(StorageMetadata.Path) ?? within;
+        return new SavedFile(path, written, result.Location ?? written, result.Transferred) { Tag = tag };
+    }
 
     // The storage the job saves to, once what holds it is there
     private async Task<IStorage> StorageAsync(CancellationToken cancellationToken)
@@ -266,6 +316,64 @@ internal sealed class JobFiles : IJobFiles
 
     private static TransferException NotAnywhere(IStorage storage) =>
         new($"Files can't be written in any order to a {storage.GetType().Name}", TransferErrorKind.Unsupported, side: TransferSide.Target);
+
+    // A file of a storage that's only read by its ranges, each with a request of its own, as it was when it was opened
+    private sealed class RangeFile(ITransferSource source, SourceInfo info) : IStorageFile
+    {
+        // As long as a transfer waits for a server
+        private static readonly TimeSpan s_longestWait = TimeSpan.FromSeconds(30);
+
+        public static Task<RangeFile> OpenAsync(IStorage storage, string path, CancellationToken cancellationToken) => InTimeAsync(async (_, token) =>
+        {
+            var item = await storage.GetAsync(path, token).ConfigureAwait(false) is { IsFolder: false } file ? file
+                : throw new TransferException($"There's no file '{path}'", TransferErrorKind.NotFound, side: TransferSide.Source);
+            var source = storage.OpenRead(item);
+            var info = await source.GetInfoAsync(token).ConfigureAwait(false);
+            return info.SupportsRanges ? new RangeFile(source, info)
+                : throw new TransferException($"'{path}' can only be read from its start", TransferErrorKind.Unsupported, side: TransferSide.Source);
+        }, cancellationToken);
+
+        public async Task<int> ReadAsync(long position, Memory<byte> buffer, CancellationToken cancellationToken)
+        {
+            var length = (int)Math.Clamp((info.Length ?? long.MaxValue) - position, 0, buffer.Length);
+            return length == 0 ? 0 : await InTimeAsync(async (moved, token) =>
+            {
+                using var read = await source.OpenReadAsync(new ReadRequest(new ByteRange(position, length), info.Version), token).ConfigureAwait(false);
+                var done = 0;
+                for (int count; done < length && (count = await read.Content.ReadAsync(buffer[done..length], token).ConfigureAwait(false)) > 0; done += count)
+                {
+                    moved();
+                }
+                return done;
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        public Task WriteAsync(long position, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => default;
+
+        // Asks a server for something, which fails once nothing has moved for too long
+        private static async Task<T> InTimeAsync<T>(Func<Action, CancellationToken, Task<T>> ask, CancellationToken cancellationToken)
+        {
+            using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            void Moved() => waiting.CancelAfter(s_longestWait);
+            Moved();
+            try
+            {
+                return await ask(Moved, waiting.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TransferException($"No data moved for {s_longestWait.TotalSeconds:0} seconds", TransferErrorKind.Timeout, isTransient: true, TransferSide.Source, innerException: ex);
+            }
+            catch (Exception ex) when (ex is IOException or HttpRequestException)
+            {
+                throw new TransferException(ex.Message, TransferErrorKind.Network, isTransient: true, TransferSide.Source, innerException: ex);
+            }
+        }
+    }
 
     // What a session wrote, read as its target has it
     private sealed class ReadBackFile(IVerifiableSession session) : IStorageFile

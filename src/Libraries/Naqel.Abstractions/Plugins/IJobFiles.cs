@@ -8,9 +8,11 @@ namespace Naqel.Plugins;
 /// user moves them, also after a restart, and without the engine.
 /// </summary>
 /// <remarks>
-/// An engine saves a file in one of two ways: whole, from its folder (<see cref="SaveAsync"/>), or, where it needs to write
-/// anywhere in it (<see cref="StorageNeeds.RandomAccess"/>), straight where the job goes: into an unfinished file with a name
-/// of its own (<see cref="CreateAsync"/>), which gets the one asked for once it's whole (<see cref="CompleteAsync"/>).
+/// An engine saves a file whole, from its folder (<see cref="SaveAsync(string, string, string, CancellationToken)"/>), or,
+/// where its content comes in any order (<see cref="StorageNeeds.RandomAccess"/>), straight where the job goes: where files
+/// are written anywhere (<see cref="RandomAccess"/>), into an unfinished one with a name of its own
+/// (<see cref="CreateAsync"/>), which gets the one asked for once it's whole (<see cref="CompleteAsync"/>), and otherwise
+/// from its start to its end (<see cref="SaveAsync(ITransferSource, string, string, IProgress{TransferProgress}, CancellationToken)"/>).
 /// </remarks>
 public interface IJobFiles
 {
@@ -40,6 +42,27 @@ public interface IJobFiles
     Task<SavedFile> SaveAsync(string file, string path, string? tag, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Whether files can be read and written anywhere where the job goes (<see cref="CreateAsync"/>), rather than only from
+    /// their start to their end, as on a WebDAV server or a link to upload to.
+    /// </summary>
+    bool RandomAccess { get; }
+
+    /// <summary>
+    /// Puts content where the job goes as it comes, from its start to its end, in a storage of any kind or to a link that's
+    /// uploaded to, and keeps it as saved. There's nothing of it under its name until it's whole, but where a link takes it. It's
+    /// read back and compared before that where <see cref="ReadsBack"/> says so, and what comes of an interrupted one is deleted.
+    /// </summary>
+    /// <param name="content">The content; one that can't be read again (<see cref="SourceInfo.IsRepeatable"/>) isn't sent again
+    /// after an error, and one that's still being made says so (<see cref="SourceInfo.MayPause"/>)</param>
+    /// <param name="path">The file's path, as with <see cref="SaveAsync(string, string, string, CancellationToken)"/></param>
+    /// <param name="tag">What the engine wants to know of the file later (<see cref="SavedFile.Tag"/>), if anything</param>
+    /// <param name="progress">Hears how far it is</param>
+    /// <param name="cancellationToken">Stops saving</param>
+    /// <returns>The file as it's saved, with no path in a storage where it was uploaded to a link</returns>
+    /// <exception cref="TransferException">It couldn't be saved</exception>
+    Task<SavedFile> SaveAsync(ITransferSource content, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Keeps a file the engine saved itself, such as with a transfer into the storage (<see cref="IEngineHost.TryLocate"/>).
     /// </summary>
     Task AddAsync(SavedFile file, CancellationToken cancellationToken);
@@ -59,10 +82,11 @@ public interface IJobFiles
     /// Makes an empty file where the job goes to read and write anywhere in (<see cref="OpenAsync"/>), under a name of its own
     /// that no listing shows, and keeps it as unfinished: Naqel deletes it with the job, whatever becomes of what's whole.
     /// </summary>
-    /// <param name="path">The path the file gets in the end, as with <see cref="SaveAsync"/></param>
+    /// <param name="path">The path the file gets in the end, as with <see cref="SaveAsync(string, string, string, CancellationToken)"/></param>
     /// <param name="tag">What the engine wants to know of the file later (<see cref="SavedFile.Tag"/>), if anything</param>
     /// <param name="cancellationToken">Stops making it</param>
-    /// <exception cref="TransferException">It couldn't be made, or there's a file of that name and the job is to fail then</exception>
+    /// <exception cref="TransferException">It couldn't be made, or there's a file of that name and the job is to fail then, or
+    /// files can't be written anywhere there (<see cref="RandomAccess"/>)</exception>
     Task<SavedFile> CreateAsync(string path, string? tag, CancellationToken cancellationToken);
 
     /// <summary>
@@ -74,8 +98,8 @@ public interface IJobFiles
     /// Opens one of the job's files, or one that was found (<see cref="FindAsync"/>), to read, and an unfinished one to write
     /// too, anywhere in it. Close it before it's completed or deleted.
     /// </summary>
-    /// <exception cref="TransferException">It isn't there anymore (<see cref="TransferErrorKind.NotFound"/>), or couldn't be
-    /// opened</exception>
+    /// <exception cref="TransferException">It isn't there anymore (<see cref="TransferErrorKind.NotFound"/>), couldn't be
+    /// opened, or can only be read from its start, as from some servers (<see cref="TransferErrorKind.Unsupported"/>)</exception>
     Task<IStorageFile> OpenAsync(SavedFile file, bool write, CancellationToken cancellationToken);
 
     /// <summary>

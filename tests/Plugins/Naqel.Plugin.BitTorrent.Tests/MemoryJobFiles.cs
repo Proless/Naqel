@@ -30,6 +30,8 @@ internal sealed class MemoryJobFiles : IJobFiles
 
     public bool ReadsBack => true;
 
+    public bool RandomAccess => true;
+
     public string WorkFolder => throw new NotSupportedException();
 
     public string? FileName => null;
@@ -108,6 +110,9 @@ internal sealed class MemoryJobFiles : IJobFiles
     public Task<IReadOnlyList<SavedFile>> GetUnfinishedAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SavedFile>>([.. Unfinished]);
 
     public Task<SavedFile> SaveAsync(string file, string path, string? tag, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<SavedFile> SaveAsync(ITransferSource content, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 
     public Task<IReadOnlyList<SavedFile>> FindAsync(IReadOnlyCollection<string> paths, CancellationToken cancellationToken) => throw new NotSupportedException();
 

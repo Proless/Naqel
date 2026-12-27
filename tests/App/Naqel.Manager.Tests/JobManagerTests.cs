@@ -340,21 +340,22 @@ public sealed class JobManagerTests : IAsyncDisposable
     }
 
     [Theory]
-    // Whole files go anywhere, an upload link too; a program's go through a folder of its own where the storage isn't one
+    // Whole files go anywhere, an upload link too; a program's go through a folder of its own where the storage isn't one;
+    // those whose content comes in any order are written in order where that's all there is
     [InlineData(StorageNeeds.Transfers, true, true, true, true)]
     [InlineData(StorageNeeds.LocalFolder, true, true, true, false)]
-    [InlineData(StorageNeeds.RandomAccess, true, true, false, false)]
+    [InlineData(StorageNeeds.RandomAccess, true, true, true, true)]
     public async Task An_engine_is_given_only_destinations_whose_storage_has_what_it_needs(StorageNeeds needs, bool folder, bool localFolder, bool cloud, bool link)
     {
         var engine = new FakeEngine { Needs = needs };
-        var options = Options(engine);
+        var options = Options(engine, new NaqelEngine(new NaqelEngineOptions { TargetResolvers = { new UploadLinks() } }));
         options.Locations.Add("films", new FileStorage(Path.GetTempPath()));
         options.Locations.Add("cloud", new CloudStorage(new FileStorage(Path.GetTempPath())));
         var manager = await StartAsync(options);
         var here = new Uri(Path.GetTempPath() + "/films/");
 
         var added = 0;
-        foreach (var (destination, takes) in new[] { (new Uri("location://films/new/"), folder), (here, localFolder), (new Uri("location://cloud/"), cloud), (new Uri("https://example.test/upload"), link) })
+        foreach (var (destination, takes) in new[] { (new Uri("location://films/new/"), folder), (here, localFolder), (new Uri("location://cloud/"), cloud), (new Uri("https://example.test/upload"), link), (new Uri("nowhere://host/"), needs == StorageNeeds.Transfers) })
         {
             Assert.Equal(takes, manager.CanSaveTo(engine, destination));
             if (takes)
@@ -532,17 +533,15 @@ public sealed class JobManagerTests : IAsyncDisposable
     public async Task A_finished_file_that_cant_continue_says_why_and_its_job_stays_completed()
     {
         var naqel = new FakeEngine("naqel", "fake");
-        var torrents = TorrentEngine();
-        torrents.Needs = StorageNeeds.RandomAccess;
-        var options = Options(torrents, naqel);
-        options.Locations.Add("cloud", new CloudStorage(new FileStorage(Path.GetTempPath())));
-        var manager = await StartAsync(options);
+        var torrents = new FakeEngine("torrents", "https") { Needs = StorageNeeds.RandomAccess };
+        var manager = await StartAsync(Options(torrents, naqel));
 
-        var download = await manager.AddAsync(Link(1), new Uri("location://cloud/"), cancellationToken: Token);
+        // Nothing uploads there but the engine itself
+        var download = await manager.AddAsync(Link(1), new Uri("https://example.test/in/"), cancellationToken: Token);
         naqel.Job(download.Id).Complete("film.torrent");
 
         await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.FollowUpProblem), "the download says why it couldn't continue");
-        Assert.StartsWith("film.torrent: torrents can't save to location://cloud/", manager.Find(download.Id)!.Data[JobData.FollowUpProblem], StringComparison.Ordinal);
+        Assert.StartsWith("film.torrent: torrents can't save to https://example.test/in/", manager.Find(download.Id)!.Data[JobData.FollowUpProblem], StringComparison.Ordinal);
         Assert.Equal(JobState.Completed, manager.Find(download.Id)!.State);
         Assert.Single(manager.Jobs);
     }
