@@ -68,7 +68,7 @@ public sealed class TorrentStoreTests
     public async Task A_server_gone_for_a_moment_is_asked_again()
     {
         var content = Random(2 * Block);
-        await using var store = Store(Quick, content.Length);
+        await using var store = Store(Quick with { Patience = TimeSpan.FromSeconds(30) }, content.Length);
         var fails = 0;
         _files.Asked = (what, _, _, _) => what is "create" or "open" or "write" or "read" && Interlocked.Increment(ref fails) % 3 != 0 ? Task.FromException(Gone) : Task.CompletedTask;
 

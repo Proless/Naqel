@@ -58,6 +58,8 @@ internal sealed class Swarm : IAsyncDisposable
             CacheDirectory = Path.Combine(directory, "seed-cache"),
             AllowPortForwarding = false,
             AllowLocalPeerDiscovery = false,
+            // Two saves of it can meet as the torrent ends, and Windows refuses the second
+            AutoSaveLoadFastResume = false,
             AutoSaveLoadDhtCache = false,
             DhtEndPoint = null,
             ListenEndPoints = new Dictionary<string, IPEndPoint> { ["ipv4"] = new(IPAddress.Loopback, _seedPort) }
@@ -167,6 +169,8 @@ internal sealed class Swarm : IAsyncDisposable
             CacheDirectory = Path.Combine(_directory, "other-cache"),
             AllowPortForwarding = false,
             AllowLocalPeerDiscovery = false,
+            // Two saves of it can meet as the torrent ends, and Windows refuses the second
+            AutoSaveLoadFastResume = false,
             AutoSaveLoadDhtCache = false,
             DhtEndPoint = null,
             ListenEndPoints = new Dictionary<string, IPEndPoint> { ["ipv4"] = new(IPAddress.Loopback, FreePort()) }
