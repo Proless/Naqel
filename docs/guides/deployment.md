@@ -64,7 +64,7 @@ Naqel remembers what each location is on. Once it has seen the share, transfers 
 
 ### The work folder
 
-A video is downloaded into a work folder before it's saved to its location. So does a torrent to WebDAV or an upload link keep its buffer there, 512 MB. Unless you say otherwise, that's `work` in the data folder, with a limit of 10 GB for all transfers together; one that doesn't fit now waits in the queue, and a playlist's next video for those before it to be saved. A video needs up to twice its size there, as its picture and sound are downloaded apart and then joined; one that needs more than the limit isn't downloaded. If `/data` is on a small disk, give Naqel another, or a share the host mounts:
+A video is downloaded into a work folder before it's saved to its location, unless that's a folder on a disk of the server: then it's downloaded in there, in a hidden folder `.naqel-work` that goes when it's done, without the limit below. So does a torrent to WebDAV or an upload link keep its buffer there, 512 MB. Unless you say otherwise, that's `work` in the data folder, with a limit of 10 GB for all transfers together; one that doesn't fit now waits in the queue, and a playlist's next video for those before it to be saved. A video needs up to twice its size there, as its picture and sound are downloaded apart and then joined; one that needs more than the limit isn't downloaded. If `/data` is on a small disk, give Naqel another, or a share the host mounts:
 
 ```bash
 -v /mnt/nas/naqel-work:/work:rslave -e NAQEL_WORKFOLDER=/work -e NAQEL_WORKFOLDERLIMIT=500GB

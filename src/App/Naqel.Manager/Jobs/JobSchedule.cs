@@ -144,9 +144,15 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
                 return missing;
             }
         }
-        return job.Engine is { } engine && routes.Find(engine.Needs, job.Info.Destination) is StorageRoute.WorkFolder or StorageRoute.InOrder
-            ? await workFolders.MissingAsync(job.Info.Id, fresh, jobs.Shutdown).ConfigureAwait(false)
-            : null;
+        if (job.Engine is not { } engine || routes.Find(engine.Needs, job.Info.Destination) is not (StorageRoute.WorkFolder or StorageRoute.InOrder))
+        {
+            return null;
+        }
+        if (engine.Needs == StorageNeeds.LocalFolder && routes.FolderOf(job.Info.Destination) is { } folder)
+        {
+            await workFolders.WorkWithinAsync(job.Info.Id, folder, jobs.Shutdown).ConfigureAwait(false);
+        }
+        return await workFolders.MissingAsync(job.Info.Id, fresh, jobs.Shutdown).ConfigureAwait(false);
     }
 
     /// <summary>

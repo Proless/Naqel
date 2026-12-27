@@ -14,10 +14,12 @@ namespace Naqel.Manager;
 /// <param name="formers">The folders they were in before, where jobs may have content still</param>
 /// <param name="missing">Says why a folder they're in can't be used now, such as a share that isn't mounted, or
 /// <c>null</c> where it can; anew where asked for, or as it was a moment ago</param>
+/// <param name="within">Says which folder jobs work in that save to a folder of this computer, given that, or <c>null</c> for
+/// <paramref name="root"/></param>
 /// <param name="diskOf">Says how many bytes the disk a folder is on has available, and in all</param>
 /// <param name="freed">Called when there may be room for a job that waits for it</param>
 internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> formers, Func<string, bool, CancellationToken, Task<JobError?>>? missing,
-    Func<string, (long Available, long Total)> diskOf, Action freed)
+    Func<string, CancellationToken, Task<string?>>? within, Func<string, (long Available, long Total)> diskOf, Action freed)
 {
     /// <summary>
     /// What stays available on the disk whatever jobs write, as the system and Naqel's own data need it; a tenth of a disk
@@ -29,7 +31,7 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
 
     private readonly Lock _lock = new();
     private readonly List<string> _formers = [.. formers.Where(former => former != root)];
-    // The jobs that have content in a folder they were in before, and which
+    // The jobs that work in another folder: one they were in before, as they have content there, or one where they save to
     private readonly Dictionary<string, string> _elsewhere = new(StringComparer.Ordinal);
     private readonly List<Reservation> _reserved = [];
     // How much each job that waits in the queue for room needs, until it has it
@@ -119,6 +121,35 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         }
         DeleteIfLeft(before);
         freed();
+    }
+
+    /// <summary>
+    /// Has a job that saves to a folder of this computer work there, where it's on a disk of its own, unless it has begun
+    /// somewhere else.
+    /// </summary>
+    public async Task WorkWithinAsync(string jobId, string folder, CancellationToken cancellationToken)
+    {
+        // Where the folder it would be in isn't there it can't be told, and what's on a share isn't asked for then
+        if (within == null || IsElsewhere() || await MissingAsync(jobId, fresh: false, cancellationToken).ConfigureAwait(false) == null && Directory.Exists(Of(jobId))
+            || await within(folder, cancellationToken).ConfigureAwait(false) is not { } root)
+        {
+            return;
+        }
+        lock (_lock)
+        {
+            if (root != _root && _elsewhere.TryAdd(jobId, root) && !_formers.Contains(root))
+            {
+                _formers.Add(root);
+            }
+        }
+
+        bool IsElsewhere()
+        {
+            lock (_lock)
+            {
+                return _elsewhere.ContainsKey(jobId);
+            }
+        }
     }
 
     /// <summary>Why a job's folder can't be used now, or <c>null</c> where it can.</summary>
@@ -249,7 +280,7 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         int taken;
         lock (_lock)
         {
-            // The limit is for the folder jobs are in now; in one before they only finish
+            // The limit is for that folder; in one before jobs only finish, and one they save to is the user's for that
             limit = root == _root ? _limit : null;
             taken = _taken;
             reserved = _reserved.Where(each => RootOf(each.JobId) == root).GroupBy(each => each.JobId, StringComparer.Ordinal).ToDictionary(job => job.Key, job => job.Sum(each => each.Length), StringComparer.Ordinal);
