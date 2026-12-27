@@ -288,6 +288,7 @@ internal abstract class TorrentRun : IDisposable
                             failed.TrySetResult();
                         }
                     };
+                    await manager.ChangePickerAsync(new NoPieces()).ConfigureAwait(false);
                     await manager.StartAsync().ConfigureAwait(false);
                     await (await Task.WhenAny(manager.WaitForMetadataAsync(cancellationToken), failed.Task).ConfigureAwait(false)).ConfigureAwait(false);
                     ThrowIfFailed(manager);

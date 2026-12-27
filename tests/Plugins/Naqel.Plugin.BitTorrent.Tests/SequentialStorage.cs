@@ -17,6 +17,9 @@ public sealed class SequentialStorage(string root) : IStorage, IStorageDelete, I
     /// <summary>Whether the server doesn't answer.</summary>
     public volatile bool Gone;
 
+    /// <summary>How many bytes it reads at once while it's slow.</summary>
+    public const int ReadsAtOnce = 16 * 1024;
+
     /// <summary>How many bytes it takes in a second, for each upload; 0 for as many as come.</summary>
     public volatile int BytesPerSecond;
 
@@ -150,7 +153,7 @@ public sealed class SequentialStorage(string root) : IStorage, IStorageDelete, I
                 throw new TransferException("The connection broke off", TransferErrorKind.Network, isTransient: true, side: TransferSide.Target);
             }
             var rate = storage.BytesPerSecond;
-            var count = await content.ReadAsync(rate > 0 ? buffer[..Math.Min(buffer.Length, 16 * 1024)] : buffer, cancellationToken);
+            var count = await content.ReadAsync(rate > 0 ? buffer[..Math.Min(buffer.Length, ReadsAtOnce)] : buffer, cancellationToken);
             if (rate > 0)
             {
                 await Task.Delay(TimeSpan.FromSeconds((double)count / rate), cancellationToken);
