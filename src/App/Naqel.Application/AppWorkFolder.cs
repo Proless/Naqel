@@ -13,13 +13,13 @@ namespace Naqel.Application;
 /// The folder transfers work in where what they do needs one: which it is, by the user's settings, by how Naqel was
 /// started, or <c>work</c> in Naqel's data folder, and whether it can be used. In any other than that one Naqel has a folder
 /// of its own, so several can share it, and never makes the folder itself: where a share isn't mounted, nothing is written
-/// below it.
+/// below it. What's saved to a location on a disk of this computer is worked on in a folder of Naqel's own there instead.
 /// </summary>
 /// <param name="options">How Naqel was started</param>
 /// <param name="data">Naqel's data folder</param>
 /// <param name="settings">The user's settings, and where it's kept which folders there were</param>
 /// <param name="mounts">Say whether what they're on is there</param>
-internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSettingsStore settings, FolderMounts mounts)
+internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSettingsStore settings, FolderMounts mounts) : IDisposable
 {
     /// <summary>The most bytes transfers have in the one in the data folder, unless told otherwise, as it's on the disk of Naqel's own data.</summary>
     public const long DefaultLimit = 10_000_000_000;
@@ -31,8 +31,11 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
     private readonly ConcurrentDictionary<string, FileStorage> _folders = new(StringComparer.Ordinal);
     private readonly string? _configured = options.WorkFolder is { } configured ? Checked(configured) : null;
     private string _instance = "";
-    // The folders of Naqel's own in those the user named, that in use and those before it that transfers may have content in
+    // The folders of Naqel's own in those the user named, that in use and those before it that transfers may have content in,
+    // and in locations
     private volatile IReadOnlyList<string> _roots = [];
+    // Held while they change, as transfers start while the user changes the settings
+    private readonly SemaphoreSlim _keeping = new(1, 1);
 
     private string Default => Path.Combine(data, "work");
 
@@ -48,38 +51,57 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
         await mounts.LoadAsync(cancellationToken).ConfigureAwait(false);
         _instance = await settings.LoadInstanceAsync(cancellationToken).ConfigureAwait(false);
         _roots = await settings.LoadWorkFoldersAsync(cancellationToken).ConfigureAwait(false);
-        await KeepAsync(cancellationToken).ConfigureAwait(false);
+        await KeepAsync(Current.Root, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Forgets the folders of before that are gone, once the manager has looked what jobs have in them.</summary>
     public async Task ForgetFormersAsync(CancellationToken cancellationToken)
     {
-        var left = new List<string>();
-        foreach (var root in _roots)
+        var gone = new List<string>();
+        foreach (var root in _roots.Where(root => root != Current.Root))
         {
             var folder = NamedOf(root)!;
             // One that can't be reached now may have a job's content
-            if (root == Current.Root || await mounts.MissingAsync(folder, StorageOf(folder), fresh: false, cancellationToken).ConfigureAwait(false) != null || Directory.Exists(root))
+            if (await mounts.MissingAsync(folder, StorageOf(folder), fresh: false, cancellationToken).ConfigureAwait(false) == null && !Directory.Exists(root))
             {
-                left.Add(root);
-            }
-            else
-            {
+                gone.Add(root);
                 await mounts.ForgetAsync(folder, cancellationToken).ConfigureAwait(false);
             }
         }
-        if (left.Count != _roots.Count)
+        if (gone.Count > 0)
         {
-            _roots = left;
-            await settings.SaveWorkFoldersAsync(left, cancellationToken).ConfigureAwait(false);
+            await ChangeAsync(roots => [.. roots.Except(gone)], cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// The folder transfers work in that save to a location's folder: one in it, where it's on a disk of this computer, so
+    /// what they made is only renamed. Over a network that would take longer than working here, so <c>null</c> then.
+    /// </summary>
+    public async Task<string?> WithinAsync(string folder, CancellationToken cancellationToken)
+    {
+        var root = RootOf(folder);
+        // The folder of a location is only made with the first thing saved there
+        if (root == Current.Root || !await mounts.IsOnDiskAsync(folder, StorageOf(folder), cancellationToken).ConfigureAwait(false) || !Directory.Exists(folder))
+        {
+            return null;
+        }
+        await KeepAsync(root, cancellationToken).ConfigureAwait(false);
+        return root;
+    }
+
+    /// <summary>
+    /// Forgets what a location's folder was on, as the user goes on with it without that, or it's gone; the work folder itself
+    /// is asked about for its own sake.
+    /// </summary>
+    public Task ForgetMountAsync(IStorage location, CancellationToken cancellationToken) =>
+        location is FileStorage { Root: var folder } && folder != FolderOf(settings.Current) ? mounts.ForgetAsync(folder, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Has jobs work where the settings say now.</summary>
     public async Task ApplyAsync(JobManager manager, CancellationToken cancellationToken)
     {
-        await KeepAsync(cancellationToken).ConfigureAwait(false);
         var (root, limit) = Current;
+        await KeepAsync(root, cancellationToken).ConfigureAwait(false);
         await manager.SetWorkFolderAsync(root, limit, cancellationToken).ConfigureAwait(false);
     }
 
@@ -209,19 +231,35 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
 
     private string RootOf(string folder) => folder == Default ? folder : Path.Combine(folder, StorageLocations.WorkFolder, _instance);
 
-    // The folder the user named that one of Naqel's own is in, or null for the one in the data folder
+    /// <inheritdoc />
+    public void Dispose() => _keeping.Dispose();
+
+    // The folder the user named, or a location's, that one of Naqel's own is in, or null for the one in the data folder
     private string? NamedOf(string root) => root == Default ? null : Path.GetDirectoryName(Path.GetDirectoryName(root));
 
     private FileStorage StorageOf(string folder) => _folders.GetOrAdd(folder, static folder => new FileStorage(folder));
 
     // Before anything is written there, so it's found again whenever Naqel ends. The one in the data folder always is.
-    private async Task KeepAsync(CancellationToken cancellationToken)
+    private async Task KeepAsync(string root, CancellationToken cancellationToken)
     {
-        var root = Current.Root;
         if (root != Default && !_roots.Contains(root))
         {
-            _roots = [.. _roots, root];
-            await settings.SaveWorkFoldersAsync(_roots, cancellationToken).ConfigureAwait(false);
+            await ChangeAsync(roots => roots.Contains(root) ? roots : [.. roots, root], cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task ChangeAsync(Func<IReadOnlyList<string>, IReadOnlyList<string>> change, CancellationToken cancellationToken)
+    {
+        await _keeping.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var roots = change(_roots);
+            await settings.SaveWorkFoldersAsync(roots, cancellationToken).ConfigureAwait(false);
+            _roots = roots;
+        }
+        finally
+        {
+            _keeping.Release();
         }
     }
 

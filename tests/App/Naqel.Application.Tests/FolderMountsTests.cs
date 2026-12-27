@@ -10,6 +10,16 @@ public sealed class FolderMountsTests
     private static readonly StorageDetails System = new() { Mount = "/data", Backend = "/dev/sda1", BackendType = "ext4", Available = 1 };
 
     [Theory]
+    [InlineData("nas:/films", "nfs4", false)]
+    [InlineData("//nas/films", "cifs", false)]
+    [InlineData("sshfs", "fuse.sshfs", false)]
+    [InlineData("/dev/sdb1", "ext4", true)]
+    // In a container, what isn't mounted
+    [InlineData("overlay", "overlay", true)]
+    public void A_disk_of_this_computer_is_told_from_a_share(string backend, string type, bool disk) =>
+        Assert.Equal(disk, FolderMounts.IsDisk(new FolderMounts.HeldBy("/downloads", "/downloads", backend, type, Apart: true)));
+
+    [Theory]
     // As it was, or on another disk or share in the same place, which someone mounted there
     [InlineData("/mnt/nas", "nas:/films", "nfs4", true, "/mnt/nas", "nas:/films", "nfs4", false)]
     [InlineData("/mnt/nas", "nas:/films", "nfs4", true, "/mnt/nas", "other:/films", "cifs", false)]

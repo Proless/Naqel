@@ -53,6 +53,9 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles,
         return storage != null;
     }
 
+    /// <summary>The folder of this computer that's the location a destination is in, or <c>null</c> where it's in none.</summary>
+    public string? FolderOf(Uri destination) => destination.Scheme == StorageLocations.Scheme && TryLocate(destination, out var storage, out _) && storage is FileStorage folder ? folder.Root : null;
+
     /// <summary>
     /// What uploads to <paramref name="destination"/>, or <c>null</c> where it isn't a link that something uploads to, such as
     /// one to a storage, which <see cref="TryLocate"/> finds.

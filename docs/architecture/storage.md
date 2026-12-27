@@ -199,7 +199,7 @@ A real folder Naqel can use where a protocol, an engine or a storage can't do wh
 - The rules of section 8 hold there too: a file is delivered only after it was read whole from the work folder, against the hashes kept as it was written.
 - Naqel's database never goes there.
 
-**For a *Folder* location on a local disk**, yt-dlp works in `.naqel-work` inside that location, hidden as the trash is, and saving is only a rename. Today it works in Naqel's data folder, so on another disk each video is copied, and is there twice meanwhile.
+**For a *Folder* location on a local disk (done)**, yt-dlp works in `.naqel-work` inside that location, hidden as the trash is, and saving is only a rename: a video isn't copied, and the work folder's limit doesn't hold it back, only the 2 GB that stay free. A location on a mounted share isn't one, as working over the network would take longer than one copy.
 
 ### Delivery
 

@@ -1704,10 +1704,47 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await naqel.Jobs.RemoveAsync(second, cancellationToken: Token);
         await Eventually.Async(() => !Directory.Exists(Path.GetDirectoryName(there)), "what's this Naqel's there is gone");
         Assert.True(others.Exists);
+        await naqel.Locations.RemoveAsync("downloads", Token);
         await StopAsync(naqel);
         await StartAsync(builtIns: Videos);
         Assert.Equal(["[]"], await DatabaseColumnAsync("SELECT Value FROM Settings WHERE Key = 'workFolders'"));
         Assert.Empty(await DatabaseColumnAsync("SELECT Value FROM Settings WHERE Scope = 'naqel.workFolderMounts'"));
+    }
+
+    [Fact]
+    public async Task What_goes_to_a_folder_of_this_computer_is_worked_on_there_whatever_the_limit_and_leaves_nothing()
+    {
+        var naqel = await StartAsync(workFolder: null, workFolderLimit: 5, builtIns: Videos);
+        await FolderAsync(naqel, "downloads", Downloads);
+        // Before there's anything there
+        var first = await VideoAsync(naqel);
+        Assert.Equal(Path.Combine(Work, first), await DownloadAsync(first));
+        Directory.CreateDirectory(Downloads);
+
+        var second = await VideoAsync(naqel);
+        var there = await DownloadAsync(second);
+
+        Assert.Equal((Path.Combine(Downloads, NaqelsOwn), second), (Path.GetDirectoryName(Path.GetDirectoryName(there)), Path.GetFileName(there)));
+        Assert.Empty(await naqel.Locations.BrowseAsync("downloads", cancellationToken: Token));
+        var files = await _videos.Host!.OpenFilesAsync(_videos.Job(second).Request, Token);
+        (await files.ReserveAsync(1000, Token)).Dispose();
+        Assert.Equal(4, (await naqel.Settings.GetWorkFolderAsync(Token)).Used);
+
+        // After a restart each goes on where it is, also once the user does without the share it was on
+        await StopAsync(naqel);
+        var was = JsonSerializer.Serialize(new FolderMounts.HeldBy(new FileStorage(Downloads).Root, "/mnt/nas", "nas:/films", "nfs4", Apart: true));
+        Assert.Equal(2, (await DatabaseColumnAsync($"UPDATE Settings SET Value = '{was}' WHERE Scope IN ('naqel.mounts', 'naqel.workFolderMounts') RETURNING Key")).Count);
+        naqel = await StartAsync(builtIns: Videos);
+        Assert.Equal("naqel.locations.missing", (await WaitingAsync(naqel, second)).Error!.Key);
+        await naqel.Locations.UseWithoutMountAsync("downloads", Token);
+        Assert.Equal(Path.Combine(Work, first), await DownloadAsync(first));
+        Assert.Equal(there, await DownloadAsync(second));
+        await naqel.Jobs.RemoveAsync(first, cancellationToken: Token);
+        await naqel.Jobs.RemoveAsync(second, cancellationToken: Token);
+        await Eventually.Async(() => !Directory.Exists(Path.Combine(Downloads, NaqelsOwn)), "nothing is left there");
+        await StopAsync(naqel);
+        await StartAsync(builtIns: Videos);
+        Assert.Equal(["[]"], await DatabaseColumnAsync("SELECT Value FROM Settings WHERE Key = 'workFolders'"));
     }
 
     [Fact]
