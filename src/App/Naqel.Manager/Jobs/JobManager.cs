@@ -48,6 +48,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly StorageRoutes _routes;
     private volatile bool _startFollowUps;
     private volatile bool _checkSavedFiles;
+    private volatile bool _prefersWorkFolder;
     private readonly IJobPlacement? _placement;
     // The jobs the rules place, read by their engines while the manager holds its lock
     private readonly ConcurrentDictionary<string, ManagedJob> _byRules = new(StringComparer.Ordinal);
@@ -85,6 +86,7 @@ public sealed class JobManager : IAsyncDisposable
         _initialObservers = [.. options.Observers];
         _startFollowUps = options.StartFollowUps;
         _checkSavedFiles = options.CheckSavedFiles;
+        _prefersWorkFolder = options.PrefersWorkFolder;
         _placement = options.Placement;
         if (options.Engines.Count == 0)
         {
@@ -157,6 +159,16 @@ public sealed class JobManager : IAsyncDisposable
     }
 
     /// <summary>
+    /// Whether jobs work in their folders also where they could do without (<see cref="JobManagerOptions.PrefersWorkFolder"/>).
+    /// Changes take effect for what starts after.
+    /// </summary>
+    public bool PrefersWorkFolder
+    {
+        get => _prefersWorkFolder;
+        set => _prefersWorkFolder = value;
+    }
+
+    /// <summary>
     /// The engines, in the order new jobs are offered to them.
     /// </summary>
     public IReadOnlyList<ITransferEngine> Engines => _engines;
@@ -217,7 +229,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, _deliveries, () => _checkSavedFiles, PlaceAsync, _moves);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, _deliveries, () => _checkSavedFiles, () => _prefersWorkFolder, PlaceAsync, _moves);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {
@@ -1095,6 +1107,11 @@ public sealed class JobManager : IAsyncDisposable
             return;
         }
         job.EngineState = snapshot.State;
+        if (snapshot is { ContentComplete: true, State: not JobState.Seeding })
+        {
+            // What's still shared may be read from there
+            await _workFolders.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
+        }
         switch (job.Info.State)
         {
             case JobState.Queued or JobState.Paused or JobState.Failed or JobState.Finishing:
@@ -1118,7 +1135,6 @@ public sealed class JobManager : IAsyncDisposable
         if (snapshot.ContentComplete)
         {
             job.Info = info;
-            await _workFolders.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
             await _completion.BeginAsync(job).ConfigureAwait(false);
         }
         else if (snapshot.State == JobState.Failed)

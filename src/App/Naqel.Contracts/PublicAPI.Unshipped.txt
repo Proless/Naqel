@@ -705,3 +705,12 @@ Naqel.Contracts.NextDeviceRangeRequest.SenderId.init -> void
 Naqel.Contracts.NextDeviceRangeRequest.SenderId.get -> string?
 Naqel.Contracts.AddJobRequest.Move.init -> void
 Naqel.Contracts.AddJobRequest.Move.get -> bool
+Naqel.Contracts.WorkFolderUse.WhenThereIsRoom = 1 -> Naqel.Contracts.WorkFolderUse
+Naqel.Contracts.WorkFolderUse.WhenNeeded = 0 -> Naqel.Contracts.WorkFolderUse
+Naqel.Contracts.WorkFolderUse
+Naqel.Contracts.WorkFolderInfo.Use.get -> Naqel.Contracts.WorkFolderUse
+Naqel.Contracts.WorkFolderInfo.UseStartedWith.get -> Naqel.Contracts.WorkFolderUse
+Naqel.Contracts.WorkFolderInfo.UseStartedWith.init -> void
+Naqel.Contracts.WorkFolderInfo.Use.init -> void
+Naqel.Contracts.NaqelSettings.WorkFolderUse.get -> Naqel.Contracts.WorkFolderUse?
+Naqel.Contracts.NaqelSettings.WorkFolderUse.init -> void

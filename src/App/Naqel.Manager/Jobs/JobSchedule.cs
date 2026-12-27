@@ -152,7 +152,8 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
             {
                 asked[reference.Host] = missing = await locations.MissingAsync(reference, fresh, jobs.Shutdown).ConfigureAwait(false);
             }
-            if (missing != null)
+            // What it's from isn't needed anymore once all of it is in its work folder
+            if (missing != null && (reference == job.Info.Destination || !await HasCollectedAsync(job).ConfigureAwait(false)))
             {
                 return missing;
             }
@@ -167,6 +168,9 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
         }
         return await workFolders.MissingAsync(job.Info.Id, fresh, jobs.Shutdown).ConfigureAwait(false);
     }
+
+    private async Task<bool> HasCollectedAsync(ManagedJob job) =>
+        job.Engine is NaqelEngine && await workFolders.MissingAsync(job.Info.Id, fresh: false, jobs.Shutdown).ConfigureAwait(false) == null && CollectedFiles.HasAll(workFolders.Of(job.Info.Id));
 
     /// <summary>
     /// Takes in that a job failed: one whose location's storage, or the folder it works in, is missing waits in the queue until

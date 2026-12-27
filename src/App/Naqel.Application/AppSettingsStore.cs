@@ -48,6 +48,8 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             (settings, text) => Path.IsPathFullyQualified(text) ? settings with { WorkFolder = text } : settings),
         new("workFolderLimit", settings => settings.WorkFolderLimit is { } limit ? Text(limit) : null,
             (settings, text) => TryNumber(text, out var number) && number >= 0 ? settings with { WorkFolderLimit = number } : settings),
+        new("workFolderUse", settings => settings.WorkFolderUse?.ToString(),
+            (settings, text) => TryEnum<WorkFolderUse>(text, out var use) ? settings with { WorkFolderUse = use } : settings),
         new("pluginSources", settings => Json(settings.PluginSources),
             (settings, text) => ReadList<PluginSource>(text) is { } sources ? settings with { PluginSources = sources } : settings),
         new("scheme", settings => settings.Scheme.ToString(),

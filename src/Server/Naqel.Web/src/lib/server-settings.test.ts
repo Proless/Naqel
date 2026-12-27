@@ -13,7 +13,7 @@ const settings: NaqelSettings = {
   startFollowUps: true,
   checkSavedFiles: false,
   workFolder: null,
-  workFolderLimit: null,
+  workFolderLimit: null, workFolderUse: null,
   pluginSources: [
     { name: 'feed', address: '/app/feed', enabled: true, builtIn: false },
     { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false, builtIn: false },
@@ -93,18 +93,18 @@ describe('the work folder', () => {
 
   it('is empty for the one Naqel was started with, whose limit is the one without another', () => {
     const fields = workFolderFields(settings)
-    expect(fields).toEqual({ path: '', limit: null })
+    expect(fields).toEqual({ path: '', limit: null, use: null })
     expect(defaultLimit(fields, info)).toBe(10)
     expect(defaultLimit(fields, { ...info, limitStartedWith: null })).toBeNull()
     expect(defaultLimit({ ...fields, path: '/work' }, info)).toBeNull()
-    expect(withWorkFolder(settings, { path: ' ', limit: null })).toEqual(settings)
+    expect(withWorkFolder(settings, { path: ' ', limit: null, use: null })).toEqual(settings)
   })
 
   it('has its limit in GB, where 0 is none, as something else than not given', () => {
-    const changed = withWorkFolder(settings, { path: ' /mnt/work ', limit: 2.5 })
-    expect([changed.workFolder, changed.workFolderLimit]).toEqual(['/mnt/work', 2_500_000_000])
-    expect(workFolderFields(changed)).toEqual({ path: '/mnt/work', limit: 2.5 })
-    expect(withWorkFolder(settings, { path: '', limit: 0 }).workFolderLimit).toBe(0)
+    const changed = withWorkFolder(settings, { path: ' /mnt/work ', limit: 2.5, use: 'WhenThereIsRoom' })
+    expect([changed.workFolder, changed.workFolderLimit, changed.workFolderUse]).toEqual(['/mnt/work', 2_500_000_000, 'WhenThereIsRoom'])
+    expect(workFolderFields(changed)).toEqual({ path: '/mnt/work', limit: 2.5, use: 'WhenThereIsRoom' })
+    expect(withWorkFolder(settings, { path: '', limit: 0, use: null }).workFolderLimit).toBe(0)
   })
 
   it('can hold its limit at most, or its disk but for what stays free', () => {

@@ -467,6 +467,143 @@ public sealed class TorrentInOrderTests : TorrentTests
         Assert.Equal(Total, manager.Find(id)!.Progress.Transferred);
     }
 
+    [Theory]
+    [InlineData(TorrentType.V1Only)]
+    [InlineData(TorrentType.V1V2Hybrid)]
+    [InlineData(TorrentType.V2Only)]
+    [InlineData(TorrentType.V1OnlyWithPaddingFiles)]
+    public async Task One_thats_to_fit_the_work_folder_is_all_there_before_its_storage_has_it_and_shared_from_that_once_it_does(TorrentType type)
+    {
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, type, Mixed);
+        _server.BytesPerSecond = 50_000;
+        await using var manager = await StartAsync(ratio: 1, configure: Preferring);
+        var id = await AddAsync(manager);
+        await UntilAsync(manager, id, JobState.Saving);
+
+        // Far more than goes through the buffer otherwise
+        var progress = manager.Find(id)!.Progress;
+        Assert.Equal((Total, Total), (progress.Transferred, progress.Total));
+        Assert.InRange(progress.Saved!.Value, 0, Total / 2);
+        Assert.InRange(_server.Written, 0, Total / 2);
+        // And what's there is shared already
+        await Swarm.StopSeedAsync();
+        await AssertSharedAsync();
+        _server.BytesPerSecond = 0;
+        await UntilAsync(manager, id, JobState.Completed);
+
+        AssertSaved();
+        AssertNothingHere();
+    }
+
+    [Fact]
+    public async Task One_that_doesnt_fit_the_work_folder_goes_through_the_buffer_at_once()
+    {
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
+        await using var manager = await StartAsync(configure: options =>
+        {
+            Preferring(options);
+            options.WorkFolderLimit = Total;
+        });
+        var id = await AddAsync(manager);
+        await UntilAsync(manager, id, JobState.Completed);
+
+        AssertSaved();
+        Assert.InRange(_mostUsed, 1, BufferSize);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Where_its_storage_only_reads_files_from_their_start_its_shared_from_the_work_folder(bool link)
+    {
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
+        _server = new SequentialStorage(ServerFolder) { SupportsRanges = false };
+        _locations.Remove("server");
+        _locations.Add("server", _server);
+        void Configure(JobManagerOptions options)
+        {
+            Preferring(options);
+            options.Engines.Add(new NaqelEngine(new NaqelEngineOptions { TargetResolvers = { new UploadLinks() } }));
+        }
+        string id;
+        await using (var manager = await StartAsync(ratio: 1, configure: Configure))
+        {
+            id = await AddAsync(manager, link ? "https://example.test/in/" : "location://server/");
+            await UntilAsync(manager, id, JobState.Seeding);
+        }
+        await Swarm.StopSeedAsync();
+        await using (var manager = await StartAsync(ratio: 1, configure: Configure))
+        {
+            await UntilAsync(manager, id, JobState.Seeding);
+            await AssertSharedAsync();
+            await UntilAsync(manager, id, JobState.Completed);
+            await EventuallyAsync(() => UsedBy(WorkDirectory) == 0, "nothing's left of it here");
+        }
+        Assert.Equal(0, _server.Read);
+    }
+
+    [Fact]
+    public async Task One_in_the_work_folder_goes_on_there_after_a_restart_also_when_the_user_wants_that_no_more()
+    {
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
+        _server.BytesPerSecond = 100_000;
+        string id;
+        await using (var manager = await StartAsync(configure: Preferring))
+        {
+            id = await AddAsync(manager, limit: 1_000_000);
+            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > Total / 2, "half of it is there");
+        }
+        var sent = Swarm.Sent;
+        Assert.InRange(sent, Total / 2, Total - PieceLength);
+        _server.BytesPerSecond = 0;
+        await using (var manager = await StartAsync())
+        {
+            await UntilAsync(manager, id, JobState.Completed);
+        }
+
+        AssertSaved();
+        // But for the pieces on their way as it stopped
+        Assert.InRange(Swarm.Sent, Total, Total + 4 * PieceLength);
+        AssertNothingHere();
+    }
+
+    [Fact]
+    public async Task Of_files_chosen_only_they_go_through_the_work_folder_and_whats_whole_of_them_is_shared()
+    {
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
+        await using var manager = await StartAsync(ratio: 1, configure: Preferring);
+        var id = await AddAsync(manager, files: PlacesOf("large.bin", "cover.jpg"));
+        await UntilAsync(manager, id, JobState.Seeding);
+
+        AssertSaved("large.bin", "cover.jpg");
+        AssertNothingHere();
+        Assert.InRange(Swarm.Sent, 1_540_000, 1_540_000 + 4 * PieceLength);
+        await Swarm.StopSeedAsync();
+        await Swarm.FetchPiecesAsync([10, 11], Token);
+    }
+
+    [Fact]
+    public async Task What_a_disk_spoils_in_the_work_folder_is_noticed_and_downloaded_again()
+    {
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
+        _server.BytesPerSecond = 50_000;
+        await using var manager = await StartAsync(configure: Preferring);
+        var id = await AddAsync(manager);
+        await UntilAsync(manager, id, JobState.Saving);
+        var there = Assert.Single(Directory.GetFiles(WorkDirectory, "*", SearchOption.AllDirectories));
+        using (var file = File.OpenHandle(there, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            RandomAccess.Write(file, new byte[4 * PieceLength], 8 * PieceLength);
+        }
+        _server.BytesPerSecond = 0;
+        await UntilAsync(manager, id, JobState.Completed);
+
+        AssertSaved();
+        Assert.InRange(Swarm.Sent, Total + PieceLength, Total + 6 * PieceLength);
+    }
+
+    private static void Preferring(JobManagerOptions options) => options.PrefersWorkFolder = true;
+
     private async Task<JobManager> StartAsync(TorrentRunOptions? run = null, double ratio = 0, long bufferSize = BufferSize, Action<JobManagerOptions>? configure = null)
     {
         var manager = Manager(new BitTorrentOptions { SeedRatio = ratio, BufferSize = bufferSize }, _locations, run: run ?? Quick, configure: configure);

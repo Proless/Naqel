@@ -72,9 +72,10 @@ A video is downloaded into a work folder before it's saved to its location, unle
 
 - **The folder must be there** and writable by the server's user, id 1654. Naqel tries it as it starts, and says in its log what's wrong; transfers that need it wait, and nothing is written to another disk instead.
 - **The limit** is a size such as `500GB` or `1.5TB`, a unit being a thousand of the one before it, or `0` for none, which is also what a folder you name has unless you set one. 2 GB of the disk always stay free.
+- **Used for more with `NAQEL_WORKFOLDERUSE=when-there-is-room`:** torrents and files for WebDAV and upload links, which can't resume an interrupted upload, are then stored there first where they fit. A torrent downloads faster that way, and an upload that breaks off is sent again without its source. Leave it at `when-needed`, the default, where the disk is small.
 - **Several servers can share one folder:** each has a folder of its own in it, below `.naqel-work`.
 - **A share that isn't mounted** keeps transfers waiting, as with locations.
-- **It can be changed at any time** in *Settings* › *Transfers* or through the API (`PUT /api/v1/settings`, `workFolder` and `workFolderLimit`), which tries the folder first. Transfers under way finish where they began. `GET /api/v1/settings/work-folder` says which one is used, how much room it has and what's wrong with it; `POST /api/v1/settings/work-folder/use-without-mount` goes on with the folder as it is when its share is gone for good.
+- **It can be changed at any time** in *Settings* › *Transfers* or through the API (`PUT /api/v1/settings`, `workFolder`, `workFolderLimit` and `workFolderUse`), which tries the folder first. Transfers under way finish where they began. `GET /api/v1/settings/work-folder` says which one is used, how much room it has and what's wrong with it; `POST /api/v1/settings/work-folder/use-without-mount` goes on with the folder as it is when its share is gone for good.
 
 ### Disk space
 
@@ -160,6 +161,7 @@ Every setting can be a command-line option or an environment variable.
 | A folder made the `downloads` location, and the default, on the first start | `--DefaultLocation` | `NAQEL_DEFAULTLOCATION` | none; `/downloads` in the image |
 | The [work folder](#the-work-folder), which must be there, until another is set in Naqel's settings | `--WorkFolder` | `NAQEL_WORKFOLDER` | `work` in the data folder |
 | The most transfers may have in the work folder together, such as `500GB`; `0` for no limit | `--WorkFolderLimit` | `NAQEL_WORKFOLDERLIMIT` | 10 GB in the data folder, none in another |
+| What the work folder is used for: `when-needed`, only what needs a real folder, or `when-there-is-room`, also torrents and files whose upload couldn't be resumed | `--WorkFolderUse` | `NAQEL_WORKFOLDERUSE` | `when-needed` |
 | Addresses to listen on | `--urls` | `ASPNETCORE_URLS`, `ASPNETCORE_HTTP_PORTS` | port 5000; 8080 in the image |
 | Trusting a proxy | — | `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` | off |
 | Logging | `--Logging:LogLevel:Default=…` | `Logging__LogLevel__Default` | Naqel's messages and ASP.NET Core's warnings |

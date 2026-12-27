@@ -119,7 +119,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | path (of a location) | Where its folder is on what holds it, such as `/downloads`. | address, directory | `LocationDetails.Path` | المسار | Pfad | |
 | storage (of a location) | What holds a location: a disk, a network share or a server, and its file system or protocol, such as `10.0.0.2:/films (nfs4)` or `nas.example:22 (SFTP)`. | mount, volume, device, file system | `LocationDetails.Backend`, `BackendType` | التخزين | Speicher | |
 | not mounted | Of a location or the work folder, that the network share or disk it's on isn't there; its transfers wait. | offline, disconnected, unavailable | `LocationDetails.Missing`, `WorkFolderInfo.Problem` | غير موصول | Nicht eingehängt | *Not responding* where it's there but silent. |
-| work folder | Where transfers work that need a real folder, such as a video's while it's downloaded. | temporary folder, temp, cache, scratch, staging | `WorkFolderInfo`, `IJobFiles.WorkFolder` | مجلد العمل | Arbeitsordner | |
+| work folder | Where transfers work that need a real folder, such as a video's while it's downloaded. | temporary folder, temp, cache, scratch, staging | `WorkFolderInfo`, `IJobFiles.WorkFolder` | مجلد العمل | Arbeitsordner | Its *Usage*, `WorkFolderUse`: *When required* or *When space is available*. |
 | folder | A folder on a disk, or in a location. | directory | `FileStorage` | مجلد | Ordner | |
 | file | One file. | document, item | | ملف | Datei | |
 

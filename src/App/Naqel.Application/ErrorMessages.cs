@@ -93,6 +93,7 @@ internal static partial class ErrorMessages
         ["settings.ruleType"] = "Unknown file type",
         ["settings.resolverOrder"] = "Each resolver can only appear once in the order",
         ["settings.scheme"] = "The color mode must be System, Light or Dark",
+        ["settings.workFolderUse"] = "Invalid option for the work folder",
         ["settings.writeMode"] = "Invalid option for existing files",
         ["settings.language"] = "Unknown language",
         ["deviceFiles.none"] = "No files selected",

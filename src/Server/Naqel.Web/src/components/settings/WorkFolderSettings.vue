@@ -6,7 +6,7 @@ import { translatePluginMessage } from '../../i18n/plugins'
 import { messageOf } from '../../lib/errors'
 import { bytes } from '../../lib/format'
 import { backendText, spaceTaken, spaceText } from '../../lib/locations'
-import { defaultLimit, same, withWorkFolder, workFolderFields, type WorkFolderFields } from '../../lib/server-settings'
+import { defaultLimit, same, withWorkFolder, workFolderFields, type WorkFolderFields, type WorkFolderUse } from '../../lib/server-settings'
 import { useDesktop } from '../../stores/desktop'
 import { useSettings } from '../../stores/settings'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
@@ -53,6 +53,12 @@ const without = ref(false)
 const changed = computed(() => fields.value !== null && kept.value !== null && !same(fields.value, kept.value))
 const limitError = computed(() => (fields.value?.limit != null && fields.value.limit < 0 ? t('settings.workFolder.wrongLimit') : undefined))
 const limitWithout = computed(() => (fields.value && info.value ? defaultLimit(fields.value, info.value) : null))
+// When it's used, as Naqel was started where nothing's chosen, which choosing that again goes back to
+const uses = computed(() => [{ label: t('settings.workFolder.whenNeeded'), value: 'WhenNeeded' as const }, { label: t('settings.workFolder.whenThereIsRoom'), value: 'WhenThereIsRoom' as const }])
+const use = computed({
+  get: () => fields.value?.use ?? info.value?.useStartedWith ?? 'WhenNeeded',
+  set: (chosen: WorkFolderUse) => fields.value && (fields.value.use = chosen === info.value?.useStartedWith ? null : chosen),
+})
 const pathHelp = computed(() => t(desktop.available ? 'settings.workFolder.pathHelpDesktop' : 'settings.workFolder.pathHelp', { path: info.value?.startedWith ?? '' }))
 
 async function browse(): Promise<void> {
@@ -128,6 +134,9 @@ async function save(): Promise<void> {
         </UFormField>
         <UFormField class="field" :label="t('settings.workFolder.limit')" :description="t('settings.workFolder.limitHelp')" :error="limitError">
           <UInputNumber v-model="fields.limit" :step-snapping="false" :placeholder="limitWithout === null ? t('settings.workFolder.unlimited') : String(limitWithout)" class="w-full sm:max-w-60" />
+        </UFormField>
+        <UFormField class="field" :label="t('settings.workFolder.use')" :description="t('settings.workFolder.useHelp')">
+          <USelect v-model="use" :items="uses" class="w-full sm:max-w-60" />
         </UFormField>
       </FieldGroup>
       <p v-if="problem" class="error" role="alert">{{ problem }}</p>

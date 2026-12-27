@@ -806,3 +806,4 @@ Naqel.Plugins.SavedFile.LocationName.init -> void
 Naqel.Plugins.JobRequest.Move.init -> void
 Naqel.Plugins.JobRequest.Move.get -> bool
 Naqel.Plugins.JobInfo.Move.get -> bool
+Naqel.Plugins.IJobFiles.PrefersWorkFolder.get -> bool
