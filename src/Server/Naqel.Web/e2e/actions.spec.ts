@@ -388,8 +388,14 @@ test('New sends files picked in a location to another, and the page shows them b
   await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(adding.getByText('“dav.example.test” isn\'t a valid link.')).toBeVisible()
   await sendTo(page, /e2e-out/)
+  // What's in a location can be moved instead, to another only
+  const ways = adding.getByTestId('copy-or-move')
+  await ways.getByRole('tab', { name: 'Move' }).click()
+  await expect(ways).toContainText('Each original is deleted after its copy is verified.')
+  await expect(itemIn(page)).toContainText('Move')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-transfer-files.png` })
+  await ways.getByRole('tab', { name: 'Copy' }).click()
   await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(page.getByText('Added a transfer', { exact: true })).toBeVisible()
   await expect(adding).toHaveCount(0)
@@ -402,7 +408,7 @@ test('New sends files picked in a location to another, and the page shows them b
   const type = page.getByTestId('type')
   await expect(type).toContainText('All types')
   await type.click()
-  await expect(page.getByRole('option')).toHaveText(['All types', 'Download', 'Upload', 'Copy'])
+  await expect(page.getByRole('option')).toHaveText(['All types', 'Download', 'Upload', 'Copy', 'Move'])
   await page.getByRole('option', { name: 'Download' }).click()
   await expect(page.getByText('No matching transfers')).toBeVisible()
   await type.click()
@@ -447,7 +453,7 @@ test('New adds links and files in one go, and says of each whether it is a downl
   await expect(page.getByText('Added 2 transfers', { exact: true })).toBeVisible()
   expect(added).toEqual([
     { reference: 'https://example.test/file.iso', destination: 'location://e2e-out/', writeMode: 'KeepBoth' },
-    { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', writeMode: 'KeepBoth' },
+    { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', writeMode: 'KeepBoth', resolver: 'naqel' },
   ])
 })
 

@@ -20,6 +20,7 @@ const ways = computed(() => ({
   // The computer's files going to a location are a copy, as the app reads them itself
   upload: desktop.available ? { from: files.value, to: t('transfers.first.toLink') } : { from: t('transfers.first.filesOfDevice'), to: t('transfers.first.toLocationOrLink') },
   copy: { from: files.value, to: t('transfers.first.otherLocation') },
+  move: { from: t('transfers.first.files'), to: t('transfers.first.otherLocation') },
 }))
 </script>
 

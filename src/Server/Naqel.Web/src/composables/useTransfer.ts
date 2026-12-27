@@ -136,14 +136,15 @@ export function useTransfer(source: () => JobInfo) {
     return [
       [
         { label: t('transfers.row.details'), icon: dir.value === 'rtl' ? 'i-lucide-panel-left-open' : 'i-lucide-panel-right-open', onSelect: () => actions.open(job.value.id) },
-        { label: t('transfers.row.copyLink'), icon: 'i-lucide-copy', onSelect: () => void actions.copy(job.value) },
+        { label: t('transfers.row.copyLink'), icon: 'i-lucide-link', onSelect: () => void actions.copy(job.value) },
         // What it can do besides the first thing, such as being tried again without an account, or paused while it waits
         ...(needsAccount.value ? [{ label: t('transfers.row.retry'), icon: 'i-lucide-rotate-cw', onSelect: () => void actions.resume(one) }] : []),
         ...((prompt.value || held.value) && canPause(job.value.state) ? [{ label: t('transfers.row.pause'), icon: 'i-lucide-pause', onSelect: () => void actions.pause(one) }] : []),
       ],
       [
         { label: t('transfers.row.remove'), icon: 'i-lucide-list-x', onSelect: () => actions.askRemove(one) },
-        { label: t('transfers.row.removeAndDelete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => actions.askRemove(one, true) },
+        // What it moved is nowhere else, so removing it never deletes that
+        ...(job.value.move ? [] : [{ label: t('transfers.row.removeAndDelete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => actions.askRemove(one, true) }]),
       ],
     ]
   })

@@ -1,7 +1,7 @@
 # Any storage, any engine
 
 - **Date:** 2026-12-26
-- **Status:** approved on 2026-12-26; its first part, whole files, is built, 21a's trial says torrents can go both ways, and phase 21 is built but for *When there's room*, which moved to the end, after phase 23
+- **Status:** approved on 2026-12-26; its first part, whole files, is built, 21a's trial says torrents can go both ways, and phases 21 to 23 are built but for *When there's room*, 21g, which moved to the end
 - **Phases:** 21 to 23 of [the app's plan](app.md#8-phases)
 
 Naqel is meant to carry anything from anywhere to anywhere. For links and files it does: Naqel's own engine moves any source to any storage. This plan makes the same true for the other engines, for files on the user's own device, and for copying and moving between locations.
@@ -374,10 +374,10 @@ Parts, retries and checkpoints already keep content whole for one transfer (`Pro
 
 - **New transfer** says how much room a transfer needs on Naqel's computer, where it needs any, and when there isn't enough. It says when a torrent goes in order, and what that means.
 - **New transfer** takes the device's files and folders, dropped or chosen, beside links and locations' files.
-- **New transfer**, for files of a location, has *Copy* or *Move*.
-- **A location's files** have *Copy to…* and *Move to…*, in a file's menu and for several selected, with the folder dialog that can now change location.
+- **New transfer**, for files of a location going to one, has *Copy* or *Move*. A file a plugin opens, such as a torrent file, is a link there, which *Direct* transfers itself.
+- **A location's files** have *Copy to…* and *Move to…*, in a file's menu and for several selected, with the folder dialog that can now change location. Within the location *Move to…* is done at once, as before; everything else is a transfer. A folder copied to where it is gets a number, and one can't go into itself. The list shows what arrived or went once its transfer ended.
 - **A transfer's details** say its route, and show a delivery's progress.
-- **Transfers** can be filtered by the new type, *Move*. One from the user's device is an *Upload*, to a location as to a link.
+- **Transfers** can be filtered by the new type, *Move*. One from the user's device is an *Upload*, to a location as to a link. Removing a *Move* offers no deleting.
 - **Settings** have the work folder: where it is, with a folder picker on the desktop, what holds it, its limit, how much is used and free, *Test*, and from 21g on *When needed* or *When there's room*; and *Check files after saving*.
 
 New words go into the [glossary](../glossary.md) first: *work folder*, *Waiting for your device*, *Waiting for space*, and *move*, which today means only within a location.
@@ -414,7 +414,7 @@ After 21, every engine saves into every location, whatever room there is on Naqe
 |---|---|---|
 | 23a (done) | Copies on the server, also between locations; empty folders | A copy within WebDAV moves no content through Naqel, and a server that can't is copied through it |
 | 23b (done) | Moves, with the checks and the order of section 7 | Stopped at every step in tests, no file is ever missing from both places |
-| 23c | *Copy to…* and *Move to…* in the UI | Browser tests, for files, folders and several at once |
+| 23c (done) | *Copy to…* and *Move to…* in the UI | Browser tests, for files, folders and several at once |
 
 Moving comes last of these, as it's the only part that deletes the user's files, and builds on all the others.
 

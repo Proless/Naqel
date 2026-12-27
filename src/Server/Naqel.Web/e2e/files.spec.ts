@@ -1,13 +1,13 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
-// FR-LOC-13 and FR-LOC-14: what's in a location is tidied up, and what's deleted waits in its trash
+// FR-LOC-13, FR-LOC-14 and FR-LOC-20: what's in a location is tidied up, copied and moved, and what's deleted waits in its trash
 test.use({ baseURL: servers.actions })
 
 type Job = { id: string; state: string; destination: string; progress: { files: { location: string | null }[] } }
 const jobOf = async (request: APIRequestContext, id: string) => (await (await request.get(`/api/v1/jobs/${id}`)).json()) as Job
-const namesIn = async (request: APIRequestContext, path = '') =>
-  ((await (await request.get(`/api/v1/locations/e2e-files/items?path=${encodeURIComponent(path)}`)).json()) as { path: string }[]).map((item) => item.path)
+const namesIn = async (request: APIRequestContext, path = '', location = 'e2e-files') =>
+  ((await (await request.get(`/api/v1/locations/${location}/items?path=${encodeURIComponent(path)}`)).json()) as { path: string }[]).map((item) => item.path)
 
 /** Saves the test file into a folder of the location the tests tidy up. */
 async function save(request: APIRequestContext, folder: string, limits?: { maxBytesPerSecond: number }): Promise<string> {
@@ -69,10 +69,12 @@ test('files and folders are made, renamed, moved and deleted, and restored from 
   await expect(files.getByText('2 selected')).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/files.png` })
-  await files.getByRole('button', { name: 'Move…' }).click()
-  const finder = page.getByRole('dialog', { name: 'Choose a folder in e2e-files' })
+  await files.getByRole('button', { name: 'Move to…' }).click()
+  const finder = page.getByRole('dialog', { name: 'Move 2 files and folders' })
+  await expect(finder).toContainText('old is already in this folder')
+  await expect(finder.getByRole('button', { name: 'Move here' })).toBeDisabled()
   await finder.getByTestId('location-browser').getByRole('button', { name: 'sorted', exact: true }).click()
-  await finder.getByRole('button', { name: 'Use this folder' }).click()
+  await finder.getByRole('button', { name: 'Move here' }).click()
   await expect(page.getByText('Moved 2 files and folders', { exact: true })).toBeVisible()
   await expect(files.getByRole('listitem')).toHaveCount(1)
 
@@ -112,6 +114,59 @@ test('files and folders are made, renamed, moved and deleted, and restored from 
   expect((await jobOf(request, id)).progress.files[0]!.location).toContain('/files/sorted/old/hello.bin')
   await request.delete(`/api/v1/jobs/${id}?deleteData=true`)
   expect(await namesIn(request, 'sorted/old')).toEqual([])
+})
+
+test('files and folders are copied and moved to another location, one or several at once', async ({ page, request }) => {
+  await request.post('/api/v1/locations', { data: { name: 'e2e-archive', kind: 'folder', settings: { path: `${servers.output}/archive` } } })
+  for (const path of await namesIn(request, '', 'e2e-archive')) await request.post('/api/v1/locations/e2e-archive/items/trash', { data: { path } })
+  await save(request, 'films/')
+  await save(request, '')
+  await page.goto('/locations/e2e-files')
+  const files = page.getByTestId('files')
+
+  // A folder is copied beside itself, with a number, but not into itself
+  await choose(page, 'films', 'Copy to…')
+  const finder = page.getByRole('dialog', { name: 'Copy films' })
+  await finder.getByTestId('location-browser').getByRole('button', { name: 'films', exact: true }).click()
+  await expect(finder).toContainText("films can't be copied into itself")
+  await finder.getByTestId('location-browser').getByRole('button', { name: 'e2e-files', exact: true }).click()
+  await finder.getByRole('button', { name: 'Copy here' }).click()
+  await expect(page.getByText('Copying films', { exact: true })).toBeVisible()
+  // It shows once it's there, without the page being asked
+  await expect(item(page, 'films (1)')).toBeVisible({ timeout: 15_000 })
+  expect(await namesIn(request, 'films (1)')).toEqual(['films (1)/hello.bin'])
+
+  // Two at once to a new folder of another location, from which they're gone then
+  await item(page, 'films').getByRole('checkbox').check()
+  await item(page, 'hello.bin').getByRole('checkbox').check()
+  await files.getByRole('button', { name: 'Move to…' }).click()
+  const moving = page.getByRole('dialog', { name: 'Move 2 files and folders' })
+  await moving.getByTestId('folder-location').click()
+  await page.getByRole('option', { name: 'e2e-archive' }).click()
+  await moving.getByLabel('New folder').fill('kept')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/files-move.png` })
+  await moving.getByRole('button', { name: 'Move here' }).click()
+  await expect(page.getByText('Moving 2 files and folders', { exact: true })).toBeVisible()
+  await expect(files.getByRole('listitem')).toHaveCount(1, { timeout: 15_000 })
+  expect(await namesIn(request)).toEqual(['films (1)'])
+  expect((await namesIn(request, 'kept', 'e2e-archive')).sort()).toEqual(['kept/films', 'kept/hello.bin'])
+  expect(await namesIn(request, 'kept/films', 'e2e-archive')).toEqual(['kept/films/hello.bin'])
+
+  // They're transfers, whose files stay when they're removed
+  await page.getByRole('button', { name: 'Show transfers' }).first().click()
+  await expect(page).toHaveURL(/\/transfers/)
+  const moved = page.locator('[data-type="move"]')
+  await expect(moved).toHaveCount(2)
+  await moved.first().getByRole('button', { name: /^More/ }).click()
+  await expect(page.getByRole('menuitem', { name: 'Remove and delete files' })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Remove from list' }).click()
+  const removing = page.getByRole('dialog')
+  await expect(removing).toContainText('Moved files are kept.')
+  await expect(removing.getByRole('checkbox')).toHaveCount(0)
+  await removing.getByRole('button', { name: 'Remove' }).click()
+  await expect(moved).toHaveCount(1)
+  expect(await namesIn(request, 'kept', 'e2e-archive')).toHaveLength(2)
 })
 
 test('what a transfer not yet completed uses stays, saying which, also on a phone', async ({ page, request }) => {

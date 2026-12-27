@@ -66,15 +66,16 @@ describe('the jobs the UI shows', () => {
 })
 
 describe('what type a transfer is, and where from and to', () => {
-  const going = (reference: string, destination: string, resolver = 'naqel') => ({ reference, destination, resolver })
+  const going = (reference: string, destination: string, resolver = 'naqel', move = false) => ({ reference, destination, resolver, move })
 
-  it('is a download from a link, an upload to one, and a copy between this side\'s own places', () => {
+  it('is a download from a link, an upload to one, and a copy or a move between this side\'s own places', () => {
     expect(typeOf(going('https://example.test/a.iso', 'location://downloads/'))).toBe('download')
     expect(typeOf(going('magnet:?xt=urn:btih:abc', 'file:///home/me/Downloads/'))).toBe('download')
     expect(typeOf(going('location://media/a.mkv', 'https://dav.example.test/films/'))).toBe('upload')
     expect(typeOf(going('file:///home/me/a.pdf', 'sftp://nas/backup/'))).toBe('upload')
     expect(typeOf(going('location://media/a.mkv', 'location://backup/'))).toBe('copy')
     expect(typeOf(going('file:///home/me/a.pdf', 'location://nas/'))).toBe('copy')
+    expect(typeOf(going('location://media/a.mkv', 'location://backup/', 'naqel', true))).toBe('move')
     // Another engine gets the content from its network, even from a torrent file in a location
     expect(typeOf(going('location://downloads/film.torrent', 'location://downloads/', 'bittorrent'))).toBe('download')
     // From one server to another, it leaves this side: an upload

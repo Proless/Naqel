@@ -4,14 +4,17 @@ import { useI18n } from 'vue-i18n'
 import type { JobInfo } from '../../api/client'
 import { jobName } from '../../lib/format'
 
-// Asks before removing transfers; deleting what they saved can't be undone, so it's a choice of its own
+// Asks before removing transfers; deleting what they saved can't be undone, so it's a choice of its own, and none for moves, as what
+// they moved is nowhere else
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ jobs: readonly JobInfo[]; deleteData?: boolean }>()
 const emit = defineEmits<{ remove: [deleteData: boolean] }>()
 const { t } = useI18n()
 // Starts as asked each time, such as from "Remove and delete files"
 const deleteData = ref(false)
-watch(open, (isOpen) => isOpen && (deleteData.value = props.deleteData ?? false))
+const moves = computed(() => props.jobs.some((job) => job.move))
+const deletable = computed(() => props.jobs.some((job) => !job.move))
+watch(open, (isOpen) => isOpen && (deleteData.value = (props.deleteData ?? false) && deletable.value))
 
 const title = computed(() =>
   props.jobs.length === 1 ? t('transfers.remove.one', { name: jobName(props.jobs[0]!) }) : t('transfers.remove.many', { count: props.jobs.length }),
@@ -19,9 +22,9 @@ const title = computed(() =>
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="title" :description="t('transfers.remove.description')">
-    <template #body>
-      <UCheckbox v-model="deleteData" :label="t('transfers.remove.alsoDelete')" :description="t('transfers.remove.cantUndo')" />
+  <AppDialog v-model:open="open" :title="title" :description="deletable ? t('transfers.remove.description') : t('transfers.remove.movedKept')">
+    <template v-if="deletable" #body>
+      <UCheckbox v-model="deleteData" :label="t('transfers.remove.alsoDelete')" :description="moves ? `${t('transfers.remove.cantUndo')} ${t('transfers.remove.movedKept')}` : t('transfers.remove.cantUndo')" />
     </template>
     <template #footer>
       <div class="actions">

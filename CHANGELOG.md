@@ -87,7 +87,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 
 ### Naqel.Core
 
-- Copies the target makes by itself (`ICopyingTarget`): the engine asks for one before it reads the source, and transfers the content where the target can't, going on from what was copied. Its retries go on too where the target keeps what it copied, and content that changed meanwhile is transferred again. `TransferResult.SingleConnectionReason` is `CopiedByTarget` then. A speed limit doesn't hold for it, and a transfer that reads back what it wrote, or checks a checksum the target can't be asked for, transfers the content.
+- Copies the target makes by itself (`ICopyingTarget`): the engine asks for one before it reads the source, and transfers the content where the target can't, going on from what was copied. Its retries go on too where the target keeps what it copied, and content that changed meanwhile is transferred again. `TransferResult.SingleConnectionReason` is `CopiedByTarget` then. A limit shared with other transfers doesn't hold for it, and a transfer that starts with a speed limit of its own, reads back what it wrote, or checks a checksum the target can't be asked for, transfers the content.
 - `FileTarget` has the system copy a file of this computer: on Linux with `copy_file_range`, which shares the content on file systems that can, such as Btrfs and XFS, and stays on the server of a mounted share; on Windows on ReFS and on network shares.
 - Breaking: `FileStorage.CopyAsync` is gone: a transfer from its `OpenRead` to its `OpenWrite` does it.
 - `FileStorage` takes files and folders of another one by renaming them where both are on one file system (`TryMoveFromAsync`).

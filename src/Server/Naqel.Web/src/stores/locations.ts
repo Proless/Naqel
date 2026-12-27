@@ -24,6 +24,8 @@ export const useLocations = defineStore('locations', () => {
   const loaded = ref(false)
   /** Where each location really is and how much room it has, as its storage said it last; nothing for one that couldn't be asked. */
   const details = ref<Record<string, LocationDetails>>({})
+  /** Counts the transfers that ended in each location, so a list of its files is read again; a move takes them from where they were, too. */
+  const changes = ref<Record<string, number>>({})
   // When each was asked, with its settings then, as others are another storage, and the one to be asked again later
   const asked = new Map<string, { at: number; settings: string }>()
   const later = new Map<string, ReturnType<typeof setTimeout>>()
@@ -79,6 +81,7 @@ export const useLocations = defineStore('locations', () => {
     kinds,
     loaded,
     details,
+    changes,
     load,
     /** Lists them again once they've changed, or after the connection was lost, if they're listed at all. */
     take(event: NaqelEvent | null): void {
@@ -87,9 +90,13 @@ export const useLocations = defineStore('locations', () => {
         // Whatever changed, such as a share that went missing, may be what they say
         asked.clear()
         void load().catch(() => undefined)
-      } else if (event.type === 'job' && event.kind === 'Completed') {
-        const place = placeOf(event.job.destination)
-        if (place) askDetails(place.name, true)
+      } else if (event.type === 'job' && (event.kind === 'Completed' || event.job.state === 'Failed')) {
+        const { job } = event
+        const names = new Set([job.destination, job.move ? job.reference : null].flatMap((link) => placeOf(link)?.name ?? []))
+        for (const name of names) {
+          changes.value = { ...changes.value, [name]: (changes.value[name] ?? 0) + 1 }
+          askDetails(name, true)
+        }
       }
     },
     /** Adds a location, called this, with a short name for its links or null for one made from its name, and lists them again, so a choice of locations has it at once. */
