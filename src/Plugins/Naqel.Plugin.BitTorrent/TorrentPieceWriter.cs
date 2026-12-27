@@ -19,8 +19,7 @@ internal interface ITorrentContent
 
 /// <summary>
 /// What MonoTorrent reads and writes files with, one for all torrents: it hands each file's to the content of its torrent
-/// (<see cref="ITorrentContent"/>). What a torrent without one writes, such as a magnet link's while it only learns what it
-/// holds, goes nowhere.
+/// (<see cref="ITorrentContent"/>). What a torrent without one writes goes nowhere.
 /// </summary>
 internal sealed class TorrentPieceWriter : IPieceWriter
 {
