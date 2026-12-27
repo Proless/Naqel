@@ -457,7 +457,8 @@ public sealed class TorrentStorageTests : TorrentTests
     [InlineData("server")]
     public async Task A_saved_file_that_was_changed_while_naqel_ended_fails_the_torrent_until_the_user_deletes_it(string location)
     {
-        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
+        // Of several, one is whole long before the last is
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, [.. Enumerable.Range(0, 12).Select(number => ($"{number}.bin", 150_000))]);
         string id;
         await using (var manager = await StartAsync())
         {
@@ -513,7 +514,8 @@ public sealed class TorrentStorageTests : TorrentTests
             // It may only notice once somebody wants something of it
             var fetching = AssertSharedAsync();
             await UntilUnavailableAsync(manager, id, unavailable: true);
-            Assert.Equal((JobState.Seeding, null), (manager.Find(id)!.State, manager.Find(id)!.Error));
+            await UntilAsync(manager, id, JobState.Seeding);
+            Assert.Null(manager.Find(id)!.Error);
             _server.Gone = false;
 
             await fetching;
