@@ -155,13 +155,27 @@ public sealed class RemoteStorage(string root) : IStorage, IStorageDelete, IStor
     // As a server's: what it's resumed with is a path in the storage, not one of this computer
     private sealed class Target(RemoteStorage storage, string path, ITransferTarget target) : ITransferTarget
     {
+        // A file it made without hearing of that, which it deletes as it's asked again, as those of the libraries do
+        private string? _left;
+
         public TargetCapabilities Capabilities { get; } = target.Capabilities with { Verifiable = false };
 
         public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
         {
             storage.Ask("create", request.ResumeToken ?? path, cancellationToken);
             var token = request.ResumeToken is { } partial ? storage._folder.LocalPathOf(partial) : null;
-            return new Session(storage, await target.OpenAsync(new TargetOpenRequest(request.Source, token, request.BufferSize), cancellationToken));
+            if (_left != null)
+            {
+                File.Delete(_left);
+            }
+            var session = new Session(storage, await target.OpenAsync(new TargetOpenRequest(request.Source, token, request.BufferSize), cancellationToken));
+            if (token == null)
+            {
+                _left = storage._folder.LocalPathOf(session.ResumeToken!);
+                storage.Ask("created", path, cancellationToken);
+                _left = null;
+            }
+            return session;
         }
     }
 

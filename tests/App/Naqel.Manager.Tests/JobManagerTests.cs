@@ -1292,6 +1292,33 @@ public sealed class JobManagerTests : IAsyncDisposable
         await StateAsync(manager, job.Id, JobState.Completed);
     }
 
+    [Fact]
+    public async Task A_job_that_couldnt_be_saved_as_it_finished_is_reported_at_once_and_finishes_after_a_restart()
+    {
+        var engine = new FakeEngine();
+        var store = new FlakyStore();
+        var step = new RecordingStep("check") { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var options = Options(engine);
+        options.Store = store;
+        options.CompletionSteps.Add(step);
+        var manager = await StartAsync(options);
+        var fault = new TaskCompletionSource<Exception>();
+        manager.Faulted += fault.SetResult;
+        var job = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Preparing);
+        engine.Job(job.Id).Complete();
+        await step.Started.Task.WaitAsync(Token);
+
+        store.FailNextSave = true;
+        step.Gate.SetResult();
+
+        Assert.IsType<IOException>(await fault.Task.WaitAsync(TimeSpan.FromSeconds(10), Token));
+        await manager.DisposeAsync();
+        manager = await StartAsync(options);
+        await StateAsync(manager, job.Id, JobState.Completed);
+        Assert.Equal(2, step.Runs);
+    }
+
     #region Adding many at once
 
     [Fact]

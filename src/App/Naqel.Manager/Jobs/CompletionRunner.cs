@@ -10,7 +10,8 @@ namespace Naqel.Manager;
 /// <param name="jobs">The manager's jobs</param>
 /// <param name="steps">The steps, in order</param>
 /// <param name="schedule">Starts what may start once a job completed, under the lock</param>
-internal sealed class CompletionRunner(JobTable jobs, IEnumerable<ICompletionStep> steps, Func<Task> schedule)
+/// <param name="faulted">Hears why what became of a job couldn't be kept</param>
+internal sealed class CompletionRunner(JobTable jobs, IEnumerable<ICompletionStep> steps, Func<Task> schedule, Action<Exception> faulted)
 {
     private const string StepDataPrefix = "naqel.step.";
 
@@ -81,6 +82,13 @@ internal sealed class CompletionRunner(JobTable jobs, IEnumerable<ICompletionSte
         catch (OperationCanceledException) when (finishing.IsCancellationRequested || jobs.Shutdown.IsCancellationRequested)
         {
             // Removed, or shutting down: a step that didn't finish runs again on the next start
+        }
+#pragma warning disable CA1031 // Whatever it is, nothing else hears of it
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            // Such as a store that couldn't save: it goes on finishing with the next start
+            faulted(ex);
         }
         finally
         {

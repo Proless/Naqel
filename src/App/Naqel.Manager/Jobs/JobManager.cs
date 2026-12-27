@@ -113,7 +113,7 @@ public sealed class JobManager : IAsyncDisposable
             MaxActive = options.MaxActiveJobs,
             MaxActivePerHost = options.MaxActiveJobsPerHost
         };
-        _completion = new CompletionRunner(_jobs, options.CompletionSteps, _schedule.StartQueuedAsync);
+        _completion = new CompletionRunner(_jobs, options.CompletionSteps, _schedule.StartQueuedAsync, OnFaulted);
         _prompts = new Prompts(options.TimeProvider, jobId => _reports.Writer.TryWrite(new PromptChange(jobId)));
         _accounts = new Accounts(options.Secrets, _prompts);
         foreach (var provider in options.AccountProviders)
