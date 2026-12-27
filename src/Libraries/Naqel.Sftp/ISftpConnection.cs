@@ -13,7 +13,7 @@ namespace Naqel.Sftp;
 /// </summary>
 internal interface ISftpConnection : IDisposable
 {
-    /// <summary>Whether it's still open.</summary>
+    /// <summary>Whether it's still open; not once it's disposed.</summary>
     bool IsConnected { get; }
 
     /// <summary>The file or folder at <paramref name="path"/>, following links, or <c>null</c> when there's none.</summary>
