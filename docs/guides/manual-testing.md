@@ -67,7 +67,7 @@ Links to try with:
 | Open *Settings* › *Plugins* | HTTP, BitTorrent, WebDAV, SFTP, SMB, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid, all loaded and switched on |
 | Open *Locations* | `downloads`, marked *Default*: your Downloads folder on the desktop, `/downloads` on the server |
 | Look at the side bar | *Transfers*, with a count, *Search videos*, *Locations* with a plus for a new one and each location set in below it, and at the foot *Settings*, *About*, whether it's connected, and the switch between light and dark |
-| Open *Transfers* before adding anything | *No transfers yet*, the bar a new transfer starts from, and what a download, an upload and a copy go from and to; a phone has *New transfer* above the bar at the bottom instead |
+| Open *Transfers* before adding anything | *No transfers yet*, the bar a new transfer starts from, and what a download, an upload, a copy and a move go from and to; a phone has *New transfer* above the bar at the bottom instead |
 | Open *Settings* › *About* | The version, *The desktop app, on this computer* or *A Naqel Server*, the links, and the libraries with their licences |
 
 ### Downloading over HTTP (both)
@@ -187,6 +187,10 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 |---|---|
 | In *Locations*, add one of kind *WebDAV* with a Nextcloud folder's URL (*Settings* › *WebDAV* in Nextcloud's Files), your user name and an app password, then browse it under *Choose files* › *From a location…*, and copy a file there | The folder's files and folders show; the copy lands in Nextcloud. A wrong password says the server refused the user name or password |
 | Copy a large file, and a folder with an empty folder in it, from one folder of the WebDAV location to another, and the same within an SMB location | The copy takes about as long as the server's disk does, while hardly anything passes the computer Naqel runs on; the empty folder is there too |
+| Among a location's files, *Move to…* a folder with a large file, an empty folder and a few small files to a location on another server or disk, and restart Naqel in the middle | A transfer of type *Move*, which goes on after the restart, reads each copy back before its original goes, and at the end the folder is whole in the new place and gone from the old. *Remove* from the list has no option to delete files |
+| The same to another folder of the same share or disk | It takes a moment, however large the folder is |
+| Move a folder of which a transfer that isn't completed uses a file | The move fails, naming that transfer, and nothing has moved. After removing the other transfer, *Retry* moves it |
+| Move the folder of a torrent that seeds to an SMB or SFTP location | The torrent seeds on from there, and its details have the new place |
 | In *Locations*, *Edit* the WebDAV location from its row's menu, change its name and its folder and leave the password empty | It's called the new name everywhere, its link and kind stay; the new folder shows in its row, and browsing it still signs in with the password kept |
 | *Test* a location from its row's menu, then in *New location* type a folder that is a file, such as `/etc/hostname` on the server, and press *Test* | The first says it works, having written and deleted a file; the second that it can be read but not written, and nothing is added |
 | Open *Locations* | Each available folder location says how much room its disk has, such as *120 GB free of 500 GB*; a WebDAV location its quota, where the server says one, and an SFTP or SMB location its server's disk |

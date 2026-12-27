@@ -21,7 +21,7 @@ import NewPluginOffer from './NewPluginOffer.vue'
 
 // New, open: what's to be transferred, links and files together, beside where it all goes and how, and at its foot how much
 // it is and the button that adds it, which stays in sight. Whether each is a download, an upload or a copy follows from where
-// it's from and where it goes
+// it's from and where it goes, and files of a location can be moved instead of copied
 const draft = useNewTransfer()
 const locations = useLocations()
 const resolvers = useResolvers()

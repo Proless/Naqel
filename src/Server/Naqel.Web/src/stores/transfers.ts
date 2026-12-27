@@ -38,7 +38,7 @@ export const useTransfers = defineStore('transfers', () => {
    * settings where it has any; says for each, in their order, whether it was added, or why not. Stopped by the signal before that step, it adds none.
    */
   async function addAll(transfers: NewTransfer[], { writeMode, labels }: AddOptions = {}, signal?: AbortSignal): Promise<Added[]> {
-    const body = transfers.map(({ reference, destination, folder, title, settings, resolver }) => ({
+    const body = transfers.map(({ reference, destination, folder, title, settings, resolver, move }) => ({
       reference,
       destination,
       folder,
@@ -47,6 +47,7 @@ export const useTransfers = defineStore('transfers', () => {
       resolver,
       labels: labels?.length ? labels : undefined,
       settings,
+      move,
     }))
     return dataOf(await api.POST('/api/v1/jobs/batch', { body, signal })).map(({ error }) =>
       error ? { error: serverMessage(error.key, error.arguments, error.message), code: error.code } : {},

@@ -64,7 +64,7 @@ test('without any transfers the page says what each type is, and starts one in i
   await expect(page).toHaveURL(/\/transfers$/)
   const first = page.getByTestId('first-run')
   await expect(first.getByRole('heading', { name: 'No transfers yet' })).toBeVisible()
-  await expect(first.getByRole('listitem')).toHaveText([/^Download.*web address.*A location/, /^Upload.*Files on your device or in a location.*A location or a link/, /^Copy.*Files in a location.*Another location/])
+  await expect(first.getByRole('listitem')).toHaveText([/^Download.*web address.*A location/, /^Upload.*Files on your device or in a location.*A location or a link/, /^Copy.*Files in a location.*Another location/, /^Move.*Files in a location.*Another location/])
   await expect(page.getByRole('heading', { name: 'Transfers', level: 1 })).toHaveCount(1)
   await expect(page.getByTestId('groups')).toHaveCount(0)
   await settled(page)

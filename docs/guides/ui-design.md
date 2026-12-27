@@ -8,7 +8,7 @@ How Naqel's web UI looks and behaves, and why, for anyone changing it. It's the 
 
 ## 1. Principles
 
-1. **It's about transfers.** The main page, its words and its icons never speak of downloads alone: each transfer shows whether it's a download, an upload or a copy, where it's from and where it goes.
+1. **It's about transfers.** The main page, its words and its icons never speak of downloads alone: each transfer shows whether it's a download, an upload, a copy or a move, where it's from and where it goes.
 2. **What needs the user comes first.** Then what's moving, what waits, and last what's over. Each has as much room as it's looked at: a running transfer shows its speed large, a completed one is a line.
 3. **Colour means something.** One accent for what can be done and what's moving, and status colours only for status, always with a word or an icon beside them. Nothing is coloured to look nice.
 4. **Sections can be told apart.** Raised sheets on a tinted page, each with a heading strip, rather than one white surface with lines, and rather than heavy bands and strong contrasts.
@@ -218,7 +218,7 @@ Its name and what can be done with it in the tint of its group, then its progres
 
 ### New transfer
 
-The links and files on one side, a row each with what it is, its type and its size, and where they go and how on the other. What decides whether something is a download, an upload or a copy is where it's from and where it goes, and nobody has to choose it. At the foot is how many transfers it makes, how much they are and what that leaves free. What couldn't be added stays, saying why.
+The links and files on one side, a row each with what it is, its type and its size, and where they go and how on the other. What decides whether something is a download, an upload or a copy is where it's from and where it goes, and nobody has to choose it; only files of a location that go to one have a choice, *Copy* or *Move*. At the foot is how many transfers it makes, how much they are and what that leaves free. What couldn't be added stays, saying why.
 
 ### Locations
 

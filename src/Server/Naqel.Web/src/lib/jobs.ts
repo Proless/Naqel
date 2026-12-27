@@ -27,20 +27,21 @@ export type ResolverSettings = Record<string, Record<string, string>>
 
 /**
  * A transfer to add: what it reads, where it goes, and the folder in there where it's one of several from a list, what it's
- * called until its files say, its own settings, and its resolver where it's another than the others'.
+ * called until its files say, its own settings, its resolver where it's another than the others', and whether it moves what it reads.
  */
-export type NewTransfer = { reference: string; destination?: string; folder?: string; title?: string; settings?: ResolverSettings; resolver?: string }
+export type NewTransfer = { reference: string; destination?: string; folder?: string; title?: string; settings?: ResolverSettings; resolver?: string; move?: boolean }
 
 /** Nothing for a transfer that was added; otherwise why it wasn't, and the error's code, such as UnsupportedLink when no plugin handles it. */
 export type Added = { error?: string; code?: NaqelErrorCode }
 
 /**
- * What a transfer does: a download brings what a link names to this side, an upload sends to a link, or files of the user's device anywhere, and a copy
- * moves between this side's own places, its storage locations and, on the desktop, the computer's files.
+ * What a transfer does: a download brings what a link names to this side, an upload sends to a link, or files of the user's device anywhere, a copy goes
+ * between this side's own places, its storage locations and, on the desktop, the computer's files, and a move between two locations, or folders
+ * of one, deleting what it moved from where it was.
  */
-export type TransferType = 'download' | 'upload' | 'copy'
+export type TransferType = 'download' | 'upload' | 'copy' | 'move'
 
-export const transferTypes: readonly TransferType[] = ['download', 'upload', 'copy']
+export const transferTypes: readonly TransferType[] = ['download', 'upload', 'copy', 'move']
 
 // What's on this side: a storage location, or a file of the computer Naqel runs on
 const own = new Set(['location:', 'file:'])
@@ -58,9 +59,14 @@ export const typeLooks: Record<TransferType, { readonly label: string; icon: str
   download: { get label() { return t('types.download') }, icon: 'i-lucide-arrow-down' },
   upload: { get label() { return t('types.upload') }, icon: 'i-lucide-arrow-up' },
   copy: { get label() { return t('types.copy') }, icon: 'i-lucide-copy' },
+  move: { get label() { return t('types.move') }, icon: 'i-lucide-folder-input' },
 }
 
-export function typeOf(job: Pick<JobInfo, 'reference' | 'destination' | 'resolver'>): TransferType {
+/** What says which type a transfer is. */
+export type Way = Pick<JobInfo, 'reference' | 'destination' | 'resolver'> & { move?: boolean }
+
+export function typeOf(job: Way): TransferType {
+  if (job.move) return 'move'
   if (!own.has(schemeOf(job.destination))) return 'upload'
   if (isOfDevice(job.reference) && job.resolver === 'naqel') return 'upload'
   // Another resolver than Naqel's own, such as BitTorrent, gets the content elsewhere, even for a torrent file in a location
@@ -105,7 +111,7 @@ function decoded(path: string): string {
 }
 
 /** The site a transfer is with: where an upload goes, or where the others come from, a location by its name alone. */
-export function siteOf(job: Pick<JobInfo, 'reference' | 'destination' | 'resolver'>): string {
+export function siteOf(job: Way): string {
   return placeParts(typeOf(job) === 'upload' ? job.destination : job.reference)[0] ?? ''
 }
 

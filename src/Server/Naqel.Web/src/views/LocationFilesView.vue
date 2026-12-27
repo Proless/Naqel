@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useToast } from '@nuxt/ui/composables'
+import { useDebounceFn } from '@vueuse/core'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -12,19 +13,21 @@ import FolderTrail from '../components/locations/FolderTrail.vue'
 import NameDialog from '../components/locations/NameDialog.vue'
 import { copyText } from '../lib/clipboard'
 import { cleanFolder } from '../lib/destinations'
-import { folderOf, iconOf, pathIn } from '../lib/files'
-import { absoluteTime, bytes, relativeTime } from '../lib/format'
+import { folderOf, iconOf, pathIn, seedingAmong, transfersInto, whyNotInto } from '../lib/files'
+import { absoluteTime, bytes, jobName, relativeTime } from '../lib/format'
 import { locationTitle, summaryOf, type LocationInfo, type LocationItem, type TrashedItem } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
+import { useTransfers } from '../stores/transfers'
 
 // What's in a location, a folder at a time, the folder in the address (?path=), to tidy up: new folders, and files and
-// folders renamed, moved and deleted, one or several at once; and its trash (…/trash), where what's deleted waits to be
-// restored or deleted for good. Naqel keeps its transfers in step, and refuses what one not yet completed uses, saying
+// folders renamed, copied, moved and deleted, one or several at once, also to other locations, as transfers; and its trash (…/trash),
+// where what's deleted waits to be restored or deleted for good. Naqel keeps its transfers in step, and refuses what one not yet completed uses, saying
 // which. Only what the location's storage can do is offered.
 const route = useRoute()
 const router = useRouter()
 const locations = useLocations()
+const transfers = useTransfers()
 const toast = useToast()
 const { t } = useI18n()
 
@@ -61,6 +64,9 @@ async function load(): Promise<void> {
   }
 }
 onMounted(() => void locations.load().catch(() => undefined))
+// What transfers saved here or moved away shows once they ended, however many did at once
+const reload = useDebounceFn(load, 300)
+watch(() => locations.changes[name.value], (count, before) => count !== before && void reload())
 
 // Several at once: the folder's, until another opens
 const selected = reactive(new Set<string>())
@@ -107,14 +113,52 @@ async function rename(to: string): Promise<void> {
   await load()
 }
 
-const moving = ref<LocationItem[]>([])
-const moveOpen = ref(false)
-function askMove(them: LocationItem[]): void {
-  moving.value = them
-  moveOpen.value = true
+// Copied or moved to a folder found in a dialog, of this location or another
+const sending = ref<{ items: LocationItem[]; move: boolean }>({ items: [], move: false })
+const sendOpen = ref(false)
+const canMove = computed(() => abilities.value.move || abilities.value.delete)
+function askSend(items: LocationItem[], move: boolean): void {
+  sending.value = { items, move }
+  sendOpen.value = true
 }
-async function move(folder: string): Promise<void> {
-  const moved = await each(moving.value, (item) => locations.move(name.value, item.path, pathIn(folder, item.name)))
+const sendTitle = computed(() => {
+  const { items, move } = sending.value
+  const what = { count: items.length, name: items[0]?.name }
+  return move ? t('files.moveTitle', what) : t('files.copyTitle', what)
+})
+const whyNot = (folder: string, to: string) => whyNotInto(sending.value.items, name.value, { location: to, folder }, sending.value.move)
+// A torrent goes on seeding from another location only where that can read a file from its middle, which not every server can
+function seedingNote(to: string): string | null {
+  const target = locations.all.find((each) => each.name === to)
+  if (!sendOpen.value || !sending.value.move || to === name.value || !target || target.abilities.randomAccess) return null
+  const job = seedingAmong(transfers.all, name.value, sending.value.items)
+  return job && t('files.stopsSeeding', { name: jobName(job), location: target.title })
+}
+async function send(folder: string, to: string): Promise<void> {
+  const { items: them, move } = sending.value
+  // Within the location, it's moved at once
+  if (move && to === name.value && abilities.value.move) return moveWithin(them, folder)
+  const failed = (item: { name: string }, why: string) =>
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: move ? t('files.notMoved', { name: item.name }) : t('files.notCopied', { name: item.name }), description: why })
+  try {
+    const results = await transfers.addAll(transfersInto(them, name.value, { location: to, folder }, move, items.value ?? []))
+    results.forEach(({ error }, i) => error && failed(them[i]!, error))
+    const added = them.filter((_, i) => !results[i]!.error)
+    selected.clear()
+    if (added.length === 0) return
+    const what = { count: added.length, name: added[0]!.name }
+    toast.add({
+      color: 'success',
+      icon: move ? 'i-lucide-folder-input' : 'i-lucide-copy',
+      title: move ? t('files.moving', what) : t('files.copying', what),
+      actions: [{ label: t('files.showTransfers'), color: 'neutral', variant: 'outline', onClick: () => void router.push('/transfers') }],
+    })
+  } catch (error) {
+    failed(them[0]!, messageOf(error))
+  }
+}
+async function moveWithin(them: LocationItem[], folder: string): Promise<void> {
+  const moved = await each(them, (item) => locations.move(name.value, item.path, pathIn(folder, item.name)))
   if (moved.length > 0) toast.add({ color: 'success', icon: 'i-lucide-folder-input', title: t('files.moved', { count: moved.length, name: moved[0]!.name }) })
 }
 
@@ -145,15 +189,12 @@ async function end(run: () => Promise<void>): Promise<void> {
 
 function menu(item: LocationItem): DropdownMenuItem[] {
   return [
-    ...(abilities.value.move
-      ? [
-          { label: t('files.rename'), icon: 'i-lucide-pencil', onSelect: () => ((renaming.value = item), (renameOpen.value = true)) },
-          { label: t('files.move'), icon: 'i-lucide-folder-input', onSelect: () => askMove([item]) },
-        ]
-      : []),
+    ...(abilities.value.move ? [{ label: t('files.rename'), icon: 'i-lucide-pencil', onSelect: () => ((renaming.value = item), (renameOpen.value = true)) }] : []),
+    { label: t('files.copy'), icon: 'i-lucide-copy', onSelect: () => askSend([item], false) },
+    ...(canMove.value ? [{ label: t('files.move'), icon: 'i-lucide-folder-input', onSelect: () => askSend([item], true) }] : []),
     {
       label: t('locations.copyLink'),
-      icon: 'i-lucide-copy',
+      icon: 'i-lucide-link',
       onSelect: async () => {
         await copyText(item.uri)
         toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied') })
@@ -204,7 +245,8 @@ function menu(item: LocationItem): DropdownMenuItem[] {
           <FolderTrail :location="name" :path="path" @open="open" />
           <div v-if="chosen.length > 0" class="bar__chosen" role="group" :aria-label="t('files.selected', { count: chosen.length })">
             <span class="bar__count">{{ t('files.selected', { count: chosen.length }) }}</span>
-            <AppButton v-if="abilities.move" kind="secondary" size="sm" icon="i-lucide-folder-input" @click="askMove(chosen)">{{ t('files.move') }}</AppButton>
+            <AppButton kind="secondary" size="sm" icon="i-lucide-copy" @click="askSend(chosen, false)">{{ t('files.copy') }}</AppButton>
+            <AppButton v-if="canMove" kind="secondary" size="sm" icon="i-lucide-folder-input" @click="askSend(chosen, true)">{{ t('files.move') }}</AppButton>
             <AppButton v-if="canTrash" kind="danger-quiet" size="sm" icon="i-lucide-trash-2" @click="remove(chosen)">{{ t('files.delete') }}</AppButton>
           </div>
           <AppButton v-else kind="quiet" size="sm" icon="i-lucide-refresh-cw" class="bar__refresh" :aria-label="t('files.refresh')" :title="t('files.refresh')" @click="load" />
@@ -233,7 +275,17 @@ function menu(item: LocationItem): DropdownMenuItem[] {
 
     <NameDialog v-model:open="naming" :title="t('locations.folder.new')" :action="t('files.create')" :run="create" />
     <NameDialog v-model:open="renameOpen" :title="t('files.renameTitle', { name: renaming?.name })" :action="t('files.rename')" :name="renaming?.name" :run="rename" />
-    <FolderDialog v-model:open="moveOpen" :location="name" :folder="path" @choose="move" />
+    <FolderDialog
+      v-model:open="sendOpen"
+      among
+      :location="name"
+      :folder="path"
+      :title="sendTitle"
+      :action="sending.move ? t('files.moveHere') : t('files.copyHere')"
+      :refuse="whyNot"
+      :note="seedingNote"
+      @choose="send"
+    />
     <ConfirmDialog
       v-model:open="endOpen"
       :title="t('files.endTitle', { name: ending?.name })"

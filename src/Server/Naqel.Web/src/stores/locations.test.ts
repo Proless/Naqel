@@ -21,8 +21,22 @@ vi.mock('../api/client', async (original) => ({
 }))
 
 const location = (name: string, settings = {}, available = true) => ({ name, kind: 'folder', settings, available })
-const completed = (destination: string) =>
-  ({ type: 'job', time: '', kind: 'Completed', job: { id: 'a', reference: 'https://example.test/a', destination } as JobInfo }) as const
+const completed = (destination: string, reference = 'https://example.test/a', move = false) =>
+  ({ type: 'job', time: '', kind: 'Completed', job: { id: 'a', reference, destination, move } as JobInfo }) as const
+
+describe('what is in the locations', () => {
+  it('changed where a transfer ended, and where a move took its files from', async () => {
+    setActivePinia(createPinia())
+    Object.assign(server, { locations: [], asked: [], fails: false })
+    const locations = useLocations()
+    await locations.load()
+    locations.take(completed('location://nas/a/', 'location://downloads/b'))
+    expect(locations.changes).toEqual({ nas: 1 })
+    locations.take(completed('location://nas/a/', 'location://downloads/b', true))
+    locations.take(completed('location://nas/a/', 'location://nas/b', true))
+    expect(locations.changes).toEqual({ nas: 3, downloads: 1 })
+  })
+})
 
 describe('how much room the locations have', () => {
   beforeEach(() => {

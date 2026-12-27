@@ -29,7 +29,7 @@ const items = computed<DropdownMenuItem[]>(() => [
 
 async function pickOfComputer(): Promise<void> {
   const files = await desktop.pickFiles(t('transfers.adding.chooseFiles')).catch(() => [])
-  draft.addFiles(files.map(({ name, uri }) => ({ name, uri, isFolder: false, size: null })))
+  void draft.addFiles(files.map(({ name, uri }) => ({ name, uri, isFolder: false, size: null })))
 }
 async function pickFolderOfComputer(): Promise<void> {
   const folder = await desktop.pickFolder(t('transfers.adding.chooseFolder')).catch(() => null)

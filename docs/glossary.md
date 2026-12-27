@@ -47,13 +47,14 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
-| transfer | Moving content from where it is to where it goes: a download, an upload or a copy. Naqel's list of them is *Transfers*. | job, task, item, entry | `JobInfo`, `/api/v1/jobs` | نقل (pl. عمليات النقل) | Übertragung | The general word; never translate it as *download*. |
+| transfer | Moving content from where it is to where it goes: a download, an upload, a copy or a move. Naqel's list of them is *Transfers*. | job, task, item, entry | `JobInfo`, `/api/v1/jobs` | نقل (pl. عمليات النقل) | Übertragung | The general word; never translate it as *download*. |
 | New transfer | What starts transfers: the bar *From* something *To* somewhere, and the panel it opens into, with the links and files to transfer, where they go and how. | add download, new download, add links | `stores/new-transfer.ts` | عملية نقل جديدة | Neue Übertragung | |
 | download | A transfer from a link to a location, or to a folder on the desktop. | fetch, grab | `'download'` (`TransferType`) | تنزيل | Download | |
 | upload | A transfer from a location or a file to a link, or of files of the user's device to anywhere. | publish, send | `'upload'` | رفع | Upload | |
-| copy | A transfer from one location to another. | move, duplicate | `'copy'` | نسخ | Kopie | |
+| copy | A transfer from one location to another, or to another folder of one; what it copied stays. | duplicate | `'copy'` | نسخ | Kopie | *Copy to…* in a location's files: نسخ إلى…, Kopieren nach… |
+| move | A transfer from one location to another that deletes each original once its copy is there and verified. Also putting a file or folder into another folder of its location, which is done at once and is no transfer. | relocate, cut | `'move'` (`JobInfo.Move`), `MoveAsync` | نقل | Verschieben | *Move to…* in a location's files: نقل إلى…, Verschieben nach… In Arabic it's the word for a transfer too; as a type it stands alone, نقل. |
 | this device, your device | What the user has in front of them, whose files a page or an app sends: *this device* where they're chosen there, *your device* in a transfer, which may be looked at from another. | client, local, browser | `IDeviceFileOperations`, `device-files.ts` | هذا الجهاز، جهازك | dieses Gerät, Ihr Gerät | *This computer* is the one the desktop app runs on. |
-| type | Whether a transfer is a download, an upload or a copy; the transfers are filtered by it, *All types* unless one is chosen. | direction, way | `typeOf()` | النوع | Typ | |
+| type | Whether a transfer is a download, an upload, a copy or a move; the transfers are filtered by it, *All types* unless one is chosen. | direction, way | `typeOf()` | النوع | Typ | |
 | link | What a transfer starts from, or goes to in an upload: a web address, a magnet link, a torrent file, a location's path. | URL, reference, address | `reference` | رابط | Link | *URL* only where only a web address will do. |
 | destination | Where a transfer saves: a location, and a folder in it. | target, output | `destination` | الوجهة | Ziel | |
 | keep both | What a transfer does with a file that's there, unless the settings or *New transfer* say otherwise: it saves beside it, its name with a number, such as `report (1).pdf`. The others are *Replace* and *Fail the transfer*; the choice is *If the file exists*. | rename | `WriteMode.KeepBoth` | الإبقاء على كليهما | Beide behalten | |
@@ -110,10 +111,9 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | default location | Where downloads go when nothing says. | default destination, default folder | `DefaultDestination` | الموقع الافتراضي | Standardspeicherort | |
 | rule | Where new transfers of some kind are saved: those with a file type, from a site or with a label. In *New transfer*, *Use rules* is the choice to go by them. | filter, automation, category | `DestinationRule` | قاعدة (pl. قواعد) | Regel | |
 | file type | What a file is, by its name: a video, music, a picture, a document, an archive, a program, or another. | kind, category, format | `FileType` | نوع الملف | Dateityp | *Type* alone is a transfer's. |
-| Files (of a location) | A location's page, with what's in it, to rename, move and delete. | file manager, browser, explorer | `LocationFilesView` | الملفات | Dateien | |
+| Files (of a location) | A location's page, with what's in it, to rename, copy, move and delete. | file manager, browser, explorer | `LocationFilesView` | الملفات | Dateien | |
 | trash | Where what's deleted in a location waits, in the location, until it's restored or *deleted permanently*. | recycle bin, bin, wastebasket | `TrashedItem`, `.naqel-trash` | سلة المهملات | Papierkorb | |
 | restore | Put something in the trash back where it was. | recover, undelete | `RestoreAsync` | استعادة | Wiederherstellen | *Undo* is only right after deleting. |
-| move | Put a file or folder into another folder of its location. | transfer | `MoveAsync` | نقل | Verschieben | Within a location; to another is a *copy*. |
 | kind of storage | What a location is: a folder, or a service such as a cloud drive. | storage type, provider | `StorageKind` | نوع التخزين | Speicherart | |
 | short name (of a location) | What stands for a location in links, such as `films` in `location://films/`; made from its name unless typed as it's added, and kept. | identifier, slug, ID | `LocationInfo.Name` | الاسم المختصر | Kurzname | Its *name* is what the user calls it, and can be changed. |
 | path (of a location) | Where its folder is on what holds it, such as `/downloads`. | address, directory | `LocationDetails.Path` | المسار | Pfad | |
