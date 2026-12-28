@@ -10,7 +10,6 @@ import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import LocationDialog from '../components/locations/LocationDialog.vue'
 import ShareBar from '../components/common/ShareBar.vue'
-import { copyText } from '../lib/clipboard'
 import { placeOf } from '../lib/destinations'
 import { useLocationTest } from '../composables/useLocationTest'
 import { backendText, describeSettings, iconOf, missingText, spaceTaken, spaceText, type LocationInfo } from '../lib/locations'
@@ -96,14 +95,6 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
     ...(isDefault(location) || !location.available
       ? []
       : [{ label: t('locations.makeDefault'), icon: 'i-lucide-star', onSelect: () => void makeDefault(location) }]),
-    {
-      label: t('locations.copyLink'),
-      icon: 'i-lucide-link',
-      onSelect: async () => {
-        await copyText(location.uri)
-        toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied') })
-      },
-    },
     {
       label: t('locations.remove'),
       icon: 'i-lucide-trash-2',

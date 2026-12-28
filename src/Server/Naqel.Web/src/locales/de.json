@@ -186,7 +186,15 @@
       "copy": "Link konnte nicht kopiert werden"
     },
     "yourDevice": "Ihr Gerät",
-    "linkCopied": "Link kopiert",
+    "linkCopied": "{count, plural, one {Link kopiert} other {# Links kopiert}}",
+    "links": {
+      "description": "Die Links, die diese Übertragung verwendet. Direkte Links können ablaufen, und jeder, der einen solchen Link hat, kann die Datei herunterladen.",
+      "original": "Ursprünglicher Link",
+      "direct": "Direkter Link",
+      "via": "Link von {host}",
+      "copy": "Link kopieren: {link}",
+      "copyAllDirect": "Alle direkten Links kopieren"
+    },
     "magnetLink": "Magnet-Link",
     "magnetLinkOf": "Magnet-Link ({hash})",
     "row": {
@@ -420,7 +428,6 @@
     "backend": "Speicher",
     "more": "Mehr zu {name}",
     "makeDefault": "Als Standard festlegen",
-    "copyLink": "Link kopieren",
     "edit": "Bearbeiten",
     "test": "Testen",
     "remove": "Entfernen",

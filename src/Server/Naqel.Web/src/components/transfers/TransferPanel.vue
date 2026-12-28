@@ -179,7 +179,7 @@ const links = computed(() =>
     <div class="head__actions">
       <div class="head__first">
         <AppButton v-if="main" :kind="main.needed ? 'attention' : 'primary'" :icon="main.icon" @click="main.run">{{ main.label }}</AppButton>
-        <AppButton kind="secondary" square icon="i-lucide-link" :aria-label="t('transfers.details.copyLink')" :title="t('transfers.details.copyLink')" @click="actions.copy(job)" />
+        <AppButton kind="secondary" square icon="i-lucide-link" :aria-label="t('transfers.details.copyLink')" :title="t('transfers.details.copyLink')" @click="actions.copyLink(job)" />
       </div>
       <AppButton kind="danger-quiet" icon="i-lucide-trash-2" :title="t('transfers.details.remove')" @click="actions.askRemove([job])"><span class="head__label">{{ t('transfers.details.remove') }}</span></AppButton>
     </div>

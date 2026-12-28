@@ -159,6 +159,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{jobId}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The links a job gets its files from, besides the one it was added with, such as the direct link of a file host's file. */
+        get: operations["GetJobLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobId}/pause": {
         parameters: {
             query?: never;
@@ -1585,6 +1602,18 @@ export interface components {
              */
             parts?: components["schemas"]["JobPart"][];
         };
+        /** @description The links a job's file comes from, besides the one the job was added with. */
+        JobFileLinks: {
+            /**
+             * @description Where the file belongs within the job, as string JobFile.Path; empty for a job of one file, or for
+             *                 links to all of the job
+             */
+            path: string;
+            /** @description The file's name, to show; empty for links to all of the job */
+            name: string;
+            /** @description The links, each what the one before led to */
+            links: components["schemas"]["SourceLink"][];
+        };
         /** @description A job as the manager knows it, at a moment: what was added, where it stands, and the data kept with it. */
         JobInfo: {
             /** @description The manager's id for the job. */
@@ -2496,6 +2525,16 @@ export interface components {
             /** @description The password */
             password: string;
         };
+        /** @description A link that leads to a source's content. */
+        SourceLink: {
+            /**
+             * Format: uri
+             * @description The link
+             */
+            link: string;
+            /** @description Whether the content itself is read from it, rather than another link that leads there */
+            isDirect: boolean;
+        };
         /** @description How fast all jobs together went at a time. */
         SpeedSample: {
             /**
@@ -3176,6 +3215,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+        };
+    };
+    GetJobLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobFileLinks"][];
                 };
             };
         };

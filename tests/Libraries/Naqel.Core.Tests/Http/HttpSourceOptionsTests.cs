@@ -65,6 +65,7 @@ public sealed class HttpSourceOptionsTests
 
         Assert.Equal(server.Content, target.Session.Data);
         Assert.Equal(1, refreshes);
+        Assert.Equal([new SourceLink(Renewed, true)], source.Links);
         Assert.Equal(0, result.Retries);
         // The identity is still the link the source was given, so checkpoints keep fitting
         Assert.Equal(Signed.AbsoluteUri, result.Source.Identity);

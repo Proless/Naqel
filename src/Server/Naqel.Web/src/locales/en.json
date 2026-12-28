@@ -186,7 +186,15 @@
       "copy": "Couldn't copy the link"
     },
     "yourDevice": "Your device",
-    "linkCopied": "Link copied",
+    "linkCopied": "{count, plural, one {Link copied} other {# links copied}}",
+    "links": {
+      "description": "The links this transfer uses. Direct links may expire, and anyone who has one can download the file.",
+      "original": "Original link",
+      "direct": "Direct link",
+      "via": "Link from {host}",
+      "copy": "Copy link: {link}",
+      "copyAllDirect": "Copy all direct links"
+    },
     "magnetLink": "Magnet link",
     "magnetLinkOf": "Magnet link ({hash})",
     "row": {
@@ -420,7 +428,6 @@
     "backend": "Storage",
     "more": "More for {name}",
     "makeDefault": "Set as default",
-    "copyLink": "Copy link",
     "edit": "Edit",
     "test": "Test",
     "remove": "Remove",

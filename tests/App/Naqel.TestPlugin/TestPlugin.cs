@@ -239,6 +239,9 @@ public sealed class IdleJob : IEngineJob
 
     public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    public Task<IReadOnlyList<JobFileLinks>> GetLinksAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<JobFileLinks>>([new JobFileLinks("a.bin", "a.bin", [new SourceLink(new Uri("https://files.test/a.bin?key=1%2F2"), IsDirect: true)])]);
+
     public Task<PluginView?> GetViewAsync(CancellationToken cancellationToken) => Task.FromResult<PluginView?>(new PluginView
     {
         Facts = [EngineFact.NumberOf("asked", "Asked", FactKind.Count, Interlocked.Increment(ref _asked))],

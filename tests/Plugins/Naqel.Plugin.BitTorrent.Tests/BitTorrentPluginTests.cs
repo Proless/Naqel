@@ -716,6 +716,13 @@ public sealed class BitTorrentPluginTests : TorrentTests
         var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), limits: new JobLimits { MaxBytesPerSecond = 64_000 }, cancellationToken: Token);
         await EventuallyAsync(() => manager.Find(job.Id)?.Progress.Transferred > 0, "it transfers");
 
+        // Added with a torrent file, it has a magnet link to give, with its trackers
+        var link = Assert.Single(Assert.Single(await manager.GetLinksAsync(job.Id, Token)).Links);
+        Assert.False(link.IsDirect);
+        Assert.True(MonoTorrent.MagnetLink.TryParse(link.Link.OriginalString, out var magnet));
+        Assert.Equal(Swarm.FileName, magnet.Name);
+        Assert.NotEmpty(magnet.AnnounceUrls!);
+
         // The seed it downloads from, whose address the tracker gave, once it has said what it has, and the tracker,
         // which works
         var view = (await manager.GetViewAsync(job.Id, Token))!;

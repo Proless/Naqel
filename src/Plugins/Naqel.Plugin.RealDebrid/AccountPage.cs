@@ -330,7 +330,7 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
                 forAJob || ids.Contains(torrent.Torrent.Id) || hashes.Contains(torrent.Hash) || its.Count > 0 && its.All(IsAdded))
             {
                 Torrent = torrent.Torrent,
-                CopyLink = torrent.Hash.Length > 0 ? $"magnet:?xt=urn:btih:{torrent.Hash}&dn={Uri.EscapeDataString(torrent.Name)}" : null,
+                CopyLink = torrent.Hash.Length > 0 ? Torrents.MagnetOf(torrent.Hash, torrent.Name).OriginalString : null,
                 Downloads = [.. its.SelectMany(file => downloads[file])]
             });
         }

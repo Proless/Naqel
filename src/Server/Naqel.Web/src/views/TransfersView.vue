@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { JobInfo } from '../api/client'
 import PageHeader from '../components/layout/PageHeader.vue'
 import GroupTabs from '../components/transfers/GroupTabs.vue'
+import LinksDialog from '../components/transfers/LinksDialog.vue'
 import NewTransfer from '../components/transfers/NewTransfer.vue'
 import NewTransferButton from '../components/transfers/NewTransferButton.vue'
 import RemoveDialog from '../components/transfers/RemoveDialog.vue'
@@ -147,6 +148,7 @@ watch(
 
     <NewTransferButton v-if="narrow && !draft.open" />
     <RemoveDialog v-model:open="actions.removeOpen.value" :jobs="actions.removing.value.jobs" :delete-data="actions.removing.value.deleteData" @remove="actions.remove" />
+    <LinksDialog v-model:open="actions.linksOpen.value" :groups="actions.links.value" @copy="actions.copy" />
     <TransferDetails />
   </div>
 </template>

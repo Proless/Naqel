@@ -96,6 +96,9 @@ test.describe('in the details of a transfer', () => {
 
   test('fields and buttons keep their line whatever they say', async ({ page }) => {
     await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
+    // It comes from more links than its own, which are shown to choose from, over the details
+    const direct = `https://s12.download.example.net/d/${'K3Q7ZP2A'.repeat(12)}/debian.iso`
+    await page.route('**/api/v1/jobs/*/links', (route) => route.fulfill({ json: [{ path: '', name: 'debian.iso', links: [{ link: 'https://files.example.net/d/42', isDirect: false }, { link: direct, isDirect: true }] }] }))
     for (const width of [1500, 1100, 375]) {
       await page.setViewportSize({ width, height: 900 })
       await page.goto('/transfers')
@@ -111,6 +114,14 @@ test.describe('in the details of a transfer', () => {
       expect((await box(first)).y, `${width}`).toBeCloseTo((await box(remove)).y, 0)
       await speed.scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${screenshots}/details-german-${width}.png` })
+      await copy.click()
+      const links = page.getByRole('dialog', { name: 'Link kopieren' })
+      await expect(links.getByRole('listitem')).toHaveCount(3)
+      await settled(page)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await page.screenshot({ path: `${screenshots}/links-german-${width}.png` })
+      await links.getByRole('button', { name: direct }).click()
+      await expect(page.locator('[data-slot="title"]', { hasText: 'Link kopiert' })).toBeVisible()
     }
   })
 })

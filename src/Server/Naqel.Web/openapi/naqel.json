@@ -339,6 +339,40 @@
         }
       }
     },
+    "/api/v1/jobs/{jobId}/links": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "The links a job gets its files from, besides the one it was added with, such as the direct link of a file host's file.",
+        "operationId": "GetJobLinks",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobFileLinks"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/{jobId}/pause": {
       "post": {
         "tags": [
@@ -3270,6 +3304,32 @@
         },
         "description": "One file of a job, such as one file of a folder or of a torrent."
       },
+      "JobFileLinks": {
+        "required": [
+          "path",
+          "name",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where the file belongs within the job, as string JobFile.Path; empty for a job of one file, or for\n            links to all of the job"
+          },
+          "name": {
+            "type": "string",
+            "description": "The file's name, to show; empty for links to all of the job"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceLink"
+            },
+            "description": "The links, each what the one before led to"
+          }
+        },
+        "description": "The links a job's file comes from, besides the one the job was added with."
+      },
       "JobInfo": {
         "required": [
           "id",
@@ -4973,6 +5033,25 @@
           }
         },
         "description": "Signing in with the server's password."
+      },
+      "SourceLink": {
+        "required": [
+          "link",
+          "isDirect"
+        ],
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string",
+            "description": "The link",
+            "format": "uri"
+          },
+          "isDirect": {
+            "type": "boolean",
+            "description": "Whether the content itself is read from it, rather than another link that leads there"
+          }
+        },
+        "description": "A link that leads to a source's content."
       },
       "SpeedSample": {
         "required": [

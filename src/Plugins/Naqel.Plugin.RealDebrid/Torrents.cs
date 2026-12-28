@@ -59,6 +59,9 @@ internal sealed class Torrents : IJobObserver
     public static string? IdOf(Uri link) =>
         link.IsAbsoluteUri && link.Scheme == Scheme && link.Host == Host && link.Segments is [_, "torrents/", var id, ..] && id.Trim('/') is { Length: > 0 } found ? Uri.UnescapeDataString(found) : null;
 
+    /// <summary>A torrent's magnet link, by its hash and its name, whatever it was added by.</summary>
+    public static Uri MagnetOf(string hash, string name) => new($"magnet:?xt=urn:btih:{hash}&dn={Uri.EscapeDataString(name)}");
+
     /// <summary>
     /// Whether a torrent in the account is there for one of <paramref name="jobs"/>, or only to be looked at, rather than for
     /// the user. A removed job is forgotten a moment later, but its torrent is the user's at once, unless Naqel added it and

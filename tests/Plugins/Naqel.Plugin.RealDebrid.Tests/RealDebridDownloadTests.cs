@@ -77,6 +77,8 @@ public sealed class RealDebridDownloadTests
 
         Assert.Equal(content, Assert.Single(run.Saved, file => file.Key == "film.mkv").Value);
         Assert.Equal("film.mkv", Assert.Single(done.Progress.Files).Name);
+        var links = Assert.Single(await run.Manager.GetLinksAsync(job.Id, Token)).Links;
+        Assert.Equal([(Link, false), ("s1.download.test", true)], links.Select(link => (link.IsDirect ? link.Link.Host : link.Link.AbsoluteUri, link.IsDirect)));
         // Asked for once, whatever the parts, and never told who's asking
         Assert.Equal(1, run.Service.CountOf("unrestrict/link"));
         Assert.Single(run.Service.Reads.Select(read => read.Link.Host).Distinct());

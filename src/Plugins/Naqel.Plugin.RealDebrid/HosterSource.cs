@@ -16,10 +16,13 @@ namespace Naqel.Plugin.RealDebrid;
 /// the list of the account's downloads since.
 /// </remarks>
 [SuppressMessage("Design", "CA1001", Justification = "The lock never creates a wait handle, so it holds nothing to release, and a source is a description that isn't disposed")]
-internal sealed class HosterSource(Uri link, CheckedFile? known, RealDebridApi api, HttpTransport transport, Func<bool> remote, Action<ReadyFile>? handedOut = null) : ITransferSource
+internal sealed class HosterSource(Uri link, CheckedFile? known, RealDebridApi api, HttpTransport transport, Func<bool> remote, Action<ReadyFile>? handedOut = null) : ILinkedSource
 {
     private readonly SemaphoreSlim _asking = new(1, 1);
     private volatile Fetched? _fetched;
+
+    /// <summary>The file host's link, or Real-Debrid's own for a torrent's file, and once it's asked for, what it's downloaded from.</summary>
+    public IReadOnlyList<SourceLink> Links => [new SourceLink(link, IsDirect: false), .. _fetched?.Source.Links ?? []];
 
     public async Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken)
     {

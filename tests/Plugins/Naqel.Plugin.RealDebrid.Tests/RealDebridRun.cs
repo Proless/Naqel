@@ -108,6 +108,9 @@ internal sealed class RealDebridRun : IAsyncDisposable
         await _manager.StartAsync(Token);
     }
 
+    /// <summary>Whether the links of a job are kept.</summary>
+    public bool KeepsLinksOf(string jobId) => _secrets.GetAsync($"naqel.job:{jobId}", "links", Token).GetAwaiter().GetResult() != null;
+
     /// <summary>What it registered to be chosen.</summary>
     public TransferResolver Resolver => Plugin.AddedResolvers.Single();
 
