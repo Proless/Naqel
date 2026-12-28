@@ -79,6 +79,31 @@ export function seedingAmong(jobs: Iterable<JobInfo>, location: string, items: r
   return null
 }
 
+// Where a file is as its transfer shows it: a link into a location, or a path, on Windows with its own slashes
+const shownPath = (shown: string): string => placeOf(shown)?.folder ?? shown.replaceAll('\\', '/')
+
+/**
+ * The first transfer not yet completed that uses something among things of a location: that saves in it, has saved a file there, or
+ * reads it. The server doesn't move those; it knows more, such as names a transfer's other files take, so it may still refuse others.
+ */
+export function usingAmong(jobs: Iterable<JobInfo>, location: string, items: readonly Item[]): JobInfo | null {
+  const has = (path: string) => items.some((item) => path === item.path || path.startsWith(`${item.path}/`))
+  for (const job of jobs) {
+    // One that waits to seed again, as after a restart, was completed before
+    const completed = job.state === 'Completed' || job.state === 'Seeding' || (job.state === 'Paused' && job.progress.contentComplete) || (job.state === 'Queued' && job.completed)
+    if (completed) continue
+    const from = placeOf(job.reference)
+    if (from?.name === location && (has(from.folder) || !from.folder || items.some((item) => item.path.startsWith(`${from.folder}/`)))) return job
+    const to = placeOf(job.destination)
+    if (to?.name !== location) continue
+    if (has(to.folder)) return job
+    // Only what's there already, by the name it got, as another file may have the one it was to get
+    const saved = job.progress.files.filter((file) => file.done && file.location).map((file) => ({ path: pathIn(to.folder, file.path || file.name), shown: shownPath(file.location!) }))
+    if (saved.some(({ path, shown }) => (shown === path || shown.endsWith(`/${path}`)) && has(path))) return job
+  }
+  return null
+}
+
 /** A link to a folder of a location or of the computer, which is transferred with all that's in it, into one of its name; null for any other. */
 export function folderOfLink(link: string): PickedItem | null {
   if (!/^(file|location):/i.test(link) || !link.endsWith('/') || !URL.canParse(link)) return null

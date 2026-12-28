@@ -118,6 +118,13 @@ function choose(folder: string): void {
 }
 .finder__refused {
   flex: 1;
+  overflow-wrap: anywhere;
+}
+/* Beside the buttons there's no room for more than a word a line */
+@media (max-width: 639px) {
+  .finder__refused:not(:empty) {
+    flex-basis: 100%;
+  }
 }
 .finder__actions {
   display: flex;

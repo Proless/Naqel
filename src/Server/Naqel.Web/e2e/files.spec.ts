@@ -182,7 +182,17 @@ test('what a transfer not yet completed uses stays, saying which, also on a phon
   await settled(page)
   await page.screenshot({ path: `${screenshots}/files-phone.png` })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+
+  // The dialog says so before it's moved, as long as the transfer uses it
+  await choose(page, 'busy', 'Move to…')
+  const moving = page.getByRole('dialog', { name: 'Move busy' })
+  await moving.getByLabel('New folder').fill('elsewhere')
+  await expect(moving).toContainText("Can't be moved: in use by hello.bin, which isn't completed yet.")
+  await expect(moving.getByRole('button', { name: 'Move here' })).toBeDisabled()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/files-in-use-phone.png` })
   await request.delete(`/api/v1/jobs/${id}?deleteData=true`)
+  await expect(moving.getByRole('button', { name: 'Move here' })).toBeEnabled()
 
   await page.goto('/locations/nowhere')
   await expect(page.getByText("Location nowhere doesn't exist")).toBeVisible()

@@ -21,7 +21,9 @@ const exampleLink = 'https://dav.example.com/files/'
 
 const toHelp = computed(() => {
   if (draft.to === RULES) return t('transfers.adding.useRulesHelp')
-  return draft.inOrder ? t('transfers.adding.inOrder', { resolver: resolvers.titleOf(draft.inOrder) }) : undefined
+  if (!draft.inOrder) return undefined
+  const resolver = resolvers.titleOf(draft.inOrder)
+  return draft.to === UPLOAD_LINK ? t('transfers.adding.inOrderToLink', { resolver }) : t('transfers.adding.inOrder', { resolver })
 })
 // Files of a location are copied, or moved
 const ways = computed(() => [{ label: t('transfers.adding.copy'), value: 'copy' }, { label: t('transfers.adding.move'), value: 'move' }])

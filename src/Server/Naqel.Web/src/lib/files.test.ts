@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo } from '../api/client'
-import { folderOfLink, folderOf, iconOf, pathIn, seedingAmong, transfersInto, uploadLink, whyNotInto } from './files'
+import { folderOfLink, folderOf, iconOf, pathIn, seedingAmong, transfersInto, uploadLink, usingAmong, whyNotInto } from './files'
 
 describe('paths in a location', () => {
   it('are put together and taken apart', () => {
@@ -51,6 +51,29 @@ describe('what is copied or moved out of a folder', () => {
     expect(among(item('films/album/1.mkv'))).toBe('c')
     expect(among(item('one.iso'))).toBe('d')
     expect(among(note, item('films/alb', true))).toBeUndefined()
+  })
+
+  it('may be used by a transfer that is not completed', () => {
+    const using = (them: ReturnType<typeof item>, job: { state?: string; reference?: string; destination?: string; completed?: string; contentComplete?: boolean; file?: object }) => {
+      const { file, contentComplete, ...rest } = job
+      const all = [{ state: 'Transferring', reference: 'https://example.test/', destination: 'location://nas/', ...rest, progress: { contentComplete, files: file ? [file] : [] } }]
+      return usingAmong(all as unknown as JobInfo[], 'nas', [them]) !== null
+    }
+    const saving = { destination: 'location://nas/films/2026/' }
+    for (const state of ['Transferring', 'Queued', 'Paused', 'Failed', 'Finishing']) expect(using(films, { ...saving, state })).toBe(true)
+    // Those completed follow their files, also one that waits to seed again or whose seeding is paused
+    for (const done of [{ state: 'Completed' }, { state: 'Seeding' }, { state: 'Queued', completed: '2026-12-27T10:00:00Z' }, { state: 'Paused', contentComplete: true }]) expect(using(films, { ...saving, ...done })).toBe(false)
+    expect(using(note, saving)).toBe(false)
+    expect(using(films, { destination: 'location://backup/films/' })).toBe(false)
+    // What it reads: the item, something in it, or a folder it's in
+    for (const reference of ['location://nas/films/', 'location://nas/films/note.txt', 'location://nas/']) expect(using(films, { reference, destination: 'location://backup/' })).toBe(true)
+    expect(using(note, { reference: 'location://nas/films/', destination: 'location://backup/' })).toBe(true)
+    expect(using(note, { reference: 'location://nas/films/other.txt', destination: 'location://backup/' })).toBe(false)
+    // What it saved, under the name that got, not one it's still to save or that another file had already
+    const saved = (file: object) => using(note, { destination: 'location://nas/films/', file: { path: '', name: 'note.txt', ...file } })
+    for (const location of ['/srv/nas/films/note.txt', 'C:\\nas\\films\\note.txt', 'location://nas/films/note.txt', 'films/note.txt']) expect(saved({ done: true, location })).toBe(true)
+    expect(saved({ done: false, location: null })).toBe(false)
+    expect(saved({ done: true, location: '/srv/nas/films/note (1).txt' })).toBe(false)
   })
 })
 

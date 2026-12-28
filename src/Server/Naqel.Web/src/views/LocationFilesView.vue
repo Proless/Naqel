@@ -13,7 +13,7 @@ import FolderTrail from '../components/locations/FolderTrail.vue'
 import NameDialog from '../components/locations/NameDialog.vue'
 import { copyText } from '../lib/clipboard'
 import { cleanFolder } from '../lib/destinations'
-import { folderOf, iconOf, pathIn, seedingAmong, transfersInto, whyNotInto } from '../lib/files'
+import { folderOf, iconOf, pathIn, seedingAmong, transfersInto, usingAmong, whyNotInto } from '../lib/files'
 import { absoluteTime, bytes, jobName, relativeTime } from '../lib/format'
 import { locationTitle, summaryOf, type LocationInfo, type LocationItem, type TrashedItem } from '../lib/locations'
 import { messageOf } from '../lib/errors'
@@ -126,7 +126,10 @@ const sendTitle = computed(() => {
   const what = { count: items.length, name: items[0]?.name }
   return move ? t('files.moveTitle', what) : t('files.copyTitle', what)
 })
-const whyNot = (folder: string, to: string) => whyNotInto(sending.value.items, name.value, { location: to, folder }, sending.value.move)
+// What a transfer not yet completed uses can't be moved anywhere, which is said as long as that's so
+const usedBy = computed(() => (sendOpen.value && sending.value.move ? usingAmong(transfers.all, name.value, sending.value.items) : null))
+const whyNot = (folder: string, to: string) =>
+  whyNotInto(sending.value.items, name.value, { location: to, folder }, sending.value.move) ?? (usedBy.value && t('files.inUse', { transfer: jobName(usedBy.value) }))
 // A torrent goes on seeding from another location only where that can read a file from its middle, which not every server can
 function seedingNote(to: string): string | null {
   const target = locations.all.find((each) => each.name === to)
