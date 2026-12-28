@@ -91,6 +91,30 @@ for (const [language, locale, dir, colorScheme] of [['german', 'de-DE', 'ltr', '
 }
 
 // In German, whose words are the longest
+test.describe('in the details of a transfer', () => {
+  test.use({ locale: 'de-DE', viewport: { width: 1500, height: 900 } })
+
+  test('fields and buttons keep their line whatever they say', async ({ page }) => {
+    await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
+    for (const width of [1500, 1100, 375]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/transfers')
+      await page.locator('[data-state="Paused"] .name__button').first().click()
+      const details = page.getByTestId('details')
+      const [speed, connections] = [details.getByRole('spinbutton').first(), details.getByRole('spinbutton').last()]
+      await expect(speed).toBeVisible()
+      await settled(page)
+      expect((await box(speed)).y, `${width}`).toBeCloseTo((await box(connections)).y, 0)
+      expect(await beside(speed.locator('..'), connections.locator('..')), `${width}`).toBe(true)
+      const [first, copy, remove] = [details.getByRole('button', { name: 'Fortsetzen' }), details.getByRole('button', { name: 'Link kopieren' }), details.getByRole('button', { name: 'Entfernen', exact: true })]
+      expect((await box(first)).y, `${width}`).toBeCloseTo((await box(copy)).y, 0)
+      expect((await box(first)).y, `${width}`).toBeCloseTo((await box(remove)).y, 0)
+      await speed.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: `${screenshots}/details-german-${width}.png` })
+    }
+  })
+})
+
 test.describe('on a phone', () => {
   test.use({ locale: 'de-DE', viewport: { width: 375, height: 760 } })
 

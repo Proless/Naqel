@@ -142,7 +142,8 @@ They're Nuxt UI's, themed by the tokens. Buttons and dialogs are chosen by what 
 Forms use the width there is, rather than one field below another, and become one column where there's no room.
 
 - **A page's settings** are rows with a line between them: the label and what it's about on one side, the control on the other (`FieldGroup layout="rows"`).
-- **A dialog's fields** are a grid of two, with what belongs together beside each other, such as a server and its port. A field of several lines, or one left over, takes the whole width.
+- **A dialog's fields** are a grid of two, with what belongs together beside each other, such as a server and its port. A field of several lines, or one left over, takes the whole width. Labels beside each other end on one line, so the controls stand on one too, however long a label is in a language: `FieldGroup` sees to it, and `.fields-beside` (`base.css`) in a grid of its own.
+- **Buttons in a line of their own** keep their places whatever their words: try it with German's longest. What there's no room for becomes an icon with a name, by the width of what it's in, rather than wrapping.
 - **A thing's options in a list** are a line of chips, each a small control with its name in it, such as a video's quality in its row of *New transfer*.
 - **A choice of two to four, each with something to say about it,** is shown whole, not behind a menu: *If the file exists*, *Color mode*.
 - **What's wrong with a field** is said below it, once it's left or the form is sent, and starts with what to do: *Enter a name*.

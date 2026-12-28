@@ -11,7 +11,7 @@ provideFieldLayout(props.layout)
 
 <template>
   <div class="fields">
-    <div class="fields__items" :class="`fields__items--${layout}`"><slot /></div>
+    <div class="fields__items" :class="[`fields__items--${layout}`, { 'fields-beside': layout === 'grid' }]"><slot /></div>
   </div>
 </template>
 
