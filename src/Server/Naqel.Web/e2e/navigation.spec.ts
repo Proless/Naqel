@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { accountPage, answerAccountPage } from './account-page'
 import { newOf, sendTo } from './new'
 import { screenshots, servers, settled } from './servers'
 
@@ -8,15 +9,16 @@ test.use({ baseURL: servers.open })
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Sections' })
 
 test('the side bar has the transfers and the plugins\' pages, the locations, and at its foot the settings, which have the rest, and About', async ({ page }) => {
+  await answerAccountPage(page)
   await page.goto('/transfers')
   const sections = sidebar(page)
   // The plugins' pages after the transfers, and each location, leading to its files, under Locations
-  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Search videos', 'Locations', /^downloads/, 'Settings', 'About'])
+  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Real-Debrid', 'Locations', /^downloads/, 'Settings', 'About'])
   await expect(sections.getByRole('button', { name: 'New location' })).toBeEnabled()
 
   const settings = page.getByRole('navigation', { name: 'Settings' })
   for (const [from, name, path, title, tab, shows] of [
-    [sections, 'Search videos', '/pages/yt-dlp/search', 'Search videos', 'Search videos', 'plugin-page'],
+    [sections, 'Real-Debrid', accountPage, 'Real-Debrid', 'Real-Debrid', 'plugin-page'],
     [sections, 'Locations', '/locations', 'Locations', 'Locations', 'locations'],
     [sections, 'downloads', '/locations/downloads', 'downloads', 'downloads – Locations', 'files'],
     [sections, 'Settings', '/settings/transfers', 'Transfers', 'Transfers – Settings', 'transfers'],

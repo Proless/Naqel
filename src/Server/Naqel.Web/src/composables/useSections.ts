@@ -33,7 +33,7 @@ export interface Section {
 
 /**
  * What the side bar and a phone's bar lead to: the transfers, with how many aren't completed, the plugins' pages, such as
- * yt-dlp's search, and the locations, with each of them; and at the foot the settings and About, which a phone has in the
+ * Real-Debrid's of the account, and the locations, with each of them; and at the foot the settings and About, which a phone has in the
  * settings' menu. Whatever has things with pages of their own is a section with `items`.
  */
 export function useSections() {

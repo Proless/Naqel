@@ -67,6 +67,9 @@ function viewOf(there: readonly Entry[], values: Record<string, string>): object
   }
 }
 
+/** The page's own words and what it lists, as the plugin answers them first. */
+export const accountView = (): object => viewOf(entries, {})
+
 /** Has the plugin show its page, as while the user is signed in, and answer it from what's there, which deleting changes; what it was asked. */
 export async function answerAccountPage(page: Page): Promise<Asked[]> {
   const asked: Asked[] = []

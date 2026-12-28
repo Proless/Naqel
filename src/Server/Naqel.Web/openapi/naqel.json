@@ -4491,7 +4491,7 @@
           },
           "title": {
             "type": "string",
-            "description": "What it's called, as its section is, such as `Search videos`"
+            "description": "What it's called, as its section is, such as `Real-Debrid`"
           },
           "icon": {
             "description": "The icon beside its title",

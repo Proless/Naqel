@@ -1,6 +1,6 @@
 {
   "name": "yt-dlp",
-  "description": "Lädt Videos und Audio von YouTube, Vimeo und mehr als 1.600 anderen Websites mit yt-dlp herunter, das automatisch installiert und aktualisiert wird. Enthält eine YouTube-Suche.",
+  "description": "Lädt Videos und Audio von YouTube, Vimeo und mehr als 1.600 anderen Websites mit yt-dlp herunter, das automatisch installiert und aktualisiert wird.",
   "engines": {
     "ytdlp": {
       "title": "yt-dlp"
@@ -457,9 +457,6 @@
   "messages": {
     "notADomain": "„{domain}“ ist keine gültige Domain. Beispiel: youtube.com",
     "updated": "yt-dlp {version} installiert",
-    "noQuery": "Geben Sie einen Suchbegriff ein",
-    "notAVideo": "Ungültiger Video-Link",
-    "unknownAction": "Unbekannte Aktion: {action}",
     "signInCanceled": "Die Anmeldung wurde abgebrochen",
     "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
     "signInAgain": "{reason} Die Anmeldung bei der Website ist möglicherweise abgelaufen. Melden Sie sich unter „Konten“ erneut an und versuchen Sie es dann noch einmal.",
@@ -566,47 +563,5 @@
     "missing": "{count, plural, one {# Video} other {# Videos}} von {total} nicht heruntergeladen: {reason}",
     "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
     "signInAgain": "{reason} Die Anmeldung bei der Website ist möglicherweise abgelaufen. Melden Sie sich unter „Konten“ erneut an und versuchen Sie es dann noch einmal."
-  },
-  "pages": {
-    "search": {
-      "title": "Videos suchen",
-      "description": "YouTube durchsuchen und Videos herunterladen.",
-      "fields": {
-        "query": {
-          "title": "Suchen nach"
-        }
-      },
-      "actions": {
-        "search": {
-          "title": "Suchen"
-        },
-        "download": {
-          "title": "Herunterladen"
-        }
-      }
-    }
-  },
-  "tables": {
-    "results": {
-      "title": "Ergebnisse",
-      "empty": "Keine Videos gefunden.",
-      "columns": {
-        "title": {
-          "title": "Video"
-        },
-        "channel": {
-          "title": "Kanal"
-        },
-        "duration": {
-          "title": "Dauer"
-        },
-        "views": {
-          "title": "Aufrufe"
-        }
-      }
-    }
-  },
-  "texts": {
-    "searchFirst": "Durchsucht YouTube mit yt-dlp. Vorschaubilder werden von Naqel geladen. Mit „Herunterladen“ wird ein Video zu einer neuen Übertragung hinzugefügt."
   }
 }

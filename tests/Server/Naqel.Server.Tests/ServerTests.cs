@@ -288,7 +288,7 @@ public sealed class ServerTests : IAsyncLifetime
         _servers.Add(server);
         var browser = server.CreateClient();
 
-        foreach (var page in new[] { "/", "/downloads/active", "/sign-in?next=%2Fsettings", "/settings/plugins/http", "/pages/yt-dlp/search" })
+        foreach (var page in new[] { "/", "/downloads/active", "/sign-in?next=%2Fsettings", "/settings/plugins/http", "/pages/real-debrid/account" })
         {
             using var response = await browser.GetAsync(new Uri(page, UriKind.Relative), Token);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);

@@ -16,7 +16,7 @@ import { actionConfirm, actionTitle, blocksOf, defaultAction, interactiveBlocks,
 import { useNewTransfer } from '../stores/new-transfer'
 import { usePlugins } from '../stores/plugins'
 
-// A plugin's page, such as yt-dlp's search: its title and what it's for, and below them on a sheet the view its plugin
+// A plugin's page, such as Real-Debrid's: its title and what it's for, and below them on a sheet the view its plugin
 // answers, drawn as data as a link's is in New: its fields, two beside each other where there are several, in which
 // Enter presses its first primary button, its buttons and those of its tables' rows, each sent with what's typed, one that
 // says so only once the user agreed. Links it hands over open New above it, so the page stays as it was.

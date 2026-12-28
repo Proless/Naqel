@@ -2224,7 +2224,7 @@ export interface components {
         PluginPage: {
             /** @description The page's stable key, unique in its plugin, such as `search` */
             key: string;
-            /** @description What it's called, as its section is, such as `Search videos` */
+            /** @description What it's called, as its section is, such as `Real-Debrid` */
             title: string;
             /** @description The icon beside its title */
             icon: components["schemas"]["PageIcon"];

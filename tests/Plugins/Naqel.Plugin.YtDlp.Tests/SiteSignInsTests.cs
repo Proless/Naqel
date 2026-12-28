@@ -63,13 +63,12 @@ public sealed class SiteSignInsTests : IAsyncLifetime
         Assert.Equal([new AccountInfo("ytdlp", "youtube.com", "youtube.com"), new AccountInfo("ytdlp", "vimeo.com", "vimeo.com")], [youTube, vimeo]);
         await _engine.InspectAsync(Clip, new Dictionary<string, string>(), Token);
         await DownloadAsync();
-        await _engine.SearchAsync("cats", Token);
 
-        // A look, a download and a search, each with both sites', and nothing of them on the command line
+        // A look and a download, each with both sites', and nothing of them on the command line
         var all = YouTubeCookies + VimeoCookies["# Netscape HTTP Cookie File\n".Length..];
-        Assert.Equal([(all, null), (all, null), (all, null)], _ytDlp.SignedIn);
+        Assert.Equal([(all, null), (all, null)], _ytDlp.SignedIn);
         Assert.DoesNotContain(_ytDlp.Calls.SelectMany(call => call), argument => argument.Contains("youtube-1", StringComparison.Ordinal));
-        Assert.Equal(3, _ytDlp.SecretFiles.Distinct().Count());
+        Assert.Equal(2, _ytDlp.SecretFiles.Distinct().Count());
         Assert.DoesNotContain(_ytDlp.SecretFiles, file => File.Exists(file));
         Assert.Empty(Directory.GetFileSystemEntries(SignInFolder));
     }

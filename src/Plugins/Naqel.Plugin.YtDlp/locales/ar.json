@@ -1,6 +1,6 @@
 {
   "name": "yt-dlp",
-  "description": "ينزّل الفيديوهات والصوت من YouTube وVimeo وأكثر من 1600 موقع ويب آخر باستخدام yt-dlp، الذي يُثبَّت ويُحدَّث تلقائيًا. يتضمن البحث في YouTube.",
+  "description": "ينزّل الفيديوهات والصوت من YouTube وVimeo وأكثر من 1600 موقع ويب آخر باستخدام yt-dlp، الذي يُثبَّت ويُحدَّث تلقائيًا.",
   "engines": {
     "ytdlp": {
       "title": "yt-dlp"
@@ -457,9 +457,6 @@
   "messages": {
     "notADomain": "«{domain}» ليس نطاقًا صالحًا. مثال: youtube.com",
     "updated": "ثُبّت yt-dlp {version}",
-    "noQuery": "أدخل عبارة بحث",
-    "notAVideo": "رابط فيديو غير صالح",
-    "unknownAction": "إجراء غير معروف: {action}",
     "signInCanceled": "أُلغي تسجيل الدخول",
     "signIn": "{reason} سجّل الدخول إلى الموقع في «الحسابات»، ثم أعد المحاولة.",
     "signInAgain": "{reason} ربما انتهت صلاحية تسجيل الدخول إلى الموقع. سجّل الدخول مجددًا في «الحسابات»، ثم أعد المحاولة.",
@@ -566,47 +563,5 @@
     "missing": "تعذّر تنزيل {count, plural, one {فيديو واحد} two {فيديوهين} few {# فيديوهات} many {# فيديو} other {# فيديو}} من أصل {total}: {reason}",
     "signIn": "{reason} سجّل الدخول إلى الموقع في «الحسابات»، ثم أعد المحاولة.",
     "signInAgain": "{reason} ربما انتهت صلاحية تسجيل الدخول إلى الموقع. سجّل الدخول مجددًا في «الحسابات»، ثم أعد المحاولة."
-  },
-  "pages": {
-    "search": {
-      "title": "البحث عن فيديوهات",
-      "description": "البحث في YouTube وتنزيل الفيديوهات.",
-      "fields": {
-        "query": {
-          "title": "البحث عن"
-        }
-      },
-      "actions": {
-        "search": {
-          "title": "بحث"
-        },
-        "download": {
-          "title": "تنزيل"
-        }
-      }
-    }
-  },
-  "tables": {
-    "results": {
-      "title": "النتائج",
-      "empty": "لم يُعثر على فيديوهات.",
-      "columns": {
-        "title": {
-          "title": "الفيديو"
-        },
-        "channel": {
-          "title": "القناة"
-        },
-        "duration": {
-          "title": "المدة"
-        },
-        "views": {
-          "title": "المشاهدات"
-        }
-      }
-    }
-  },
-  "texts": {
-    "searchFirst": "يُجرى البحث في YouTube باستخدام yt-dlp، ويحمّل Naqel الصور المصغّرة. اختر «تنزيل» لإضافة فيديو إلى عملية نقل جديدة."
   }
 }

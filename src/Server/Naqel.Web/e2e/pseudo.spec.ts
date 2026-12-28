@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { appLibraries, desktopLibraries, webLibraries } from '../src/lib/about'
+import { accountPage, accountView, answerAccountPage } from './account-page'
 import { galleryJobs } from './jobs'
 import { servers, setAppearance } from './servers'
 
@@ -14,10 +15,8 @@ async function untranslated(request: APIRequestContext): Promise<string[]> {
   const strings = (value: unknown): string[] =>
     typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []
   const data = await Promise.all(['/api/v1/locations', '/api/v1/locations/downloads/details', '/api/v1/settings/work-folder', '/api/v1/storage-kinds', '/api/v1/plugins', '/api/v1/plugins/sources', '/api/v1/plugins/Naqel.Plugin.BitTorrent/settings', '/api/v1/engines', '/api/v1/resolvers', '/api/v1/accounts', '/api/v1/accounts/services', '/api/info'].map(get))
-  // A plugin's page, as it's shown first
-  const pages = (await (await request.post('/api/v1/plugins/Naqel.Plugin.YtDlp/pages/search', { data: { values: {} } })).json()) as unknown
   const libraries = [...webLibraries, ...appLibraries, ...desktopLibraries].flatMap((library) => [library.name, library.licence])
-  return [...data.flatMap(strings), ...strings(pages), ...galleryJobs().flatMap(strings), ...libraries]
+  return [...data.flatMap(strings), ...strings(accountView()), ...galleryJobs().flatMap(strings), ...libraries]
 }
 
 // Whether text is the server's data as the UI shows it: whole, a link's host, a long name's start or end, which are
@@ -28,6 +27,7 @@ function shown(text: string, data: Set<string>): boolean {
   if (values.some((value) => value.length > 2 && text.includes(value))) return true
   if (values.some((value) => URL.canParse(value) && new URL(value).host === text)) return true
   if (values.some((value) => value.startsWith(text) || value.endsWith(text) || value.startsWith(`location://${text.replaceAll(' / ', '/')}/`))) return true
+  if (/^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}\s[AP]M$/.test(text)) return true
   return /^(now|(in )?\d+ (seconds?|minutes?|hours?|days?)( ago)?|yesterday|tomorrow)$/.test(text)
 }
 
@@ -37,8 +37,9 @@ test('every word on every page comes from the catalog', async ({ page, request }
   const data = new Set((await untranslated(request)).map((text) => text.trim()).filter(Boolean))
   await page.addInitScript(() => localStorage.setItem('naqel-pseudo', 'on'))
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
+  await answerAccountPage(page)
   const found: string[] = []
-  for (const path of ['/transfers', '/locations', '/locations/downloads', '/locations/downloads/trash', '/settings/transfers', '/settings/plugins', '/settings/plugins/bittorrent', '/settings/plugin-sources', '/settings/accounts', '/settings/access', '/settings/appearance', '/settings/language', '/about', '/pages/yt-dlp/search']) {
+  for (const path of ['/transfers', '/locations', '/locations/downloads', '/locations/downloads/trash', '/settings/transfers', '/settings/plugins', '/settings/plugins/bittorrent', '/settings/plugin-sources', '/settings/accounts', '/settings/access', '/settings/appearance', '/settings/language', '/about', accountPage]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.locator('body')).toContainText('⟦')

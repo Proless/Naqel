@@ -5,8 +5,8 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.YtDlp.Tests;
 
 /// <summary>
-/// The Video plugin loaded from its build output as the host loads it: its settings, its action, its engine, its search
-/// page and its translations.
+/// The Video plugin loaded from its build output as the host loads it: its settings, its action, its engine and
+/// its translations.
 /// </summary>
 public sealed class YtDlpPluginTests : IDisposable
 {
@@ -17,7 +17,6 @@ public sealed class YtDlpPluginTests : IDisposable
     private static readonly (string Key, string English)[] Messages =
     [
         ("notADomain", "“{domain}” isn't a valid domain. Example: youtube.com"), ("updated", "yt-dlp {version} installed"),
-        ("noQuery", "Enter a search term"), ("notAVideo", "Invalid video link"), ("unknownAction", "Unknown action: {action}"),
         ("noPreset", "The preset no longer exists"),
         ("notATime", "“{time}” isn't a valid time. Example: 1:30"),
         ("notAPart", "The end time must be after the start time"),
@@ -79,12 +78,7 @@ public sealed class YtDlpPluginTests : IDisposable
         ("prompts.signIn.fields.user.title", "User name"),
         ("prompts.signIn.fields.password.title", "Password"),
         ("prompts.signIn.actions.help.title", "How to get cookies"),
-        ("prompts.signIn.actions.signIn.title", "Sign in"),
-        // The search page's view
-        ("pages.search.fields.query.title", "Search for"), ("pages.search.actions.search.title", "Search"), ("pages.search.actions.download.title", "Download"),
-        ("texts.searchFirst", "Searches YouTube with yt-dlp. Thumbnails are loaded by Naqel. Select Download to add a video to a new transfer."),
-        ("tables.results.title", "Results"), ("tables.results.empty", "No videos found."), ("tables.results.columns.title.title", "Video"),
-        ("tables.results.columns.channel.title", "Channel"), ("tables.results.columns.duration.title", "Duration"), ("tables.results.columns.views.title", "Views")
+        ("prompts.signIn.actions.signIn.title", "Sign in")
     ];
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelYtDlpPluginTests", Guid.NewGuid().ToString("N"));
@@ -115,7 +109,7 @@ public sealed class YtDlpPluginTests : IDisposable
     }
 
     [Fact]
-    public async Task It_loads_from_its_folder_with_its_engine_settings_action_and_page_and_says_all_of_it_in_arabic_and_german()
+    public async Task It_loads_from_its_folder_with_its_engine_settings_and_action_and_says_all_of_it_in_arabic_and_german()
     {
         var plugin = await LoadAsync();
 
@@ -129,7 +123,7 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal(("best", "true"), (plugin.Settings.GetValue(YtDlpPlugin.QualitySetting), plugin.Settings.GetValue(YtDlpPlugin.AutoUpdateSetting)));
         Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions.Single(setting => setting.Key == YtDlpPlugin.QualitySetting).Choices);
         Assert.Equal([(YtDlpPlugin.UpdateAction, null, null), (YtDlpPlugin.TryOptionsAction, Preset.SettingsGroup, null), (YtDlpPlugin.TryOptionsAction, null, Preset.KindName)], plugin.Actions.Select(action => (action.Key, action.Group, action.EntryKind)));
-        Assert.Equal(SearchPage.Page, Assert.Single(plugin.Pages));
+        Assert.Empty(plugin.Pages);
         Assert.Equal((Preset.KindName, "Preset"), (Assert.Single(plugin.EntryKinds).Kind, plugin.EntryKinds[0].Title));
         Assert.Equal((SiteSignIns.ServiceName, "Video sites (yt-dlp)"), (Assert.Single(plugin.Registrations.AccountProviders).Service, plugin.Registrations.AccountProviders[0].Title));
 
