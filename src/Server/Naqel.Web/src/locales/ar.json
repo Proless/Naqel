@@ -113,6 +113,8 @@
       "allTypes": "كل الأنواع",
       "location": "الموقع",
       "everyLocation": "كل المواقع",
+      "label": "الوسم",
+      "allLabels": "كل الوسوم",
       "sort": "الترتيب",
       "filters": "عوامل التصفية"
     },

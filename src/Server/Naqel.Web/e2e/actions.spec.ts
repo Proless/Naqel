@@ -362,6 +362,19 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   await details.getByRole('button', { name: 'Close details' }).click()
   await expect(details).toHaveCount(0)
 
+  // The page can then show only those with it, as its address says
+  await page.getByTestId('label').click()
+  await page.getByRole('option', { name: 'e2e-label' }).click()
+  await expect(page).toHaveURL(/label=e2e-label/)
+  await expect(download).toBeVisible()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/filter-label.png` })
+  await page.goto('/transfers?label=other')
+  await expect(page.getByTestId('label')).toContainText('other')
+  await expect(download).toHaveCount(0)
+  await page.getByTestId('label').click()
+  await page.getByRole('option', { name: 'All labels' }).click()
+
   // Where the details lie over the list, what asks before removing lies over them, and leaves them open when it's cancelled
   const wide = page.viewportSize()!
   await page.setViewportSize({ width: 375, height: 760 })

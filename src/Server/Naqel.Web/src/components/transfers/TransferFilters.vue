@@ -2,26 +2,40 @@
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { jobSorts, type JobSort } from '../../lib/actions'
-import { transferTypes, typeLooks, type TransferFilter, type TransferType } from '../../lib/jobs'
+import { labelsOf, transferTypes, typeLooks, type TransferFilter, type TransferType } from '../../lib/jobs'
 import { useLocations } from '../../stores/locations'
+import { useTransfers } from '../../stores/transfers'
 
-// Which transfers the page shows, and in which order, in the page's header: by name, type and location; on a phone each
-// behind a button, the name's field below the title
+// Which transfers the page shows, and in which order, in the page's header: by name, type, location and, once a
+// transfer has any, label; where there's little
+// room each behind a button, the name's field below the title
 const props = defineProps<{ narrow: boolean }>()
 const filter = defineModel<TransferFilter>('filter', { required: true })
 const search = defineModel<string>('search', { required: true })
 const sort = defineModel<JobSort>('sort', { required: true })
 const locations = useLocations()
+const transfers = useTransfers()
 const { t } = useI18n()
 
 const types = computed(() => [{ label: t('transfers.filter.allTypes'), value: 'any' }, ...transferTypes.map((type) => ({ label: typeLooks[type].label, value: type, icon: typeLooks[type].icon }))])
 const places = computed(() => [{ label: t('transfers.filter.everyLocation'), value: 'any' }, ...locations.all.map(({ name, title }) => ({ label: title, value: name }))])
+// Progress changes the transfers many times a second, but seldom their labels; the one chosen stays, also once none has it
+const labels = computed<string[]>((before) => {
+  const now = labelsOf(transfers.all)
+  if (filter.value.label !== null && !now.includes(filter.value.label)) now.push(filter.value.label)
+  return before && before.join('\n') === now.join('\n') ? before : now
+})
+// A label may be any word, so it's told from the choice of all by what's before it
+const tags = computed(() => [{ label: t('transfers.filter.allLabels'), value: 'any' }, ...labels.value.map((label) => ({ label, value: `label:${label}` }))])
 const chosen = computed(() => [
   { name: 'type', label: t('transfers.filter.type'), items: types.value, value: filter.value.type ?? 'any', set: (value: string) => (filter.value = { ...filter.value, type: value === 'any' ? null : (value as TransferType) }) },
   { name: 'location', label: t('transfers.filter.location'), items: places.value, value: filter.value.location ?? 'any', set: (value: string) => (filter.value = { ...filter.value, location: value === 'any' ? null : value }) },
+  ...(labels.value.length > 0
+    ? [{ name: 'label', label: t('transfers.filter.label'), items: tags.value, value: filter.value.label === null ? 'any' : `label:${filter.value.label}`, set: (value: string) => (filter.value = { ...filter.value, label: value === 'any' ? null : value.slice('label:'.length) }) }]
+    : []),
   { name: 'sort', label: t('transfers.filter.sort'), items: jobSorts, value: sort.value, set: (value: string) => (sort.value = value as JobSort) },
 ])
-const narrowed = computed(() => filter.value.type !== null || filter.value.location !== null)
+const narrowed = computed(() => filter.value.type !== null || filter.value.location !== null || filter.value.label !== null)
 
 const searching = ref(search.value !== '')
 const field = ref<{ inputRef: HTMLInputElement | null } | null>(null)
@@ -58,6 +72,7 @@ async function toggleSearch(): Promise<void> {
       :aria-label="each.label"
       :data-testid="each.name"
       :ui="{ content: 'min-w-fit' }"
+      class="max-w-52"
       @update:model-value="(value) => each.set(String(value))"
     />
   </template>

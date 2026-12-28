@@ -113,6 +113,8 @@
       "allTypes": "Alle Typen",
       "location": "Speicherort",
       "everyLocation": "Alle Speicherorte",
+      "label": "Label",
+      "allLabels": "Alle Labels",
       "sort": "Sortieren",
       "filters": "Filter"
     },
