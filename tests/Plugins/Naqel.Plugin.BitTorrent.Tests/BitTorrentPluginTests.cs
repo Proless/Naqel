@@ -505,7 +505,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
         naqelOptions.SourceResolvers.Add(locations);
         naqelOptions.SourceResolvers.Add(new HttpSourceResolver(HttpTransport.Default, describe: false));
         naqelOptions.TargetResolvers.Add(locations);
-        var torrents = new BitTorrentEngine(new BitTorrentOptions { SeedRatio = 0, Port = Swarm.FreePort(), Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory);
+        var torrents = new BitTorrentEngine(new BitTorrentOptions { SeedRatio = 0, Port = 0, Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory);
         await using var manager = new JobManager(new JobManagerOptions { Locations = locations, Store = Store, Engines = { torrents, new NaqelEngine(naqelOptions) } });
         await manager.StartAsync(Token);
 

@@ -16,13 +16,13 @@ internal sealed class Swarm : IAsyncDisposable
 {
     private const int UsualPieceLength = 16 * 1024;
 
-    private readonly HttpListener _tracker = new();
+    private readonly HttpListener _tracker;
     private readonly CancellationTokenSource _stopping = new();
     private readonly TaskCompletionSource _stopAnnounced = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task _stopsAnswered = Task.CompletedTask;
     private readonly ClientEngine _seed;
     private TorrentManager? _seedManager;
-    private readonly int _seedPort;
+    private int _seedPort;
     private int _connections;
     private readonly string _directory;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, bool> _announced = new();
@@ -42,8 +42,7 @@ internal sealed class Swarm : IAsyncDisposable
             File.WriteAllBytes(saved, bytes);
         }
 
-        var trackerPort = FreePort();
-        _tracker.Prefixes.Add($"http://127.0.0.1:{trackerPort}/");
+        (_tracker, var trackerPort) = StartTracker();
         TorrentLink = new Uri($"http://127.0.0.1:{trackerPort}/{FileName}.torrent");
         TorrentFile = Path.Combine(directory, FileName + ".torrent");
         Announce = new Uri($"http://127.0.0.1:{trackerPort}/announce");
@@ -53,7 +52,6 @@ internal sealed class Swarm : IAsyncDisposable
         File.WriteAllBytes(TorrentFile, torrent);
         InfoHash = Torrent.Load(torrent).InfoHashes.V1OrV2.ToHex().ToLowerInvariant();
 
-        _seedPort = FreePort();
         _seed = new ClientEngine(new EngineSettingsBuilder
         {
             CacheDirectory = Path.Combine(directory, "seed-cache"),
@@ -63,9 +61,12 @@ internal sealed class Swarm : IAsyncDisposable
             AutoSaveLoadFastResume = false,
             AutoSaveLoadDhtCache = false,
             DhtEndPoint = null,
-            ListenEndPoints = new Dictionary<string, IPEndPoint> { ["ipv4"] = new(IPAddress.Loopback, _seedPort) }
+            ListenEndPoints = AnyPort
         }.ToSettings());
     }
+
+    // The system picks it as the peer starts to listen: MonoTorrent says nothing of a port someone took meanwhile, and nobody reaches it then
+    private static Dictionary<string, IPEndPoint> AnyPort => new() { ["ipv4"] = new(IPAddress.Loopback, 0) };
 
     /// <summary>The file's name, in the torrent and on disk.</summary>
     public const string FileName = "hello.bin";
@@ -117,18 +118,19 @@ internal sealed class Swarm : IAsyncDisposable
 
     private static async Task<Swarm> StartAsync(Swarm swarm, string directory)
     {
-        swarm._tracker.Start();
         swarm._answering = Task.Run(swarm.AnswerAsync);
         var torrent = await Torrent.LoadAsync(swarm.TorrentFile);
         var manager = swarm._seedManager = await swarm._seed.AddAsync(torrent, Path.Combine(directory, "seed"));
         manager.PeerConnected += (_, _) => Interlocked.Increment(ref swarm._connections);
         await manager.StartAsync();
-        // A peer that connects while the seed still checks its file is turned away, and doesn't try again for a while
+        // A peer that connects while the seed still checks its file is turned away, and doesn't try again for a while; and
+        // which port it has only the tracker learns
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (manager.State != TorrentState.Seeding)
+        while (manager.State != TorrentState.Seeding || swarm._announced.IsEmpty)
         {
             await Task.Delay(20, timeout.Token);
         }
+        swarm._seedPort = swarm._announced.Keys.Single();
         return swarm;
     }
 
@@ -138,7 +140,26 @@ internal sealed class Swarm : IAsyncDisposable
     /// <summary>How often a peer connected to the seed, or it to one: what was on its way as one broke off is sent again.</summary>
     public int Connections => Volatile.Read(ref _connections);
 
-    /// <summary>A port nothing on this machine listens on now.</summary>
+    // It can't have the system pick its port, so it tries another where someone took the one that was free
+    private static (HttpListener Tracker, int Port) StartTracker()
+    {
+        for (var attempts = 1; ; attempts++)
+        {
+            var port = FreePort();
+            var tracker = new HttpListener { Prefixes = { $"http://127.0.0.1:{port}/" } };
+            try
+            {
+                tracker.Start();
+                return (tracker, port);
+            }
+            catch (HttpListenerException) when (attempts < 10)
+            {
+                tracker.Close();
+            }
+        }
+    }
+
+    /// <summary>A port nothing on this machine listens on now, which another program may take before it's used.</summary>
     public static int FreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -181,7 +202,7 @@ internal sealed class Swarm : IAsyncDisposable
             AutoSaveLoadFastResume = false,
             AutoSaveLoadDhtCache = false,
             DhtEndPoint = null,
-            ListenEndPoints = new Dictionary<string, IPEndPoint> { ["ipv4"] = new(IPAddress.Loopback, FreePort()) }
+            ListenEndPoints = AnyPort
         }.ToSettings());
         var manager = await other.AddAsync(await Torrent.LoadAsync(TorrentFile), directory);
         await manager.StartAsync();

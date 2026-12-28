@@ -56,7 +56,7 @@ public abstract class TorrentTests : IAsyncLifetime
         }
     }
 
-    // DHT, port forwarding and local peer discovery off, so the tests' swarm is all it knows
+    // DHT, port forwarding and local peer discovery off, so the tests' swarm is all it knows, and a port the system picks
     private protected JobManager Manager(BitTorrentOptions options, StorageLocations? locations = null, bool localFiles = true, IJobPlacement? placement = null, TorrentRunOptions? run = null, Action<JobManagerOptions>? configure = null)
     {
         if (locations == null)
@@ -64,7 +64,7 @@ public abstract class TorrentTests : IAsyncLifetime
             locations = new StorageLocations();
             locations.Add("downloads", new FileStorage(Downloads));
         }
-        var engine = new BitTorrentEngine(options with { Port = Swarm.FreePort(), Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory) { RunOptions = run ?? new TorrentRunOptions() };
+        var engine = new BitTorrentEngine(options with { Port = 0, Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory) { RunOptions = run ?? new TorrentRunOptions() };
         var managed = new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = Store, Placement = placement, WorkFolder = WorkDirectory, Engines = { engine } };
         configure?.Invoke(managed);
         return new JobManager(managed);
