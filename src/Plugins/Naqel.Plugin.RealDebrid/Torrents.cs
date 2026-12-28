@@ -327,13 +327,11 @@ internal sealed class Torrents : IJobObserver
         return new(StringComparer.Ordinal);
     }
 
-    // Replaced as a whole, so it's never half written
     private void Save()
     {
         lock (_writing)
         {
-            File.WriteAllText(_path + ".new", JsonSerializer.Serialize(new Dictionary<string, JobTorrent>(_ofJobs)));
-            File.Move(_path + ".new", _path, overwrite: true);
+            WholeFile.Replace(_path, JsonSerializer.Serialize(new Dictionary<string, JobTorrent>(_ofJobs)));
         }
     }
 

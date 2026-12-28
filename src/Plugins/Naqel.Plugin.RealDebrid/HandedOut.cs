@@ -55,9 +55,7 @@ internal sealed class HandedOut : IJobObserver
                 Write(() =>
                 {
                     gone.ForEach(file => _files.TryRemove(file, out _));
-                    // Replaced as a whole, so it's never half written
-                    File.WriteAllLines(_path + ".new", _files.Keys.Select(file => $"{file.Job} {file.File}"));
-                    File.Move(_path + ".new", _path, overwrite: true);
+                    WholeFile.Replace(_path, string.Concat(_files.Keys.Select(file => $"{file.Job} {file.File}\n")));
                 });
             }
         }
