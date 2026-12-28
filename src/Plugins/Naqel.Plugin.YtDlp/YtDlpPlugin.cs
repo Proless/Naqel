@@ -4,8 +4,8 @@ namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
 /// yt-dlp for the Naqel app: an engine that downloads videos, or only their sound, with yt-dlp, from every site yt-dlp
-/// knows, but for those the user leaves out, signed in to those that want it, and from any other page the user chooses it for, and a page that searches YouTube for videos to download; yt-dlp,
-/// Deno and ffmpeg come into the plugin's folder on first use, and yt-dlp is kept up to date.
+/// knows, but for those the user leaves out, signed in to those that want it, and from any other page the user chooses
+/// it for; yt-dlp, Deno and ffmpeg come into the plugin's folder on first use, and yt-dlp is kept up to date.
 /// </summary>
 public sealed class YtDlpPlugin : INaqelPlugin
 {
@@ -113,7 +113,6 @@ public sealed class YtDlpPlugin : INaqelPlugin
         }
         registry.AddEngine(engine);
         registry.AddAccountProvider(engine.SignIns);
-        registry.AddPage(SearchPage.Page, new SearchPage(engine, localizer).ShowAsync);
     }
 
     /// <summary>What to say to one that isn't a domain, in Naqel's language.</summary>

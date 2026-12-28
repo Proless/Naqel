@@ -63,9 +63,6 @@ public sealed class YtDlpEngine : ITransferEngine
     // How long a transfer from YouTube counts among those of a short while
     private static readonly TimeSpan AskedWithin = TimeSpan.FromMinutes(10);
 
-    /// <summary>The most videos a search finds.</summary>
-    public const int MostFound = 20;
-
     // A site may never answer, and a picture is only a picture
     private static readonly TimeSpan DescribeTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan ThumbnailTimeout = TimeSpan.FromSeconds(10);
@@ -74,7 +71,6 @@ public sealed class YtDlpEngine : ITransferEngine
     // For choosing another preset, not for long, as addresses of formats end and videos change
     private static readonly TimeSpan LookedAt = TimeSpan.FromMinutes(5);
     private const int MostLooks = 20;
-    private static readonly Uri YouTubeLink = new("https://www.youtube.com/");
 
     // Each look at a link is a process of its own
     private readonly SemaphoreSlim _inspecting = new(3);
@@ -546,24 +542,6 @@ public sealed class YtDlpEngine : ITransferEngine
         }
         var taken = extra.Arguments.Count > 0 ? _localizer.Format("optionsTaken", "The options are valid.") : _localizer.Format("noOptions", "No valid options.");
         return extra.LeftOut.Count == 0 ? taken : $"{taken} {_localizer.Format("leftOut.title", "Ignored:")} {extra.Explain(_localizer)}";
-    }
-
-    /// <summary>
-    /// Has yt-dlp search YouTube: the first <see cref="MostFound"/> videos it finds, from a quick list that has no formats,
-    /// each with its picture, which Naqel fetches; the first time, it gets the programs too, and goes on with that when the
-    /// caller stops waiting.
-    /// </summary>
-    /// <exception cref="TransferException">yt-dlp can't search, saying why</exception>
-    internal async Task<IReadOnlyList<FoundVideo>> SearchAsync(string query, CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(query);
-        await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
-        var found = await WordedAsync(YouTubeLink, () => ReadAsync([.. CommonArguments(wholePlaylist: true), .. ExtraOptions.Parse(Preset.OfSettings(_setting).Options).Connection, "--flat-playlist", "--dump-single-json", "--", $"ytsearch{MostFound}:{query.Trim()}"],
-            (results, _) => VideoDescription.FoundOf(results), cancellationToken)).ConfigureAwait(false);
-        return await Task.WhenAll(found.Select(async video => video.Thumbnail is { } thumbnail
-            && await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) is { Type: { } type } picture
-                ? video with { Image = picture.Image, ImageType = type }
-                : video)).ConfigureAwait(false);
     }
 
     /// <summary>

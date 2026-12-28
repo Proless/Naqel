@@ -119,7 +119,7 @@ test('on a phone the sections are a bar at the bottom', async ({ page }) => {
   await page.goto('/locations')
 
   const bar = sections(page)
-  await expect(bar.getByRole('link')).toHaveText(['Transfers', 'Search videos', 'Locations', 'Settings'])
+  await expect(bar.getByRole('link')).toHaveText(['Transfers', 'Locations', 'Settings'])
   await expect(bar.getByRole('link', { name: 'Locations' })).toHaveAttribute('aria-current', 'page')
   const box = (await bar.boundingBox())!
   expect(Math.round(box.y + box.height)).toBe(760)

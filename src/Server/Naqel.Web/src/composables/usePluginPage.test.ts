@@ -73,7 +73,7 @@ describe("a plugin's page", () => {
     page.value = 'search'
     live.value = false
     scope = effectScope()
-    shown = scope.run(() => usePluginPage(ref('Naqel.Plugin.YtDlp'), page, live))!
+    shown = scope.run(() => usePluginPage(ref('Naqel.Plugin.Example'), page, live))!
   })
 
   afterEach(() => {
@@ -99,7 +99,7 @@ describe("a plugin's page", () => {
   it("words its fields anew when its plugin's translations arrive after it answered, keeping what's typed", async () => {
     await settle()
     shown.type(shown.drafts.value[0]!, 'Katzen')
-    pluginMessages.value = { 'Naqel.Plugin.YtDlp': { 'pages.search.fields.query.title': 'Suchen nach' } }
+    pluginMessages.value = { 'Naqel.Plugin.Example': { 'pages.search.fields.query.title': 'Suchen nach' } }
     await nextTick()
     expect([shown.drafts.value[0]!.definition.title, shown.drafts.value[0]!.value]).toEqual(['Suchen nach', 'Katzen'])
     pluginMessages.value = {}

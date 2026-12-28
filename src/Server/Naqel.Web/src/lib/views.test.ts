@@ -116,10 +116,10 @@ describe("a running transfer's view", () => {
 
 describe("a view's buttons, a page's or a prompt's", () => {
   it('are worded under the key its words are', () => {
-    pluginMessages.value = { 'Naqel.Plugin.YtDlp': { 'pages.search.actions.download.title': 'Herunterladen', 'prompts.quality.actions.download.title': 'Laden' } }
-    expect(actionTitle('Naqel.Plugin.YtDlp', 'pages.search', button('download', 'Secondary'))).toBe('Herunterladen')
-    expect(actionTitle('Naqel.Plugin.YtDlp', 'prompts.quality', button('download', 'Secondary'))).toBe('Laden')
-    expect(actionTitle('Naqel.Plugin.YtDlp', 'pages.other', button('download', 'Secondary'))).toBe('download')
+    pluginMessages.value = { 'Naqel.Plugin.Example': { 'pages.search.actions.download.title': 'Herunterladen', 'prompts.quality.actions.download.title': 'Laden' } }
+    expect(actionTitle('Naqel.Plugin.Example', 'pages.search', button('download', 'Secondary'))).toBe('Herunterladen')
+    expect(actionTitle('Naqel.Plugin.Example', 'prompts.quality', button('download', 'Secondary'))).toBe('Laden')
+    expect(actionTitle('Naqel.Plugin.Example', 'pages.other', button('download', 'Secondary'))).toBe('download')
   })
 
   it("say what to know before one that asks first, in the plugin's words", () => {
@@ -178,8 +178,8 @@ describe("a view's buttons, a page's or a prompt's", () => {
 
 describe("a view's fields, a page's or a prompt's", () => {
   it('are in its words, and keep what was typed when the page answers again, where it can still be', () => {
-    pluginMessages.value = { 'Naqel.Plugin.YtDlp': { 'pages.search.fields.query.title': 'Suchen nach' } }
-    const first = viewDrafts([setting('query'), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.YtDlp', 'pages.search')
+    pluginMessages.value = { 'Naqel.Plugin.Example': { 'pages.search.fields.query.title': 'Suchen nach' } }
+    const first = viewDrafts([setting('query'), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.Example', 'pages.search')
     expect(first.map((draft) => [draft.definition.title, draft.value])).toEqual([
       ['Suchen nach', ''],
       ['count', '20'],
@@ -187,10 +187,10 @@ describe("a view's fields, a page's or a prompt's", () => {
 
     first[0]!.value = 'cats'
     first[1]!.value = '30'
-    const again = viewDrafts([setting('query', { default: 'dogs' }), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.YtDlp', 'pages.search', first)
+    const again = viewDrafts([setting('query', { default: 'dogs' }), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.Example', 'pages.search', first)
     expect(again.map((draft) => draft.value)).toEqual(['cats', '30'])
     // What wasn't typed follows the page, and what can't be any more doesn't stay
-    const later = viewDrafts([setting('query', { default: 'dogs' }), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.YtDlp', 'pages.search', [
+    const later = viewDrafts([setting('query', { default: 'dogs' }), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.Example', 'pages.search', [
       { ...first[0]!, value: '' },
       { ...first[1]!, value: 'many' },
     ])

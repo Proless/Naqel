@@ -64,19 +64,6 @@ internal sealed class FakeYtDlp : IToolRunner
          "automatic_captions": {"en-orig": [{"ext": "vtt", "name": "English (Original)"}], "fr": [{"ext": "vtt", "name": "French"}]}}
         """;
 
-    /// <summary>
-    /// What a search finds, as yt-dlp's quick list has it: a video with all there is to say of it and its pictures, one by
-    /// its id alone, the first again, and one that's neither a link nor an id.
-    /// </summary>
-    public string Search { get; set; } = """
-        {"_type": "playlist", "id": "QUERY", "title": "QUERY", "entries": [
-         {"_type": "url", "ie_key": "Youtube", "id": "f0", "url": "https://www.youtube.com/watch?v=f0", "title": "First find", "channel": "A channel", "duration": 212, "view_count": 1234,
-          "thumbnails": [{"url": "https://pictures.test/f0/small.jpg", "width": 168}, {"url": "https://pictures.test/f0/large.jpg", "width": 336}, {"url": "https://pictures.test/f0/fits.jpg", "width": 246}]},
-         {"_type": "url", "id": "f 1", "title": "Second find", "uploader": "Someone", "duration": null},
-         {"_type": "url", "id": "f0", "url": "https://www.youtube.com/watch?v=f0", "title": "First find"},
-         {"_type": "url", "title": "Nowhere"}]}
-        """;
-
     /// <summary>yt-dlp's error, which makes every download, and every look at a link, fail with it.</summary>
     public string? Error { get; set; }
 
@@ -222,11 +209,6 @@ internal sealed class FakeYtDlp : IToolRunner
         // The playlist where it's asked for, or where the link is one rather than a video in one
         var isPlaylist = arguments[^1].Contains("/playlist", StringComparison.Ordinal) || arguments[^1].Contains("/@", StringComparison.Ordinal);
         var whole = (Playlist ?? (Listing == null ? null : [])) != null && (isPlaylist || arguments.Contains("--yes-playlist"));
-        if (arguments.Contains("--flat-playlist") && arguments[^1].StartsWith("ytsearch", StringComparison.Ordinal))
-        {
-            output(Search.Replace("QUERY", arguments[^1][(arguments[^1].IndexOf(':', StringComparison.Ordinal) + 1)..], StringComparison.Ordinal));
-            return 0;
-        }
         if (arguments.Contains("--dump-single-json"))
         {
             // It repeats its arguments, and says which of the two it takes where the link names both

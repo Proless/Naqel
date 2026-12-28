@@ -8,7 +8,7 @@ namespace Naqel.Plugins;
 /// <c>pages.&lt;key&gt;.fields.&lt;field&gt;.…</c> and <c>pages.&lt;key&gt;.actions.&lt;action&gt;.title</c>.
 /// </summary>
 /// <param name="Key">The page's stable key, unique in its plugin, such as <c>search</c></param>
-/// <param name="Title">What it's called, as its section is, such as <c>Search videos</c></param>
+/// <param name="Title">What it's called, as its section is, such as <c>Real-Debrid</c></param>
 /// <param name="Icon">The icon beside its title</param>
 public sealed record PluginPage(string Key, string Title, PageIcon Icon)
 {

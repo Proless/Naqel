@@ -37,7 +37,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/sign-in', name: 'sign-in', component: SignInView, meta: { bare: true, title: 'nav.signIn' } },
   // Every transfer; what's shown is in the query: ?group=, ?type=, ?location=, and links to add as ?add=
   { path: '/transfers', name: 'transfers', component: TransfersView, meta: { title: 'nav.transfers' } },
-  // A plugin's page, such as yt-dlp's search, titled as the plugin calls it
+  // A plugin's page, such as Real-Debrid's of the account, titled as the plugin calls it
   { path: '/pages/:plugin/:page', name: 'plugin-page', component: PluginPageView },
   { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'nav.locations' } },
   // What's in a location, its folder as ?path=, or its trash

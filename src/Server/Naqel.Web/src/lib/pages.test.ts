@@ -15,18 +15,18 @@ afterEach(() => {
 
 describe("the plugins' pages", () => {
   it('are those of the plugins loaded, by their names, each one in the order its plugin added them, in its words', () => {
-    pluginMessages.value = { 'Naqel.Plugin.YtDlp': { 'pages.search.title': 'Videos suchen', 'pages.search.description': 'Auf YouTube' } }
+    pluginMessages.value = { 'Naqel.Plugin.Example': { 'pages.search.title': 'Videos suchen', 'pages.search.description': 'Auf YouTube' } }
     const plugins = [
-      plugin('Naqel.Plugin.YtDlp', 'yt-dlp', [page('search', { title: 'Search videos', description: 'On YouTube' }), page('feed', { icon: 'Feed', live: true })]),
+      plugin('Naqel.Plugin.Example', 'Example', [page('search', { title: 'Search videos', description: 'On YouTube' }), page('feed', { icon: 'Feed', live: true })]),
       plugin('Naqel.Plugin.Off', 'Another', [page('search')], { status: 'Disabled' }),
       plugin('Naqel.Plugin.Http', 'HTTP', []),
       plugin('Naqel.Plugin.Feeds', 'Feeds', [page('news', { icon: 'Page' })]),
     ]
 
     expect(pagesOf(plugins, 'en').map((each) => [each.pluginId, each.key, each.title, each.description, each.icon, each.live, each.to])).toEqual([
+      ['Naqel.Plugin.Example', 'search', 'Videos suchen', 'Auf YouTube', 'i-lucide-search', false, '/pages/example/search'],
+      ['Naqel.Plugin.Example', 'feed', 'feed', null, 'i-lucide-rss', true, '/pages/example/feed'],
       ['Naqel.Plugin.Feeds', 'news', 'news', null, 'i-lucide-file-text', false, '/pages/feeds/news'],
-      ['Naqel.Plugin.YtDlp', 'search', 'Videos suchen', 'Auf YouTube', 'i-lucide-search', false, '/pages/yt-dlp/search'],
-      ['Naqel.Plugin.YtDlp', 'feed', 'feed', null, 'i-lucide-rss', true, '/pages/yt-dlp/feed'],
     ])
   })
 
