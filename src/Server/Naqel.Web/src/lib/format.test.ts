@@ -106,6 +106,13 @@ describe('formats', () => {
     expect(jobName(job('https://example.test/files/my%20file.zip'))).toBe('my file.zip')
     expect(jobName(job('location://downloads/movies/'))).toBe('movies')
     expect(jobName(job('https://example.test/'))).toBe('example.test')
+    // A torrent's name is in its magnet link, if anywhere, until its engine learns it; the link itself never shows
+    const magnet = 'magnet:?xt=urn:btih:94a19d0004b32fdc&dn=An+album%3A+live&tr=udp%3A%2F%2Ftracker.test'
+    expect(jobName(job(magnet))).toBe('An album: live')
+    expect(jobName(job('magnet:?xt=urn:btih:94a19d0004b32fdc&tr=udp%3A%2F%2Ftracker.test'))).toBe('Magnet link (94A19D00)')
+    expect(jobName(job('magnet:?tr=udp%3A%2F%2Ftracker.test'))).toBe('Magnet link')
+    const learned = job(magnet, ['1.flac', '2.flac'], ['disc/1.flac', 'disc/2.flac'])
+    expect(jobName({ ...learned, progress: { ...learned.progress, title: 'The album' } })).toBe('The album')
     // One added from a list is called what the list calls it, until its file says
     expect(jobName({ ...job('https://www.youtube.com/watch?v=1'), title: 'Me at the zoo' })).toBe('Me at the zoo')
     expect(jobName({ ...job('https://www.youtube.com/watch?v=1', ['Me at the zoo.webm']), title: 'Me at the zoo' })).toBe('Me at the zoo.webm')

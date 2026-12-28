@@ -12,7 +12,7 @@ import { placeOf } from '../../lib/destinations'
 import { locationTitle } from '../../lib/locations'
 import { messageOf } from '../../lib/errors'
 import { factTitle, factValue } from '../../lib/facts'
-import { absoluteTime, bytes, isRunning, jobName, percent, percentParts, stateTone, statusText } from '../../lib/format'
+import { absoluteTime, bytes, isMagnet, isRunning, jobName, magnetText, percent, percentParts, stateTone, statusText } from '../../lib/format'
 import { groupLooks } from '../../lib/groups'
 import { writeModes } from '../../lib/jobs'
 import { segmentsOf } from '../../lib/parts'
@@ -173,7 +173,7 @@ const links = computed(() =>
 <template>
   <header class="head" :class="`head--${tone}`">
     <div class="head__title">
-      <h2 class="head__name headline"><bdi>{{ name }}</bdi></h2>
+      <h2 class="head__name headline line-clamp-4" :title="name"><bdi>{{ name }}</bdi></h2>
       <AppButton kind="quiet" square icon="i-lucide-x" :aria-label="t('transfers.details.close')" @click="actions.close" />
     </div>
     <div class="head__actions">
@@ -268,7 +268,7 @@ const links = computed(() =>
       <dl class="facts">
         <div class="facts__fact facts__fact--wide">
           <dt>{{ t('transfers.details.from') }}</dt>
-          <dd><bdi>{{ job.reference }}</bdi></dd>
+          <dd class="line-clamp-3" :title="job.reference" data-testid="from"><bdi>{{ isMagnet(job.reference) ? magnetText(job.reference) : job.reference }}</bdi></dd>
         </div>
         <div class="facts__fact facts__fact--wide">
           <dt>{{ t('transfers.details.to') }}</dt>

@@ -432,7 +432,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
     }
 
-    private static string TitleOf(JobInfo job) => job.Progress.Files is [var only] ? only.Name : job.Reference.ToString();
+    private static string TitleOf(JobInfo job) => job.Progress.Files is [var only] ? only.Name : job.Title ?? job.Reference.ToString();
 
     private static async Task DeleteAsync(IStorage storage, string path, CancellationToken cancellationToken)
     {

@@ -1,3 +1,4 @@
+using System.Web;
 using Naqel.Contracts;
 using Naqel.Manager;
 using Naqel.Plugins;
@@ -131,7 +132,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             data[JobData.Move] = "true";
         }
-        if (request.Title?.Trim() is { Length: > 0 } title)
+        if ((request.Title ?? MagnetNameOf(request.Reference))?.Trim() is { Length: > 0 } title)
         {
             data[JobData.Title] = title.Length <= LongestTitle ? title : title[..LongestTitle];
         }
@@ -253,6 +254,10 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     // The service a resolver's links may need an account at: the one its plugin signs in to
     private string? ServiceOf(JobResolver resolver) =>
         app.PluginIdOf(resolver.Name) is { } id && app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id == id)?.Registrations.AccountProviders is [var provider] ? provider.Service : null;
+
+    // What a magnet link says its torrent is called, if it does: the link itself is nothing to read
+    private static string? MagnetNameOf(Uri reference) =>
+        reference.IsAbsoluteUri && reference.Scheme == "magnet" ? HttpUtility.ParseQueryString(reference.Query)["dn"] : null;
 
     private JobResolver ResolverFor(Uri reference, Uri? destination, string? name)
     {

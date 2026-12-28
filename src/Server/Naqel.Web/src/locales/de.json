@@ -185,6 +185,8 @@
     },
     "yourDevice": "Ihr Gerät",
     "linkCopied": "Link kopiert",
+    "magnetLink": "Magnet-Link",
+    "magnetLinkOf": "Magnet-Link ({hash})",
     "row": {
       "retries": "Erneuter Versuch {when}",
       "waitsFor": "Wartet auf {name}",
