@@ -58,6 +58,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly FileMoves _moves;
     private readonly WrittenFiles _files;
     private readonly SavedFiles _saved;
+    private readonly JobLinks _links;
     private readonly WorkFolders _workFolders;
     private readonly DiskRoom _disks;
     private readonly Deliveries _deliveries;
@@ -100,6 +101,7 @@ public sealed class JobManager : IAsyncDisposable
         _jobs = new JobTable(_store, options.TimeProvider, _shutdown.Token);
         _jobs.Emitted += Dispatch;
         _saved = new SavedFiles(_store, _routes);
+        _links = new JobLinks(options.Secrets);
         _workFolders = new WorkFolders(options.WorkFolder, options.WorkFolderLimit, options.FormerWorkFolders, options.WorkFolderMissing, options.WorkFolderWithin, options.DiskOf, () => _reports.Writer.TryWrite(new QueueChanged()));
         _deliveries = new Deliveries(jobId => _jobs.Find(jobId)?.Limits ?? JobLimits.None, () => (_routes.Engine?.TransferOptions ?? TransferOptions.Default).MaxConnections);
         _moves = new FileMoves(_jobs, _saved, () => _reports.Writer.TryWrite(new QueueChanged()), OnFaulted);
@@ -229,7 +231,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, _deliveries, () => _checkSavedFiles, () => _prefersWorkFolder, PlaceAsync, _moves);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, _deliveries, () => _checkSavedFiles, () => _prefersWorkFolder, PlaceAsync, _moves, _links);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {
@@ -513,6 +515,7 @@ public sealed class JobManager : IAsyncDisposable
             job.EngineState = JobState.Queued;
             job.WaitingSince = null;
             await _store.ClearEngineStateAsync(jobId, _shutdown.Token).ConfigureAwait(false);
+            await _links.ForgetAsync(jobId, _shutdown.Token).ConfigureAwait(false);
             await _jobs.ChangeAsync(job, job.Info with
             {
                 Engine = taker.Engine.Name,
@@ -586,6 +589,7 @@ public sealed class JobManager : IAsyncDisposable
             await _folders.DeleteEmptyAsync(job.Info, _jobs.All.Select(other => other.Info), _shutdown.Token).ConfigureAwait(false);
         }
         _byRules.TryRemove(job.Info.Id, out _);
+        await _links.ForgetAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
         await _jobs.ForgetAsync(job).ConfigureAwait(false);
     }
 
@@ -628,6 +632,18 @@ public sealed class JobManager : IAsyncDisposable
         }, cancellationToken).ConfigureAwait(false);
         // Asked again and again, so not while holding up everything else
         return engineJob == null ? null : await engineJob.GetViewAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The links a job gets its content from (<see cref="IEngineJob.GetLinksAsync"/>), besides the one it was added with:
+    /// what its engine says, or what was kept of a job its engine is done with.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">There's no such job</exception>
+    public async Task<IReadOnlyList<JobFileLinks>> GetLinksAsync(string jobId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(jobId);
+        var engineJob = await _jobs.WhileRunningAsync(() => Task.FromResult(ManagedJobOf(jobId).EngineJob), cancellationToken).ConfigureAwait(false);
+        return engineJob != null && await engineJob.GetLinksAsync(cancellationToken).ConfigureAwait(false) is { Count: > 0 } links ? links : await _links.OfAsync(jobId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1149,6 +1165,8 @@ public sealed class JobManager : IAsyncDisposable
         if (snapshot.ContentComplete)
         {
             job.Info = info;
+            // Its engine doesn't take it back after a restart
+            await _links.KeepAsync(job.Info.Id, job.EngineJob!.GetLinksAsync, _shutdown.Token).ConfigureAwait(false);
             await _completion.BeginAsync(job).ConfigureAwait(false);
         }
         else if (snapshot.State == JobState.Failed)

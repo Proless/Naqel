@@ -44,6 +44,8 @@ internal static class JobEndpoints
 
         jobs.MapGet("/{jobId}/view", (string jobId, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.GetViewAsync(jobId, cancellationToken))
             .WithName("GetJobView").WithSummary("What a job is doing now, as its engine shows it, such as a torrent's peers and trackers.");
+        jobs.MapGet("/{jobId}/links", (string jobId, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.GetLinksAsync(jobId, cancellationToken))
+            .WithName("GetJobLinks").WithSummary("The links a job gets its files from, besides the one it was added with, such as the direct link of a file host's file.");
 
         jobs.MapPost("/{jobId}/pause", (string jobId, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Jobs.PauseAsync(jobId, cancellationToken)))

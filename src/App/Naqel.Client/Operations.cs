@@ -37,6 +37,9 @@ internal sealed class JobOperations(ServerApi api) : IJobOperations
     public Task<JobView> GetViewAsync(string jobId, CancellationToken cancellationToken = default) =>
         api.GetAsync<JobView>($"jobs/{Segment(jobId)}/view", cancellationToken);
 
+    public Task<IReadOnlyList<JobFileLinks>> GetLinksAsync(string jobId, CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<JobFileLinks>>($"jobs/{Segment(jobId)}/links", cancellationToken);
+
     public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Post, $"jobs/{Segment(jobId)}/pause", cancellationToken);
 

@@ -58,6 +58,10 @@ public sealed class ContractJsonTests
         Assert.Equal("720", Assert.Single(back.Settings).Value);
         Assert.Equal(["video"], back.Labels);
         Assert.Equal("v", back.Data["k"]);
+
+        var links = new JobFileLinks("a/b.bin", "b.bin", [new SourceLink(new Uri("https://example.test/b?key=1%2F2"), IsDirect: true)]);
+        var linksBack = RoundTrip(links);
+        Assert.Equal((links.Path, links.Name, links.Links[0]), (linksBack.Path, linksBack.Name, Assert.Single(linksBack.Links)));
         Assert.Equal(Job.Error, back.Error);
     }
 

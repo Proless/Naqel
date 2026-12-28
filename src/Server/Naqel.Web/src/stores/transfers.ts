@@ -81,6 +81,8 @@ export const useTransfers = defineStore('transfers', () => {
     pause: async (ids: string[]) => reasons(dataOf(await api.POST('/api/v1/jobs/pause', { body: ids }))),
     resume: async (ids: string[]) => reasons(dataOf(await api.POST('/api/v1/jobs/resume', { body: ids }))),
     remove: async (ids: string[], deleteData: boolean) => reasons(dataOf(await api.POST('/api/v1/jobs/remove', { params: { query: { deleteData } }, body: ids }))),
+    /** The links its files come from, besides its own, as far as they're known now. */
+    linksOf: async (id: string) => dataOf(await api.GET('/api/v1/jobs/{jobId}/links', path(id))),
     setLimits: (id: string, limits: components['schemas']['JobLimits']) =>
       api.PUT('/api/v1/jobs/{jobId}/limits', { ...path(id), body: limits }),
     setLabels: (id: string, labels: string[]) => api.PUT('/api/v1/jobs/{jobId}/labels', { ...path(id), body: labels }),

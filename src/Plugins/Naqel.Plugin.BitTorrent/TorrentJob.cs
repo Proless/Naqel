@@ -200,6 +200,15 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         return TorrentView.Of(this, manager, manager == null ? [] : await manager.GetPeersAsync().ConfigureAwait(false));
     }
 
+    /// <summary>
+    /// The magnet link of one added with a torrent file. A private torrent has none: its trackers' addresses are the user's own,
+    /// and without them it leads nowhere.
+    /// </summary>
+    public Task<IReadOnlyList<JobFileLinks>> GetLinksAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<JobFileLinks>>(Magnet == null && Torrent is { IsPrivate: false, InfoHashes.V1: not null } torrent
+            ? [new JobFileLinks("", "", [new SourceLink(new MagnetLink(torrent.InfoHashes, torrent.Name, [.. torrent.AnnounceUrls.SelectMany(tier => tier)]).ToV1Uri(), IsDirect: false)])]
+            : []);
+
     public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(limits);

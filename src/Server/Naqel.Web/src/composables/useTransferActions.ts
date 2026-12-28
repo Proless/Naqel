@@ -8,6 +8,7 @@ import { deviceIdOf, entriesOfFiles, pickFiles } from '../lib/device-files'
 import { messageOf } from '../lib/errors'
 import { jobName } from '../lib/format'
 import { needsSignIn } from '../lib/jobs'
+import { linksOf, type LinkGroup } from '../lib/links'
 import { useAccounts } from '../stores/accounts'
 import { useDeviceFiles } from '../stores/device-files'
 import { usePrompts } from '../stores/prompts'
@@ -16,8 +17,8 @@ import { useSignIn } from './useSignIn'
 
 /**
  * What can be done with transfers, one or several, the same for a row, a group and a transfer's details: their changes show when
- * their events come, and why one failed in a toast. With it goes what's open for them: the details, and the question before
- * removing. The page provides it; its rows and panels use it.
+ * their events come, and why one failed in a toast. With it goes what's open for them: the details, the question before
+ * removing, and a transfer's links. The page provides it; its rows and panels use it.
  */
 function makeTransferActions() {
   const transfers = useTransfers()
@@ -52,6 +53,20 @@ function makeTransferActions() {
 
   const removing = ref<{ jobs: readonly JobInfo[]; deleteData: boolean }>({ jobs: [], deleteData: false })
   const removeOpen = ref(false)
+
+  const links = ref<LinkGroup[]>([])
+  const linksOpen = ref(false)
+  async function putOnClipboard(chosen: readonly string[]): Promise<void> {
+    await copyText(chosen.join('\n'))
+    toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied', { count: chosen.length }) })
+  }
+  async function copy(chosen: readonly string[]): Promise<void> {
+    try {
+      await putOnClipboard(chosen)
+    } catch (error) {
+      failed(t('transfers.failed.copy'), messageOf(error))
+    }
+  }
 
   // One that failed for want of an account goes on once it's signed in to; the services say which has one
   watch(
@@ -94,14 +109,21 @@ function makeTransferActions() {
         failed(t('transfers.failed.resume', { count: 1 }), messageOf(error))
       }
     },
-    async copy(job: JobInfo): Promise<void> {
+    /** Copies a transfer's link, or, where its files come from others too, shows them all to choose from. */
+    async copyLink(job: JobInfo): Promise<void> {
       try {
-        await copyText(job.reference)
-        toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied') })
+        links.value = linksOf(job.reference, await transfers.linksOf(job.id))
       } catch (error) {
         failed(t('transfers.failed.copy'), messageOf(error))
+        return
       }
+      if (links.value.length > 1 || links.value[0]!.links.length > 1) linksOpen.value = true
+      // A browser may refuse, as asking for the links came between the click and this; the dialog's button is a click of its own
+      else await putOnClipboard([job.reference]).catch(() => (linksOpen.value = true))
     },
+    copy,
+    links,
+    linksOpen,
     removing,
     removeOpen,
     askRemove(jobs: readonly JobInfo[], deleteData = false): void {

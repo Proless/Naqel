@@ -72,6 +72,13 @@ public interface IJobOperations
     Task<JobView> GetViewAsync(string jobId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The links a job gets its files from, as far as they're known now, besides the one it was added with, such as the one a
+    /// file host's file is downloaded from. They're kept with the job; a direct one may expire.
+    /// </summary>
+    /// <exception cref="NaqelException">There's no such job (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    Task<IReadOnlyList<JobFileLinks>> GetLinksAsync(string jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Pauses a job, so it continues where it stopped when resumed.
     /// </summary>
     Task PauseAsync(string jobId, CancellationToken cancellationToken = default);

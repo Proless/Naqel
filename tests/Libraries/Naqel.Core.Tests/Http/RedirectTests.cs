@@ -41,8 +41,12 @@ public sealed class RedirectTests
         using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
         var requested = first.Uri("/file.bin");
 
-        var result = await Transfer.From(new HttpTransport(client).Get(requested)).To(new MemoryTarget()).RunAsync(cancellationToken: Token);
+        var source = new HttpTransport(client).Get(requested);
+        Assert.Equal([new SourceLink(requested, true)], source.Links);
+        var result = await Transfer.From(source).To(new MemoryTarget()).RunAsync(cancellationToken: Token);
 
+        // Where the content was in the end can be told
+        Assert.Equal([new SourceLink(requested, false), new SourceLink(other.Uri("/moved.bin"), true)], source.Links);
         // A checkpoint for the URL the caller asked for still fits when the server redirects somewhere else next time
         Assert.Equal(requested.AbsoluteUri, result.Source.Identity);
         // The name comes from the final URL

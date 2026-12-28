@@ -714,3 +714,4 @@ Naqel.Contracts.WorkFolderInfo.UseStartedWith.init -> void
 Naqel.Contracts.WorkFolderInfo.Use.init -> void
 Naqel.Contracts.NaqelSettings.WorkFolderUse.get -> Naqel.Contracts.WorkFolderUse?
 Naqel.Contracts.NaqelSettings.WorkFolderUse.init -> void
+Naqel.Contracts.IJobOperations.GetLinksAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.JobFileLinks!>!>!

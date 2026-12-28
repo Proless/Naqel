@@ -48,4 +48,11 @@ public interface IEngineJob
     /// (<see cref="EngineCapabilities.JobViews"/>).
     /// </summary>
     Task<PluginView?> GetViewAsync(CancellationToken cancellationToken) => Task.FromResult<PluginView?>(null);
+
+    /// <summary>
+    /// The links the job gets its content from, as far as they're known now, for the user to copy: what its own link led to,
+    /// such as the one a file host's file is downloaded from, or a torrent file's magnet link. None, as unless the engine says
+    /// otherwise.
+    /// </summary>
+    Task<IReadOnlyList<JobFileLinks>> GetLinksAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<JobFileLinks>>([]);
 }

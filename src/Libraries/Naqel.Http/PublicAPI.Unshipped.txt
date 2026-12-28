@@ -1,1 +1,2 @@
 #nullable enable
+Naqel.Http.HttpSource.Links.get -> System.Collections.Generic.IReadOnlyList<Naqel.SourceLink!>!

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -27,10 +28,11 @@ namespace Naqel.Http;
 /// </list>
 /// </remarks>
 [SuppressMessage("Design", "CA1001", Justification = "The lock never creates a wait handle, so it holds nothing to release, and a source is a description that isn't disposed")]
-public sealed class HttpSource : ITransferSource
+public sealed class HttpSource : ILinkedSource
 {
     private readonly SemaphoreSlim _refreshing = new(1, 1);
     private volatile Uri _current;
+    private volatile Uri? _answered;
     private int _generation;
 
     internal HttpSource(HttpTransport transport, Uri uri, HttpSourceOptions? options = null)
@@ -66,6 +68,18 @@ public sealed class HttpSource : ITransferSource
     /// How the source describes and finds its content.
     /// </summary>
     public HttpSourceOptions Options { get; }
+
+    /// <summary>
+    /// The URL that's downloaded now, which <see cref="HttpSourceOptions.Refresh"/> may have replaced, and the one it redirected to.
+    /// </summary>
+    public IReadOnlyList<SourceLink> Links
+    {
+        get
+        {
+            var (current, answered) = (_current, _answered);
+            return answered == null || answered == current ? [new SourceLink(current, IsDirect: true)] : [new SourceLink(current, IsDirect: false), new SourceLink(answered, IsDirect: true)];
+        }
+    }
 
     /// <summary>
     /// Asks for the first byte only: the answer tells the length and whether the server supports ranges, which a
@@ -160,13 +174,23 @@ public sealed class HttpSource : ITransferSource
         var response = await Transport.SendAsync(request, TransferSide.Source, cancellationToken).ConfigureAwait(false);
         if (Options.Refresh == null || response.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.Gone))
         {
-            return response;
+            return Answered(response);
         }
 
         response.Dispose();
         request.Dispose();
         await RefreshAsync(generation, cancellationToken).ConfigureAwait(false);
-        return await Transport.SendAsync(create(_current), TransferSide.Source, cancellationToken).ConfigureAwait(false);
+        return Answered(await Transport.SendAsync(create(_current), TransferSide.Source, cancellationToken).ConfigureAwait(false));
+    }
+
+    // Notes where the content was in the end
+    private HttpResponseMessage Answered(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            _answered = response.RequestMessage?.RequestUri;
+        }
+        return response;
     }
 
     private async Task RefreshAsync(int generation, CancellationToken cancellationToken)
@@ -182,6 +206,7 @@ public sealed class HttpSource : ITransferSource
             var next = await Options.Refresh!(cancellationToken).ConfigureAwait(false);
             HttpTransport.EnsureHttpScheme(next);
             _current = next;
+            _answered = null;
             Interlocked.Increment(ref _generation);
         }
         finally

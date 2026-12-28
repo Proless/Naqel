@@ -28,9 +28,15 @@ internal sealed class NaqelJob : IEngineJob
     private readonly ConcurrentDictionary<string, bool> _used = new(StringComparer.OrdinalIgnoreCase);
     private JobRequest _request;
     private CancellationTokenSource? _run;
+    private static readonly TimeSpan s_keepLinksEvery = TimeSpan.FromSeconds(10);
     private Task? _running;
     private TransferOperation? _current;
     private volatile JobSnapshot _snapshot = JobSnapshot.Empty with { State = JobState.Paused };
+    // What the run reads its files from, in their order, and the links of those it read before: only these outlast a run, as a
+    // source may be a plugin's, which couldn't be unloaded
+    private volatile IReadOnlyList<ResolvedSource?>? _items;
+    private volatile IReadOnlyList<JobFileLinks>? _links;
+    private long _linksKept;
 
     public NaqelJob(NaqelEngine engine, JobRequest request)
     {
@@ -44,6 +50,58 @@ internal sealed class NaqelJob : IEngineJob
 
     /// <summary>The plugins the job's current or last run used.</summary>
     public IReadOnlyCollection<string> UsedPlugins => [.. _used.Keys];
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<JobFileLinks>> GetLinksAsync(CancellationToken cancellationToken)
+    {
+        await LoadLinksAsync(cancellationToken).ConfigureAwait(false);
+        return LinksNow();
+    }
+
+    // Those kept by an earlier run, also before a restart
+    private async Task LoadLinksAsync(CancellationToken token)
+    {
+        if (_links == null)
+        {
+            var kept = _engine.Host is EngineHost host ? await host.Links.OfAsync(Id, token).ConfigureAwait(false) : [];
+            Interlocked.CompareExchange(ref _links, kept, null);
+        }
+    }
+
+    private async Task KeepLinksAsync()
+    {
+        _linksKept = Stopwatch.GetTimestamp();
+        if (_engine.Host is EngineHost host)
+        {
+            await host.Links.KeepAsync(Id, _ => Task.FromResult(LinksNow()), CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    private IReadOnlyList<JobFileLinks> LinksNow()
+    {
+        var before = _links ?? [];
+        // Where a location's file is on its server is the location's to know: no one without its password gets it there
+        if (_items is not { } items || _request.Reference.Scheme == StorageLocations.Scheme)
+        {
+            return before;
+        }
+        // A file that's done isn't read again, so its source knows less than was known when it was
+        var earlier = before.ToLookup(file => file.Path, StringComparer.Ordinal);
+        var links = new List<JobFileLinks>();
+        foreach (var (file, item) in _snapshot.Files.Zip(items))
+        {
+            var now = item?.Source is ILinkedSource source ? source.Links : [];
+            if (earlier[file.Path].FirstOrDefault() is { } kept && kept.Links.Count > now.Count)
+            {
+                links.Add(kept);
+            }
+            else if (now.Count > 0)
+            {
+                links.Add(new JobFileLinks(file.Path, file.Name, [.. now]));
+            }
+        }
+        return links;
+    }
 
     public void Start()
     {
@@ -240,6 +298,7 @@ internal sealed class NaqelJob : IEngineJob
         try
         {
             _used.Clear();
+            await LoadLinksAsync(token).ConfigureAwait(false);
             Report(_snapshot with { State = JobState.Preparing, Error = null });
             var jobFiles = await _engine.Host.OpenFilesAsync(_request, token).ConfigureAwait(false);
             var done = (await jobFiles.GetSavedAsync(token).ConfigureAwait(false)).DistinctBy(file => file.Path).ToDictionary(file => file.Path, StringComparer.Ordinal);
@@ -314,6 +373,7 @@ internal sealed class NaqelJob : IEngineJob
                 jobFiles = await _engine.Host.OpenFilesAsync(_request, token).ConfigureAwait(false);
             }
             Report(Summarize(files, JobState.Transferring, rate: 0));
+            _items = items;
             if (moving != null && await moving.TryRenameAllAsync(begun: done.Count > 0 || chosen != null, token).ConfigureAwait(false) is { } renamed)
             {
                 await KeepRenamedAsync(moving, (JobFiles)jobFiles, renamed).ConfigureAwait(false);
@@ -491,6 +551,11 @@ internal sealed class NaqelJob : IEngineJob
                 {
                     collected!.Delete(item.Path);
                 }
+                // One that's done isn't asked for its link again, but keeping all of them for each of many files takes long
+                if (Stopwatch.GetElapsedTime(_linksKept) > s_keepLinksEvery)
+                {
+                    await KeepLinksAsync().ConfigureAwait(false);
+                }
                 Report(Summarize(files, JobState.Transferring, rate: 0));
                 return saved;
             }
@@ -553,6 +618,12 @@ internal sealed class NaqelJob : IEngineJob
         }
         finally
         {
+            if (_items != null)
+            {
+                await KeepLinksAsync().ConfigureAwait(false);
+                _links = LinksNow();
+                _items = null;
+            }
             if (moving != null)
             {
                 await moving.DisposeAsync().ConfigureAwait(false);

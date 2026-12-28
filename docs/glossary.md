@@ -137,7 +137,9 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | built-in | What comes with Naqel: the plugins it ships with and their folder. | comes with Naqel, bundled | `BuiltIn` | مدمج | Integriert | |
 | torrent | What BitTorrent downloads, from a magnet link or a torrent file. | | | تورنت | Torrent | |
 | magnet link | A link to a torrent, starting `magnet:`. | magnet URI | | رابط مغناطيسي | Magnet-Link | |
-| download link | The direct link Real-Debrid provides for a file in its *Downloads*. | direct link, generated link | `ListedDownload.Download` | رابط التنزيل | Download-Link | |
+| download link | The direct link Real-Debrid provides for a file in its *Downloads*. | generated link | `ListedDownload.Download` | رابط التنزيل | Download-Link | |
+| original link | The link a transfer was added with, first of those *Copy link* offers. | source link, submitted link | `JobInfo.Reference` | الرابط الأصلي | Ursprünglicher Link | |
+| direct link | The link a transfer's file itself is read from, such as the one a file host's link leads to, so any program can download it. It may expire. | real link, resolved link, final URL | `SourceLink.IsDirect` | رابط مباشر | Direkter Link | Real-Debrid's own list calls its direct links *download links*. |
 | torrent file | A `.torrent` file that says what a torrent holds. | | | ملف تورنت | Torrent-Datei | |
 | peer | Another computer sharing the same torrent. | client, node | `Peers` | قرين (pl. أقران) | Peer | |
 | seed | A peer that has all of a torrent, and only shares it. | seeder, host | `Seeds` | بذرة (pl. بذور) | Seed | |

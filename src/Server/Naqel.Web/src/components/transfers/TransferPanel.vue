@@ -22,6 +22,7 @@ import { useEngines } from '../../stores/engines'
 import { usePlugins } from '../../stores/plugins'
 import { useResolvers } from '../../stores/resolvers'
 import { useTransfers } from '../../stores/transfers'
+import LabelField from '../common/LabelField.vue'
 import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import PluginBlocks from '../views/PluginBlocks.vue'
@@ -179,7 +180,7 @@ const links = computed(() =>
     <div class="head__actions">
       <div class="head__first">
         <AppButton v-if="main" :kind="main.needed ? 'attention' : 'primary'" :icon="main.icon" @click="main.run">{{ main.label }}</AppButton>
-        <AppButton kind="secondary" square icon="i-lucide-link" :aria-label="t('transfers.details.copyLink')" :title="t('transfers.details.copyLink')" @click="actions.copy(job)" />
+        <AppButton kind="secondary" square icon="i-lucide-link" :aria-label="t('transfers.details.copyLink')" :title="t('transfers.details.copyLink')" @click="actions.copyLink(job)" />
       </div>
       <AppButton kind="danger-quiet" icon="i-lucide-trash-2" :title="t('transfers.details.remove')" @click="actions.askRemove([job])"><span class="head__label">{{ t('transfers.details.remove') }}</span></AppButton>
     </div>
@@ -366,7 +367,7 @@ const links = computed(() =>
       <h3 class="part-of__heading headline">{{ t('transfers.details.labels') }}</h3>
       <!-- Not a form: Enter adds a label to the field, and only Save saves them -->
       <div class="labels" @input="typedIn = 'labels'">
-        <UInputTags v-model="labels" add-on-blur dir="auto" :placeholder="t('transfers.details.addLabel')" :aria-label="t('transfers.details.labels')" class="flex-1" />
+        <LabelField v-model="labels" :aria-label="t('transfers.details.labels')" />
         <AppButton v-if="labelsChanged || typedIn === 'labels'" kind="secondary" :loading="saving === 'labels'" @click="save('labels')">{{ t('transfers.details.save') }}</AppButton>
       </div>
     </section>

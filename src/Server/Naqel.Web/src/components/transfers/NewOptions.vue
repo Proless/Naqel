@@ -4,16 +4,13 @@ import { useI18n } from 'vue-i18n'
 import { writeModes } from '../../lib/jobs'
 import { RULES, UPLOAD_LINK, useNewTransfer } from '../../stores/new-transfer'
 import { useResolvers } from '../../stores/resolvers'
-import { useSettings } from '../../stores/settings'
-import { useTransfers } from '../../stores/transfers'
+import LabelField from '../common/LabelField.vue'
 import DestinationFolder from '../locations/DestinationFolder.vue'
 import NewDestination from './NewDestination.vue'
 
 // Where everything in New goes and how: the location and the folder in it, or the link to upload to, what's done with a file
 // that's there, the labels, and behind More options which resolver gets the links
 const draft = useNewTransfer()
-const transfers = useTransfers()
-const settings = useSettings()
 const resolvers = useResolvers()
 const { t } = useI18n()
 // Not written in the template, whose type check stumbles over its slashes
@@ -28,10 +25,6 @@ const toHelp = computed(() => {
 // Files of a location are copied, or moved
 const ways = computed(() => [{ label: t('transfers.adding.copy'), value: 'copy' }, { label: t('transfers.adding.move'), value: 'move' }])
 const writeModeHelp = computed(() => writeModes.find((mode) => mode.value === draft.writeMode)?.description)
-// The labels rules can go by and those transfers have already are there to choose
-const knownLabels = computed(() =>
-  [...new Set([...(settings.current?.rules ?? []).flatMap((rule) => rule.labels), ...transfers.all.flatMap((job) => job.labels)])].filter((label) => !draft.labels.includes(label)).slice(0, 6),
-)
 
 // Which resolver gets the links: each link the first that takes it, or one of those that take one of them, for all
 const AUTOMATIC = '__automatic__'
@@ -63,10 +56,7 @@ const resolverHelp = computed(() => {
       <USelect v-model="draft.writeMode" :items="writeModes" class="w-full" data-testid="write-mode" />
     </UFormField>
     <UFormField :label="t('transfers.details.labels')">
-      <UInputTags v-model="draft.labels" dir="auto" add-on-blur :placeholder="draft.labels.length === 0 ? t('transfers.details.addLabel') : undefined" class="w-full" />
-      <div v-if="knownLabels.length > 0" class="options__labels">
-        <AppButton v-for="label in knownLabels" :key="label" kind="secondary" size="xs" icon="i-lucide-plus" @click="draft.labels.push(label)"><bdi>{{ label }}</bdi></AppButton>
-      </div>
+      <LabelField v-model="draft.labels" />
     </UFormField>
     <template v-if="resolvers.all.length > 1">
       <AppButton kind="accent-link" class="self-start p-0" :icon="more ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" :aria-expanded="more" data-testid="new-more" @click="more = !more">
@@ -84,11 +74,5 @@ const resolverHelp = computed(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-.options__labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
 }
 </style>

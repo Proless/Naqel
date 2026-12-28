@@ -4,7 +4,7 @@ namespace Naqel.Plugin.RealDebrid;
 /// A file of a torrent. What it holds is what the torrent says, whoever adds it and whatever link Real-Debrid has it under,
 /// so a transfer goes on also after the torrent was added anew.
 /// </summary>
-internal sealed class TorrentSource : ITransferSource
+internal sealed class TorrentSource : ILinkedSource
 {
     private readonly TorrentInfo _torrent;
     private readonly TorrentFile _file;
@@ -32,6 +32,11 @@ internal sealed class TorrentSource : ITransferSource
         _downloaded = downloaded;
         _gone = gone;
     }
+
+    /// <summary>The torrent's magnet link, and those of the file once Real-Debrid has it.</summary>
+    public IReadOnlyList<SourceLink> Links => _torrent.Hash.Length > 0
+        ? [new SourceLink(Torrents.MagnetOf(_torrent.Hash, _torrent.Name), IsDirect: false), .. _downloaded?.Links ?? []]
+        : _downloaded?.Links ?? [];
 
     public Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken) =>
         ReadAsync(async source => Describe(await source.GetInfoAsync(cancellationToken).ConfigureAwait(false)));

@@ -540,6 +540,12 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(EngineFact.NumberOf("asked", "Asked", FactKind.Count, 1), Assert.Single(view.Facts));
         Assert.Equal(2, Assert.Single((await naqel.Jobs.GetViewAsync(job.Id, Token)).View!.Facts).Number);
 
+        // The links it gets its files from too, just as they are
+        var links = Assert.Single(await naqel.Jobs.GetLinksAsync(job.Id, Token));
+        Assert.Equal(("a.bin", "a.bin"), (links.Path, links.Name));
+        Assert.Equal(("https://files.test/a.bin?key=1%2F2", true), (Assert.Single(links.Links).Link.OriginalString, links.Links[0].IsDirect));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Jobs.GetLinksAsync("nothing", Token)));
+
         // Naqel's own engine has none to show, and a job that isn't there is not found
         var file = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "content"))) { Destination = ToDownloads }, Token);
         Assert.Null((await naqel.Jobs.GetViewAsync(file.Id, Token)).View);

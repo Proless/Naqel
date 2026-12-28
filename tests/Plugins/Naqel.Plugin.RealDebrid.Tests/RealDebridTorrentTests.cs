@@ -107,6 +107,19 @@ public sealed class RealDebridTorrentTests
         await run.StateAsync(job.Id, JobState.Completed);
         Assert.Equal(Content(5_000), run.Saved["some.iso"]);
 
+        // Its magnet link, Real-Debrid's own and the one it was downloaded from can be copied
+        var links = Assert.Single(await run.Manager.GetLinksAsync(job.Id, Token));
+        Assert.Equal("some.iso", links.Name);
+        Assert.Equal([("magnet", false), ("https://real-debrid.com", false), ("https://s1.download.test", true)],
+            links.Links.Select(link => (link.Link.Scheme == "magnet" ? "magnet" : link.Link.GetLeftPart(UriPartial.Authority), link.IsDirect)));
+
+        // They stay with the job after a restart, and go with it
+        await run.RestartAsync();
+        Assert.Equal(links.Links, Assert.Single(await run.Manager.GetLinksAsync(job.Id, Token)).Links);
+        Assert.True(run.KeepsLinksOf(job.Id));
+        await run.Manager.RemoveAsync(job.Id, cancellationToken: Token);
+        Assert.False(run.KeepsLinksOf(job.Id));
+
         await File.WriteAllTextAsync(file, "<html>Sign in first</html>", Token);
         var refused = await Assert.ThrowsAsync<TransferException>(() => run.InspectAsync(file, "real-debrid"));
         Assert.Equal((TransferErrorKind.Unsupported, "Invalid or unsupported torrent"), (refused.Kind, refused.Message));
