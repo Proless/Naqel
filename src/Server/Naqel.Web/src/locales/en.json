@@ -113,6 +113,8 @@
       "allTypes": "All types",
       "location": "Location",
       "everyLocation": "All locations",
+      "label": "Label",
+      "allLabels": "All labels",
       "sort": "Sort",
       "filters": "Filters"
     },

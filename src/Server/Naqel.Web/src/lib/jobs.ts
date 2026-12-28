@@ -1,7 +1,7 @@
 import { locationTitle } from './locations'
 import type { JobInfo, NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
-import { t } from '../i18n'
+import { currentLocale, t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
 import { isOfDevice } from './device-files'
 import { isMoving, isRunning, percent, progressOf } from './format'
@@ -129,14 +129,26 @@ export function locationsOf(job: Pick<JobInfo, 'reference' | 'destination'>): st
   return [...names]
 }
 
-/** Which transfers a list shows: those of a type, and those touching a location, each when it's set. */
+/** Which transfers a list shows: those of a type, those touching a location, and those with a label, each when it's set. */
 export interface TransferFilter {
   type: TransferType | null
   location: string | null
+  label: string | null
 }
 
 export function matches(filter: TransferFilter, job: JobInfo): boolean {
-  return (filter.type === null || typeOf(job) === filter.type) && (filter.location === null || locationsOf(job).includes(filter.location))
+  return (
+    (filter.type === null || typeOf(job) === filter.type) &&
+    (filter.location === null || locationsOf(job).includes(filter.location)) &&
+    (filter.label === null || job.labels.includes(filter.label))
+  )
+}
+
+/** The labels transfers have, each once, in the order of the UI's language. */
+export function labelsOf(jobs: Iterable<JobInfo>): string[] {
+  const labels = new Set<string>()
+  for (const job of jobs) for (const label of job.labels) labels.add(label)
+  return [...labels].sort(new Intl.Collator(currentLocale(), { numeric: true }).compare)
 }
 
 /** What's moving now, for the header and the page's title: how many, how fast, and how far, where that's known. */

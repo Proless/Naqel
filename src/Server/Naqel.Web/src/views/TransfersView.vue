@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useActiveElement, useLocalStorage, useMagicKeys, useMediaQuery, whenever } from '@vueuse/core'
-import { computed, onMounted, ref, watch } from 'vue'
+import { useActiveElement, useElementSize, useLocalStorage, useMagicKeys, useMediaQuery, whenever } from '@vueuse/core'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import type { JobInfo } from '../api/client'
@@ -34,6 +34,9 @@ const actions = provideTransferActions()
 const { t } = useI18n()
 const wide = useWide()
 const narrow = useMediaQuery('(max-width: 639px)')
+// The filters are behind a button where they'd take more than one line, such as beside a transfer's details
+const { width } = useElementSize(useTemplateRef<HTMLElement>('page'))
+const tight = computed(() => narrow.value || (width.value > 0 && width.value < 860))
 
 const speeds = useSpeeds()
 onMounted(() => void speeds.load().catch(() => undefined))
@@ -41,10 +44,10 @@ onMounted(() => void speeds.load().catch(() => undefined))
 const one = (value: unknown) => (typeof value === 'string' ? value : null)
 const group = computed(() => groups.find((each) => each === one(route.query.group)) ?? null)
 const filter = computed<TransferFilter>({
-  get: () => ({ type: transferTypes.find((type) => type === one(route.query.type)) ?? null, location: one(route.query.location) }),
-  set: ({ type, location }) => {
-    const { type: _type, location: _location, ...rest } = route.query
-    void router.replace({ query: { ...rest, ...(type ? { type: type satisfies TransferType } : {}), ...(location ? { location } : {}) } })
+  get: () => ({ type: transferTypes.find((type) => type === one(route.query.type)) ?? null, location: one(route.query.location), label: one(route.query.label) }),
+  set: ({ type, location, label }) => {
+    const { type: _type, location: _location, label: _label, ...rest } = route.query
+    void router.replace({ query: { ...rest, ...(type ? { type: type satisfies TransferType } : {}), ...(location ? { location } : {}), ...(label ? { label } : {}) } })
   },
 })
 const search = ref('')
@@ -54,13 +57,13 @@ const grouped = computed(() => Object.fromEntries(groups.map((each) => [each, ar
 const counts = computed(() => Object.fromEntries(groups.map((each) => [each, grouped.value[each].length])) as Record<Group, number>)
 const none = computed(() => transfers.loaded && transfers.all.length === 0)
 const some = computed(() => groups.some((each) => counts.value[each] > 0))
-const narrowed = computed(() => search.value.trim() !== '' || filter.value.type !== null || filter.value.location !== null)
+const narrowed = computed(() => search.value.trim() !== '' || filter.value.type !== null || filter.value.location !== null || filter.value.label !== null)
 // How many of each group the page shows before all of them
 const limits: Record<Group, number> = { attention: 5, 'in-progress': 10, queue: 5, completed: 5 }
 
 function clear(): void {
   search.value = ''
-  filter.value = { type: null, location: null }
+  filter.value = { type: null, location: null, label: null }
 }
 
 // Without any transfers there's nothing to filter, and the next one shows whatever group was looked at
@@ -69,7 +72,7 @@ watch(
   (isEmpty) => {
     if (!isEmpty) return
     search.value = ''
-    const { group: _group, type: _type, location: _location, ...rest } = route.query
+    const { group: _group, type: _type, location: _location, label: _label, ...rest } = route.query
     if (Object.keys(rest).length < Object.keys(route.query).length) void router.replace({ query: rest })
   },
   { immediate: true },
@@ -106,12 +109,12 @@ watch(
 </script>
 
 <template>
-  <div class="page">
+  <div ref="page" class="page">
     <NewTransfer v-if="wide" bar :first="none" />
     <!-- The first run's sheet has a title of its own -->
     <h1 v-if="wide && none" class="sr-only">{{ t('nav.transfers') }}</h1>
     <PageHeader v-else :title="t('nav.transfers')">
-      <TransferFilters v-if="transfers.all.length > 0" v-model:filter="filter" v-model:search="search" v-model:sort="sort" :narrow="narrow" />
+      <TransferFilters v-if="transfers.all.length > 0" v-model:filter="filter" v-model:search="search" v-model:sort="sort" :narrow="tight" />
     </PageHeader>
     <NewTransfer v-if="!wide" :bar="!narrow" :first="none" />
     <GroupTabs v-if="group && !none" :current="group" :counts="counts" />

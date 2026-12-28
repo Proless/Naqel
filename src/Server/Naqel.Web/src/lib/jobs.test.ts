@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo, JobSnapshot, JobState } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, locationsOf, matches, needsSignIn, placeText, remainingSize, siteOf, typeOf, writeModes } from './jobs'
+import { activity, apply, labelsOf, locationsOf, matches, needsSignIn, placeText, remainingSize, siteOf, typeOf, writeModes } from './jobs'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): JobSnapshot =>
   ({ title: null, state: 'Transferring', transferred, total, rate, saved: null, checked: null, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
@@ -115,15 +115,19 @@ describe('what type a transfer is, and where from and to', () => {
   })
 
   it('decides what the list shows, with its type and location together', () => {
-    const copy = { ...job('c', 'Completed'), reference: 'location://media/a', destination: 'location://backup/' }
-    const download = job('d', 'Transferring')
-    const all = { type: null, location: null }
+    const copy = { ...job('c', 'Completed'), reference: 'location://media/a', destination: 'location://backup/', labels: ['work', 'any'] }
+    const download = { ...job('d', 'Transferring'), labels: ['work', 'Films'] }
+    const all = { type: null, location: null, label: null }
     const shown = (filter: Parameters<typeof matches>[0]) => [copy, download].filter((each) => matches(filter, each)).map((each) => each.id)
 
     expect(shown(all)).toEqual(['c', 'd'])
     expect(shown({ ...all, type: 'copy' })).toEqual(['c'])
     expect(shown({ ...all, location: 'downloads' })).toEqual(['d'])
-    expect(shown({ type: 'download', location: 'media' })).toEqual([])
+    expect(shown({ ...all, type: 'download', location: 'media' })).toEqual([])
+    expect(shown({ ...all, label: 'work' })).toEqual(['c', 'd'])
+    expect(shown({ ...all, label: 'Films' })).toEqual(['d'])
+    expect(shown({ ...all, type: 'copy', label: 'Films' })).toEqual([])
+    expect(labelsOf([copy, download])).toEqual(['any', 'Films', 'work'])
   })
 })
 
