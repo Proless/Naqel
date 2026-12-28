@@ -179,9 +179,9 @@ const links = computed(() =>
     <div class="head__actions">
       <div class="head__first">
         <AppButton v-if="main" :kind="main.needed ? 'attention' : 'primary'" :icon="main.icon" @click="main.run">{{ main.label }}</AppButton>
-        <AppButton kind="secondary" icon="i-lucide-link" @click="actions.copy(job)">{{ t('transfers.details.copyLink') }}</AppButton>
+        <AppButton kind="secondary" square icon="i-lucide-link" :aria-label="t('transfers.details.copyLink')" :title="t('transfers.details.copyLink')" @click="actions.copy(job)" />
       </div>
-      <AppButton kind="danger-quiet" icon="i-lucide-trash-2" @click="actions.askRemove([job])">{{ t('transfers.details.remove') }}</AppButton>
+      <AppButton kind="danger-quiet" icon="i-lucide-trash-2" :title="t('transfers.details.remove')" @click="actions.askRemove([job])"><span class="head__label">{{ t('transfers.details.remove') }}</span></AppButton>
     </div>
   </header>
 
@@ -351,11 +351,11 @@ const links = computed(() =>
 
     <section v-if="job.state !== 'Completed'" class="part-of">
       <h3 class="part-of__heading headline">{{ t('transfers.details.limits') }}</h3>
-      <form class="limits" @input="typedIn = 'limits'" @submit.prevent="save('limits')">
-        <UFormField :label="t('transfers.details.speedLimit')">
+      <form class="limits fields-beside" @input="typedIn = 'limits'" @submit.prevent="save('limits')">
+        <UFormField class="field--half" :label="t('transfers.details.speedLimit')">
           <UInputNumber v-model="speedLimit" :min="0" :placeholder="t('transfers.details.none')" class="w-full" />
         </UFormField>
-        <UFormField :label="t('transfers.details.connections')">
+        <UFormField class="field--half" :label="t('transfers.details.connections')">
           <UInputNumber v-model="connections" :min="1" :max="32" :placeholder="t('transfers.details.default')" class="w-full" />
         </UFormField>
         <AppButton v-if="limitsChanged || typedIn === 'limits'" kind="secondary" type="submit" :loading="saving === 'limits'" class="limits__apply">{{ t('transfers.details.applyLimits') }}</AppButton>
@@ -376,6 +376,7 @@ const links = computed(() =>
 <style scoped>
 /* What it is and what to do about it, in the colour of its group */
 .head {
+  container: details / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -405,13 +406,22 @@ const links = computed(() =>
   font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
-/* Removing is at the end, or at the start of a line of its own where there's no room */
+/* One line whatever the first button says, removing at its end: as an icon by the panel's width, never by the words */
 .head__actions,
 .head__first {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-2);
+}
+.head__first {
+  min-width: 0;
+}
+@container details (max-width: 459px) {
+  .head__label {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 /* How far it is, in its parts */
 .now {
@@ -578,7 +588,7 @@ const links = computed(() =>
 }
 .limits {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
 .limits__apply {

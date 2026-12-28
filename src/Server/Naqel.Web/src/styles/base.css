@@ -22,6 +22,23 @@ body {
   direction: rtl;
 }
 
+/* Fields beside each other in a grid keep their controls on one line, however many lines the label of one takes: each has a
+   row for its label, which ends where the controls start, and one for its control */
+.fields-beside > .field--half {
+  grid-row: span 2;
+}
+.fields-beside > .field--half:has(> [data-slot='wrapper']:first-child) {
+  display: grid;
+  grid-template: subgrid / minmax(0, 1fr);
+  row-gap: 0;
+}
+.fields-beside > .field--half > [data-slot='wrapper']:first-child {
+  align-self: end;
+  min-width: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
 ::selection {
   background: var(--color-accent-soft);
   color: var(--color-text);
