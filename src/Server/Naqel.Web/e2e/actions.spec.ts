@@ -347,6 +347,12 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   await expect(details.getByRole('link', { name: 'e2e-out' })).toHaveAttribute('href', '/locations/e2e-out')
   await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(0)
   await expect(details.getByRole('button', { name: 'Apply limits' })).toHaveCount(0)
+  // One another transfer has is found by typing a part of it, which doesn't become one itself
+  const other = await request.post('/api/v1/jobs', { data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', labels: ['known-elsewhere'] } })
+  expect(other.ok()).toBe(true)
+  await details.getByLabel('Labels').fill('elsew')
+  await details.getByTestId('known-labels').getByRole('button', { name: 'known-elsewhere' }).click()
+  await request.post('/api/v1/jobs/remove', { data: [((await other.json()) as { id: string }).id] })
   await details.getByLabel('Labels').fill('e2e-label')
   // Without Enter, too, as leaving the field adds what's typed
   await details.getByRole('button', { name: 'Save' }).click()
@@ -357,7 +363,7 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   await settled(page)
   await page.screenshot({ path: `${screenshots}/details.png` })
   const job = (await (await request.get(`/api/v1/jobs/${id}`)).json()) as { labels: string[]; limits: { maxBytesPerSecond: number } }
-  expect(job.labels).toEqual(['e2e-label'])
+  expect(job.labels).toEqual(['known-elsewhere', 'e2e-label'])
   expect(job.limits.maxBytesPerSecond).toBe(100_000)
   await details.getByRole('button', { name: 'Close details' }).click()
   await expect(details).toHaveCount(0)

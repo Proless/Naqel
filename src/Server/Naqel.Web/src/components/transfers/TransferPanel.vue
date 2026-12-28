@@ -22,6 +22,7 @@ import { useEngines } from '../../stores/engines'
 import { usePlugins } from '../../stores/plugins'
 import { useResolvers } from '../../stores/resolvers'
 import { useTransfers } from '../../stores/transfers'
+import LabelField from '../common/LabelField.vue'
 import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import PluginBlocks from '../views/PluginBlocks.vue'
@@ -366,7 +367,7 @@ const links = computed(() =>
       <h3 class="part-of__heading headline">{{ t('transfers.details.labels') }}</h3>
       <!-- Not a form: Enter adds a label to the field, and only Save saves them -->
       <div class="labels" @input="typedIn = 'labels'">
-        <UInputTags v-model="labels" add-on-blur dir="auto" :placeholder="t('transfers.details.addLabel')" :aria-label="t('transfers.details.labels')" class="flex-1" />
+        <LabelField v-model="labels" :aria-label="t('transfers.details.labels')" />
         <AppButton v-if="labelsChanged || typedIn === 'labels'" kind="secondary" :loading="saving === 'labels'" @click="save('labels')">{{ t('transfers.details.save') }}</AppButton>
       </div>
     </section>

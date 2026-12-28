@@ -268,6 +268,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-17 | Transfers that failed at the same site for the same reason should be one row, saying how many and why, tried again together, and listing each once asked for. | Should | Done | `groups.test.ts`; e2e `gallery.spec.ts`, `actions.spec.ts` |
 | FR-WEB-18 | It should stay usable with thousands of transfers: a group by itself is a table of all its transfers, several of which are selected, as a range or all at once, to pause, resume, retry or remove together. With 5,000 transfers the page should open in under two seconds and scroll without a visible delay. | Should | Done: 5,000 open in 0.9 s, and are paused in 2 s | `rows.test.ts`, `useSelection.test.ts`; e2e `long-lists.spec.ts` |
 | FR-WEB-19 | *Copy link* should let the user copy any link a transfer uses, not only the one it was added with: the direct link of each file, those that led to it, such as a file host's, and a torrent file's magnet link. They're kept with the transfer, encrypted, until it's removed. | Should | Done | `RealDebridTorrentTests`, `RealDebridDownloadTests`, `RedirectTests`, `NaqelContractTests`; `links.test.ts`; e2e `layout.spec.ts` |
+| FR-WEB-20 | The labels transfers and rules have already should be offered wherever labels are given, in *New transfer*, a transfer's details and a rule, found by typing a part of them. | Should | Done | e2e `actions.spec.ts` |
 
 ### 3.11 Engines, sites and later apps
 

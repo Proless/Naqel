@@ -6,8 +6,8 @@ import { draftOf, fileTypes, folderNames, ruleFrom, type DestinationRule, type R
 import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
-import { useTransfers } from '../../stores/transfers'
 import FieldGroup from '../common/FieldGroup.vue'
+import LabelField from '../common/LabelField.vue'
 import LocationDialog from '../locations/LocationDialog.vue'
 
 // Adds or edits a rule for where transfers go: which transfers it's for, and the location and folder they go to, the
@@ -16,7 +16,6 @@ const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ rule: DestinationRule | null; run: (rule: DestinationRule) => Promise<void> }>()
 const locations = useLocations()
 const server = useServer()
-const transfers = useTransfers()
 const { t } = useI18n()
 
 const draft = ref<RuleDraft>(draftOf(null, undefined))
@@ -41,8 +40,6 @@ const location = computed({
   set: (value: string | undefined) => (value === NEW ? (making.value = true) : (draft.value.location = value)),
 })
 const made = (added: LocationInfo) => (draft.value.location = added.uri)
-// The labels there are, to choose rather than type
-const known = computed(() => [...new Set(transfers.all.flatMap((job) => job.labels))].filter((label) => !draft.value.labels.includes(label)).sort().slice(0, 8))
 
 // A name goes in as a folder of its own, unless something to go beside it is typed
 function put(name: string): void {
@@ -79,10 +76,7 @@ async function save(): Promise<void> {
             <UInputTags v-model="draft.sites" dir="auto" add-on-blur add-on-paste placeholder="example.com" class="w-full" />
           </UFormField>
           <UFormField class="field" :label="t('settings.rules.labels')" :help="t('settings.rules.labelsHelp')">
-            <UInputTags v-model="draft.labels" dir="auto" add-on-blur class="w-full" />
-            <div v-if="known.length > 0" class="chips">
-              <AppButton v-for="label in known" :key="label" kind="secondary" size="xs" icon="i-lucide-plus" @click="draft.labels.push(label)"><bdi>{{ label }}</bdi></AppButton>
-            </div>
+            <LabelField v-model="draft.labels" />
           </UFormField>
           <UFormField class="field field--half" :label="t('settings.rules.saveTo')">
             <USelect v-model="location" :items="choices" :placeholder="t('transfers.adding.chooseLocation')" class="w-full" />
