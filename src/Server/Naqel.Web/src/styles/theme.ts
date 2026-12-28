@@ -17,7 +17,14 @@ export const theme = {
   },
   fieldGroup: size,
   input: field,
-  inputNumber: field,
+  // Its buttons leave its words all the room there is, as in the two beside each other on a phone
+  inputNumber: {
+    ...field,
+    compoundVariants: [
+      { decrement: true, size: 'lg', class: 'ps-9' },
+      { increment: true, size: 'lg', class: 'pe-9' },
+    ],
+  },
   inputTags: field,
   select: field,
   selectMenu: field,
@@ -33,8 +40,11 @@ export const theme = {
   checkbox: { slots: { base: 'ring-(color:--color-border-field)' } },
   radioGroup: { slots: { base: 'ring-(color:--color-border-field)' } },
   tooltip: { slots: { content: 'bg-inverted text-inverted ring-0' } },
-  modal: { variants: { fullscreen: { false: { content: above } }, overlay: { true: { overlay } } } },
+  // Its title is often a file's name, long and without a space, and keeps clear of the button that closes it
+  modal: { slots: { wrapper: 'min-w-0 pe-10 wrap-anywhere' }, variants: { fullscreen: { false: { content: above } }, overlay: { true: { overlay } } } },
   slideover: { slots: { overlay, content: `sm:${above}` } },
   dropdownMenu: { slots: { content: above } },
-  toast: { slots: { root: above } },
+  // What went wrong often names a file, long and without a space
+  alert: { slots: { title: 'wrap-anywhere', description: 'wrap-anywhere' } },
+  toast: { slots: { root: above, title: 'wrap-anywhere', description: 'wrap-anywhere' } },
 } as const

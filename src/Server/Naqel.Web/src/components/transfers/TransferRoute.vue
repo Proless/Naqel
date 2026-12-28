@@ -8,9 +8,9 @@ const { t } = useI18n()
 
 <template>
   <span class="route">
-    <span class="route__place route__place--from" dir="auto">{{ from }}</span>
+    <span class="route__place route__place--from" dir="auto" :title="from">{{ from }}</span>
     <span class="route__arrow" role="img" :aria-label="t('transfers.row.to')"><UIcon name="i-lucide-arrow-right" class="rtl:-scale-x-100" aria-hidden="true" /></span>
-    <span class="route__place" dir="auto">{{ to }}</span>
+    <span class="route__place" dir="auto" :title="to">{{ to }}</span>
   </span>
 </template>
 

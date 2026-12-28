@@ -174,7 +174,7 @@ const links = computed(() =>
 <template>
   <header class="head" :class="`head--${tone}`">
     <div class="head__title">
-      <h2 class="head__name headline line-clamp-4" :title="name"><bdi>{{ name }}</bdi></h2>
+      <h2 class="head__name headline shortened line-clamp-4" dir="auto" :title="name">{{ name }}</h2>
       <AppButton kind="quiet" square icon="i-lucide-x" :aria-label="t('transfers.details.close')" @click="actions.close" />
     </div>
     <div class="head__actions">
@@ -269,7 +269,7 @@ const links = computed(() =>
       <dl class="facts">
         <div class="facts__fact facts__fact--wide">
           <dt>{{ t('transfers.details.from') }}</dt>
-          <dd class="line-clamp-3" :title="job.reference" data-testid="from"><bdi>{{ isMagnet(job.reference) ? magnetText(job.reference) : job.reference }}</bdi></dd>
+          <dd class="shortened line-clamp-3" dir="auto" :title="job.reference" data-testid="from">{{ isMagnet(job.reference) ? magnetText(job.reference) : job.reference }}</dd>
         </div>
         <div class="facts__fact facts__fact--wide">
           <dt>{{ t('transfers.details.to') }}</dt>
@@ -375,6 +375,11 @@ const links = computed(() =>
 </template>
 
 <style scoped>
+/* In its own direction, so it's shortened at its end, and no wider than its words, so it's at the side the page's are */
+.shortened {
+  width: fit-content;
+  max-width: 100%;
+}
 /* What it is and what to do about it, in the colour of its group */
 .head {
   container: details / inline-size;

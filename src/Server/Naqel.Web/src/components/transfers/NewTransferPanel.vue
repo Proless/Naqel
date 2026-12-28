@@ -3,6 +3,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { useMediaQuery } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useFitting } from '../../composables/useFitting'
 import { useNewDrop } from '../../composables/useNewDrop'
 import { useOpenDialog } from '../../composables/useOpenDialogs'
 import { useSignIn } from '../../composables/useSignIn'
@@ -36,6 +37,7 @@ useOpenDialog(() => true)
 const narrow = useMediaQuery('(max-width: 639px)')
 const form = ref<HTMLFormElement | null>(null)
 const field = ref<{ inputRef: HTMLInputElement | null } | null>(null)
+const hint = useFitting(() => field.value?.inputRef, () => [t('transfers.adding.paste'), t('transfers.adding.pasteOnly')])
 watch(() => draft.started, async () => {
   await nextTick()
   // Not within the key press that opened it, which would be typed
@@ -96,7 +98,7 @@ async function add(): Promise<void> {
         <div class="new__from">
           <UFormField :label="t('transfers.adding.from')">
             <div class="new__field">
-              <UInput ref="field" v-model="draft.text" dir="auto" autocomplete="off" spellcheck="false" :placeholder="narrow ? t('transfers.adding.pasteOnly') : t('transfers.adding.paste')" class="new__input" @paste="onPaste" @keydown.enter="enter" />
+              <UInput ref="field" v-model="draft.text" dir="auto" autocomplete="off" spellcheck="false" :placeholder="hint" class="new__input" @paste="onPaste" @keydown.enter="enter" />
               <NewFilesMenu />
             </div>
           </UFormField>
