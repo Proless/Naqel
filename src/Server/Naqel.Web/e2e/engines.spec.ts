@@ -543,7 +543,7 @@ test('a link alone can go to another resolver than the others, and a torrent to 
   // What's uploaded goes in order, which a torrent is slower with
   const inOrder = 'BitTorrent downloads files sequentially to this destination, which may be slower.'
   await sendTo(page, 'Upload link…')
-  await expect(adding.getByTestId('new-to-field')).toContainText(inOrder)
+  await expect(adding.getByTestId('new-to-field')).toContainText(`${inOrder} Seeding isn't available after the upload.`)
   await sendTo(page, /downloads/)
   await expect(adding.getByTestId('new-to-field')).not.toContainText(inOrder)
   await adding.getByTestId('new-more').click()
