@@ -169,6 +169,7 @@
   --col-type: 116px;
   --new-bar-height: 66px; /* where a new transfer starts, above the transfers */
   --new-to-width: 250px; /* where it goes, in there */
+  --new-from-min-width: 120px; /* what it's from, in there: room for the shortest words that ask for it */
   --new-options-width: 320px; /* where it goes and how, beside what's to be transferred */
   --new-empty-height: 160px; /* where links are dropped, while there are none */
   --filter-width: 210px;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useFitting } from '../../composables/useFitting'
 import { useNewDrop } from '../../composables/useNewDrop'
 import { useNewTransfer } from '../../stores/new-transfer'
 import NewDestination from './NewDestination.vue'
@@ -12,6 +13,8 @@ const draft = useNewTransfer()
 const { over, onPaste, dropTarget } = useNewDrop()
 const { t } = useI18n()
 const button = ref<{ $el: HTMLElement } | null>(null)
+const input = ref<HTMLInputElement | null>(null)
+const hint = useFitting(() => input.value, () => [t('transfers.adding.paste'), t('transfers.adding.pasteOnly')])
 defineExpose({ focus: () => button.value?.$el.focus({ preventScroll: true }) })
 </script>
 
@@ -20,7 +23,7 @@ defineExpose({ focus: () => button.value?.$el.focus({ preventScroll: true }) })
     <form class="new-bar__form" :class="{ 'new-bar__form--over': over }" v-on="dropTarget" @submit.prevent="draft.start()">
       <label class="new-bar__from">
         <span class="new-bar__caption">{{ t('transfers.adding.from') }}</span>
-        <input v-model="draft.text" dir="auto" type="text" autocomplete="off" spellcheck="false" class="new-bar__input" :placeholder="t('transfers.adding.paste')" @paste="onPaste" />
+        <input ref="input" v-model="draft.text" dir="auto" type="text" autocomplete="off" spellcheck="false" class="new-bar__input" :placeholder="hint" @paste="onPaste" />
       </label>
       <NewFilesMenu class="new-bar__files" />
       <span class="new-bar__arrow" aria-hidden="true"><span><UIcon name="i-lucide-arrow-right" class="rtl:-scale-x-100" /></span></span>
@@ -62,7 +65,8 @@ defineExpose({ focus: () => button.value?.$el.focus({ preventScroll: true }) })
   flex-direction: column;
   justify-content: center;
   gap: var(--space-0-5);
-  min-width: 0;
+  min-width: var(--new-from-min-width);
+  margin-inline-end: var(--space-2);
   cursor: text;
 }
 .new-bar__caption {
@@ -85,6 +89,11 @@ defineExpose({ focus: () => button.value?.$el.focus({ preventScroll: true }) })
 .new-bar__files,
 .new-bar__button {
   align-self: center;
+}
+/* Its words keep their one line; where it goes gives way */
+.new-bar__button {
+  flex: none;
+  white-space: nowrap;
 }
 /* On the line between where from and where to */
 .new-bar__arrow {

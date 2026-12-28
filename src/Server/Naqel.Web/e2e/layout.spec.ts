@@ -8,6 +8,13 @@ test.use({ baseURL: servers.open })
 test.describe.configure({ mode: 'parallel' })
 
 const box = async (element: Locator) => (await element.boundingBox())!
+/** Whether an input's placeholder is seen whole. */
+const hintFits = (input: Locator) =>
+  input.evaluate((element: HTMLInputElement) => {
+    const [style, context] = [getComputedStyle(element), document.createElement('canvas').getContext('2d')!]
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    return context.measureText(element.placeholder).width <= element.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  })
 /** Whether one is beside the other, sharing a line, rather than above or below it. */
 async function beside(one: Locator, other: Locator): Promise<boolean> {
   const [a, b] = [await box(one), await box(other)]
@@ -94,8 +101,9 @@ for (const [language, locale, dir, colorScheme] of [['german', 'de-DE', 'ltr', '
 test.describe('in the details of a transfer', () => {
   test.use({ locale: 'de-DE', viewport: { width: 1500, height: 900 } })
 
-  test('fields and buttons keep their line whatever they say', async ({ page }) => {
-    await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
+  test('fields and buttons keep their line whatever they say, and nothing covers a name or a hint', async ({ page }) => {
+    const long = `${'Eine.sehr.lange.Serie.mit.vielen.Worten.'.repeat(3)}mkv`
+    await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs().map((job) => (job.progress.state === 'Paused' ? { ...job, progress: { ...job.progress, files: [{ ...job.progress.files[0]!, name: long }] } } : job)) }))
     // It comes from more links than its own, which are shown to choose from, over the details
     const direct = `https://s12.download.example.net/d/${'K3Q7ZP2A'.repeat(12)}/debian.iso`
     await page.route('**/api/v1/jobs/*/links', (route) => route.fulfill({ json: [{ path: '', name: 'debian.iso', links: [{ link: 'https://files.example.net/d/42', isDirect: false }, { link: direct, isDirect: true }] }] }))
@@ -107,6 +115,8 @@ test.describe('in the details of a transfer', () => {
       const [speed, connections] = [details.getByRole('spinbutton').first(), details.getByRole('spinbutton').last()]
       await expect(speed).toBeVisible()
       await settled(page)
+      const from = page.getByLabel('Von', { exact: true })
+      if (await from.isVisible()) expect(await hintFits(from), `${width}`).toBe(true)
       expect((await box(speed)).y, `${width}`).toBeCloseTo((await box(connections)).y, 0)
       expect(await beside(speed.locator('..'), connections.locator('..')), `${width}`).toBe(true)
       const [first, copy, remove] = [details.getByRole('button', { name: 'Fortsetzen' }), details.getByRole('button', { name: 'Link kopieren' }), details.getByRole('button', { name: 'Entfernen', exact: true })]
@@ -114,6 +124,13 @@ test.describe('in the details of a transfer', () => {
       expect((await box(first)).y, `${width}`).toBeCloseTo((await box(remove)).y, 0)
       await speed.scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${screenshots}/details-german-${width}.png` })
+      await remove.click()
+      const asked = page.getByRole('dialog', { name: `${long} entfernen?` })
+      await settled(page)
+      const [title, close] = [await box(asked.getByRole('heading')), await box(asked.getByRole('button', { name: 'Schließen' }))]
+      expect(title.x + title.width, `${width}`).toBeLessThanOrEqual(close.x)
+      await asked.getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(asked).toHaveCount(0)
       await copy.click()
       const links = page.getByRole('dialog', { name: 'Link kopieren' })
       await expect(links.getByRole('listitem')).toHaveCount(3)
