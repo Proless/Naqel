@@ -109,8 +109,13 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
     private static async Task<string?> KeyOfAsync(Func<Task> operation) => (await Assert.ThrowsAsync<NaqelException>(operation)).Key;
 
-    private static Task CompletedAsync(INaqel naqel, string jobId) =>
-        Eventually.Async(() => naqel.Jobs.GetAsync(jobId, Token).Result.State == JobState.Completed, $"job {jobId} completed");
+    // What a transfer writes is flushed to the disk, which takes seconds each time while others keep the disk busy, as in CI on Windows
+    private static async Task CompletedAsync(INaqel naqel, string jobId)
+    {
+        JobInfo? job = null;
+        await Eventually.Async(() => (job = naqel.Jobs.GetAsync(jobId, Token).Result).State == JobState.Completed,
+            () => $"job {jobId} completed, which is {job?.State} after {job?.Progress.Transferred} bytes: {job?.Error?.Message ?? "no error"}", TimeSpan.FromMinutes(1));
+    }
 
     // A plugin in the plugins folder, as the catalog leaves it after installing
     private void InstallTestPlugin(string id = "Naqel.TestPlugin", string? abstractions = null)
