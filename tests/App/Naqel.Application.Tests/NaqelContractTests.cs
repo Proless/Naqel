@@ -2286,7 +2286,18 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.AlreadyExists, await CodeOfAsync(() => FolderAsync(naqel, kept.Link.Host, Downloads)));
 
         await naqel.Jobs.RemoveAsync(job.Id, cancellationToken: Token);
-        await Eventually.Async(() => Kept().Length == 0, "it's gone with its job");
+        await Eventually.Async(() =>
+        {
+            try
+            {
+                return Kept().Length == 0;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or DirectoryNotFoundException)
+            {
+                // Its folder is just being deleted, which Windows then lets no one look into
+                return false;
+            }
+        }, "it's gone with its job");
 
         Assert.Equal((NaqelErrorCode.UnsupportedLink, "jobs.fileNotTaken"), await RefusedAsync("notes.txt", 10));
         Assert.Equal((NaqelErrorCode.InvalidArgument, "jobs.fileName"), await RefusedAsync("../up.torrent", 10));
