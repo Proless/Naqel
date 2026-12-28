@@ -62,11 +62,13 @@ internal sealed class EventRecorder : IAsyncDisposable
 
 internal static class Eventually
 {
-    public static async Task Async(Func<bool> condition, string because)
+    public static Task Async(Func<bool> condition, string because) => Async(condition, () => because, TimeSpan.FromSeconds(10));
+
+    public static async Task Async(Func<bool> condition, Func<string> because, TimeSpan limit)
     {
         var token = TestContext.Current.CancellationToken;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        timeout.CancelAfter(limit);
         while (!condition())
         {
             try
@@ -75,7 +77,7 @@ internal static class Eventually
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
-                Assert.Fail($"Timed out waiting until {because}");
+                Assert.Fail($"Timed out waiting until {because()}");
             }
         }
     }
