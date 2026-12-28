@@ -222,8 +222,9 @@ public sealed class TorrentInOrderTests : TorrentTests
         {
             id = await AddAsync(manager);
             await EventuallyAsync(() => manager.Find(id)!.Progress.Files.Any(file => file.Done), "one is saved");
-            // The buffer is full
-            await EventuallyAsync(() => Swarm.Sent >= 150_000 + 6 * PieceLength, "more is there");
+            // Not only sent, as what's still on its way is sent again
+            var pieces = Torrent.Load(Swarm.TorrentFile).PieceCount;
+            await EventuallyAsync(async () => Math.Round((await ViewAsync(manager, id)).Downloaded * pieces) >= 8, "more is there");
             if (paused)
             {
                 await manager.PauseAsync(id, Token);
