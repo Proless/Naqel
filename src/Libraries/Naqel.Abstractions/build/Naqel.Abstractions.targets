@@ -86,8 +86,9 @@
 		<Error Condition="'$(_NaqelKnownCategory)' != 'true'" Text="$(NaqelPluginCategory) isn't a plugin category. NaqelPluginCategory is one of $(NaqelPluginCategories.Replace(';', ', ')), or left out" />
 	</Target>
 
-	<!-- Written once the references are known, for the version of Naqel.Abstractions among them -->
-	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" DependsOnTargets="NaqelCheckPluginCategory" Condition="'$(NaqelPlugin)' == 'true'">
+	<!-- Written once the references are known, for the version of Naqel.Abstractions among them.
+	     Not in the builds an editor runs to learn the references, which come before Naqel.Abstractions is built -->
+	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" DependsOnTargets="NaqelCheckPluginCategory" Condition="'$(NaqelPlugin)' == 'true' and '$(DesignTimeBuild)' != 'true'">
 		<Error Condition="'$(PackageId)' == '' or '$(Version)' == ''" Text="A plugin needs a PackageId and a Version for its manifest" />
 		<ItemGroup>
 			<_NaqelAbstractions Include="@(ReferencePath)" Condition="'%(Filename)' == 'Naqel.Abstractions'" />
