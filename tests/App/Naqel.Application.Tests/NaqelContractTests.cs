@@ -1918,7 +1918,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
     private static async Task<JobInfo> WaitingAsync(INaqel naqel, string job)
     {
-        await Eventually.Async(() => naqel.Jobs.GetAsync(job, Token).Result.Error != null, "the job says what it waits for");
+        // The engine tries again by itself first, for about ten seconds in all
+        await Eventually.Async(() => naqel.Jobs.GetAsync(job, Token).Result.Error != null, () => "the job says what it waits for", TimeSpan.FromSeconds(60));
         var waiting = await naqel.Jobs.GetAsync(job, Token);
         Assert.Equal((JobState.Queued, null), (waiting.State, waiting.WaitsUntil));
         return waiting;
