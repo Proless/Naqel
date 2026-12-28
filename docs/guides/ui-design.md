@@ -131,7 +131,7 @@ They're Nuxt UI's, themed by the tokens. Buttons and dialogs are chosen by what 
 
 ### Dialogs
 
-`AppDialog`, by its `size`: `sm` for a prompt or a confirmation, `md` for a short form, `lg` (672px) for a form of two columns, `xl` (896px) for two panes or a catalog. On a phone it takes nearly the screen's width.
+`AppDialog`, by its `size`: `sm` for a prompt or a confirmation, `md` for a short form, `lg` (672px) for a form of two columns, `xl` (896px) for two panes or a catalog. On a phone it takes nearly the screen's width. One that opens lies over whatever was open before, such as a transfer's details: `useOpenDialog` gives the key that has it drawn anew, which a slideover used directly needs too.
 
 - The title says what happens (*Delete notes.txt permanently?*), the text what follows from it, once. The button that does it is at the end, *Cancel* before it.
 - *Escape* closes it, and the focus goes back to where it was.

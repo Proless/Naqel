@@ -1631,8 +1631,9 @@ export interface components {
                 [key: string]: string;
             };
             /**
-             * @description What it's called until its files say, such as a video's title from the playlist it was added from, or `null`
-             *     where that wasn't known; kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `title`.
+             * @description What it's called until its files say: what its engine learned (string? JobSnapshot.Title), or what it was called
+             *     as it was added, such as a video's title from the playlist it's from, kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `title`;
+             *     `null` where neither is known.
              */
             title?: null | string;
             /**
@@ -1695,6 +1696,8 @@ export interface components {
         };
         /** @description What an engine says about one of its jobs at a moment. */
         JobSnapshot: {
+            /** @description What the engine learned the content is called, such as a torrent's name, or `null` where it doesn't say. */
+            title?: null | string;
             /** @description Where the job stands. */
             state?: components["schemas"]["JobState"];
             /**

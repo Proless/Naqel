@@ -11,7 +11,6 @@ import PageHeader from '../components/layout/PageHeader.vue'
 import FolderDialog from '../components/locations/FolderDialog.vue'
 import FolderTrail from '../components/locations/FolderTrail.vue'
 import NameDialog from '../components/locations/NameDialog.vue'
-import { copyText } from '../lib/clipboard'
 import { cleanFolder } from '../lib/destinations'
 import { folderOf, iconOf, pathIn, seedingAmong, transfersInto, usingAmong, whyNotInto } from '../lib/files'
 import { absoluteTime, bytes, jobName, relativeTime } from '../lib/format'
@@ -195,14 +194,6 @@ function menu(item: LocationItem): DropdownMenuItem[] {
     ...(abilities.value.move ? [{ label: t('files.rename'), icon: 'i-lucide-pencil', onSelect: () => ((renaming.value = item), (renameOpen.value = true)) }] : []),
     { label: t('files.copy'), icon: 'i-lucide-copy', onSelect: () => askSend([item], false) },
     ...(canMove.value ? [{ label: t('files.move'), icon: 'i-lucide-folder-input', onSelect: () => askSend([item], true) }] : []),
-    {
-      label: t('locations.copyLink'),
-      icon: 'i-lucide-link',
-      onSelect: async () => {
-        await copyText(item.uri)
-        toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied') })
-      },
-    },
     ...(canTrash.value ? [{ label: t('files.delete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => void remove([item]) }] : []),
   ]
 }

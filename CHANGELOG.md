@@ -39,6 +39,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 - `TransferState.Verifying`, what's written being read back and checked, and `TransferProgress.Verified`, how much of it was.
 - `TransferCheckpoint.Hashes`, the `CheckpointHash`es of what was transferred, for a transfer that goes on to compare what it wrote before too. Checkpoints saved by earlier versions start over.
 - `JobSnapshot.Checked`: how much an engine has checked while a job is *Checking*, which its progress then shows.
+- `JobSnapshot.Title`: what an engine learned a job's content is called, such as a torrent's name, which `JobInfo.Title` then is.
 - `IDurableSession`: a target's session that says how much of what it wrote is on the disk for good (`DurableFrom`), so checkpoints and retries count nothing a power cut would take.
 - `SourceInfo.MayPause`: a source whose content is still being made while it's read, such as by a download it's passed on from, so waiting for more of it doesn't count as the source having stalled (`TransferOptions.IdleTimeout`).
 - `StorageMetadata.Path`: the key under which a storage's write says the path it wrote, in its session's metadata, which differs from the one asked for when it kept both files or had to change a name; `IStorage.OpenWrite` asks for it.

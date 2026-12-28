@@ -366,6 +366,8 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         facts.Add(EngineFact.NumberOf("uploading", "Uploading", FactKind.Rate, manager?.Monitor.UploadRate ?? 0));
         return new JobSnapshot
         {
+            // A magnet link may say one before a peer has sent the torrent, which knows
+            Title = (Torrent?.Name ?? Magnet?.Name) is { Length: > 0 } name ? name : null,
             // Until it has stopped its files are open, which on Windows keeps others from moving or opening them
             State = complete && _runs ? JobState.Seeding : _phase,
             Transferred = files.Sum(file => file.Transferred),

@@ -10,6 +10,9 @@ public sealed record JobSnapshot
     /// </summary>
     public static JobSnapshot Empty { get; } = new();
 
+    /// <summary>What the engine learned the content is called, such as a torrent's name, or <c>null</c> where it doesn't say.</summary>
+    public string? Title { get; init; }
+
     /// <summary>Where the job stands.</summary>
     public JobState State { get; init; } = JobState.Preparing;
 

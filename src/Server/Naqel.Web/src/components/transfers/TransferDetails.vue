@@ -22,7 +22,7 @@ const over = computed({
     if (!open) actions.close()
   },
 })
-useOpenDialog(() => over.value)
+const opened = useOpenDialog(() => over.value)
 // While it slides out, what it showed is still there
 const last = ref(job.value)
 watch(job, (now) => {
@@ -53,7 +53,7 @@ watch(
       <TransferPanel :job="job" />
     </aside>
   </Teleport>
-  <USlideover v-model:open="over" :title="name" :description="t('transfers.row.details')" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-xl' }">
+  <USlideover :key="opened" v-model:open="over" :title="name" :description="t('transfers.row.details')" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-xl' }">
     <template #content>
       <div v-if="last" class="over" data-testid="details"><TransferPanel :job="job ?? last" /></div>
     </template>

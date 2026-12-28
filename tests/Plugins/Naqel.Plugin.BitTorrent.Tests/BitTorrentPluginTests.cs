@@ -639,6 +639,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
         var job = await manager.AddAsync(Swarm.MagnetLink, new Uri("location://downloads/"), resolverSettings: Files("0"), cancellationToken: Token);
         await UntilAsync(manager, job.Id, JobState.Completed);
         Assert.Equal(["disc/one.bin"], manager.Find(job.Id)!.Progress.Files.Select(file => file.Path));
+        Assert.Equal(Swarm.FolderName, manager.Find(job.Id)!.Title);
         Assert.Equal(Swarm.Files[0].Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FolderName, "disc", "one.bin"), Token));
         // What the peer sent is kept as a torrent file, to continue with after a restart
         Assert.Single(Directory.GetFiles(Path.Combine(EngineDirectory, "torrents")));
@@ -698,6 +699,10 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Assert.Equal(("film", EngineFact.NumberOf("size", "Size", FactKind.Bytes, 1000)), (view.Title, Assert.Single(view.Facts)));
         var notice = Assert.IsType<NoticeBlock>(Assert.Single(view.Blocks));
         Assert.Equal((NoticeTone.Warning, "notices.noMetadata"), (notice.Tone, notice.Key));
+
+        // A transfer of it is called so too, until the torrent is known
+        var job = await manager.AddAsync(magnet, new Uri("location://downloads/"), cancellationToken: Token);
+        await EventuallyAsync(() => manager.Find(job.Id)?.Title == "film", "it's called what its link says");
     }
 
     [Fact]

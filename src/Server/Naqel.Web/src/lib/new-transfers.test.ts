@@ -15,7 +15,7 @@ describe('what is in New', () => {
     expect(nameOf({ reference: 'https://a.test/my%20films.zip?x=1' })).toBe('my films.zip')
     expect(nameOf({ reference: 'https://a.test/' })).toBe('a.test')
     expect(nameOf({ reference: 'magnet:?xt=urn:btih:abc&dn=An+album' })).toBe('An album')
-    expect(nameOf({ reference: 'magnet:?xt=urn:btih:abc' })).toBe('magnet:?xt=urn:btih:abc')
+    expect(nameOf({ reference: 'magnet:?xt=urn:btih:abc' })).toBe('Magnet link (ABC)')
   })
 
   it('has an icon for what it is, or a link’s', () => {

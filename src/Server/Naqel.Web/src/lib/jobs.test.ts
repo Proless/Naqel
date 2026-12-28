@@ -4,7 +4,7 @@ import type { NaqelEvent } from '../api/events'
 import { activity, apply, locationsOf, matches, needsSignIn, placeText, remainingSize, siteOf, typeOf, writeModes } from './jobs'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): JobSnapshot =>
-  ({ state: 'Transferring', transferred, total, rate, saved: null, checked: null, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
+  ({ title: null, state: 'Transferring', transferred, total, rate, saved: null, checked: null, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
 
 const job = (id: string, state: JobState = 'Queued', progress = snapshot(0)): JobInfo =>
   ({ id, reference: `https://example.test/${id}`, destination: 'location://downloads/', engine: 'naqel', resolver: 'naqel', state, progress }) as JobInfo

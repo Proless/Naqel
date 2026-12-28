@@ -362,6 +362,19 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   await details.getByRole('button', { name: 'Close details' }).click()
   await expect(details).toHaveCount(0)
 
+  // Where the details lie over the list, what asks before removing lies over them, and leaves them open when it's cancelled
+  const wide = page.viewportSize()!
+  await page.setViewportSize({ width: 375, height: 760 })
+  await download.getByRole('button', { name: 'hello.bin', exact: true }).click()
+  await details.getByRole('button', { name: 'Remove', exact: true }).click()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/remove-phone.png` })
+  await page.getByRole('dialog', { name: 'Remove hello.bin?' }).getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog', { name: 'Remove hello.bin?' })).toHaveCount(0)
+  await details.getByRole('button', { name: 'Close details' }).click()
+  await expect(details).toHaveCount(0)
+  await page.setViewportSize(wide)
+
   // Removing with its files asks first
   await download.getByRole('button', { name: 'More for hello.bin' }).click()
   await page.getByRole('menuitem', { name: 'Remove and delete files' }).click()

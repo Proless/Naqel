@@ -2045,6 +2045,19 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(new Uri(ToDownloads, "torrents/"), (await naqel.Jobs.AddAsync(new AddJobRequest(pieces), Token)).Destination);
     }
 
+    [Fact]
+    public async Task A_transfer_of_a_magnet_link_is_called_what_the_link_says_unless_its_given_a_title()
+    {
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.magnets", registry => registry.AddEngine(new MembersEngine("magnet"))));
+        await FolderAsync(naqel, "downloads", Downloads);
+        async Task<string?> TitleOfAsync(string link, string? title = null) =>
+            (await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(link)) { Destination = ToDownloads, Title = title }, Token)).Title;
+
+        Assert.Equal("An album: live", await TitleOfAsync("magnet:?xt=urn:btih:abc&dn=An+album%3A+live&tr=udp%3A%2F%2Ftracker.test"));
+        Assert.Equal("Mine", await TitleOfAsync("magnet:?xt=urn:btih:abd&dn=An+album", "Mine"));
+        Assert.Null(await TitleOfAsync("magnet:?xt=urn:btih:abe"));
+    }
+
     // Takes the links of its scheme, and any it's chosen for, and says each is for members
     private sealed class MembersEngine(string scheme) : ITransferEngine
     {

@@ -53,10 +53,11 @@ public sealed record JobInfo
     public IReadOnlyDictionary<string, string> Data { get; init; } = new Dictionary<string, string>();
 
     /// <summary>
-    /// What it's called until its files say, such as a video's title from the playlist it was added from, or <c>null</c>
-    /// where that wasn't known; kept in <see cref="Data"/> as <c>title</c>.
+    /// What it's called until its files say: what its engine learned (<see cref="JobSnapshot.Title"/>), or what it was called
+    /// as it was added, such as a video's title from the playlist it's from, kept in <see cref="Data"/> as <c>title</c>;
+    /// <c>null</c> where neither is known.
     /// </summary>
-    public string? Title => Data.TryGetValue("title", out var title) ? title : null;
+    public string? Title => Progress.Title ?? (Data.TryGetValue("title", out var title) ? title : null);
 
     /// <summary>
     /// Whether it moves files from one storage location to another, or within one, rather than copying them: each original is

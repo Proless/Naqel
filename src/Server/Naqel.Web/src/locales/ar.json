@@ -185,6 +185,8 @@
     },
     "yourDevice": "جهازك",
     "linkCopied": "نُسخ الرابط",
+    "magnetLink": "رابط مغناطيسي",
+    "magnetLinkOf": "رابط مغناطيسي ({hash})",
     "row": {
       "retries": "تُعاد المحاولة {when}",
       "waitsFor": "في انتظار {name}",

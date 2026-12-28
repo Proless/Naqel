@@ -1,7 +1,7 @@
 import type { NaqelErrorCode } from '../api/client'
 import type { DeviceEntry } from './device-files'
 import { iconOf, type PickedItem } from './files'
-import { jobName } from './format'
+import { isMagnet, jobName } from './format'
 import { mayBePage } from './inspections'
 import type { Added, NewTransfer } from './jobs'
 
@@ -46,18 +46,13 @@ export function notAdded(planned: readonly { item: NewItem; transfers: readonly 
 /** What an item is called: a file's name, or what a link ends in, or names itself, as a magnet link does. */
 export function nameOf(item: NewItem): string {
   if (item.file) return item.file.name
-  try {
-    const called = new URL(item.reference).protocol === 'magnet:' ? new URL(item.reference).searchParams.get('dn') : null
-    return called || jobName({ reference: item.reference, progress: { files: [] } as never })
-  } catch {
-    return item.reference
-  }
+  return jobName({ reference: item.reference, progress: { files: [] } as never })
 }
 
 /** An item's icon: for what a file is, by its name, or a link's where it isn't one to a file. */
 export function iconFor(item: NewItem): string {
   if (item.file) return iconOf(item.file)
-  return item.reference.startsWith('magnet:') || mayBePage(item.reference) ? 'i-lucide-link' : iconOf({ name: nameOf(item), isFolder: false })
+  return isMagnet(item.reference) || mayBePage(item.reference) ? 'i-lucide-link' : iconOf({ name: nameOf(item), isFolder: false })
 }
 
 /** How big the items are together, or null while that isn't known of each. */

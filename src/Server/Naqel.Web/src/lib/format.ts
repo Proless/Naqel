@@ -126,14 +126,27 @@ export function nameParts(name: string): [string, string] {
   return at < 0 ? [name, ''] : [name.slice(0, name.length - end.length + at), end.slice(at)]
 }
 
+/** Whether a link is a magnet link, which is long and says nothing to a reader. */
+export const isMagnet = (link: string): boolean => /^magnet:/i.test(link)
+
+/** A magnet link in a few words: what it is, and the start of the torrent's hash, which tells it from others. */
+export function magnetText(link: string): string {
+  const hash = /[?&]xt(?:\.\d+)?=urn:bt[im]h:([^&]+)/i.exec(link)?.[1]
+  return hash ? t('transfers.magnetLinkOf', { hash: hash.slice(0, 8).toUpperCase() }) : t('transfers.magnetLink')
+}
+
 /**
- * A job's name: its one file's, or the folder all its files are in, such as a playlist's, or what it was called as it was
- * added, such as a playlist's video, or the last part of its link.
+ * A job's name: its one file's, or what its engine learned it's called, such as a torrent's name, or the folder all its files
+ * are in, such as a playlist's, or what it was called as it was added, such as a playlist's video, or what its link says: a
+ * magnet link's own name, or the last part of another.
  */
 export function jobName(job: Pick<JobInfo, 'reference' | 'progress'> & Partial<Pick<JobInfo, 'title'>>): string {
   const files = job.progress.files
   if (files.length === 1) {
     return files[0]!.name
+  }
+  if (job.progress.title) {
+    return job.progress.title
   }
   const folders = new Set(files.map((file) => (file.path.includes('/') ? file.path.slice(0, file.path.indexOf('/')) : '')))
   const [folder] = folders
@@ -145,6 +158,9 @@ export function jobName(job: Pick<JobInfo, 'reference' | 'progress'> & Partial<P
   }
   try {
     const url = new URL(job.reference)
+    if (isMagnet(job.reference)) {
+      return url.searchParams.get('dn')?.trim() || magnetText(job.reference)
+    }
     const path = decodeURIComponent(url.pathname.replace(/\/+$/, ''))
     const name = path.slice(path.lastIndexOf('/') + 1)
     return name || url.host || job.reference
