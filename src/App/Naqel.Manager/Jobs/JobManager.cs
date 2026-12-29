@@ -59,6 +59,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly WrittenFiles _files;
     private readonly SavedFiles _saved;
     private readonly JobLinks _links;
+    private readonly KeptLinkPasswords _passwords;
     private readonly WorkFolders _workFolders;
     private readonly DiskRoom _disks;
     private readonly Deliveries _deliveries;
@@ -102,6 +103,7 @@ public sealed class JobManager : IAsyncDisposable
         _jobs.Emitted += Dispatch;
         _saved = new SavedFiles(_store, _routes);
         _links = new JobLinks(options.Secrets);
+        _passwords = new KeptLinkPasswords(options.Secrets);
         _workFolders = new WorkFolders(options.WorkFolder, options.WorkFolderLimit, options.FormerWorkFolders, options.WorkFolderMissing, options.WorkFolderWithin, options.DiskOf, () => _reports.Writer.TryWrite(new QueueChanged()));
         _deliveries = new Deliveries(jobId => _jobs.Find(jobId)?.Limits ?? JobLimits.None, () => (_routes.Engine?.TransferOptions ?? TransferOptions.Default).MaxConnections);
         _moves = new FileMoves(_jobs, _saved, () => _reports.Writer.TryWrite(new QueueChanged()), OnFaulted);
@@ -326,7 +328,16 @@ public sealed class JobManager : IAsyncDisposable
     private async Task<IReadOnlyList<ManagedJob>> AddToQueueAsync(IReadOnlyCollection<PreparedJob> jobs)
     {
         var now = _jobs.Now;
-        var added = jobs.Select(job => new ManagedJob(job.Info with { Added = now }, job.Engine, engineJobId: null)).ToList();
+        var added = jobs.Select(job => LinkPasswords.Of(job.Info) is { } passwords
+            ? new ManagedJob(KeptLinkPasswords.Marked(job.Info) with { Added = now }, job.Engine, engineJobId: null, passwords)
+            : new ManagedJob(job.Info with { Added = now }, job.Engine, engineJobId: null)).ToList();
+        foreach (var job in added)
+        {
+            if (job.Passwords is { } passwords)
+            {
+                await _passwords.KeepAsync(job.Info.Id, passwords, _shutdown.Token).ConfigureAwait(false);
+            }
+        }
         await _store.AddAsync([.. added.Select(job => job.Stored)], _shutdown.Token).ConfigureAwait(false);
         // Together, so thousands are told of once all are there
         await _jobs.TogetherAsync(() =>
@@ -601,6 +612,7 @@ public sealed class JobManager : IAsyncDisposable
         }
         _byRules.TryRemove(job.Info.Id, out _);
         await _links.ForgetAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
+        await _passwords.ForgetAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
         await _jobs.ForgetAsync(job).ConfigureAwait(false);
     }
 
@@ -956,7 +968,7 @@ public sealed class JobManager : IAsyncDisposable
     private async Task RestoreAsync(StoredJob stored, CancellationToken cancellationToken)
     {
         var engine = _engines.FirstOrDefault(engine => engine.Name == stored.Job.Engine);
-        var job = new ManagedJob(stored.Job, engine, stored.EngineJobId);
+        var job = new ManagedJob(stored.Job, engine, stored.EngineJobId, await _passwords.OfAsync(stored.Job, cancellationToken).ConfigureAwait(false));
         _jobs.All.Add(job);
         TrackPlacement(job);
 
@@ -1091,10 +1103,17 @@ public sealed class JobManager : IAsyncDisposable
         if (destination == null)
         {
             destination = job.Engine is { } engine && _placement?.Place(job.Info, engine, content) is { } placed ? placed : request.Destination;
-            await _store.SetEngineStateAsync(request.JobId, PlacedKey, destination.OriginalString, cancellationToken).ConfigureAwait(false);
+            if (LinkPasswords.Of(job.Info with { Reference = request.Reference, Destination = destination }) is { } passwords && passwords != job.Passwords)
+            {
+                await _passwords.KeepAsync(request.JobId, passwords, cancellationToken).ConfigureAwait(false);
+                job.Passwords = passwords;
+            }
+            await _store.SetEngineStateAsync(request.JobId, PlacedKey, LinkPasswords.Without(destination).OriginalString, cancellationToken).ConfigureAwait(false);
+            _reports.Writer.TryWrite(new JobPlaced(request.JobId, LinkPasswords.Without(destination)));
+            return destination;
         }
         _reports.Writer.TryWrite(new JobPlaced(request.JobId, destination));
-        return destination;
+        return LinkPasswords.Whole(destination, job.Passwords?.Destination);
     }
 
     // Where an unfinished job was placed, which its message may not have said yet, or never did as Naqel ended before it: what

@@ -13,7 +13,9 @@ namespace Naqel.Http;
 /// </summary>
 /// <remarks>
 /// Timeouts and retries belong to the transfer, so the client should have <see cref="HttpClient.Timeout"/> set to
-/// <see cref="Timeout.InfiniteTimeSpan"/>; <see cref="Default"/> does.
+/// <see cref="Timeout.InfiniteTimeSpan"/>; <see cref="Default"/> does. A URL with a user name and password in it, such as
+/// <c>https://me:secret@example.com/file</c>, signs in with them by HTTP basic authentication, to that server alone and unless
+/// <see cref="ConfigureRequest"/> signs in itself; they're left out of what a source or target says about itself, such as its identity.
 /// </remarks>
 public sealed class HttpTransport : IDisposable
 {
@@ -74,10 +76,10 @@ public sealed class HttpTransport : IDisposable
     /// </summary>
     public static Func<HttpRequestMessage, CancellationToken, Task> BasicAuthentication(string userName, string password)
     {
-        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{password}"));
+        var credentials = Basic(userName, password);
         return (request, _) =>
         {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials);
+            request.Headers.Authorization = credentials;
             return Task.CompletedTask;
         };
     }
@@ -157,6 +159,13 @@ public sealed class HttpTransport : IDisposable
         }
     }
 
+    /// <summary>A URL without the user name and password in it.</summary>
+    internal static Uri WithoutSignIn(Uri uri) => uri.UserInfo.Length == 0 ? uri
+        : new Uri(uri.GetComponents(UriComponents.AbsoluteUri & ~UriComponents.UserInfo, UriFormat.UriEscaped));
+
+    private static AuthenticationHeaderValue Basic(string userName, string password) =>
+        new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{password}")));
+
     internal static void EnsureHttpScheme(Uri uri)
     {
         ArgumentNullException.ThrowIfNull(uri);
@@ -190,6 +199,12 @@ public sealed class HttpTransport : IDisposable
         if (ConfigureRequest != null)
         {
             await ConfigureRequest(request, cancellationToken).ConfigureAwait(false);
+        }
+        if (request.RequestUri is { IsAbsoluteUri: true, UserInfo.Length: > 0 } link)
+        {
+            var signIn = link.UserInfo.Split([':'], 2);
+            request.Headers.Authorization ??= Basic(Uri.UnescapeDataString(signIn[0]), signIn.Length > 1 ? Uri.UnescapeDataString(signIn[1]) : "");
+            request.RequestUri = WithoutSignIn(link);
         }
 
         try
