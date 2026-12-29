@@ -432,3 +432,7 @@ src/Server/Naqel.Server/wwwroot/
 
 # The web UI's browser tests' results
 src/Server/Naqel.Web/test-results/
+
+# The data folders of a server and a desktop app run from here while developing
+server-data/
+desktop-data/

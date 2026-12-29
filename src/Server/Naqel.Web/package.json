@@ -3,6 +3,9 @@
   "private": true,
   "description": "Naqel Server's web UI: Vue 3 and Nuxt UI, on a client typed from the server's OpenAPI description",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --build && vite build",
