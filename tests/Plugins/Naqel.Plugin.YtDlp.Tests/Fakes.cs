@@ -504,7 +504,7 @@ internal sealed class FakeReleases : HttpMessageHandler
             _files[new Uri(Sources.YtDlp, "SHA2-256SUMS")] = Sums(("yt-dlp", "other"u8.ToArray()), (Platform.YtDlpAsset, ytDlp), ("yt-dlp_macos", "other"u8.ToArray()));
             var denoZip = Zip((Platform.Executable("deno"), deno));
             _files[new Uri(Sources.Deno, Platform.DenoAsset)] = denoZip;
-            _files[new Uri(Sources.Deno, Platform.DenoAsset + ".sha256sum")] = Sums((Platform.DenoAsset, denoZip));
+            _files[new Uri(Sources.Deno, Platform.DenoAsset + ".sha256sum")] = Platform.Windows ? FileHash(Platform.DenoAsset, denoZip) : Sums((Platform.DenoAsset, denoZip));
             _files[new Uri(Sources.Ffmpeg, Platform.FfmpegAsset)] = ffmpeg;
             _files[new Uri(Sources.Ffmpeg, "checksums.sha256")] = Sums(("ffmpeg-master-latest-win32-gpl.zip", "other"u8.ToArray()), (Platform.FfmpegAsset, ffmpeg));
         }
@@ -533,6 +533,10 @@ internal sealed class FakeReleases : HttpMessageHandler
 
     private static byte[] Sums(params (string Name, byte[] Content)[] files) =>
         Encoding.UTF8.GetBytes(string.Concat(files.Select(file => $"{Convert.ToHexStringLower(SHA256.HashData(file.Content))}  {file.Name}\n")));
+
+    // Deno's for Windows are what PowerShell's Get-FileHash wrote where it was built
+    private static byte[] FileHash(string name, byte[] content) =>
+        Encoding.UTF8.GetBytes($"\r\nAlgorithm : SHA256\r\nHash      : {Convert.ToHexString(SHA256.HashData(content))}\r\nPath      : C:\\a\\deno\\deno\\target\\release\\{name}\r\n\r\n");
 
     private static byte[] Zip(params (string Name, byte[] Content)[] files)
     {

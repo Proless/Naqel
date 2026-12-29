@@ -242,15 +242,36 @@ public sealed class YtDlpTools : IDisposable
     private async Task<string> ChecksumAsync(Uri list, string asset, CancellationToken cancellationToken)
     {
         var text = await GetAsync(list, response => response.Content.ReadAsStringAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        return ChecksumIn(text, asset) ?? throw Broken($"{list} names no checksum for {asset}");
+    }
+
+    // A line for each file, its checksum before its name; or, as Deno's for Windows are, what PowerShell's Get-FileHash
+    // writes: "Hash : <checksum>" and then "Path : <where it was built>"
+    private static string? ChecksumIn(string text, string asset)
+    {
+        string? hash = null;
         foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var parts = line.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (parts.Length == 2 && parts[1].TrimStart('*') == asset)
+            if (parts.Length < 2)
+            {
+                continue;
+            }
+            var value = parts[1].TrimStart(':', ' ');
+            if (parts[0] == "Hash")
+            {
+                hash = value;
+            }
+            else if (parts[0] == "Path" && hash != null && value.Split('\\', '/')[^1] == asset)
+            {
+                return hash.ToLowerInvariant();
+            }
+            else if (parts[1].TrimStart('*') == asset)
             {
                 return parts[0].ToLowerInvariant();
             }
         }
-        throw Broken($"{list} names no checksum for {asset}");
+        return null;
     }
 
     // Downloads into a file of its own beside the programs, checks it, and hands it over to be put in place
