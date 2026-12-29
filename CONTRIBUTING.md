@@ -32,7 +32,7 @@ The maintainer merges their own branches directly, under the same rules.
 - [ ] **It's in the right place,** as the [coding guide](docs/contributing/coding.md#where-code-goes) says.
 - [ ] **What's generated is current:** the [public API lists](docs/contributing/development.md#a-public-api), and the [API description and the web UI's types](docs/contributing/development.md#the-servers-api).
 - [ ] **What's written is current:** the guides, and the `README.md` and `CLAUDE.md` of the area it changes.
-- [ ] **The version is raised:** it's higher than the last release's, and so is the plugin contracts' own when they changed ([versions](docs/contributing/releasing.md#versions)).
+- [ ] **The version is raised:** it's higher than the last release's, and so are the plugin contracts' own and a plugin's own when they changed ([versions](docs/contributing/releasing.md#versions)).
 - [ ] **It's safe:** the [security rules](docs/contributing/coding.md#security) are kept.
 - [ ] **UI changes are shown** in screenshots, and what no test can see was [tried by hand](docs/contributing/testing.md#by-hand).
 

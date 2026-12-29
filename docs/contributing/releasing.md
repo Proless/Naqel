@@ -4,9 +4,15 @@ GitHub builds, tests and publishes everything; nothing is published from anyone'
 
 ## Versions
 
-Naqel has one version, which the desktop app, the server, the libraries and the plugins that come with Naqel share. It's in `src/Directory.Build.props`, follows [semantic versioning](https://semver.org), and is the one being worked towards, so it's always higher than the last release's.
+Naqel has one version, which the desktop app, the server and the libraries share. It's in `src/Directory.Build.props`, follows [semantic versioning](https://semver.org), and is the one being worked towards, so it's always higher than the last release's.
 
-Only `Naqel.Abstractions`, the plugin contracts, has a version of its own, in its project. It says which plugins fit: a change that breaks a plugin raises the major version, an addition the minor one. It's published with the rest when it's new.
+Two kinds of project have a version of their own, in their project file.
+
+**`Naqel.Abstractions`**, the plugin contracts. It says which plugins fit: a change that breaks a plugin raises the major version, an addition the minor one. It's published with the rest when it's new.
+
+**Each plugin.** Its version is raised only when the plugin changes: its own code, a library it carries, such as `Naqel.Core`, or a package it uses, or when the contracts have a new major version, for which it's built anew. A release publishes only the plugins that are new, always without a suffix, also with a preview of Naqel, and a new version of Naqel leaves the others as they are. Whether a plugin fits a Naqel is never read from its version, but from the version of the contracts it's built against ([more](../../src/Plugins/README.md#versions)).
+
+The version of the app and the libraries, by build; a plugin's has the suffix only in the last two:
 
 | Build | Version | From |
 |---|---|---|
@@ -15,7 +21,7 @@ Only `Naqel.Abstractions`, the plugin contracts, has a version of its own, in it
 | Edge | `0.4.0-edge.123` | every push to `main`, numbered by its CI run |
 | On your computer | `0.4.0-dev` | any other build |
 
-`python3 build/release.py check`, which CI runs, fails when something changed since the last release and the version, or the contracts' own, isn't higher.
+`python3 build/release.py check`, which CI runs, fails when something changed since the last release and the version, the contracts' own or a plugin's own isn't higher.
 
 ## Edge
 

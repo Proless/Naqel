@@ -6,6 +6,8 @@
 		the assemblies in plugin/, with its own Naqel.Http and Naqel.Core, and without Naqel.Abstractions, which Naqel brings itself.
 	-->
 	<PropertyGroup>
+		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->
+		<VersionPrefix>0.4.0</VersionPrefix>
 		<Title>HTTP</Title>
 		<Description>Downloads and uploads over HTTP and HTTPS, with parallel parts and resuming.</Description>
 		<NaqelPluginCategory>protocol</NaqelPluginCategory>

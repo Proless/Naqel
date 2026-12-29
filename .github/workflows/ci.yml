@@ -321,8 +321,8 @@ jobs:
         with:
           user: Proless
 
-      # Pushing a .nupkg also pushes the .snupkg next to it to the symbol server. The plugin contracts keep their version
-      # where they didn't change (build/release.py check), so nuget.org may have that one already
+      # Pushing a .nupkg also pushes the .snupkg next to it to the symbol server. The plugin contracts and
+      # the plugins keep their versions where they didn't change (build/release.py check), so nuget.org may have those already
       - name: Publish to nuget.org
         run: dotnet nuget push "release/*.nupkg" --skip-duplicate --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
 

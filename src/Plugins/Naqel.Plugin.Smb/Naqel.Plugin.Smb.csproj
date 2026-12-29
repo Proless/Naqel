@@ -6,6 +6,8 @@
 		the plugin catalog installs, with its own Naqel.Smb, Naqel.Core and SMBLibrary, and SMBLibrary's licence.
 	-->
 	<PropertyGroup>
+		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->
+		<VersionPrefix>0.4.0</VersionPrefix>
 		<Title>SMB</Title>
 		<Description>Shares on a NAS, a Windows computer or a Samba server as locations, through SMB, without mounting them.</Description>
 		<NaqelPluginCategory>storage</NaqelPluginCategory>
