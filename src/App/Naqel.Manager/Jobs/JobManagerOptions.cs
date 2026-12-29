@@ -28,11 +28,6 @@ public sealed class JobManagerOptions
     public IList<IJobObserver> Observers { get; } = new List<IJobObserver>();
 
     /// <summary>
-    /// The steps that run when a job's content is complete, in order.
-    /// </summary>
-    public IList<ICompletionStep> CompletionSteps { get; } = new List<ICompletionStep>();
-
-    /// <summary>
     /// The storage locations jobs save to and read from. Give the same instance to Naqel's own engine as a source and
     /// target resolver, so its jobs can use them.
     /// </summary>

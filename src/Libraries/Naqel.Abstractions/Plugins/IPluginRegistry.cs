@@ -60,11 +60,6 @@ public interface IPluginRegistry
     void AddObserver(IJobObserver observer);
 
     /// <summary>
-    /// Adds a step that runs when a job's content is complete.
-    /// </summary>
-    void AddCompletionStep(ICompletionStep completionStep);
-
-    /// <summary>
     /// Adds a way to sign in to a service, such as a cloud drive.
     /// </summary>
     void AddAccountProvider(IAccountProvider provider);

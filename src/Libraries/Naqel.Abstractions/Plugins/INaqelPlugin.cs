@@ -2,7 +2,7 @@ namespace Naqel.Plugins;
 
 /// <summary>
 /// A plugin's entry point: Naqel creates it with its parameterless constructor when it loads the plugin, and the plugin
-/// registers what it brings: resolvers, engines, hooks, account providers and settings.
+/// registers what it brings: resolvers, engines, observers, account providers and settings.
 /// </summary>
 /// <remarks>
 /// A plugin's main assembly has exactly one public class that implements this interface. Registering runs once, when

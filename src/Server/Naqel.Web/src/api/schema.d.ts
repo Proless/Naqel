@@ -1903,10 +1903,10 @@ export interface components {
         };
         /**
          * @description Where a job stands. An engine reports the states that describe its work; the manager adds
-         *     JobState.Queued and JobState.Finishing, which no engine reports.
+         *     JobState.Queued, which no engine reports.
          * @enum {unknown}
          */
-        JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Finishing" | "Seeding" | "Completed" | "Failed" | "Saving";
+        JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Seeding" | "Completed" | "Failed" | "Saving";
         /** @description What a job is doing now, as its engine shows it. */
         JobView: {
             view: null | components["schemas"]["PluginView"];

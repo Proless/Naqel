@@ -26,7 +26,7 @@ internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? 
     /// <summary>The engine's id for the job, kept to reattach it after a restart.</summary>
     public string? EngineJobId { get; set; } = engineJobId;
 
-    /// <summary>The state the engine last reported, which the job takes on once its completion steps ran.</summary>
+    /// <summary>The state the engine last reported.</summary>
     public JobState EngineState { get; set; } = info.State;
 
     /// <summary>The last message made before the engine last started the job; the engine's reports up to it are stale.</summary>
@@ -49,9 +49,6 @@ internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? 
     /// stopped changes nothing about it.
     /// </summary>
     public int Holds { get; set; }
-
-    /// <summary>Stops the completion steps, when they run.</summary>
-    public CancellationTokenSource? Finishing { get; set; }
 
     public JobRequest Request => new(Info.Id, LinkPasswords.Whole(Info.Reference, Passwords?.Reference), LinkPasswords.Whole(Info.Destination, Passwords?.Destination)) { Resolver = Info.Resolver, Limits = Info.Limits, WriteMode = Info.WriteMode, Move = Info.Move, Settings = Info.Settings };
 

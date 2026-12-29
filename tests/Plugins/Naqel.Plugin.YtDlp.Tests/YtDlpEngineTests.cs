@@ -800,7 +800,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         {
             await Task.Delay(10, patience.Token);
         }
-        Assert.Equal([JobState.Transferring, JobState.Saving, JobState.Checking, JobState.Finishing, JobState.Completed], states.Seen);
+        Assert.Equal([JobState.Transferring, JobState.Saving, JobState.Checking, JobState.Completed], states.Seen);
     }
 
     private sealed class States : IJobObserver

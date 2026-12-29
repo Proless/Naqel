@@ -214,7 +214,6 @@ export function stateTone(state: JobState): Tone {
     case 'Preparing':
     case 'Checking':
     case 'Saving':
-    case 'Finishing':
       return 'accent'
     case 'Completed':
     case 'Seeding':
@@ -230,7 +229,7 @@ export function stateTone(state: JobState): Tone {
 
 /** Whether a job is under way: finding out what to move, moving it, or putting it in its place. */
 export function isRunning(state: JobState): boolean {
-  return state === 'Preparing' || state === 'Checking' || state === 'Finishing' || isMoving(state)
+  return state === 'Preparing' || state === 'Checking' || isMoving(state)
 }
 
 /** Whether a job's content is on its way, from where it is or from where its engine made it, at a speed. */

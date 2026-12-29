@@ -56,7 +56,6 @@
     "Saving": "Finishing",
     "AwaitingResponse": "Response required",
     "Paused": "Paused",
-    "Finishing": "Finishing",
     "Seeding": "Seeding",
     "Completed": "Completed",
     "Failed": "Failed"
@@ -539,7 +538,6 @@
       "storage": "Storage",
       "search": "Search",
       "automation": "Automation",
-      "processing": "Processing",
       "notification": "Notifications",
       "integration": "Integrations",
       "none": "Uncategorized"

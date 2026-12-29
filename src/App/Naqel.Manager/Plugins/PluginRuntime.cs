@@ -86,10 +86,6 @@ public sealed class PluginRuntime
         {
             await _manager.AddObserverAsync(observer, CancellationToken.None).ConfigureAwait(false);
         }
-        foreach (var step in registrations.CompletionSteps)
-        {
-            _manager.AddCompletionStep(step);
-        }
         UseCurrentResolvers();
         foreach (var engine in registrations.Engines.Reverse())
         {
@@ -161,10 +157,6 @@ public sealed class PluginRuntime
     // What a plugin registered with the manager, but for its engines
     private async Task TakeBackAsync(PluginRegistrations registrations, CancellationToken cancellationToken)
     {
-        foreach (var step in registrations.CompletionSteps)
-        {
-            _manager.RemoveCompletionStep(step);
-        }
         foreach (var provider in registrations.AccountProviders)
         {
             _manager.Accounts.RemoveProvider(provider);

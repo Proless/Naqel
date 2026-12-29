@@ -4000,13 +4000,12 @@
           "Transferring",
           "AwaitingResponse",
           "Paused",
-          "Finishing",
           "Seeding",
           "Completed",
           "Failed",
           "Saving"
         ],
-        "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued and JobState.Finishing, which no engine reports."
+        "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued, which no engine reports."
       },
       "JobView": {
         "required": [

@@ -2,7 +2,7 @@ namespace Naqel.Plugins;
 
 /// <summary>
 /// Where a job stands. An engine reports the states that describe its work; the manager adds
-/// <see cref="Queued"/> and <see cref="Finishing"/>, which no engine reports.
+/// <see cref="Queued"/>, which no engine reports.
 /// </summary>
 public enum JobState
 {
@@ -27,9 +27,6 @@ public enum JobState
 
     /// <summary>Stopped by the user; it continues where it stopped when resumed.</summary>
     Paused,
-
-    /// <summary>The content is complete and the job's completion steps are running.</summary>
-    Finishing,
 
     /// <summary>Complete, and still uploading to others, such as a torrent that seeds.</summary>
     Seeding,

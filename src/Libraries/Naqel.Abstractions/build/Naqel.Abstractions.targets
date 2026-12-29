@@ -19,7 +19,7 @@
 		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(AssemblyName)</NaqelPluginName>
 		<NaqelPluginManifest>$(BaseIntermediateOutputPath)naqel-plugin/naqel-plugin.json</NaqelPluginManifest>
 		<!-- PluginCategories in Naqel.Abstractions has the same list -->
-		<NaqelPluginCategories>protocol;media;file-host;storage;search;automation;processing;notification;integration</NaqelPluginCategories>
+		<NaqelPluginCategories>protocol;media;file-host;storage;search;automation;notification;integration</NaqelPluginCategories>
 		<PackageTags Condition="'$(NaqelPluginCategory)' != ''">naqel-category-$(NaqelPluginCategory) $(PackageTags)</PackageTags>
 		<PackageTags>naqel-plugin $(PackageTags)</PackageTags>
 		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->

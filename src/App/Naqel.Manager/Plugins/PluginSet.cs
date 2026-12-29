@@ -24,7 +24,6 @@ public sealed class PluginSet
         AddedResolvers = [.. plugins.SelectMany(plugin => plugin.Registrations.AddedResolvers)];
         Engines = [.. plugins.SelectMany(plugin => plugin.Registrations.Engines)];
         Observers = [.. plugins.SelectMany(plugin => plugin.Registrations.Observers)];
-        CompletionSteps = [.. plugins.SelectMany(plugin => plugin.Registrations.CompletionSteps)];
         AccountProviders = [.. plugins.SelectMany(plugin => plugin.Registrations.AccountProviders)];
         StorageKinds = [.. plugins.SelectMany(plugin => plugin.Registrations.StorageKinds)];
     }
@@ -71,9 +70,6 @@ public sealed class PluginSet
     /// <summary>The observers of the jobs' events.</summary>
     public IReadOnlyList<IJobObserver> Observers { get; }
 
-    /// <summary>The completion steps, in order.</summary>
-    public IReadOnlyList<ICompletionStep> CompletionSteps { get; }
-
     /// <summary>The ways to sign in to services.</summary>
     public IReadOnlyList<IAccountProvider> AccountProviders { get; }
 
@@ -105,7 +101,7 @@ public sealed class PluginSet
     }
 
     /// <summary>
-    /// Gives the manager the plugins' engines, observers, completion steps and account providers. The engines go before
+    /// Gives the manager the plugins' engines, observers and account providers. The engines go before
     /// the ones the options have, such as Naqel's own, so they're offered new jobs first.
     /// </summary>
     public void ApplyTo(JobManagerOptions options)
@@ -118,10 +114,6 @@ public sealed class PluginSet
         foreach (var observer in Observers)
         {
             options.Observers.Add(observer);
-        }
-        foreach (var step in CompletionSteps)
-        {
-            options.CompletionSteps.Add(step);
         }
         foreach (var provider in AccountProviders)
         {
@@ -186,12 +178,6 @@ public sealed class PluginSet
         {
             ArgumentNullException.ThrowIfNull(observer);
             Registrations.ObserverList.Add(observer);
-        }
-
-        public void AddCompletionStep(ICompletionStep completionStep)
-        {
-            ArgumentNullException.ThrowIfNull(completionStep);
-            Registrations.StepList.Add(completionStep);
         }
 
         public void AddAccountProvider(IAccountProvider provider)
@@ -277,8 +263,6 @@ public sealed class PluginRegistrations
 
     internal List<IJobObserver> ObserverList { get; } = [];
 
-    internal List<ICompletionStep> StepList { get; } = [];
-
     internal List<IAccountProvider> ProviderList { get; } = [];
 
     internal List<(PluginAction Action, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Run)> ActionList { get; } = [];
@@ -302,9 +286,6 @@ public sealed class PluginRegistrations
 
     /// <summary>Its observers.</summary>
     public IReadOnlyList<IJobObserver> Observers => ObserverList;
-
-    /// <summary>Its completion steps.</summary>
-    public IReadOnlyList<ICompletionStep> CompletionSteps => StepList;
 
     /// <summary>Its account providers.</summary>
     public IReadOnlyList<IAccountProvider> AccountProviders => ProviderList;

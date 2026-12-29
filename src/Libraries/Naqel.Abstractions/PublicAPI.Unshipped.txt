@@ -606,7 +606,6 @@ Naqel.Plugins.PageResponse.Message.get -> string?
 Naqel.Plugins.PageResponse.Message.init -> void
 const Naqel.Plugins.PluginCategories.FileHost = "file-host" -> string!
 const Naqel.Plugins.PluginCategories.Automation = "automation" -> string!
-const Naqel.Plugins.PluginCategories.Processing = "processing" -> string!
 const Naqel.Plugins.PluginCategories.Notification = "notification" -> string!
 const Naqel.Plugins.PluginCategories.Integration = "integration" -> string!
 const Naqel.Plugins.PluginCategories.Protocol = "protocol" -> string!
@@ -794,7 +793,6 @@ Naqel.Plugins.JobErrorException
 Naqel.Plugins.IJobFiles.ReserveAsync(long length, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.IDisposable!>!
 Naqel.Plugins.JobErrorException.Error.get -> Naqel.Plugins.JobError!
 Naqel.Plugins.JobErrorException.JobErrorException(Naqel.Plugins.JobError! error, Naqel.TransferSide side = Naqel.TransferSide.Unknown, System.Exception? innerException = null) -> void
-Naqel.Plugins.JobState.Saving = 10 -> Naqel.Plugins.JobState
 Naqel.Plugins.IJobFiles.SaveAsync(string! file, string! path, string? tag, System.IProgress<Naqel.TransferProgress!>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.SavedFile!>!
 Naqel.Plugins.JobSnapshot.Saved.get -> long?
 Naqel.Plugins.JobSnapshot.Saved.init -> void
@@ -846,3 +844,7 @@ Naqel.Plugins.JobFileLinks.<Clone>$() -> Naqel.Plugins.JobFileLinks!
 Naqel.Plugins.JobFileLinks.Deconstruct(out string! Path, out string! Name, out System.Collections.Generic.IReadOnlyList<Naqel.SourceLink!>! Links) -> void
 Naqel.Plugins.IEngineJob.GetLinksAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.JobFileLinks!>!>!
 Naqel.Plugins.JobFileLinks.JobFileLinks(string! Path, string! Name, System.Collections.Generic.IReadOnlyList<Naqel.SourceLink!>! Links) -> void
+Naqel.Plugins.JobState.Failed = 8 -> Naqel.Plugins.JobState
+Naqel.Plugins.JobState.Saving = 9 -> Naqel.Plugins.JobState
+Naqel.Plugins.JobState.Seeding = 6 -> Naqel.Plugins.JobState
+Naqel.Plugins.JobState.Completed = 7 -> Naqel.Plugins.JobState

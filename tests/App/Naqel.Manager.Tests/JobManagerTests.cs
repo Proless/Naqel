@@ -6,7 +6,7 @@ using Naqel.Storage;
 namespace Naqel.Manager.Tests;
 
 /// <summary>
-/// The manager with fake engines: routing, the queue, states, completion steps, hooks, data and restarts.
+/// The manager with fake engines: routing, the queue, states, observers, data and restarts.
 /// </summary>
 public sealed class JobManagerTests : IAsyncDisposable
 {
@@ -99,7 +99,7 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         // Whatever an engine says of the link it got
         await manager.ResumeAsync(job.Id, Token);
-        await StateAsync(manager, job.Id, JobState.Preparing);
+        await StateAsync(manager, job.Id, JobState.Transferring);
         engine.Job(job.Id).Report(new JobSnapshot
         {
             State = JobState.Failed,
@@ -824,11 +824,11 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         engine.Job(job.Id).Report(engine.Job(job.Id).Snapshot with { State = JobState.Completed });
         await StateAsync(manager, job.Id, JobState.Completed);
-        await EventuallyAsync(() => observer.Kinds(job.Id).Count == 5, "the observer has every change");
+        await EventuallyAsync(() => observer.Kinds(job.Id).Count == 4, "the observer has every change");
         Assert.Equal(
-            [JobEventKind.Added, JobEventKind.Started, JobEventKind.StateChanged, JobEventKind.Completed, JobEventKind.StateChanged],
+            [JobEventKind.Added, JobEventKind.Started, JobEventKind.Completed, JobEventKind.StateChanged],
             observer.Kinds(job.Id));
-        Assert.Equal([JobState.Finishing, JobState.Seeding, JobState.Completed], observer.Events.Skip(2).Select(e => e.Job.State));
+        Assert.Equal([JobState.Seeding, JobState.Completed], observer.Events.Skip(2).Select(e => e.Job.State));
     }
 
     #endregion
@@ -1106,20 +1106,15 @@ public sealed class JobManagerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_step_that_fails_fails_its_job_even_asked_to_come_back_later_and_a_restart_tries_waiting_jobs()
+    public async Task A_restart_tries_a_job_that_waits_to_come_back_later_at_once()
     {
         var engine = new FakeEngine();
         var store = new MemoryJobStore();
-        var step = new RecordingStep("share") { Failure = new TransferException("The share is busy", TransferErrorKind.RateLimited, retryDelay: TenMinutes) };
         var options = Options(engine);
         options.Store = store;
-        options.CompletionSteps.Add(step);
         var manager = await StartAsync(options);
-        var complete = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
-        var waiting = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+        var waiting = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
 
-        engine.Job(complete.Id).Complete();
-        await StateAsync(manager, complete.Id, JobState.Failed);
         engine.Job(waiting.Id).Fail(retryDelay: TenMinutes);
         await EventuallyAsync(() => manager.Find(waiting.Id)!.WaitsUntil != null, "the job waits");
         await manager.DisposeAsync();
@@ -1129,87 +1124,6 @@ public sealed class JobManagerTests : IAsyncDisposable
         manager = await StartAsync(again);
         await StateAsync(manager, waiting.Id, JobState.Transferring);
         Assert.Equal((null, null), (manager.Find(waiting.Id)!.WaitsUntil, manager.Find(waiting.Id)!.Error));
-    }
-
-    #endregion
-
-    #region Completion steps
-
-    [Fact]
-    public async Task Completion_steps_run_in_order_before_the_job_completes_and_keep_their_data()
-    {
-        var engine = new FakeEngine();
-        var log = new List<string>();
-        var first = new RecordingStep("first", log) { Gate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
-        var second = new RecordingStep("second", log);
-        var options = Options(engine);
-        options.CompletionSteps.Add(first);
-        options.CompletionSteps.Add(second);
-        var manager = await StartAsync(options);
-        var job = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
-
-        engine.Job(job.Id).Complete();
-        await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
-        Assert.Equal(JobState.Finishing, manager.Find(job.Id)!.State);
-        Assert.Null(manager.Find(job.Id)!.Completed);
-
-        first.Gate.SetResult();
-        await StateAsync(manager, job.Id, JobState.Completed);
-
-        Assert.Equal(["first", "second"], log);
-        var done = manager.Find(job.Id)!;
-        Assert.Equal("ran", done.Data["test.first"]);
-        Assert.Equal("ran", done.Data["test.second"]);
-        // The steps see where the files ended up
-        Assert.Equal("/downloads/file.bin", Assert.Single(first.Saw!.Progress.Files).Location);
-    }
-
-    [Fact]
-    public async Task A_job_whose_steps_run_doesnt_hold_a_place_in_the_queue()
-    {
-        var engine = new FakeEngine();
-        var step = new RecordingStep("slow") { Gate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
-        var options = Options(engine);
-        options.MaxActiveJobs = 1;
-        options.CompletionSteps.Add(step);
-        var manager = await StartAsync(options);
-        var first = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
-        var second = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
-
-        engine.Job(first.Id).Complete();
-        await step.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
-
-        await StateAsync(manager, second.Id, JobState.Preparing);
-        step.Gate.SetResult();
-        await StateAsync(manager, first.Id, JobState.Completed);
-    }
-
-    [Fact]
-    public async Task A_failing_step_fails_the_job_and_resuming_goes_on_from_that_step()
-    {
-        var engine = new FakeEngine();
-        var first = new RecordingStep("first");
-        var second = new RecordingStep("second") { Failure = new TransferException("The share is full", TransferErrorKind.InsufficientStorage) };
-        var options = Options(engine);
-        options.CompletionSteps.Add(first);
-        options.CompletionSteps.Add(second);
-        var manager = await StartAsync(options);
-        var job = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
-
-        engine.Job(job.Id).Complete();
-        await StateAsync(manager, job.Id, JobState.Failed);
-        Assert.Equal(TransferErrorKind.InsufficientStorage, manager.Find(job.Id)!.Error!.Kind);
-        // What the failed step set is kept too
-        Assert.Equal("ran", manager.Find(job.Id)!.Data["test.second"]);
-
-        second.Failure = null;
-        await manager.ResumeAsync(job.Id, Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
-
-        Assert.Equal(1, first.Runs);
-        Assert.Equal(2, second.Runs);
-        // The engine's part was done; only the steps ran again
-        Assert.Equal(0, engine.Job(job.Id).Resumes);
     }
 
     #endregion
@@ -1234,10 +1148,10 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         await EventuallyAsync(() => observer.Kinds(job.Id).Contains(JobEventKind.Removed), "the observer heard about the removal");
         Assert.Equal(
-            [JobEventKind.Added, JobEventKind.Started, JobEventKind.StateChanged, JobEventKind.StateChanged, JobEventKind.Completed, JobEventKind.Removed],
+            [JobEventKind.Added, JobEventKind.Started, JobEventKind.StateChanged, JobEventKind.Completed, JobEventKind.Removed],
             observer.Kinds(job.Id));
         var states = observer.Events.Where(e => e.Kind == JobEventKind.StateChanged).Select(e => (e.PreviousState, e.Job.State));
-        Assert.Equal([(JobState.Preparing, JobState.Transferring), (JobState.Transferring, JobState.Finishing)], states);
+        Assert.Equal([(JobState.Preparing, JobState.Transferring)], states);
     }
 
     [Fact]
@@ -1259,7 +1173,7 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         await StateAsync(manager, job.Id, JobState.Completed);
         Assert.Empty(slow.Events);
-        await EventuallyAsync(() => Volatile.Read(ref failures) >= 4, "the failing observer had every event");
+        await EventuallyAsync(() => Volatile.Read(ref failures) >= 3, "the failing observer had every event");
 
         gate.SetResult();
         await EventuallyAsync(() => slow.Kinds(job.Id).Contains(JobEventKind.Completed), "the slow observer caught up");
@@ -1402,26 +1316,22 @@ public sealed class JobManagerTests : IAsyncDisposable
     {
         var engine = new FakeEngine();
         var store = new FlakyStore();
-        var step = new RecordingStep("check") { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
         var options = Options(engine);
         options.Store = store;
-        options.CompletionSteps.Add(step);
         var manager = await StartAsync(options);
         var fault = new TaskCompletionSource<Exception>();
         manager.Faulted += fault.SetResult;
         var job = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
         await StateAsync(manager, job.Id, JobState.Preparing);
-        engine.Job(job.Id).Complete();
-        await step.Started.Task.WaitAsync(Token);
 
         store.FailNextSave = true;
-        step.Gate.SetResult();
+        engine.Job(job.Id).Complete();
 
         Assert.IsType<IOException>(await fault.Task.WaitAsync(TimeSpan.FromSeconds(10), Token));
         await manager.DisposeAsync();
         manager = await StartAsync(options);
-        await StateAsync(manager, job.Id, JobState.Completed);
-        Assert.Equal(2, step.Runs);
+        // Its engine takes it back, and says again that it's done
+        await EventuallyAsync(() => manager.Find(job.Id)!.Completed != null, "the job completed");
     }
 
     #region Adding many at once
@@ -1711,39 +1621,9 @@ public sealed class JobManagerTests : IAsyncDisposable
         Assert.Equal(TransferErrorKind.Unsupported, failed.Error!.Kind);
     }
 
-    [Fact]
-    public async Task Completion_steps_interrupted_by_a_restart_go_on_without_repeating_finished_ones()
-    {
-        var engine = new FakeEngine();
-        var store = new MemoryJobStore();
-        var first = new RecordingStep("first");
-        var second = new RecordingStep("second") { Gate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
-        var options = Options(engine);
-        options.Store = store;
-        options.CompletionSteps.Add(first);
-        options.CompletionSteps.Add(second);
-        var manager = await StartAsync(options);
-        var job = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
-        engine.Job(job.Id).Complete();
-        await second.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
-        await manager.DisposeAsync();
-
-        var firstAgain = new RecordingStep("first");
-        var secondAgain = new RecordingStep("second");
-        var again = Options(engine);
-        again.Store = store;
-        again.CompletionSteps.Add(firstAgain);
-        again.CompletionSteps.Add(secondAgain);
-        var restarted = await StartAsync(again);
-
-        await StateAsync(restarted, job.Id, JobState.Completed);
-        Assert.Equal(0, firstAgain.Runs);
-        Assert.Equal(1, secondAgain.Runs);
-    }
-
     #endregion
 
-    #region Engines, observers and steps while the manager runs
+    #region Engines and observers while the manager runs
 
     [Fact]
     public async Task An_engine_with_a_running_job_cant_be_removed_and_a_removed_one_takes_its_jobs_back_when_added_again()
@@ -1771,27 +1651,23 @@ public sealed class JobManagerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task An_observer_and_a_step_added_while_the_manager_runs_take_part_until_theyre_removed()
+    public async Task An_observer_added_while_the_manager_runs_hears_of_jobs_until_its_removed()
     {
         var engine = new FakeEngine();
         var manager = await StartAsync(Options(engine));
         var observer = new RecordingObserver();
-        var step = new RecordingStep("added");
 
         await manager.AddObserverAsync(observer, Token);
-        manager.AddCompletionStep(step);
         var first = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
         engine.Job(first.Id).Complete();
         await StateAsync(manager, first.Id, JobState.Completed);
         await EventuallyAsync(() => observer.Events.Any(seen => seen.Kind == JobEventKind.Completed), "the observer heard the job complete");
         await manager.RemoveObserverAsync(observer, Token);
-        manager.RemoveCompletionStep(step);
         var heard = observer.Events.Count;
         var second = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
         engine.Job(second.Id).Complete();
         await StateAsync(manager, second.Id, JobState.Completed);
 
-        Assert.Equal(1, step.Runs);
         Assert.Equal(heard, observer.Events.Count);
     }
 

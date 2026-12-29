@@ -7,7 +7,7 @@ const job = (id: string, name: string, transferred: number, total: number | null
 
 describe('what can be done with transfers', () => {
   it('pauses and resumes in the states the desktop does', () => {
-    const states: JobState[] = ['Queued', 'Preparing', 'Checking', 'Transferring', 'Saving', 'AwaitingResponse', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed']
+    const states: JobState[] = ['Queued', 'Preparing', 'Checking', 'Transferring', 'Saving', 'AwaitingResponse', 'Paused', 'Seeding', 'Completed', 'Failed']
     expect(states.filter(canPause)).toEqual(['Queued', 'Preparing', 'Checking', 'Transferring', 'Saving', 'AwaitingResponse'])
     expect(states.filter(canResume)).toEqual(['Paused', 'Failed'])
   })

@@ -1,6 +1,6 @@
 # Plugins
 
-The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds, engines, hooks or account providers to the app, through the contracts in [`Naqel.Abstractions`](../Libraries/Naqel.Abstractions) (namespace `Naqel.Plugins`), the only part of Naqel it shares with the app; any library it uses, `Naqel.Core` included, it carries in its package.
+The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds, engines, observers or account providers to the app, through the contracts in [`Naqel.Abstractions`](../Libraries/Naqel.Abstractions) (namespace `Naqel.Plugins`), the only part of Naqel it shares with the app; any library it uses, `Naqel.Core` included, it carries in its package.
 
 | Plugin | What |
 |---|---|
@@ -249,7 +249,6 @@ A plugin is a .NET 10 class library with:
 | `storage` | Storage | add a kind of storage for locations, such as FTP or S3 |
 | `search` | Search | have a page to find something to transfer |
 | `automation` | Automation | add transfers by themselves, such as links another program hands over |
-| `processing` | Processing | do something with files once they're transferred, such as unpacking them or scanning them for viruses |
 | `notification` | Notifications | tell the user or a service what happened |
 | `integration` | Integrations | connect Naqel to another app, such as a media server or a home automation system |
 
