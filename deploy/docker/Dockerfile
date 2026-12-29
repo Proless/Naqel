@@ -25,8 +25,9 @@ COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/ src/
 COPY --from=web /src/src/Server/Naqel.Server/wwwroot/ src/Server/Naqel.Server/wwwroot/
 # For the image's platform only, so it brings only that platform's native SQLite; publishing packs the plugins that come
-# with Naqel into /app/plugins
-RUN --mount=type=cache,target=/root/.nuget/packages \
+# with Naqel into /app/plugins. Each platform has a package cache of its own: both are built at once, and NuGet's locks
+# don't reach from one into the other
+RUN --mount=type=cache,id=naqel-nuget-$TARGETARCH,target=/root/.nuget/packages \
     dotnet publish src/Server/Naqel.Server --configuration Release --framework net10.0 \
         --runtime "linux-$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)" --self-contained false \
         --output /app "-p:VersionSuffix=$VERSION_SUFFIX" \
