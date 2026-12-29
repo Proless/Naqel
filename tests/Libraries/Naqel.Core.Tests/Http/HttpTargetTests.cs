@@ -58,7 +58,8 @@ public sealed class HttpTargetTests : IDisposable
         Assert.Equal(content, upload.Body);
         Assert.Equal(50_000, upload.ContentLength);
         Assert.Equal("application/octet-stream", upload.ContentType);
-        Assert.StartsWith("Naqel.Http/", upload.UserAgent);
+        // The library and its version, and nothing about the computer
+        Assert.Matches(@"^Naqel\.Http/\d+\.\d+\.\d+$", upload.UserAgent);
         Assert.Equal(50_000, result.Transferred);
         Assert.Equal(1, result.Parts);
     }

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -44,6 +45,12 @@ internal sealed class ServerFactory(NaqelAppOptions options) : WebApplicationFac
     /// <summary>The hosts it's taken as, as <c>NAQEL_ALLOWEDHOSTS</c> sets them, or <c>null</c>.</summary>
     public string? AllowedHosts { get; init; }
 
+    /// <summary>The proxies whose word is taken, as <c>NAQEL_TRUSTEDPROXIES</c> names them, or <c>null</c>.</summary>
+    public string? TrustedProxies { get; init; }
+
+    /// <summary>The address every request comes from, or <c>null</c> for none, as requests in this process have.</summary>
+    public System.Net.IPAddress? From { get; init; }
+
     /// <summary>The folder the web UI is served from, instead of the server's own <c>wwwroot</c>, or <c>null</c>.</summary>
     public string? WebRoot { get; init; }
 
@@ -60,7 +67,31 @@ internal sealed class ServerFactory(NaqelAppOptions options) : WebApplicationFac
         {
             builder.UseSetting("AllowedHosts", AllowedHosts);
         }
-        builder.ConfigureTestServices(services => services.AddSingleton(options));
+        if (TrustedProxies != null)
+        {
+            builder.UseSetting("TrustedProxies", TrustedProxies);
+        }
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(options);
+            if (From != null)
+            {
+                services.AddSingleton<IStartupFilter>(new ComesFrom(From));
+            }
+        });
+    }
+
+    private sealed class ComesFrom(System.Net.IPAddress address) : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, following) =>
+            {
+                context.Connection.RemoteIpAddress = address;
+                return following(context);
+            });
+            next(app);
+        };
     }
 
     /// <summary>The app the server runs.</summary>

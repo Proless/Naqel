@@ -93,6 +93,35 @@ internal sealed class SshNetConnection : ISftpConnection
         }
     }
 
+    /// <summary>
+    /// The fingerprint of the server's host key, for which nothing is signed in with: the connection ends as the server has
+    /// shown it.
+    /// </summary>
+    public static async Task<string> ReadHostKeyAsync(SftpOptions options, CancellationToken cancellationToken)
+    {
+        var info = new ConnectionInfo(options.Host, options.Port, options.User, new NoneAuthenticationMethod(options.User)) { Timeout = options.Timeout };
+        using var client = new SftpClient(info);
+        string? fingerprint = null;
+        client.HostKeyReceived += (_, e) =>
+        {
+            fingerprint = "SHA256:" + SftpOptions.Normalize(e.FingerPrintSHA256);
+            e.CanTrust = false;
+        };
+        try
+        {
+            await client.ConnectAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // It was refused once it was shown, as meant
+            if (fingerprint == null)
+            {
+                throw Map(ex, $"{options.Host}:{options.Port}", gone: false);
+            }
+        }
+        return fingerprint ?? throw new TransferException($"{options.Host}:{options.Port} showed no host key", TransferErrorKind.Protocol);
+    }
+
     private static PrivateKeyFile KeyOf(SftpOptions options)
     {
         try

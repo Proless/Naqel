@@ -59,6 +59,8 @@ public sealed class SftpPluginTests : IDisposable
         Assert.Equal(["host", "port", "user", "password", "privateKey", "passphrase", "folder", "hostKey"], kind.Settings.Select(setting => setting.Key));
         // The password, the key and its passphrase are kept as secrets, as a location's secrets are, the key in a field of several lines
         Assert.Equal(["password", "privateKey", "passphrase"], kind.Settings.Where(setting => setting.Kind == SettingKind.Secret).Select(setting => setting.Key));
+        // Those that say which server it is, for which the secrets are kept
+        Assert.Equal(["host", "port"], kind.Settings.Where(setting => setting.IsAddress).Select(setting => setting.Key));
         Assert.Equal(["privateKey"], kind.Settings.Where(setting => setting.Multiline).Select(setting => setting.Key));
         var storage = kind.Create(new Dictionary<string, string> { ["host"] = "nas.local", ["port"] = "2222", ["user"] = "me", ["password"] = "secret", ["folder"] = " /srv/media " });
         Assert.Equal("/srv/media", ((dynamic)storage.GetType().GetProperty("Options")!.GetValue(storage)!).Folder);
@@ -67,7 +69,7 @@ public sealed class SftpPluginTests : IDisposable
     }
 
     [Fact]
-    public async Task A_location_keeps_the_host_key_given_and_without_one_the_servers_once_it_answers()
+    public async Task A_location_keeps_the_host_key_given_and_without_one_asks_the_server_for_it()
     {
         Install("sftp");
         var kind = Assert.Single((await LoadAsync()).StorageKinds);

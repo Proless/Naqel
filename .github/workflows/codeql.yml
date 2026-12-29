@@ -1,5 +1,6 @@
-# Looks for security problems in the code with GitHub's CodeQL: on every push and pull request, and weekly, as its rules
-# grow. What it finds is under the repository's Security tab.
+# Looks for security problems: in the code with GitHub's CodeQL, whose findings are under the repository's Security tab,
+# and known ones in the web UI's packages. On every push and pull request, and weekly, as both learn of new ones. It's no
+# part of CI, so a problem that became known meanwhile doesn't hold up a change that has nothing to do with it.
 name: CodeQL
 
 on:
@@ -35,3 +36,17 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
+
+  packages:
+    name: Audit the web UI's packages
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: src/Server/Naqel.Web/.nvmrc
+
+      - run: npm audit
+        working-directory: src/Server/Naqel.Web

@@ -37,6 +37,7 @@ internal static partial class ErrorMessages
         ["jobs.nothingUploads"] = "Can't save to {destination}: uploading to {scheme} links isn't supported",
         ["locations.noKind"] = "{kind} storage isn't available. Install a plugin that provides it",
         ["locations.notAPath"] = "{path} isn't a valid path",
+        ["locations.confirmSetting"] = "Confirm the {title} first. The server has {value}",
         ["locations.storageFailed"] = "Couldn't set up the storage: {reason}",
         ["resolvers.tooManyLinks"] = "Maximum of {most} links at once",
         ["locations.notFound"] = "Location {name} doesn't exist",
@@ -88,6 +89,7 @@ internal static partial class ErrorMessages
         ["plugins.inUse"] =
             "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again.",
         ["settings.needed"] = "{title} is required",
+        ["settings.secretAgain"] = "Enter the {title} again, as the server's address changed",
         ["settings.unknown"] = "Unknown setting {key}",
         ["settings.number"] = "{title} must be a number",
         ["settings.boolean"] = "{title} must be on or off",

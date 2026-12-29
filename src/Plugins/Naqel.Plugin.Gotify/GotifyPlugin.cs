@@ -31,7 +31,8 @@ public sealed class GotifyPlugin : INaqelPlugin
             new SettingDefinition(UrlSetting, "URL", SettingKind.Text)
             {
                 Description = "The server's URL, such as https://gotify.example.com.",
-                Required = true
+                Required = true,
+                IsAddress = true
             },
             new SettingDefinition(TokenSetting, "App token", SettingKind.Secret)
             {

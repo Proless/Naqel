@@ -28,11 +28,32 @@ export function draftOf(definition: SettingDefinition, value: string | null = nu
   }
 }
 
-/** Why what's typed can't be kept, or null. */
-export function settingError(draft: SettingDraft): string | null {
+/** Of a URL, its server and whether it's encrypted; anything else is the server's name or port itself, as Naqel compares them. */
+function serverOf(address: string): string {
+  const text = address.trim()
+  if (text.includes('://') && URL.canParse(text)) {
+    const url = new URL(text)
+    return `${url.protocol}//${url.host}`
+  }
+  return text.toLowerCase()
+}
+
+/**
+ * Whether what's typed is for another server than what's kept, such as a location's or a webhook's: the secrets kept are
+ * then not used any more, so they never reach a server they weren't given for.
+ */
+export function serverChanged(drafts: readonly SettingDraft[]): boolean {
+  return drafts.some(({ definition, value, original }) => {
+    const known = definition.default ?? ''
+    return definition.isAddress && serverOf(value || known) !== serverOf(original ?? known)
+  })
+}
+
+/** Why what's typed can't be kept, or null; a secret that's needed has to be typed again for another server. */
+export function settingError(draft: SettingDraft, otherServer = false): string | null {
   const { definition, value } = draft
   if (!value.trim()) {
-    return definition.required && !(definition.kind === 'Secret' && draft.isSet) ? t('settings.field.needed') : null
+    return definition.required && !(definition.kind === 'Secret' && draft.isSet && !otherServer) ? t('settings.field.needed') : null
   }
   if (definition.kind === 'Number' && !/^-?\d+$/.test(value.trim())) {
     return t('settings.field.wholeNumber')
@@ -85,10 +106,16 @@ export function shownDrafts<T extends SettingDraft>(drafts: readonly T[]): T[] {
 
 /**
  * The settings typed, by key, as a location's kind or a plugin's entry takes them: only those that apply and have a
- * value; a secret not typed again is left out, so it's kept.
+ * value; a secret not typed again is left out, so it's kept, or empty, for none, where they're for another server.
  */
 export function valuesOf(drafts: SettingDraft[]): Record<string, string> {
-  return Object.fromEntries(shownDrafts(drafts).flatMap((draft) => (resultOf(draft) === null ? [] : [[draft.definition.key, resultOf(draft)!]])))
+  const otherServer = serverChanged(drafts)
+  return Object.fromEntries(
+    shownDrafts(drafts).flatMap((draft) => {
+      const value = resultOf(draft) ?? (otherServer && draft.definition.kind === 'Secret' && draft.isSet ? '' : null)
+      return value === null ? [] : [[draft.definition.key, value]]
+    }),
+  )
 }
 
 /**

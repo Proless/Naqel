@@ -31,7 +31,8 @@ public sealed class NtfyPlugin : INaqelPlugin
             new SettingDefinition(UrlSetting, "URL", SettingKind.Text)
             {
                 Description = "The topic's URL, such as https://ntfy.sh/my-downloads.",
-                Required = true
+                Required = true,
+                IsAddress = true
             },
             new SettingDefinition(TokenSetting, "Access token", SettingKind.Secret) { Description = "Required only for protected topics." },
             .. TransferNotification.WhenSettings()

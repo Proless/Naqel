@@ -228,7 +228,7 @@ test('a WebDAV location is added with its URL, user name and password, which is 
   await request.delete('/api/v1/locations/cloud')
 })
 
-test('an SFTP location is added with a password, its host key learned, then signs in with a key and refuses another host key', async ({ page, request }) => {
+test('an SFTP location is added with a password, its host key confirmed first, then signs in with a key and refuses another host key', async ({ page, request }) => {
   await request.delete('/api/v1/locations/nas')
   await page.goto('/locations')
   await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
@@ -242,10 +242,23 @@ test('an SFTP location is added with a password, its host key learned, then sign
   await dialog.getByLabel('Folder', { exact: true }).fill('upload')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-sftp-location.png` })
+  // Its host key is shown before anything is signed in with, so a wrong password doesn't matter yet, and is the server's
+  await dialog.getByLabel('Password', { exact: true }).fill('wrong')
+  await dialog.getByRole('button', { name: 'Test', exact: true }).click()
+  const confirmation = dialog.getByTestId('location-confirm')
+  await expect(confirmation).toContainText('Confirm: Host key')
+  await expect(confirmation).toContainText(servers.sftpHostKey)
+  // Whatever is typed then, it's asked for anew
+  await dialog.getByLabel('Password', { exact: true }).fill('secret')
+  await expect(confirmation).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Add location' }).click()
+  await expect(confirmation).toContainText(servers.sftpHostKey)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/confirm-host-key.png` })
+  await confirmation.getByRole('button', { name: 'Confirm and continue' }).click()
   await expect(dialog).toHaveCount(0)
 
-  // Its host key was learned as it was added, and it works, saying how much room the server has
+  // It's kept with the location, which works, saying how much room the server has
   const nas = page.getByTestId('locations').locator('[data-location="nas"]')
   const learned = ((await (await request.get('/api/v1/locations')).json()) as { name: string; settings: Record<string, string> }[]).find(({ name }) => name === 'nas')
   expect(Object.values(learned!.settings)).toContain(servers.sftpHostKey)
@@ -263,6 +276,13 @@ test('an SFTP location is added with a password, its host key learned, then sign
   const editing = page.getByRole('dialog', { name: 'Edit nas' })
   const key = editing.getByLabel('Private key', { exact: true })
   await expect(key).toHaveJSProperty('tagName', 'TEXTAREA')
+  // For another server, the password has to be typed again
+  const password = editing.getByLabel('Password', { exact: true })
+  await expect(password).toHaveAttribute('placeholder', 'Saved. Type to replace.')
+  await editing.getByLabel('Server', { exact: true }).fill('elsewhere.test')
+  await expect(password).toHaveAttribute('placeholder', 'Enter it again for the new server')
+  await editing.getByLabel('Server', { exact: true }).fill(servers.sftp)
+  await expect(password).toHaveAttribute('placeholder', 'Saved. Type to replace.')
   await key.fill(servers.sftpKey)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/edit-sftp-location.png` })

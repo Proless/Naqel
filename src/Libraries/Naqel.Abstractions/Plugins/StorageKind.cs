@@ -13,9 +13,10 @@ namespace Naqel.Plugins;
 public sealed record StorageKind(string Kind, string Title, IReadOnlyList<SettingDefinition> Settings, Func<IReadOnlyDictionary<string, string>, IStorage> Create)
 {
     /// <summary>
-    /// Makes a location's values ready to keep before it's added or changed, such as with a server's host key learned on first
-    /// use, or <c>null</c> where they're kept as given. It gets them checked and with their defaults, and only those of
-    /// <see cref="Settings"/> are kept; it throws <see cref="ArgumentException"/> where the location can't be, saying why.
+    /// Makes a location's values ready before it's added, changed or tried, or <c>null</c> where they're used as given. It gets
+    /// them checked and with their defaults, and only those of
+    /// <see cref="Settings"/> are kept; it throws <see cref="ArgumentException"/> where the location can't be, saying why,
+    /// and <see cref="SettingConfirmationException"/> where the user has to confirm a value first, such as a server's host key.
     /// </summary>
     public Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyDictionary<string, string>>>? Prepare { get; init; }
 }

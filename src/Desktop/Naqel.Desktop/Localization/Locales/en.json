@@ -67,6 +67,7 @@
     "hasPassword": "{server} requires a password.",
     "typePassword": "Enter the password for {server}.",
     "notAnAddress": "“{address}” isn't a valid address. Example: http://nas:8080",
+    "onlyHttp": "{server} doesn't answer over https. If it only has http, enter {address}. Your password is then sent unencrypted.",
     "tooOld": "The server runs Naqel {version}, which is too old for this app. Update the server.",
     "tooNew": "The server runs Naqel {version}, which is too new for this app. Update Naqel on this computer.",
     "refused": "{server} rejected the password or API key: {problem}",

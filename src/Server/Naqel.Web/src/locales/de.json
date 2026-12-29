@@ -463,6 +463,11 @@
       "save": "Speichern",
       "saved": "{name} gespeichert"
     },
+    "confirm": {
+      "title": "Bestätigen: {setting}",
+      "about": "Damit hat sich der Server ausgewiesen. Vergleichen Sie es mit der Angabe des Servers selbst, bevor Sie fortfahren. Naqel hat sich noch nicht angemeldet.",
+      "go": "Bestätigen und fortfahren"
+    },
     "testing": {
       "works": "Verbindung erfolgreich",
       "written": "Lese- und Schreibzugriff bestätigt.",
@@ -627,6 +632,7 @@
     "find": "Plugin suchen"
   },
   "settingField": {
+    "again": "Für den neuen Server erneut eingeben",
     "kept": "Gespeichert. Zum Ersetzen tippen.",
     "none": "Keine",
     "search": "Suchen"
@@ -932,6 +938,7 @@
     "locations": {
       "noKind": "Speicherart {kind} ist nicht verfügbar. Installieren Sie ein Plugin, das sie bereitstellt",
       "notAPath": "{path} ist kein gültiger Pfad",
+      "confirmSetting": "Bestätigen Sie zuerst: {title}. Der Server hat {value}",
       "storageFailed": "Der Speicher konnte nicht eingerichtet werden: {reason}",
       "notFound": "Speicherort {name} existiert nicht",
       "noTitle": "Geben Sie einen Namen für den Speicherort ein",
@@ -985,6 +992,7 @@
     },
     "settings": {
       "needed": "{title} ist erforderlich",
+      "secretAgain": "Geben Sie Folgendes erneut ein, da sich die Adresse des Servers geändert hat: {title}",
       "unknown": "Unbekannte Einstellung {key}",
       "number": "{title} muss eine Zahl sein",
       "boolean": "{title} muss ein- oder ausgeschaltet sein",

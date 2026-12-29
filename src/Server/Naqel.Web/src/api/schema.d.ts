@@ -2727,6 +2727,12 @@ export interface components {
              */
             multiline?: boolean;
             /**
+             * @description Whether it says which server the others are for, such as its name, its port or a URL. Naqel never hands a secret it
+             *     keeps to another server than it was given for: once the address changes, the user types the secrets again. Of a URL,
+             *     only the server counts, not its path. Only for the settings of a kind of entry or of storage.
+             */
+            isAddress?: boolean;
+            /**
              * @description The key of the group it's shown in (string SettingGroup.Key, added with
              *     void IPluginRegistry.AddSettingGroup(SettingGroup group)), or `null` for none. Only for a plugin's own settings.
              */

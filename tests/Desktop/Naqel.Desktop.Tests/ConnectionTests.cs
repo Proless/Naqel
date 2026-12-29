@@ -74,7 +74,7 @@ public sealed class ConnectionTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("nas:8080", "http://nas:8080/")]
+    [InlineData("nas:8080", "https://nas:8080/")]
     [InlineData("  http://nas:8080  ", "http://nas:8080/")]
     [InlineData("https://office.example/naqel", "https://office.example/naqel/")]
     [InlineData("http://192.168.1.10/", "http://192.168.1.10/")]
@@ -108,6 +108,60 @@ public sealed class ConnectionTests : IAsyncLifetime
 
         var link = await connector.OpenAsync(added, Token);
         Assert.Equal(server.Server.BaseAddress.Authority, link.Authority);
+    }
+
+    [Theory]
+    // Over https wherever that answers
+    [InlineData("nas:8080", true, "https://nas:8080/")]
+    [InlineData("naqel.example.com", true, "https://naqel.example.com/")]
+    // Over http only on the local network, or where that was typed
+    [InlineData("nas:8080", false, "http://nas:8080/")]
+    [InlineData("192.168.1.10:8080", false, "http://192.168.1.10:8080/")]
+    [InlineData("http://naqel.example.com", false, "http://naqel.example.com/")]
+    public async Task A_server_typed_without_http_or_https_is_reached_over_https_first(string typed, bool https, string kept)
+    {
+        var server = Server(Password);
+        var connector = new ServerConnector(new ConnectionStore(Data), new FileKeyStore(Data), () => new OnlyOver(https ? "https" : "http", server.Server.CreateHandler()));
+
+        Assert.Equal(kept, (await connector.AddAsync("", typed, Password, Token)).Address.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData("naqel.example.com")]
+    [InlineData("203.0.113.9:8080")]
+    public async Task Elsewhere_no_password_goes_over_http_unless_that_was_typed(string typed)
+    {
+        var server = Server(Password);
+        var asked = new List<Uri>();
+        var connector = new ServerConnector(new ConnectionStore(Data), new FileKeyStore(Data), () => new OnlyOver("http", server.Server.CreateHandler(), asked));
+
+        var refused = await Assert.ThrowsAsync<ConnectionException>(() => connector.AddAsync("", typed, Password, Token));
+
+        Assert.Equal(ConnectionProblem.Unreachable, refused.Problem);
+        Assert.Contains($"enter http://{typed}.", refused.Message, StringComparison.Ordinal);
+        Assert.All(asked, uri => Assert.Equal("https", uri.Scheme));
+        Assert.Empty(connector.Connections);
+    }
+
+    [Theory]
+    [InlineData("nas", true)]
+    [InlineData("nas.fritz.lan", true)]
+    [InlineData("localhost", true)]
+    [InlineData("172.31.0.4", true)]
+    [InlineData("[fd12::1]", true)]
+    [InlineData("172.32.0.4", false)]
+    [InlineData("[2001:db8::1]", false)]
+    [InlineData("nas.example.com", false)]
+    public void Which_servers_are_on_the_local_network_is_known_by_their_address(string host, bool local) => Assert.Equal(local, ServerConnector.IsLocal(host));
+
+    // A server that answers over one of http and https only
+    private sealed class OnlyOver(string scheme, HttpMessageHandler server, List<Uri>? asked = null) : DelegatingHandler(server)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            asked?.Add(request.RequestUri!);
+            return request.RequestUri!.Scheme == scheme ? base.SendAsync(request, cancellationToken) : throw new HttpRequestException("The SSL connection could not be established");
+        }
     }
 
     [Fact]

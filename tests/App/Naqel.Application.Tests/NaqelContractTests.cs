@@ -1450,7 +1450,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_kind_makes_a_locations_settings_ready_before_its_added_or_changed_but_not_to_try_them()
+    public async Task A_kind_makes_a_locations_settings_ready_before_its_added_changed_or_tried()
     {
         var prepared = 0;
         var keyed = new BuiltInPlugin("test.keyed", registry => registry.AddStorageKind(new StorageKind("keyed", "Keyed",
@@ -1478,8 +1478,117 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         Assert.Equal(3, prepared);
 
         await naqel.Locations.TestSettingsAsync(new TestLocationRequest("keyed") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token);
-        Assert.Equal(3, prepared);
+        Assert.Equal(4, prepared);
         Assert.Equal(["keyed"], (await naqel.Locations.ListAsync(Token)).Select(location => location.Name));
+    }
+
+    [Fact]
+    public async Task A_value_the_user_has_to_confirm_is_said_before_a_location_is_added_or_tried()
+    {
+        var opened = 0;
+        var guarded = new BuiltInPlugin("test.guarded", registry => registry.AddStorageKind(new StorageKind("guarded", "Guarded",
+            [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }, new SettingDefinition("key", "Server key", SettingKind.Text)],
+            settings =>
+            {
+                opened++;
+                return new FileStorage(settings["root"]);
+            })
+        {
+            Prepare = (settings, _) => settings.GetValueOrDefault("key") is { Length: > 0 }
+                ? Task.FromResult(settings)
+                : throw new SettingConfirmationException("key", "SHA256:abc", "Confirm it")
+        }));
+        var naqel = await StartAsync(builtIns: guarded);
+        var given = new Dictionary<string, string> { ["root"] = Downloads };
+
+        foreach (var ask in new Func<Task>[]
+        {
+            () => naqel.Locations.AddAsync(new AddLocationRequest("nas", "guarded") { Settings = given }, Token),
+            () => naqel.Locations.TestSettingsAsync(new TestLocationRequest("guarded") { Settings = given }, Token)
+        })
+        {
+            var asked = await Assert.ThrowsAsync<NaqelException>(ask);
+            Assert.Equal((NaqelErrorCode.InvalidArgument, "locations.confirmSetting"), (asked.Code, asked.Key));
+            Assert.Equal(("key", "SHA256:abc"), (asked.Arguments["setting"], asked.Arguments["value"]));
+        }
+        Assert.Equal(0, opened);
+        Assert.Empty(await naqel.Locations.ListAsync(Token));
+
+        given["key"] = "SHA256:abc";
+        Assert.Equal("SHA256:abc", (await naqel.Locations.AddAsync(new AddLocationRequest("nas", "guarded") { Settings = given }, Token)).Settings["key"]);
+    }
+
+    [Fact]
+    public async Task A_locations_secrets_never_go_to_another_server_than_they_were_given_for()
+    {
+        var used = new List<string>();
+        var remote = new BuiltInPlugin("test.remote", registry => registry.AddStorageKind(new StorageKind("remote", "Remote",
+        [
+            new SettingDefinition("url", "URL", SettingKind.Text) { Required = true, IsAddress = true },
+            new SettingDefinition("port", "Port", SettingKind.Number) { Default = "22", IsAddress = true },
+            new SettingDefinition("password", "Password", SettingKind.Secret)
+        ], settings =>
+        {
+            used.Add($"{settings["url"]} {settings.GetValueOrDefault("password") ?? "none"}");
+            return new FileStorage(Downloads);
+        })));
+        var naqel = await StartAsync(builtIns: remote);
+        static Dictionary<string, string> At(string url, params (string Key, string Value)[] more) => new(more.Select(each => KeyValuePair.Create(each.Key, each.Value))) { ["url"] = url };
+        await naqel.Locations.AddAsync(new AddLocationRequest("dav", "remote") { Settings = At("https://nas.test/dav", ("password", "s3cret")) }, Token);
+
+        // Another folder of the same server, however it's written, keeps it
+        await naqel.Locations.UpdateAsync("dav", new UpdateLocationRequest { Settings = At("https://NAS.test:443/other", ("port", "22")) }, Token);
+        Assert.Equal("https://NAS.test:443/other s3cret", used[^1]);
+
+        used.Clear();
+        foreach (var elsewhere in new[] { At("https://evil.test/dav"), At("http://nas.test/dav"), At("https://nas.test:8443/dav"), At("https://nas.test/dav", ("port", "2222")) })
+        {
+            Assert.Equal("settings.secretAgain", await KeyOfAsync(() => naqel.Locations.UpdateAsync("dav", new UpdateLocationRequest { Settings = elsewhere }, Token)));
+            Assert.Equal("settings.secretAgain", await KeyOfAsync(() => naqel.Locations.TestSettingsAsync(new TestLocationRequest("remote") { Name = "dav", Settings = elsewhere }, Token)));
+        }
+        Assert.Empty(used);
+
+        // Given again, or given as none, it goes there
+        await naqel.Locations.UpdateAsync("dav", new UpdateLocationRequest { Settings = At("https://new.test/dav", ("password", "another")) }, Token);
+        var without = await naqel.Locations.UpdateAsync("dav", new UpdateLocationRequest { Settings = At("https://newer.test/dav", ("password", "")) }, Token);
+        Assert.Equal(["https://new.test/dav another", "https://newer.test/dav none"], used);
+        Assert.Empty(without.Secrets);
+    }
+
+    [Fact]
+    public async Task An_entrys_secrets_never_go_to_another_server_than_they_were_given_for()
+    {
+        var sent = new List<string>();
+        var hooks = new BuiltInPlugin("test.hooks", registry =>
+        {
+            registry.AddEntryKind(new EntryKind("hook", "Hook",
+            [
+                new SettingDefinition("url", "URL", SettingKind.Text) { Required = true, IsAddress = true },
+                new SettingDefinition("signs", "Signs", SettingKind.Boolean) { Default = "true" },
+                new SettingDefinition("token", "Token", SettingKind.Secret) { VisibleWhen = new SettingCondition("signs", ["true"]) }
+            ]));
+            registry.AddAction(new PluginAction("test", "Test") { EntryKind = "hook" }, (values, _) =>
+            {
+                sent.Add($"{values["url"]} {values.GetValueOrDefault("token")}");
+                return Task.FromResult("Sent");
+            });
+        });
+        var naqel = await StartAsync(builtIns: hooks);
+        var hook = await naqel.Plugins.AddEntryAsync("test.hooks", new AddPluginEntryRequest("hook", "Mine")
+        {
+            Settings = new Dictionary<string, string> { ["url"] = "https://hooks.test/a", ["token"] = "s3cret" }
+        }, Token);
+
+        var elsewhere = new Dictionary<string, string> { ["url"] = "https://evil.test/a" };
+        Assert.Equal("settings.secretAgain", await KeyOfAsync(() => naqel.Plugins.RunActionAsync("test.hooks", "test", new RunPluginActionRequest { EntryKind = "hook", EntryId = hook.Id, Settings = elsewhere }, Token)));
+        Assert.Equal("settings.secretAgain", await KeyOfAsync(() => naqel.Plugins.UpdateEntryAsync("test.hooks", hook.Id, new UpdatePluginEntryRequest("Mine") { Settings = elsewhere }, Token)));
+        Assert.Empty(sent);
+
+        await naqel.Plugins.RunActionAsync("test.hooks", "test", new RunPluginActionRequest { EntryKind = "hook", EntryId = hook.Id, Settings = new Dictionary<string, string> { ["url"] = "https://hooks.test/b" } }, Token);
+        Assert.Equal(["https://hooks.test/b s3cret"], sent);
+        // Where the token no longer applies, it's gone, so there's none to give again
+        var unsigned = await naqel.Plugins.UpdateEntryAsync("test.hooks", hook.Id, new UpdatePluginEntryRequest("Mine") { Settings = new Dictionary<string, string>(elsewhere) { ["signs"] = "false" } }, Token);
+        Assert.Empty(unsigned.Secrets);
     }
 
     [Fact]

@@ -15,7 +15,7 @@ export function useLocationTest() {
   /** Whether a test is running */
   const running = ref(false)
 
-  async function run(test: () => Promise<LocationTest>): Promise<void> {
+  async function run(test: () => Promise<LocationTest>, handled: (failure: unknown) => boolean = () => false): Promise<void> {
     running.value = true
     try {
       const result = await test()
@@ -26,6 +26,7 @@ export function useLocationTest() {
         description: result.written ? t('locations.testing.written') : t('locations.testing.read'),
       })
     } catch (failure) {
+      if (handled(failure)) return
       toast.add({
         color: 'error',
         icon: 'i-lucide-circle-x',
@@ -41,8 +42,8 @@ export function useLocationTest() {
     running,
     /** Tries the kept location named. */
     test: (name: string) => run(() => locations.test(name)),
-    /** Tries what's typed; for a location being changed, its kept secrets where none is typed. */
-    testSettings: (kind: string, settings: Record<string, string>, name: string | null) =>
-      run(() => locations.testSettings(kind, settings, name)),
+    /** Tries what's typed; for a location being changed, its kept secrets where none is typed. No toast for a failure that's `handled`. */
+    testSettings: (kind: string, settings: Record<string, string>, name: string | null, handled?: (failure: unknown) => boolean) =>
+      run(() => locations.testSettings(kind, settings, name), handled),
   }
 }

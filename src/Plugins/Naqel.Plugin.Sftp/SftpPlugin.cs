@@ -47,9 +47,10 @@ public sealed class SftpPlugin : INaqelPlugin
             new SettingDefinition(HostSetting, "Server", SettingKind.Text)
             {
                 Description = "The server's name or address, such as nas.local or 192.168.1.10.",
-                Required = true
+                Required = true,
+                IsAddress = true
             },
-            new SettingDefinition(PortSetting, "Port", SettingKind.Number) { Default = "22" },
+            new SettingDefinition(PortSetting, "Port", SettingKind.Number) { Default = "22", IsAddress = true },
             new SettingDefinition(UserSetting, "User name", SettingKind.Text) { Required = true },
             new SettingDefinition(PasswordSetting, "Password", SettingKind.Secret)
             {
@@ -70,7 +71,7 @@ public sealed class SftpPlugin : INaqelPlugin
             },
             new SettingDefinition(HostKeySetting, "Host key", SettingKind.Text)
             {
-                Description = "Fingerprint of the server's host key, as shown by ssh-keygen -l, such as SHA256:uNiVztk…. Leave empty to trust the server's current key when saving. Connections to a server with a different key are rejected."
+                Description = "Fingerprint of the server's host key, as shown by ssh-keygen -l, such as SHA256:uNiVztk…. Leave empty to see the server's key and confirm it when saving. Connections to a server with a different key are rejected."
             }
         ], Create)
         { Prepare = PrepareAsync });
@@ -82,8 +83,11 @@ public sealed class SftpPlugin : INaqelPlugin
     public static SftpStorage Create(IReadOnlyDictionary<string, string> settings) => new(OptionsOf(settings));
 
     /// <summary>
-    /// A location's settings as they're kept: without a host key, the server's, as it has now.
+    /// A location's settings as they're given; without a host key, the server's has to be confirmed first, for which
+    /// nothing is signed in with.
     /// </summary>
+    /// <exception cref="SettingConfirmationException">The host key the server has, to confirm</exception>
+    /// <exception cref="ArgumentException">A setting can't be one, or the server doesn't answer</exception>
     public static async Task<IReadOnlyDictionary<string, string>> PrepareAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -91,16 +95,18 @@ public sealed class SftpPlugin : INaqelPlugin
         {
             return settings;
         }
+        // Whether the settings can be, before the server is asked
         using var storage = Create(settings);
+        string key;
         try
         {
-            await storage.ConnectAsync(cancellationToken).ConfigureAwait(false);
+            key = await SftpStorage.ReadHostKeyAsync(storage.Options, cancellationToken).ConfigureAwait(false);
         }
         catch (TransferException ex)
         {
             throw new ArgumentException($"Couldn't retrieve the server's host key: {ex.Message}", ex);
         }
-        return new Dictionary<string, string>(settings, StringComparer.Ordinal) { [HostKeySetting] = storage.HostKeyFingerprint! };
+        throw new SettingConfirmationException(HostKeySetting, key, $"The host key of {storage.Options.Host} is {key}: confirm it before signing in there");
     }
 
     private static SftpOptions OptionsOf(IReadOnlyDictionary<string, string> settings)

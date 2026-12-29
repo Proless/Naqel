@@ -319,4 +319,72 @@ public sealed class AccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.TooManyRequests, await SignInAsync(api, ConfiguredPassword));
         Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(api));
     }
+
+    [Theory]
+    [InlineData("172.18.0.2")]
+    [InlineData("10.0.0.1, 172.18.0.0/16")]
+    public async Task Behind_a_proxy_that_is_trusted_each_who_signs_in_has_a_limit_of_their_own(string trusted)
+    {
+        var server = Start("172.18.0.2", trusted);
+
+        for (var i = 0; i < AccessEndpoints.SignInsPerMinute; i++)
+        {
+            // What comes before the proxy's own word is whatever was sent, so it's no way around the limit
+            Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(server, $"guess {i}", $"198.51.100.{i}, 203.0.113.9"));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInAsync(server, ConfiguredPassword, "203.0.113.9"));
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(server, ConfiguredPassword, "203.0.113.10"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("172.19.0.0/16")]
+    public async Task Whoever_isnt_a_trusted_proxy_cant_say_to_be_someone_else(string? trusted)
+    {
+        var server = Start("172.18.0.2", trusted);
+
+        for (var i = 0; i < AccessEndpoints.SignInsPerMinute; i++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(server, $"guess {i}", $"203.0.113.{i}"));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInAsync(server, ConfiguredPassword, "203.0.113.200"));
+    }
+
+    [Theory]
+    [InlineData("172.18.0.2", true)]
+    [InlineData("172.18.0.3", false)]
+    public async Task Behind_a_trusted_proxy_with_https_the_sign_ins_cookie_is_kept_to_https(string trusted, bool secure)
+    {
+        using var api = Start("172.18.0.2", trusted).Api();
+        api.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.9");
+        api.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
+
+        using var response = await api.PostAsync("auth/sign-in", new { password = ConfiguredPassword });
+
+        Assert.Equal(secure, response.Headers.GetValues("Set-Cookie").Single().Contains("; secure", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void What_isnt_a_proxys_address_or_network_is_said_to_be_wrong()
+    {
+        var refused = Assert.Throws<InvalidOperationException>(() => TrustedProxies.Of("172.18.0.2, proxy"));
+
+        Assert.Contains("\"proxy\"", refused.Message, StringComparison.Ordinal);
+    }
+
+    private ServerFactory Start(string from, string? trusted)
+    {
+        var server = new ServerFactory(Data) { Password = ConfiguredPassword, From = IPAddress.Parse(from), TrustedProxies = trusted };
+        _servers.Add(server);
+        return server;
+    }
+
+    private static async Task<HttpStatusCode> SignInAsync(ServerFactory server, string password, string forwardedFor)
+    {
+        using var api = server.Api();
+        api.DefaultRequestHeaders.Add("X-Forwarded-For", forwardedFor);
+        return await SignInAsync(api, password);
+    }
 }

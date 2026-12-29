@@ -81,6 +81,18 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
     /// </summary>
     public string? HostKeyFingerprint => _hostKeyFingerprint;
 
+    /// <summary>
+    /// Asks a server for its host key without signing in, so its fingerprint can be confirmed before a password goes there,
+    /// and given as <see cref="SftpOptions.HostKeyFingerprint"/>.
+    /// </summary>
+    /// <returns>The fingerprint, such as <c>SHA256:uNiVztk…</c></returns>
+    /// <exception cref="TransferException">The server can't be reached, or isn't an SSH server</exception>
+    public static Task<string> ReadHostKeyAsync(SftpOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return SshNetConnection.ReadHostKeyAsync(options, cancellationToken);
+    }
+
     /// <inheritdoc />
     public StorageCapabilities Capabilities { get; } = new();
 

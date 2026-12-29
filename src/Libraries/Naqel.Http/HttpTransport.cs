@@ -1,7 +1,6 @@
 using System;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,15 +43,14 @@ public sealed class HttpTransport : IDisposable
     public static HttpTransport Default => SharedTransport.Value;
 
     /// <summary>
-    /// The <c>User-Agent</c> of this library, the operating system and the runtime.
+    /// The <c>User-Agent</c> of this library, its name and version: nothing about the computer, which would tell it from others.
     /// </summary>
     public static string DefaultUserAgent
     {
         get
         {
             var assembly = typeof(HttpTransport).Assembly.GetName();
-            var comment = $"{RuntimeInformation.OSDescription}; {RuntimeInformation.OSArchitecture}; {RuntimeInformation.FrameworkDescription}";
-            return $"{assembly.Name}/{assembly.Version?.ToString(3)} ({comment})";
+            return $"{assembly.Name}/{assembly.Version?.ToString(3)}";
         }
     }
 

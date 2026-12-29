@@ -27,20 +27,44 @@ internal static class SettingRules
 
     /// <summary>
     /// What the user gave for a set of settings, such as a storage location's, over the secrets kept, which nobody is shown: a
-    /// secret not given keeps its value, and one given as empty, as any other value, is none.
+    /// secret not given keeps its value, and one given as empty, as any other value, is none. A secret kept is only for the
+    /// server it was given for, so where another is given (<see cref="SettingDefinition.IsAddress"/>), it has to be given again.
     /// </summary>
-    public static Dictionary<string, string> WithKeptSecrets(IReadOnlyList<SettingDefinition> definitions, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept)
+    public static Dictionary<string, string> WithKeptSecrets(IReadOnlyList<SettingDefinition> definitions, IReadOnlyDictionary<string, string> given, KeptSettings? kept)
     {
         ArgumentNullException.ThrowIfNull(given);
         var values = given.Where(value => value.Value.Length > 0).ToDictionary(StringComparer.Ordinal);
-        foreach (var (key, value) in kept ?? new Dictionary<string, string>())
+        if (kept == null)
         {
-            if (!given.ContainsKey(key) && definitions.Any(definition => definition.Key == key && definition.Kind == SettingKind.Secret))
+            return values;
+        }
+        var secrets = definitions.Where(definition => definition.Kind == SettingKind.Secret && !given.ContainsKey(definition.Key)
+            && kept.Secrets.GetValueOrDefault(definition.Key) is { Length: > 0 }).ToList();
+        if (secrets.Count > 0 && definitions.Any(definition => definition.IsAddress
+            && ServerOf(values.GetValueOrDefault(definition.Key) ?? definition.Default) != ServerOf(kept.Settings.GetValueOrDefault(definition.Key) ?? definition.Default)))
+        {
+            // One that no longer applies isn't kept, so it needn't be given
+            var withDefaults = new Dictionary<string, string>(values, StringComparer.Ordinal);
+            foreach (var definition in definitions.Where(definition => definition.Default != null))
             {
-                values[key] = value;
+                withDefaults.TryAdd(definition.Key, definition.Default!);
             }
+            return secrets.Find(definition => SettingValues.Applies(definition, withDefaults)) is { } secret
+                ? throw Errors.Invalid("settings.secretAgain", ("title", secret.Title))
+                : values;
+        }
+        foreach (var definition in secrets)
+        {
+            values[definition.Key] = kept.Secrets[definition.Key];
         }
         return values;
+    }
+
+    // Of a URL, its server and whether it's encrypted; anything else is the server's name or port itself
+    private static string ServerOf(string? address)
+    {
+        var text = address?.Trim() ?? "";
+        return (Uri.TryCreate(text, UriKind.Absolute, out var url) && url.Host.Length > 0 ? url.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped) : text).ToLowerInvariant();
     }
 
     /// <summary>The values that can be shown, and the secrets apart from them, to be kept encrypted.</summary>
@@ -74,3 +98,10 @@ internal static class SettingRules
         }
     }
 }
+
+/// <summary>
+/// What's kept of a set of settings, such as a location's, as it's changed or tried.
+/// </summary>
+/// <param name="Settings">The values anyone may see</param>
+/// <param name="Secrets">The secrets</param>
+internal sealed record KeptSettings(IReadOnlyDictionary<string, string> Settings, IReadOnlyDictionary<string, string> Secrets);

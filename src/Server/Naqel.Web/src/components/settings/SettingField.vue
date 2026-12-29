@@ -9,8 +9,9 @@ import { choicesOf, chosenOf, type SettingDraft } from '../../lib/settings'
 // or one of its choices, by their titles and what there is to say about each, or several where it can have several; text or a secret of several lines, such as a private key, in a field of several. Laid
 // out as the FieldGroup around it is: with its description beside the control in rows, and as a chip, a small control with
 // its name in it, among an item's options. What's in the slot beside stands beside a text's field, such as a button that
-// picks a folder. The error is the form's to show, after the field is left or the form sent.
-const props = defineProps<{ draft: SettingDraft; error?: string | null }>()
+// picks a folder. A secret kept says so, or, where
+// the form is now for another server, that it has to be typed again. The error is the form's to show, after the field is left or the form sent.
+const props = defineProps<{ draft: SettingDraft; error?: string | null; otherServer?: boolean }>()
 const { t } = useI18n()
 const emit = defineEmits<{ blur: [] }>()
 const value = defineModel<string>({ required: true })
@@ -22,7 +23,7 @@ const choices = computed(() => choicesOf(definition.value))
 const several = computed({ get: () => chosenOf(value.value), set: (chosen: string[]) => (value.value = chosen.join(',')) })
 const on = computed({ get: () => value.value === 'true', set: (checked: boolean) => (value.value = checked ? 'true' : 'false') })
 const placeholder = computed(() =>
-  definition.value.kind === 'Secret' && props.draft.isSet ? t('settingField.kept') : (definition.value.default ?? undefined),
+  definition.value.kind === 'Secret' && props.draft.isSet ? t(props.otherServer ? 'settingField.again' : 'settingField.kept') : (definition.value.default ?? undefined),
 )
 </script>
 

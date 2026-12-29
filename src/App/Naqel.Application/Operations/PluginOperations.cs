@@ -275,7 +275,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         if (found.EntryKind is { } kindName)
         {
             var kind = plugin.EntryKinds.First(kind => kind.Kind == kindName);
-            var kept = request.EntryId is { } entryId ? FindEntry(plugin, entryId).Secrets : null;
+            var kept = request.EntryId is { } entryId ? KeptOf(FindEntry(plugin, entryId)) : null;
             // What's typed is checked as saving would check it, but refused as the action failing, as nothing's saved
             values = EntryValues(plugin, kind, request.Settings, kept, "plugins.actionFailed");
         }
@@ -365,7 +365,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         var plugin = Loaded(pluginId);
         var known = FindEntry(plugin, entryId);
         var kind = plugin.EntryKinds.First(kind => kind.Kind == known.Kind);
-        var entry = Entry(plugin, known.Id, kind, request.Name, request.Settings, kept: known.Secrets);
+        var entry = Entry(plugin, known.Id, kind, request.Name, request.Settings, kept: KeptOf(known));
         await app.Host.SaveEntryAsync(plugin.Manifest.Id, entry, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new PluginsChanged { Time = app.Now });
         return ToInfo(entry);
@@ -379,13 +379,15 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         app.Events.Publish(new PluginsChanged { Time = app.Now });
     }, cancellationToken);
 
+    private static KeptSettings KeptOf(StoredPluginEntry entry) => new(entry.Settings, entry.Secrets);
+
     private static StoredPluginEntry FindEntry(LoadedPlugin plugin, string entryId) =>
         plugin.StoredEntries.FirstOrDefault(entry => entry.Id == entryId)
         ?? throw Errors.NotFound("plugins.noEntry", ("id", plugin.Manifest.Id), ("entry", entryId));
 
     // What the user gave, checked, by the plugin too, with the defaults and without what doesn't apply; a secret not
     // given keeps its value, and one given as empty, as any other value, is none
-    private static StoredPluginEntry Entry(LoadedPlugin plugin, string id, EntryKind kind, string name, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept)
+    private static StoredPluginEntry Entry(LoadedPlugin plugin, string id, EntryKind kind, string name, IReadOnlyDictionary<string, string> given, KeptSettings? kept)
     {
         ArgumentNullException.ThrowIfNull(given);
         name = (name ?? "").Trim();
@@ -400,7 +402,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     // An entry's values as given, checked, by the plugin too, with the defaults and without what doesn't apply; a secret
     // not given keeps its value, and one given as empty, as any other value, is none; the plugin's refusal is worded by
     // the message refused names
-    private static Dictionary<string, string> EntryValues(LoadedPlugin plugin, EntryKind kind, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept,
+    private static Dictionary<string, string> EntryValues(LoadedPlugin plugin, EntryKind kind, IReadOnlyDictionary<string, string> given, KeptSettings? kept,
         string refused)
     {
         var values = SettingRules.WithKeptSecrets(kind.Settings, given, kept);

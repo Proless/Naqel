@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using Naqel.Client;
 using Naqel.Contracts;
@@ -41,6 +42,12 @@ internal sealed class ConnectionException(ConnectionProblem problem, string mess
 /// <param name="createHandler">Sends the requests, such as a test server's; <c>null</c> for the network</param>
 internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Func<HttpMessageHandler>? createHandler = null)
 {
+    private static readonly string[] LocalSuffixes = [".localhost", ".local", ".lan", ".home", ".home.arpa", ".internal"];
+
+    // Those of home and office networks, those a computer gives itself, and those of private networks such as Tailscale's
+    private static readonly IPNetwork[] PrivateNetworks =
+        [IPNetwork.Parse("10.0.0.0/8"), IPNetwork.Parse("172.16.0.0/12"), IPNetwork.Parse("192.168.0.0/16"), IPNetwork.Parse("169.254.0.0/16"), IPNetwork.Parse("100.64.0.0/10")];
+
     /// <summary>The servers, in the order they were added.</summary>
     public IReadOnlyList<ServerConnection> Connections => store.List();
 
@@ -49,14 +56,14 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
 
     /// <summary>
     /// Adds a server, after checking it answers as a Naqel Server this app can manage. One with a password needs it,
-    /// to make the app's key; the password isn't kept.
+    /// to make the app's key; the password isn't kept. Typed without http or https, it's reached over https, and only where
+    /// it doesn't answer there and is on the local network, over http.
     /// </summary>
     /// <exception cref="ConnectionException">Why it can't be added</exception>
     public async Task<ServerConnection> AddAsync(string name, string address, string? password, CancellationToken cancellationToken = default)
     {
-        var server = AddressOf(address);
+        var server = await ReachAsync(address, cancellationToken).ConfigureAwait(false);
         await using var client = Client(server, null);
-        await CheckAsync(client, cancellationToken).ConfigureAwait(false);
         var access = await Guard(() => client.GetAccessAsync(cancellationToken), server).ConfigureAwait(false);
         var connection = new ServerConnection(Guid.NewGuid().ToString("N"), string.IsNullOrWhiteSpace(name) ? server.Host : name.Trim(), server);
         if (access.PasswordSet)
@@ -173,14 +180,56 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
             : Localizer.Format("connections.tooNew", ("version", info.Version));
     }
 
-    /// <summary>A server's address as the app keeps it: absolute, http or https, ending with a slash.</summary>
+    // The server's address, once a Naqel Server this app can manage answered there. Nothing secret is sent before
+    private async Task<Uri> ReachAsync(string address, CancellationToken cancellationToken)
+    {
+        var server = AddressOf(address);
+        var typed = address.Contains("://", StringComparison.Ordinal);
+        try
+        {
+            await using var client = Client(server, null);
+            await CheckAsync(client, cancellationToken).ConfigureAwait(false);
+            return server;
+        }
+        catch (ConnectionException ex) when (!typed && ex.Problem == ConnectionProblem.Unreachable)
+        {
+            var plain = AddressOf("http://" + address.Trim());
+            // Elsewhere, whoever is in between could have https fail to read the password, so there it's the user's to say
+            if (!IsLocal(server.Host))
+            {
+                throw new ConnectionException(ConnectionProblem.Unreachable, Localizer.Format("connections.onlyHttp", ("server", server.Authority), ("address", plain.AbsoluteUri.TrimEnd('/'))), ex);
+            }
+            await using var client = Client(plain, null);
+            await CheckAsync(client, cancellationToken).ConfigureAwait(false);
+            return plain;
+        }
+    }
+
+    /// <summary>
+    /// Whether a server is on this computer, the local network or a private one: by its address, or a name that only a local
+    /// network gives.
+    /// </summary>
+    internal static bool IsLocal(string host)
+    {
+        var name = host.TrimEnd('.');
+        if (!IPAddress.TryParse(name.Trim('[', ']'), out var address))
+        {
+            return !name.Contains('.', StringComparison.Ordinal) || LocalSuffixes.Any(suffix => name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+        }
+        address = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+        return IPAddress.IsLoopback(address) || address.IsIPv6LinkLocal || address.IsIPv6UniqueLocal || PrivateNetworks.Any(network => network.Contains(address));
+    }
+
+    /// <summary>
+    /// A server's address as the app keeps it: absolute, http or https, ending with a slash; https unless it says.
+    /// </summary>
     /// <exception cref="ConnectionException">It isn't such an address</exception>
     public static Uri AddressOf(string address)
     {
         var text = address?.Trim() ?? "";
         if (!text.Contains("://", StringComparison.Ordinal))
         {
-            text = "http://" + text;
+            text = "https://" + text;
         }
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.Host.Length == 0)
         {

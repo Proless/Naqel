@@ -67,6 +67,7 @@
     "hasPassword": "يتطلب {server} كلمة مرور.",
     "typePassword": "أدخل كلمة مرور {server}.",
     "notAnAddress": "«{address}» ليس عنوانًا صالحًا. مثال: http://nas:8080",
+    "onlyHttp": "لا يستجيب {server} عبر https. إذا كان يدعم http فقط، فأدخل {address}. عندها تُرسل كلمة المرور دون تشفير.",
     "tooOld": "يستخدم الخادم Naqel {version}، وهو أقدم من أن يدعمه هذا التطبيق. حدّث الخادم.",
     "tooNew": "يستخدم الخادم Naqel {version}، وهو أحدث من أن يدعمه هذا التطبيق. حدّث Naqel على هذا الحاسوب.",
     "refused": "رفض {server} كلمة المرور أو مفتاح API: {problem}",

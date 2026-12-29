@@ -465,8 +465,12 @@ internal sealed class FakeReleases : HttpMessageHandler
         Publish(ytDlp: "yt-dlp 1"u8.ToArray(), deno: "deno 1"u8.ToArray());
     }
 
+    /// <summary>What yt-dlp's releases here are signed with.</summary>
+    public static RSA SigningKey { get; } = RSA.Create(2048);
+
     public static ToolSources Sources { get; } = new(
-        new Uri("https://releases.test/yt-dlp/"), new Uri("https://releases.test/deno/"), new Uri("https://releases.test/ffmpeg/"));
+        new Uri("https://releases.test/yt-dlp/"), new Uri("https://releases.test/deno/"), new Uri("https://releases.test/ffmpeg/"))
+    { YtDlpKey = SigningKey.ExportRSAPublicKeyPem() };
 
     public ToolPlatform Platform { get; }
 
@@ -479,6 +483,27 @@ internal sealed class FakeReleases : HttpMessageHandler
 
     /// <summary>A file served instead of yt-dlp, which its checksum doesn't name.</summary>
     public byte[]? Tampered { get; set; }
+
+    /// <summary>Replaces a file of yt-dlp's release, such as its checksums.</summary>
+    public void Replace(string name, byte[] content)
+    {
+        lock (_lock)
+        {
+            _files[new Uri(Sources.YtDlp, name)] = content;
+        }
+    }
+
+    /// <summary>A signature as GnuPG makes one of a file, with the hash and time a release's has.</summary>
+    public static byte[] Sign(byte[] content, RSA key)
+    {
+        // Version 4, of a file, RSA, SHA-512, and the time as the one thing signed beside the file
+        byte[] signed = [4, 0, 1, 10, 0, 6, 5, 2, 0x6b, 0x1d, 0xa4, 0x3a];
+        var hash = SHA512.HashData([.. content, .. signed, 4, 0xff, 0, 0, 0, (byte)signed.Length]);
+        var value = key.SignHash(hash, HashAlgorithmName.SHA512, RSASignaturePadding.Pkcs1).SkipWhile(each => each == 0).ToArray();
+        var bits = value.Length * 8 - System.Numerics.BitOperations.LeadingZeroCount((uint)value[0]) + 24;
+        byte[] packet = [.. signed, 0, 0, hash[0], hash[1], (byte)(bits >> 8), (byte)bits, .. value];
+        return [0x89, (byte)(packet.Length >> 8), (byte)packet.Length, .. packet];
+    }
 
     public IReadOnlyList<Uri> Requests
     {
@@ -501,7 +526,9 @@ internal sealed class FakeReleases : HttpMessageHandler
         {
             _files.Clear();
             _files[new Uri(Sources.YtDlp, Platform.YtDlpAsset)] = ytDlp;
-            _files[new Uri(Sources.YtDlp, "SHA2-256SUMS")] = Sums(("yt-dlp", "other"u8.ToArray()), (Platform.YtDlpAsset, ytDlp), ("yt-dlp_macos", "other"u8.ToArray()));
+            var sums = Sums(("yt-dlp", "other"u8.ToArray()), (Platform.YtDlpAsset, ytDlp), ("yt-dlp_macos", "other"u8.ToArray()));
+            _files[new Uri(Sources.YtDlp, "SHA2-256SUMS")] = sums;
+            _files[new Uri(Sources.YtDlp, "SHA2-256SUMS.sig")] = Sign(sums, SigningKey);
             var denoZip = Zip((Platform.Executable("deno"), deno));
             _files[new Uri(Sources.Deno, Platform.DenoAsset)] = denoZip;
             _files[new Uri(Sources.Deno, Platform.DenoAsset + ".sha256sum")] = Platform.Windows ? FileHash(Platform.DenoAsset, denoZip) : Sums((Platform.DenoAsset, denoZip));
