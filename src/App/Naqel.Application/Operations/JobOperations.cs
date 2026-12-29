@@ -120,28 +120,15 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         }
         var settings = request.Settings.GetValueOrDefault(resolver.Name) ?? new Dictionary<string, string>();
         CheckSettings(resolver, settings);
-        var data = new Dictionary<string, string>();
-        if (addedBy != null)
+        var title = (request.Title ?? MagnetNameOf(request.Reference))?.Trim();
+        return app.Manager.Prepare(resolver, request.Reference, destination, request.Labels, limits, writeMode, settings, job => job with
         {
-            data[JobData.AddedBy] = addedBy;
-        }
-        if (byRules)
-        {
-            data[JobData.ByRules] = "true";
-        }
-        if (request.Folder.Length > 0)
-        {
-            data[JobData.Folder] = request.Folder;
-        }
-        if (request.Move)
-        {
-            data[JobData.Move] = "true";
-        }
-        if ((request.Title ?? MagnetNameOf(request.Reference))?.Trim() is { Length: > 0 } title)
-        {
-            data[JobData.Title] = title.Length <= LongestTitle ? title : title[..LongestTitle];
-        }
-        return app.Manager.Prepare(resolver, request.Reference, destination, request.Labels, limits, writeMode, settings, data);
+            AddedBy = addedBy,
+            ByRules = byRules,
+            Folder = request.Folder,
+            Move = request.Move,
+            GivenTitle = string.IsNullOrEmpty(title) ? null : title.Length <= LongestTitle ? title : title[..LongestTitle]
+        });
     }
 
     // What can be moved where: something in a location that can delete, to another place in one, as nothing else can take it back

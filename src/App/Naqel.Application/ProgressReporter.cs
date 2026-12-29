@@ -16,7 +16,7 @@ namespace Naqel.Application;
 internal sealed class ProgressReporter(JobManager manager, EventHub events, SpeedHistory speeds, TimeProvider time, TimeSpan interval)
 {
     private readonly Dictionary<string, JobSnapshot> _progress = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, IReadOnlyList<EngineFact>> _facts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<Fact>> _facts = new(StringComparer.Ordinal);
     private double _speed;
 
     /// <summary>Publishes them until it's cancelled.</summary>

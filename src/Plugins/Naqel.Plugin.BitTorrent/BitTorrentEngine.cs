@@ -74,7 +74,7 @@ public sealed class BitTorrentEngine : ITransferEngine
 
     /// <inheritdoc />
     /// <remarks>How it runs: its port, and the DHT's nodes while it's on.</remarks>
-    public IReadOnlyList<EngineFact> Facts
+    public IReadOnlyList<Fact> Facts
     {
         get
         {
@@ -84,10 +84,10 @@ public sealed class BitTorrentEngine : ITransferEngine
             }
             return
             [
-                EngineFact.TextOf("port", "Port", _options.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                Fact.TextOf("port", "Port", _options.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 _options.Dht
-                    ? EngineFact.NumberOf("dht", "DHT nodes", FactKind.Count, engine.Dht.NodeCount)
-                    : EngineFact.TextOf("dht", "DHT nodes", "Off")
+                    ? Fact.NumberOf("dht", "DHT nodes", FactKind.Count, engine.Dht.NodeCount)
+                    : Fact.TextOf("dht", "DHT nodes", "Off")
             ];
         }
     }
@@ -144,7 +144,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         return new PluginView
         {
             Title = magnet.Name,
-            Facts = magnet.Size is long size ? [EngineFact.NumberOf("size", "Size", FactKind.Bytes, size)] : [],
+            Facts = magnet.Size is long size ? [Fact.NumberOf("size", "Size", FactKind.Bytes, size)] : [],
             Blocks =
             [
                 new NoticeBlock(NoticeTone.Warning, "Metadata unavailable")

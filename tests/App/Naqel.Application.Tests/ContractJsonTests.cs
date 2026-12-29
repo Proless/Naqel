@@ -32,7 +32,16 @@ public sealed class ContractJsonTests
         WriteMode = WriteMode.Fail,
         Settings = new Dictionary<string, string> { ["quality"] = "720" },
         Labels = new HashSet<string>(["video"]),
-        Data = new Dictionary<string, string> { ["k"] = "v" },
+        GivenTitle = "A film",
+        AddedBy = "Some.Plugin",
+        ByRules = true,
+        Folder = "films",
+        Move = true,
+        MovedTo = ["archive", "nas"],
+        ContinuedAs = ["next", "another"],
+        ContinuedFrom = "before",
+        FollowUpProblem = "One\nTwo",
+        HasLinkPasswords = true,
         Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) { Key = "errors.broke", Arguments = new Dictionary<string, string> { ["host"] = "a.test" }, RetryDelay = TimeSpan.FromMinutes(90) },
         WaitsUntil = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero)
     };
@@ -57,7 +66,10 @@ public sealed class ContractJsonTests
         Assert.Equal(WriteMode.Fail, back.WriteMode);
         Assert.Equal("720", Assert.Single(back.Settings).Value);
         Assert.Equal(["video"], back.Labels);
-        Assert.Equal("v", back.Data["k"]);
+        Assert.Equal(("A film", "A film", "Some.Plugin", true, "films", true), (back.Title, back.GivenTitle, back.AddedBy, back.ByRules, back.Folder, back.Move));
+        Assert.Equal((Job.ContinuedFrom, Job.FollowUpProblem, true), (back.ContinuedFrom, back.FollowUpProblem, back.HasLinkPasswords));
+        Assert.Equal(Job.MovedTo, back.MovedTo);
+        Assert.Equal(Job.ContinuedAs, back.ContinuedAs);
 
         var links = new JobFileLinks("a/b.bin", "b.bin", [new SourceLink(new Uri("https://example.test/b?key=1%2F2"), IsDirect: true)]);
         var linksBack = RoundTrip(links);
@@ -215,7 +227,7 @@ public sealed class ContractJsonTests
             new AccountsChanged { Time = time },
             new PluginsChanged { Time = time },
             new EnginesChanged { Time = time },
-            new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [EngineFact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
+            new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [Fact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
             new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Scheme = ColorScheme.Dark, Language = "ar", WriteMode = WriteMode.Overwrite, Rules = [new DestinationRule(new Uri("location://media/")) { Folder = "films/{channel}", Sites = ["example.com"], Types = [FileType.Video], Labels = ["films"], Enabled = false }] } }
         ];
 
@@ -248,7 +260,7 @@ public sealed class ContractJsonTests
     [Fact]
     public void An_engine_comes_back_with_its_capabilities_and_plugin()
     {
-        var engine = new EngineInfo("bittorrent", "BitTorrent") { Capabilities = new() { Pause = true, Seeding = true }, PluginId = "Naqel.Plugin.BitTorrent", Facts = [EngineFact.TextOf("port", "Port", "6881")] };
+        var engine = new EngineInfo("bittorrent", "BitTorrent") { Capabilities = new() { Pause = true, Seeding = true }, PluginId = "Naqel.Plugin.BitTorrent", Facts = [Fact.TextOf("port", "Port", "6881")] };
 
         var json = JsonSerializer.Serialize(engine, NaqelJson.Options);
         var back = JsonSerializer.Deserialize<EngineInfo>(json, NaqelJson.Options)!;
@@ -262,7 +274,7 @@ public sealed class ContractJsonTests
     [Fact]
     public void A_jobs_facts_come_back_with_its_progress()
     {
-        var snapshot = new JobSnapshot { Facts = [EngineFact.NumberOf("peers", "Peers", FactKind.Count, 12), EngineFact.NumberOf("ratio", "Ratio", FactKind.Ratio, 0.42)] };
+        var snapshot = new JobSnapshot { Facts = [Fact.NumberOf("peers", "Peers", FactKind.Count, 12), Fact.NumberOf("ratio", "Ratio", FactKind.Ratio, 0.42)] };
 
         var back = JsonSerializer.Deserialize<JobSnapshot>(JsonSerializer.Serialize(snapshot, NaqelJson.Options), NaqelJson.Options)!;
 

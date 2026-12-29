@@ -1,10 +1,10 @@
-using Naqel.Plugins;
 using Naqel.Storage;
 
-namespace Naqel.Manager;
+namespace Naqel.Plugins;
 
 /// <summary>
-/// A kind of storage a plugin brings, such as a cloud drive, which storage locations can use.
+/// A kind of storage a plugin brings, such as a cloud drive, which storage locations can use. Its title is English: the
+/// plugin's catalogs word it as <c>storageKinds.&lt;kind&gt;.title</c>.
 /// </summary>
 /// <param name="Kind">The kind's stable name, such as <c>dropbox</c></param>
 /// <param name="Title">Its name, to show</param>
@@ -12,6 +12,10 @@ namespace Naqel.Manager;
 /// <param name="Create">Makes a storage from a location's values for <paramref name="Settings"/></param>
 public sealed record StorageKind(string Kind, string Title, IReadOnlyList<SettingDefinition> Settings, Func<IReadOnlyDictionary<string, string>, IStorage> Create)
 {
-    /// <summary>Makes a location's values ready to keep before it's added or changed, or <c>null</c> where they're kept as given.</summary>
+    /// <summary>
+    /// Makes a location's values ready to keep before it's added or changed, such as with a server's host key learned on first
+    /// use, or <c>null</c> where they're kept as given. It gets them checked and with their defaults, and only those of
+    /// <see cref="Settings"/> are kept; it throws <see cref="ArgumentException"/> where the location can't be, saying why.
+    /// </summary>
     public Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyDictionary<string, string>>>? Prepare { get; init; }
 }

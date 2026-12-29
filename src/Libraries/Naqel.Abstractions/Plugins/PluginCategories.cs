@@ -26,9 +26,6 @@ public static class PluginCategories
     /// <summary>Adds transfers by itself, such as links another program hands over.</summary>
     public const string Automation = "automation";
 
-    /// <summary>Does something with files once they're transferred, such as unpacking them.</summary>
-    public const string Processing = "processing";
-
     /// <summary>Tells the user or a service what happened.</summary>
     public const string Notification = "notification";
 
@@ -38,5 +35,5 @@ public static class PluginCategories
     /// <summary>
     /// Every category, in the order the UIs show them.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [Protocol, Media, FileHost, Storage, Search, Automation, Processing, Notification, Integration];
+    public static IReadOnlyList<string> All { get; } = [Protocol, Media, FileHost, Storage, Search, Automation, Notification, Integration];
 }

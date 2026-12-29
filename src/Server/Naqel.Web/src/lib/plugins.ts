@@ -10,7 +10,7 @@ export type SettingGroup = Complete<components['schemas']['SettingGroup']>
 export type PluginAction = Complete<components['schemas']['PluginAction']>
 
 /** The categories a plugin can say it's in, in the order they show; any other, or none, is uncategorized, shown last. */
-export const pluginCategories = ['protocol', 'media', 'file-host', 'storage', 'search', 'automation', 'processing', 'notification', 'integration'] as const
+export const pluginCategories = ['protocol', 'media', 'file-host', 'storage', 'search', 'automation', 'notification', 'integration'] as const
 
 /** Each category's icon, which its plugins have. */
 const categoryIcons: Record<(typeof pluginCategories)[number] | 'none', string> = {
@@ -20,7 +20,6 @@ const categoryIcons: Record<(typeof pluginCategories)[number] | 'none', string> 
   storage: 'i-lucide-server',
   search: 'i-lucide-search',
   automation: 'i-lucide-workflow',
-  processing: 'i-lucide-cog',
   notification: 'i-lucide-bell',
   integration: 'i-lucide-plug',
   none: 'i-lucide-puzzle',

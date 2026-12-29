@@ -80,22 +80,22 @@ public sealed class VideoDescription
     public Uri? Thumbnail => (IsPlaylist ? [_root, _video] : new[] { _video }).Select(element => ThumbnailOf(element)).FirstOrDefault(url => url != null);
 
     /// <summary>How long it is and whose, or how many videos a playlist has, as far as yt-dlp says.</summary>
-    public IReadOnlyList<EngineFact> Facts
+    public IReadOnlyList<Fact> Facts
     {
         get
         {
-            var facts = new List<EngineFact>();
+            var facts = new List<Fact>();
             if (!IsPlaylist && Number(_video, "duration") is > 0 and var duration)
             {
-                facts.Add(EngineFact.NumberOf("duration", "Duration", FactKind.Duration, duration));
+                facts.Add(Fact.NumberOf("duration", "Duration", FactKind.Duration, duration));
             }
             if (IsPlaylist && Number(_root, "playlist_count") is > 0 and var count)
             {
-                facts.Add(EngineFact.NumberOf("videos", "Videos", FactKind.Count, count));
+                facts.Add(Fact.NumberOf("videos", "Videos", FactKind.Count, count));
             }
             if ((Text(_root, "channel") ?? Text(_root, "uploader")) is { } channel)
             {
-                facts.Add(EngineFact.TextOf("channel", "Channel", channel));
+                facts.Add(Fact.TextOf("channel", "Channel", channel));
             }
             return facts;
         }
@@ -125,7 +125,7 @@ public sealed class VideoDescription
             Choices = qualities,
             Default = Nearest(preset.Quality == Preset.AsSetting ? quality : preset.Quality),
             ChoiceTitles = (IsUnknown ? VideoQuality.ChoiceTitles : VideoQuality.OwnChoiceTitles).Where(title => qualities.Contains(title.Key)).ToDictionary(StringComparer.Ordinal),
-            ChoiceFacts = IsPlaylist ? new Dictionary<string, IReadOnlyList<EngineFact>>() : FactsOf(qualities, sound)
+            ChoiceFacts = IsPlaylist ? new Dictionary<string, IReadOnlyList<Fact>>() : FactsOf(qualities, sound)
         });
         var withPicture = qualities.Where(each => each != VideoQuality.Audio).ToList();
         if (byHand)
@@ -211,7 +211,7 @@ public sealed class VideoDescription
             Choices = [.. formats.Select(format => format.Id)],
             Default = formats[0].Id,
             ChoiceTitles = formats.ToDictionary(format => format.Id, format => format.Title, StringComparer.Ordinal),
-            ChoiceFacts = formats.ToDictionary(format => format.Id, IReadOnlyList<EngineFact> (format) => FactsOf(format, format.Size), StringComparer.Ordinal),
+            ChoiceFacts = formats.ToDictionary(format => format.Id, IReadOnlyList<Fact> (format) => FactsOf(format, format.Size), StringComparer.Ordinal),
             VisibleWhen = new SettingCondition(YtDlpEngine.QualitySetting, qualities)
         };
     }
@@ -267,7 +267,7 @@ public sealed class VideoDescription
             Default = Qualities[0],
             Required = true,
             ChoiceTitles = (IsUnknown ? VideoQuality.ChoiceTitles : VideoQuality.OwnChoiceTitles).Where(title => Qualities.Contains(title.Key)).ToDictionary(StringComparer.Ordinal),
-            ChoiceFacts = IsPlaylist ? new Dictionary<string, IReadOnlyList<EngineFact>>() : FactsOf(Qualities, Sounds.FirstOrDefault())
+            ChoiceFacts = IsPlaylist ? new Dictionary<string, IReadOnlyList<Fact>>() : FactsOf(Qualities, Sounds.FirstOrDefault())
         };
     }
 
@@ -289,7 +289,7 @@ public sealed class VideoDescription
                 {
                     // Not one that can't be had: gone, private, or not begun yet
                     Chosen = Text(each.entry, "title") is not ("[Private video]" or "[Deleted video]") && Text(each.entry, "live_status") != "is_upcoming",
-                    Facts = Number(each.entry, "duration") is > 0 and var duration ? [EngineFact.NumberOf("duration", "Duration", FactKind.Duration, duration)] : [],
+                    Facts = Number(each.entry, "duration") is > 0 and var duration ? [Fact.NumberOf("duration", "Duration", FactKind.Duration, duration)] : [],
                     Link = LinkOf(each.entry),
                     Folder = folder
                 })
@@ -340,9 +340,9 @@ public sealed class VideoDescription
     }
 
     // How big each height is with its best format and the best sound, and the sound alone
-    private Dictionary<string, IReadOnlyList<EngineFact>> FactsOf(IReadOnlyList<string> qualities, MediaFormat? sound)
+    private Dictionary<string, IReadOnlyList<Fact>> FactsOf(IReadOnlyList<string> qualities, MediaFormat? sound)
     {
-        var facts = new Dictionary<string, IReadOnlyList<EngineFact>>(StringComparer.Ordinal);
+        var facts = new Dictionary<string, IReadOnlyList<Fact>>(StringComparer.Ordinal);
         foreach (var quality in qualities)
         {
             if (quality == VideoQuality.Audio)
@@ -365,17 +365,17 @@ public sealed class VideoDescription
         return facts;
     }
 
-    private static List<EngineFact> FactsOf(MediaFormat format, double? size)
+    private static List<Fact> FactsOf(MediaFormat format, double? size)
     {
-        var facts = new List<EngineFact>();
+        var facts = new List<Fact>();
         // Most videos have about 30 pictures a second, so only more is worth saying
         if (format.PicturesPerSecond is > 31 and var fps)
         {
-            facts.Add(EngineFact.TextOf("fps", "Frame rate", Math.Round(fps).ToString(CultureInfo.InvariantCulture) + " fps"));
+            facts.Add(Fact.TextOf("fps", "Frame rate", Math.Round(fps).ToString(CultureInfo.InvariantCulture) + " fps"));
         }
         if (size is > 0 and var bytes)
         {
-            facts.Add(EngineFact.NumberOf("size", "Size", FactKind.Bytes, bytes));
+            facts.Add(Fact.NumberOf("size", "Size", FactKind.Bytes, bytes));
         }
         return facts;
     }

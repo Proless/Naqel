@@ -7,13 +7,13 @@ test.use({ baseURL: servers.open })
 // A torrent file that finished downloading continued as a torrent: both jobs say how they're linked, and one
 // that couldn't continue says why. The list is answered here, with the jobs as the server links them.
 const jobs = [
-  job('d1', 'Completed', 'https://example.test/film.torrent', 'film.torrent', 20e3, 20e3, 0, { engine: 'naqel', completed: new Date().toISOString(), data: { continuedAs: 't1' } }),
-  job('t1', 'Transferring', 'location://downloads/film.torrent', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent', resolver: 'bittorrent', data: { continuedFrom: 'd1' } }),
+  job('d1', 'Completed', 'https://example.test/film.torrent', 'film.torrent', 20e3, 20e3, 0, { engine: 'naqel', completed: new Date().toISOString(), continuedAs: ['t1'] }),
+  job('t1', 'Transferring', 'location://downloads/film.torrent', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent', resolver: 'bittorrent', continuedFrom: 'd1' }),
   job('d2', 'Completed', 'https://example.test/other.torrent', 'other.torrent', 20e3, 20e3, 0, {
     engine: 'naqel',
     destination: 'location://cloud/',
     completed: new Date().toISOString(),
-    data: { followUpProblem: 'other.torrent: BitTorrent can\'t save to location://nas/' },
+    followUpProblem: 'other.torrent: BitTorrent can\'t save to location://nas/',
   }),
 ]
 

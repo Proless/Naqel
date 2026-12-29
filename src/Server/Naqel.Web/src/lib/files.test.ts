@@ -60,7 +60,7 @@ describe('what is copied or moved out of a folder', () => {
       return usingAmong(all as unknown as JobInfo[], 'nas', [them]) !== null
     }
     const saving = { destination: 'location://nas/films/2026/' }
-    for (const state of ['Transferring', 'Queued', 'Paused', 'Failed', 'Finishing']) expect(using(films, { ...saving, state })).toBe(true)
+    for (const state of ['Transferring', 'Queued', 'Paused', 'Failed']) expect(using(films, { ...saving, state })).toBe(true)
     // Those completed follow their files, also one that waits to seed again or whose seeding is paused
     for (const done of [{ state: 'Completed' }, { state: 'Seeding' }, { state: 'Queued', completed: '2026-12-27T10:00:00Z' }, { state: 'Paused', contentComplete: true }]) expect(using(films, { ...saving, ...done })).toBe(false)
     expect(using(note, saving)).toBe(false)

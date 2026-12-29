@@ -24,7 +24,6 @@ public sealed class PluginSet
         AddedResolvers = [.. plugins.SelectMany(plugin => plugin.Registrations.AddedResolvers)];
         Engines = [.. plugins.SelectMany(plugin => plugin.Registrations.Engines)];
         Observers = [.. plugins.SelectMany(plugin => plugin.Registrations.Observers)];
-        CompletionSteps = [.. plugins.SelectMany(plugin => plugin.Registrations.CompletionSteps)];
         AccountProviders = [.. plugins.SelectMany(plugin => plugin.Registrations.AccountProviders)];
         StorageKinds = [.. plugins.SelectMany(plugin => plugin.Registrations.StorageKinds)];
     }
@@ -57,7 +56,7 @@ public sealed class PluginSet
     public IReadOnlyList<ITargetResolver> TargetResolvers { get; }
 
     /// <summary>
-    /// The source resolvers whose links are shown before they're added: sites' and formats', but Naqel's own
+    /// The source resolvers whose links are shown before they're added: sites', but Naqel's own
     /// locations', whose files the UIs list themselves.
     /// </summary>
     public IReadOnlyList<ISourceResolver> ShownResolvers { get; }
@@ -70,9 +69,6 @@ public sealed class PluginSet
 
     /// <summary>The observers of the jobs' events.</summary>
     public IReadOnlyList<IJobObserver> Observers { get; }
-
-    /// <summary>The completion steps, in order.</summary>
-    public IReadOnlyList<ICompletionStep> CompletionSteps { get; }
 
     /// <summary>The ways to sign in to services.</summary>
     public IReadOnlyList<IAccountProvider> AccountProviders { get; }
@@ -105,7 +101,7 @@ public sealed class PluginSet
     }
 
     /// <summary>
-    /// Gives the manager the plugins' engines, observers, completion steps and account providers. The engines go before
+    /// Gives the manager the plugins' engines, observers and account providers. The engines go before
     /// the ones the options have, such as Naqel's own, so they're offered new jobs first.
     /// </summary>
     public void ApplyTo(JobManagerOptions options)
@@ -118,10 +114,6 @@ public sealed class PluginSet
         foreach (var observer in Observers)
         {
             options.Observers.Add(observer);
-        }
-        foreach (var step in CompletionSteps)
-        {
-            options.CompletionSteps.Add(step);
         }
         foreach (var provider in AccountProviders)
         {
@@ -136,44 +128,40 @@ public sealed class PluginSet
     {
         public PluginRegistrations Registrations { get; } = new();
 
-        public void AddSourceResolver(ISourceResolver resolver, ResolverRole role)
-        {
-            ArgumentNullException.ThrowIfNull(resolver);
-            Registrations.Sources.Add((role, resolver));
-        }
-
-        public void AddTargetResolver(ITargetResolver resolver, ResolverRole role)
-        {
-            ArgumentNullException.ThrowIfNull(resolver);
-            Registrations.Targets.Add((role, resolver));
-        }
-
         public void AddResolver(TransferResolver resolver)
         {
             ArgumentNullException.ThrowIfNull(resolver);
-            ArgumentException.ThrowIfNullOrEmpty(resolver.Name);
-            ArgumentException.ThrowIfNullOrEmpty(resolver.Title);
             if (resolver.Sources == null && resolver.Targets == null)
             {
                 throw new ArgumentException($"The resolver {resolver.Name} resolves neither links nor destinations", nameof(resolver));
             }
-            Registrations.ResolverList.Add(resolver);
+            if (resolver.Name.Length > 0)
+            {
+                ArgumentException.ThrowIfNullOrEmpty(resolver.Title);
+                Registrations.ResolverList.Add(resolver);
+                return;
+            }
+            if (resolver.HandlesAutomatically != null)
+            {
+                throw new ArgumentException("A resolver without a name takes its links by itself, always", nameof(resolver));
+            }
+            if (resolver.Sources is { } sources)
+            {
+                Registrations.Sources.Add((resolver.Role, sources));
+            }
+            if (resolver.Targets is { } targets)
+            {
+                Registrations.Targets.Add((resolver.Role, targets));
+            }
         }
 
-        public void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create)
+        public void AddStorageKind(StorageKind kind)
         {
-            ArgumentException.ThrowIfNullOrEmpty(kind);
-            ArgumentNullException.ThrowIfNull(settings);
-            ArgumentNullException.ThrowIfNull(create);
-            Registrations.Kinds.Add(new StorageKind(kind, title, settings, create));
-        }
-
-        public void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create,
-            Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyDictionary<string, string>>> prepare)
-        {
-            ArgumentNullException.ThrowIfNull(prepare);
-            AddStorageKind(kind, title, settings, create);
-            Registrations.Kinds[^1] = Registrations.Kinds[^1] with { Prepare = prepare };
+            ArgumentNullException.ThrowIfNull(kind);
+            ArgumentException.ThrowIfNullOrEmpty(kind.Kind);
+            ArgumentNullException.ThrowIfNull(kind.Settings);
+            ArgumentNullException.ThrowIfNull(kind.Create);
+            Registrations.Kinds.Add(kind);
         }
 
         public void AddEngine(ITransferEngine engine)
@@ -188,30 +176,21 @@ public sealed class PluginSet
             Registrations.ObserverList.Add(observer);
         }
 
-        public void AddCompletionStep(ICompletionStep completionStep)
-        {
-            ArgumentNullException.ThrowIfNull(completionStep);
-            Registrations.StepList.Add(completionStep);
-        }
-
         public void AddAccountProvider(IAccountProvider provider)
         {
             ArgumentNullException.ThrowIfNull(provider);
             Registrations.ProviderList.Add(provider);
         }
 
-        public void AddSettings(IReadOnlyList<SettingDefinition> settings)
+        public void AddSettings(SettingSet settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
-            pluginSettings.Define(settings);
-        }
-
-        public void AddSettings(IReadOnlyList<SettingDefinition> settings, Action<IReadOnlyDictionary<string, string>> check)
-        {
-            ArgumentNullException.ThrowIfNull(settings);
-            ArgumentNullException.ThrowIfNull(check);
-            pluginSettings.Define(settings);
-            pluginSettings.DefineCheck(check);
+            ArgumentNullException.ThrowIfNull(settings.Settings);
+            pluginSettings.Define(settings.Settings);
+            if (settings.Check is { } check)
+            {
+                pluginSettings.DefineCheck(check);
+            }
         }
 
         public void AddSettingGroup(SettingGroup group)
@@ -257,6 +236,12 @@ public sealed class PluginSet
             }
             Registrations.PageList.Add((page, show));
         }
+
+        public void AddBackgroundWork(Func<CancellationToken, Task> run)
+        {
+            ArgumentNullException.ThrowIfNull(run);
+            Registrations.WorkList.Add(run);
+        }
     }
 }
 
@@ -277,13 +262,13 @@ public sealed class PluginRegistrations
 
     internal List<IJobObserver> ObserverList { get; } = [];
 
-    internal List<ICompletionStep> StepList { get; } = [];
-
     internal List<IAccountProvider> ProviderList { get; } = [];
 
     internal List<(PluginAction Action, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Run)> ActionList { get; } = [];
 
     internal List<(PluginPage Page, Func<PageRequest, CancellationToken, Task<PageResponse>> Show)> PageList { get; } = [];
+
+    internal List<Func<CancellationToken, Task>> WorkList { get; } = [];
 
     /// <summary>Its source resolvers, in the order it registered them.</summary>
     public IReadOnlyList<ISourceResolver> SourceResolvers => [.. Sources.Select(entry => entry.Resolver)];
@@ -302,9 +287,6 @@ public sealed class PluginRegistrations
 
     /// <summary>Its observers.</summary>
     public IReadOnlyList<IJobObserver> Observers => ObserverList;
-
-    /// <summary>Its completion steps.</summary>
-    public IReadOnlyList<ICompletionStep> CompletionSteps => StepList;
 
     /// <summary>Its account providers.</summary>
     public IReadOnlyList<IAccountProvider> AccountProviders => ProviderList;

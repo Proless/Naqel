@@ -496,7 +496,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         source.Gate = held.Task;
         var manager = await StartAsync(placement: new Placement());
         // The user's rules say that it goes there only once it's known what it is
-        var job = await manager.AddAsync(new Uri("slow:film.mkv"), new Uri("https://example.test/upload"), data: new Dictionary<string, string> { [JobData.ByRules] = "true" }, cancellationToken: Token);
+        var job = await manager.AddAsync(new Uri("slow:film.mkv"), new Uri("https://example.test/upload"), with: job => job with { ByRules = true }, cancellationToken: Token);
         await EventuallyAsync(manager, job.Id, _ => Directory.Exists(root) && FilesIn(root).Length > 0, "it's being uploaded");
         await manager.PauseAsync(job.Id, Token);
         await StateAsync(manager, job.Id, JobState.Paused);
@@ -613,12 +613,11 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     {
         var root = located ? Location("media") : Path.Combine(_temp, "out");
         var into = new Uri((located ? StorageLocations.UriOf("media") : Output).AbsoluteUri + "talks/a%20list/");
-        var data = new Dictionary<string, string> { [JobData.Folder] = "a list" };
         Slow("big.bin", 200_000);
         var manager = await StartAsync();
-        var first = await manager.AddAsync(new Uri("slow:big.bin"), into, data: data, cancellationToken: Token);
+        var first = await manager.AddAsync(new Uri("slow:big.bin"), into, with: job => job with { Folder = "a list" }, cancellationToken: Token);
         // One that hasn't saved anything there yet, but may still
-        var second = await manager.AddAsync(new Uri("slow:nothing.bin"), into, data: data, cancellationToken: Token);
+        var second = await manager.AddAsync(new Uri("slow:nothing.bin"), into, with: job => job with { Folder = "a list" }, cancellationToken: Token);
         await StateAsync(manager, second.Id, JobState.Failed);
         await EventuallyAsync(manager, first.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
 

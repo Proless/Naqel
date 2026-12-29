@@ -52,5 +52,5 @@ public sealed record JobSnapshot
     /// What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says
     /// something.
     /// </summary>
-    public IReadOnlyList<EngineFact> Facts { get; init; } = [];
+    public IReadOnlyList<Fact> Facts { get; init; } = [];
 }

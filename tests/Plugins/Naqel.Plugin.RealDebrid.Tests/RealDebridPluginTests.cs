@@ -75,7 +75,6 @@ public sealed class RealDebridPluginTests : IDisposable
     [Fact]
     public void Excluded_domains_are_read_however_theyre_written()
     {
-        Assert.Equal(["drive.google.com", "vimeo.com", "dropbox.com", "mega.nz"], RealDebridPlugin.DomainsOf("drive.google.com\n\n  www.vimeo.com \nhttps://www.dropbox.com/scl/x\r\n*.mega.nz\n"));
-        Assert.Empty(RealDebridPlugin.DomainsOf(null));
+        Assert.Equal(["drive.google.com", "vimeo.com", "dropbox.com", "mega.nz"], RealDebridPlugin.DomainsOf(["drive.google.com", "www.vimeo.com", "https://www.dropbox.com/scl/x", "*.mega.nz", "*"]));
     }
 }

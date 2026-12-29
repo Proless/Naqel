@@ -29,7 +29,7 @@ public sealed record SettingDefinition(string Key, string Title, SettingKind Kin
     /// What there is to say about some of a <see cref="SettingKind.Choice"/> setting's values, by value, such as a
     /// quality's size: the UIs show each fact's value after the choice's name, as they show values of its kind.
     /// </summary>
-    public IReadOnlyDictionary<string, IReadOnlyList<EngineFact>> ChoiceFacts { get; init; } = new Dictionary<string, IReadOnlyList<EngineFact>>();
+    public IReadOnlyDictionary<string, IReadOnlyList<Fact>> ChoiceFacts { get; init; } = new Dictionary<string, IReadOnlyList<Fact>>();
 
     /// <summary>
     /// Whether a <see cref="SettingKind.Choice"/> setting can have several of its values at once, such as subtitles in

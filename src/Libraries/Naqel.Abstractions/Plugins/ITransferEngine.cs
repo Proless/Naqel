@@ -29,7 +29,7 @@ public interface ITransferEngine : IAsyncDisposable
     /// What the engine has to say about itself now, such as its port or how fast it uploads; asked a few
     /// times a second, so it's quick and short. Empty unless it says something.
     /// </summary>
-    IReadOnlyList<EngineFact> Facts => [];
+    IReadOnlyList<Fact> Facts => [];
 
     /// <summary>
     /// What the engine can do with its jobs.

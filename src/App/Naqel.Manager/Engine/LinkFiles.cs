@@ -53,7 +53,7 @@ internal static class LinkFiles
         return files.Count == 0 ? null : new PluginView
         {
             Title = FolderOf(files),
-            Facts = [.. SizeOf(files), EngineFact.NumberOf("files", "Files", FactKind.Count, files.Count)],
+            Facts = [.. SizeOf(files), Fact.NumberOf("files", "Files", FactKind.Count, files.Count)],
             Blocks = [new ItemsBlock(Setting, Definition.Title, TreeOf(files))]
         };
     }
@@ -106,8 +106,8 @@ internal static class LinkFiles
     }
 
     // Their size together, where it's known of each
-    private static IReadOnlyList<EngineFact> SizeOf(IReadOnlyCollection<ResolvedSource> files) =>
-        files.All(file => file.Info?.Length != null) ? [EngineFact.NumberOf("size", "Size", FactKind.Bytes, files.Sum(file => file.Info!.Length!.Value))] : [];
+    private static IReadOnlyList<Fact> SizeOf(IReadOnlyCollection<ResolvedSource> files) =>
+        files.All(file => file.Info?.Length != null) ? [Fact.NumberOf("size", "Size", FactKind.Bytes, files.Sum(file => file.Info!.Length!.Value))] : [];
 
     private static string NameOf(ResolvedSource file) =>
         file.Path.Length > 0 ? file.Path[(file.Path.LastIndexOf('/') + 1)..] : file.Info?.Name ?? "";

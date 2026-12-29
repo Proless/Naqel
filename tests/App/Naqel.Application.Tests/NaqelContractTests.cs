@@ -118,12 +118,12 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     }
 
     // A plugin in the plugins folder, as the catalog leaves it after installing
-    private void InstallTestPlugin(string id = "Naqel.TestPlugin", string? abstractions = null)
+    private void InstallTestPlugin(string id = "Naqel.TestPlugin", string? abstractions = null, string? homePage = null)
     {
         var directory = Path.Combine(Data, "plugins", id);
         Directory.CreateDirectory(directory);
         File.Copy(PluginPackages.TestPlugin, Path.Combine(directory, "Naqel.TestPlugin.dll"));
-        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", AbstractionsVersion = abstractions ?? PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll" };
+        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", AbstractionsVersion = abstractions ?? PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll", HomePage = homePage, License = "MIT" };
         File.WriteAllText(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.Serialize(manifest));
     }
 
@@ -171,7 +171,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     {
         var slow = new SlowResolver();
         slow.Sources["big.bin"] = new SlowSource(new byte[256 * 1024], "big.bin", TimeSpan.FromMilliseconds(2));
-        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddSourceResolver(slow, ResolverRole.Site)));
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddResolver(new TransferResolver { Sources = slow })));
         await using var events = new EventRecorder(naqel);
         await FolderAsync(naqel, "downloads", Downloads);
 
@@ -187,7 +187,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     {
         var slow = new SlowResolver();
         slow.Sources["big.bin"] = new SlowSource(new byte[4 * 1024 * 1024], "big.bin", TimeSpan.FromMilliseconds(20));
-        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddSourceResolver(slow, ResolverRole.Site)));
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddResolver(new TransferResolver { Sources = slow })));
         await FolderAsync(naqel, "downloads", Downloads);
         Assert.Empty(await naqel.Jobs.GetSpeedHistoryAsync(Token));
 
@@ -272,10 +272,39 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_plugins_own_work_starts_with_naqel_and_ends_before_its_disposed_as_naqel_stops()
+    {
+        InstallTestPlugin();
+        var life = Path.Combine(Data, "plugin-data", "Naqel.TestPlugin", "life.txt");
+        var naqel = await StartAsync();
+        await Eventually.Async(() => File.Exists(life), "its work started");
+
+        await StopAsync(naqel);
+
+        Assert.Equal(["started with 0 jobs", "stopped", "disposed"], await File.ReadAllLinesAsync(life, Token));
+    }
+
+    [Theory]
+    [InlineData("https://example.test/plugin", "https://example.test/plugin")]
+    [InlineData("javascript:alert(1)", null)]
+    [InlineData("file:///etc/passwd", null)]
+    [InlineData("not a link", null)]
+    [InlineData(null, null)]
+    public async Task A_plugin_says_its_licence_and_its_home_page_only_where_thats_on_the_web(string? address, string? shown)
+    {
+        InstallTestPlugin(homePage: address);
+        var naqel = await StartAsync();
+
+        var plugin = (await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Naqel.TestPlugin");
+
+        Assert.Equal(("MIT", shown), (plugin.License, plugin.HomePage?.OriginalString));
+    }
+
+    [Fact]
     public async Task A_plugin_that_fails_when_asked_about_a_link_leaves_it_to_the_others_and_is_listed_with_why()
     {
         InstallTestPlugin();
-        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.faulty", registry => registry.AddSourceResolver(new FaultySchemeResolver(), ResolverRole.Site)));
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.faulty", registry => registry.AddResolver(new TransferResolver { Sources = new FaultySchemeResolver() })));
         await FolderAsync(naqel, "downloads", Downloads);
         Assert.Null((await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Naqel.TestPlugin").LastFault);
 
@@ -351,17 +380,17 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         var found = await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:clip")), Token);
         Assert.Equal((idle, "clip", "image/png"), (found.Resolver, found.View!.Title, found.View.ImageType));
         Assert.Equal([1, 2, 3], found.View.Image.ToArray());
-        Assert.Equal(EngineFact.NumberOf("length", "Length", FactKind.Duration, 90), Assert.Single(found.View.Facts));
+        Assert.Equal(Fact.NumberOf("length", "Length", FactKind.Duration, 90), Assert.Single(found.View.Facts));
         // Its blocks, each of its own kind
         Assert.Equal(3, found.View.Blocks.Count);
         var pace = Assert.Single(Assert.IsType<FieldsBlock>(found.View.Blocks[0]).Fields);
         Assert.Equal(["slow", "fast"], pace.Choices);
-        Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 5), Assert.Single(pace.ChoiceFacts["slow"]));
+        Assert.Equal(Fact.NumberOf("size", "Size", FactKind.Bytes, 5), Assert.Single(pace.ChoiceFacts["slow"]));
         var notice = Assert.IsType<NoticeBlock>(found.View.Blocks[1]);
         Assert.Equal((NoticeTone.Warning, "Idle", "It takes no jobs", "idle"), (notice.Tone, notice.Title, notice.Text, notice.Key));
         var parts = Assert.IsType<ItemsBlock>(found.View.Blocks[2]);
         Assert.Equal(("parts", "Parts"), (parts.Key, parts.Title));
-        Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 3), Assert.Single(parts.Items[0].Facts));
+        Assert.Equal(Fact.NumberOf("size", "Size", FactKind.Bytes, 3), Assert.Single(parts.Items[0].Facts));
         var second = Assert.Single(parts.Items[1].Children);
         Assert.Equal(("second", false, true), (second.Id, second.Chosen, parts.Items[0].Chosen));
         // For a job for each: their links, where they belong, and what's about them all
@@ -397,13 +426,13 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         // One file: what it's called and how big it is, with nothing to choose
         var one = (await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("greeting:world")), Token)).View!;
         Assert.Equal(("world.txt", 0), (one.Title, one.Blocks.Count));
-        Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 5), Assert.Single(one.Facts));
+        Assert.Equal(Fact.NumberOf("size", "Size", FactKind.Bytes, 5), Assert.Single(one.Facts));
 
         // A folder: its files as a tree, each chosen as something without a comma, whatever its name has
         var everyone = new Uri("greeting:everyone");
         var found = await naqel.Jobs.InspectAsync(new InspectLinkRequest(everyone), Token);
         Assert.Equal(("naqel", "everyone"), (found.Resolver, found.View!.Title));
-        Assert.Equal([EngineFact.NumberOf("size", "Size", FactKind.Bytes, 12), EngineFact.NumberOf("files", "Files", FactKind.Count, 2)], found.View.Facts);
+        Assert.Equal([Fact.NumberOf("size", "Size", FactKind.Bytes, 12), Fact.NumberOf("files", "Files", FactKind.Count, 2)], found.View.Facts);
         var files = Assert.IsType<ItemsBlock>(Assert.Single(found.View.Blocks));
         Assert.Equal("files", files.Key);
         var folder = Assert.Single(files.Items);
@@ -486,8 +515,8 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         await CompletedAsync(naqel, added.Id);
         Assert.Equal(("greeting:repeated", ToDownloads, WriteMode.Overwrite), (added.Reference.OriginalString, added.Destination, added.WriteMode));
         Assert.Equal(["repeated"], added.Labels);
-        Assert.Equal("Naqel.TestPlugin", added.Data["addedBy"]);
-        Assert.False(first.Data.ContainsKey("addedBy"));
+        Assert.Equal("Naqel.TestPlugin", added.AddedBy);
+        Assert.Null(first.AddedBy);
         Assert.True(File.Exists(Path.Combine(Downloads, "repeated.txt")));
 
         var refused = Path.Combine(Data, "plugin-data", "Naqel.TestPlugin", "refused.txt");
@@ -564,7 +593,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         Assert.Equal([("address", FactKind.Text), ("progress", FactKind.Percent)], table.Columns.Select(column => (column.Key, column.Kind)));
         var row = Assert.Single(table.Rows);
         Assert.Equal(("one", "10.0.0.1:6881", null, 0.5), (row.Id, row.Cells[0].Text, row.Cells[0].Number, row.Cells[1].Number));
-        Assert.Equal(EngineFact.NumberOf("asked", "Asked", FactKind.Count, 1), Assert.Single(view.Facts));
+        Assert.Equal(Fact.NumberOf("asked", "Asked", FactKind.Count, 1), Assert.Single(view.Facts));
         Assert.Equal(2, Assert.Single((await naqel.Jobs.GetViewAsync(job.Id, Token)).View!.Facts).Number);
 
         // The links it gets its files from too, just as they are
@@ -620,7 +649,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
 
         await CompletedAsync(naqel, job.Id);
         await Eventually.Async(
-            () => warnings.Messages.Contains($"{typeof(FailingObserver).FullName} failed on transfer {job.Id} (Completed): The service couldn't be reached"),
+            () => warnings.Messages.Contains($"{typeof(FailingObserver).FullName} failed (OnEventAsync, Completed of transfer {job.Id}), which Naqel goes on without: The service couldn't be reached"),
             "the observer's failure was a warning");
     }
 
@@ -940,7 +969,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         Assert.Equal(["media/film.MKV", "mine/song.mp3", "picture.jpg", "Work/Documents/report.pdf"], Saved().Order(StringComparer.OrdinalIgnoreCase));
         Assert.Equal(["location://downloads/media/", "location://downloads/Work/Documents/", "location://downloads/", "location://downloads/mine/"],
             new[] { film, report, picture, chosen }.Select(job => job.Destination.AbsoluteUri));
-        Assert.Equal([true, true, true, false], new[] { film, report, picture, chosen }.Select(job => job.Data.ContainsKey("byRules")));
+        Assert.Equal([true, true, true, false], new[] { film, report, picture, chosen }.Select(job => job.ByRules));
         // The UIs hear of where it goes as the rules say it
         await events.WaitForAsync<JobChanged>(e => e.Job.Id == film.Id && e.Kind == JobEventKind.DataChanged && e.Job.Destination == film.Destination, "it said where it goes");
 
@@ -957,7 +986,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         {
             slow.Sources["/" + name] = new SlowSource("x"u8.ToArray(), name, TimeSpan.Zero);
         }
-        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddSourceResolver(slow, ResolverRole.Site)));
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddResolver(new TransferResolver { Sources = slow })));
         await FolderAsync(naqel, "downloads", Downloads);
         await RulesAsync(naqel,
             new DestinationRule(ToDownloads) { Sites = ["https://www.Example.com/some/page"], Folder = "{site}" },
@@ -1046,7 +1075,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     public async Task Without_local_files_jobs_still_upload_to_links_something_saves_to()
     {
         var uploads = new UploadResolver();
-        var naqel = await StartAsync(localFiles: false, builtIns: new BuiltInPlugin("test.upload", registry => registry.AddTargetResolver(uploads, ResolverRole.Protocol)));
+        var naqel = await StartAsync(localFiles: false, builtIns: new BuiltInPlugin("test.upload", registry => registry.AddResolver(new TransferResolver { Targets = uploads, Role = ResolverRole.Protocol })));
         await FolderAsync(naqel, "inbox", Path.Combine(_temp, "in"));
         WriteFile("in/a.txt", "hello");
         var file = new Uri("location://inbox/a.txt");
@@ -1139,7 +1168,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     {
         var slow = new SlowResolver();
         slow.Sources["big.bin"] = new SlowSource(new byte[1024 * 1024], "big.bin", TimeSpan.FromMilliseconds(20));
-        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddSourceResolver(slow, ResolverRole.Site)));
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddResolver(new TransferResolver { Sources = slow })));
         await FolderAsync(naqel, "downloads", Downloads);
         WriteFile("downloads/other/a.txt", "a");
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("slow:big.bin")) { Destination = new Uri("location://downloads/films/new/") }, Token);
@@ -1345,13 +1374,13 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     public async Task A_location_is_changed_in_place_its_secrets_kept_unless_given_and_its_jobs_save_where_it_now_says()
     {
         var passwords = new List<string>();
-        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind("vault", "Vault",
+        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind(new StorageKind("vault", "Vault",
             [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }, new SettingDefinition("password", "Password", SettingKind.Secret) { Required = true }],
             settings =>
             {
                 passwords.Add(settings["password"]);
                 return new FileStorage(settings["root"]);
-            }));
+            })));
         var naqel = await StartAsync(builtIns: vault);
         await naqel.Locations.AddAsync(new AddLocationRequest("vault", "vault")
         {
@@ -1424,17 +1453,19 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     public async Task A_kind_makes_a_locations_settings_ready_before_its_added_or_changed_but_not_to_try_them()
     {
         var prepared = 0;
-        var keyed = new BuiltInPlugin("test.keyed", registry => registry.AddStorageKind("keyed", "Keyed",
+        var keyed = new BuiltInPlugin("test.keyed", registry => registry.AddStorageKind(new StorageKind("keyed", "Keyed",
             [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }, new SettingDefinition("key", "Key", SettingKind.Text)],
-            settings => new FileStorage(settings["root"]),
-            (settings, _) =>
+            settings => new FileStorage(settings["root"]))
+        {
+            Prepare = (settings, _) =>
             {
                 prepared++;
                 // A key learned where none is given, as an SFTP server's; what isn't a setting isn't kept
                 return settings["root"] == "/nowhere"
                     ? throw new ArgumentException("Nothing answers at /nowhere")
                     : Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>(settings) { ["key"] = settings.GetValueOrDefault("key") is { Length: > 0 } key ? key : "learned", ["extra"] = "x" });
-            }));
+            }
+        }));
         var naqel = await StartAsync(builtIns: keyed);
 
         var added = await naqel.Locations.AddAsync(new AddLocationRequest("keyed", "keyed") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token);
@@ -1454,8 +1485,8 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     [Fact]
     public async Task A_location_whose_kind_is_gone_cant_be_changed()
     {
-        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind("vault", "Vault",
-            [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }], settings => new FileStorage(settings["root"])));
+        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind(new StorageKind("vault", "Vault",
+            [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }], settings => new FileStorage(settings["root"]))));
         var naqel = await StartAsync(builtIns: vault);
         await naqel.Locations.AddAsync(new AddLocationRequest("vault", "vault") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token);
         await StopAsync(naqel);
@@ -1494,12 +1525,12 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     {
         var vault = new BuiltInPlugin("test.vault", registry =>
         {
-            registry.AddStorageKind("vault", "Vault",
+            registry.AddStorageKind(new StorageKind("vault", "Vault",
                 [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }, new SettingDefinition("password", "Password", SettingKind.Secret) { Required = true }],
-                settings => settings["password"] == "right" ? new FileStorage(settings["root"]) : throw new ArgumentException("The vault refused the password"));
-            registry.AddStorageKind("shelf", "Shelf", [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }],
-                settings => new ReadOnlyStorage(new FileStorage(settings["root"])));
-            registry.AddStorageKind("broken", "Broken", [], _ => new ReadOnlyStorage(new FileStorage(Path.GetTempPath()), broken: true));
+                settings => settings["password"] == "right" ? new FileStorage(settings["root"]) : throw new ArgumentException("The vault refused the password")));
+            registry.AddStorageKind(new StorageKind("shelf", "Shelf", [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }],
+                settings => new ReadOnlyStorage(new FileStorage(settings["root"]))));
+            registry.AddStorageKind(new StorageKind("broken", "Broken", [], _ => new ReadOnlyStorage(new FileStorage(Path.GetTempPath()), broken: true)));
         });
         var naqel = await StartAsync(builtIns: vault);
         var vaultSettings = new Dictionary<string, string> { ["root"] = Downloads, ["password"] = "right" };
@@ -1526,8 +1557,8 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     [Fact]
     public async Task A_location_whose_kind_is_gone_cant_be_tried()
     {
-        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind("vault", "Vault",
-            [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }], settings => new FileStorage(settings["root"])));
+        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind(new StorageKind("vault", "Vault",
+            [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }], settings => new FileStorage(settings["root"]))));
         var naqel = await StartAsync(builtIns: vault);
         await naqel.Locations.AddAsync(new AddLocationRequest("vault", "vault") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token);
         await StopAsync(naqel);
@@ -1543,10 +1574,10 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     {
         var scales = new BuiltInPlugin("test.scales", registry =>
         {
-            registry.AddStorageKind("quota", "Quota", [], _ => new MeasuredStorage(new StorageDetails { Path = "/films", Backend = "nas:/films", BackendType = "nfs4", Available = 5_000, Total = 8_000 }));
-            registry.AddStorageKind("unlimited", "Unlimited", [], _ => new MeasuredStorage(new StorageDetails()));
-            registry.AddStorageKind("tipped", "Tipped", [], _ => new MeasuredStorage(new StorageDetails(), broken: true));
-            registry.AddStorageKind("shelf", "Shelf", [], _ => new ReadOnlyStorage(new FileStorage(Downloads)));
+            registry.AddStorageKind(new StorageKind("quota", "Quota", [], _ => new MeasuredStorage(new StorageDetails { Path = "/films", Backend = "nas:/films", BackendType = "nfs4", Available = 5_000, Total = 8_000 })));
+            registry.AddStorageKind(new StorageKind("unlimited", "Unlimited", [], _ => new MeasuredStorage(new StorageDetails())));
+            registry.AddStorageKind(new StorageKind("tipped", "Tipped", [], _ => new MeasuredStorage(new StorageDetails(), broken: true)));
+            registry.AddStorageKind(new StorageKind("shelf", "Shelf", [], _ => new ReadOnlyStorage(new FileStorage(Downloads))));
         });
         var naqel = await StartAsync(builtIns: scales);
         foreach (var kind in new[] { "quota", "unlimited", "tipped", "shelf" })
@@ -1608,13 +1639,13 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     public async Task A_location_whose_kind_is_gone_stays_listed_as_unavailable_and_comes_back_with_its_plugin_and_secrets()
     {
         string? password = null;
-        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind("vault", "Vault",
+        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind(new StorageKind("vault", "Vault",
             [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }, new SettingDefinition("password", "Password", SettingKind.Secret) { Required = true }],
             settings =>
             {
                 password = settings["password"];
                 return new FileStorage(settings["root"]);
-            }));
+            })));
         var naqel = await StartAsync(builtIns: vault);
         // Each kind says whose catalogs word it: Naqel's own folder none
         Assert.Equal([(NaqelApp.FolderKind, null), ("vault", "test.vault")], (await naqel.Locations.ListKindsAsync(Token)).Select(kind => (kind.Kind, kind.PluginId)).Order());
@@ -1962,7 +1993,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     {
         var protectedFiles = new ProtectedResolver("open sesame");
         protectedFiles.Files["secret.bin"] = [1, 2, 3];
-        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.protected", registry => registry.AddSourceResolver(protectedFiles, ResolverRole.Site)));
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.protected", registry => registry.AddResolver(new TransferResolver { Sources = protectedFiles })));
         await using var events = new EventRecorder(naqel);
         await FolderAsync(naqel, "downloads", Downloads);
 
@@ -2063,7 +2094,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.pieces", registry =>
         {
             registry.AddEngine(new MembersEngine("pieces") { Needs = StorageNeeds.LocalFolder });
-            registry.AddTargetResolver(uploads, ResolverRole.Protocol);
+            registry.AddResolver(new TransferResolver { Targets = uploads, Role = ResolverRole.Protocol });
         }));
         await FolderAsync(naqel, "downloads", Downloads);
         Uri pieces = new("pieces:x"), link = new("upload://files.test/in/");

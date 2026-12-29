@@ -39,7 +39,7 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
     {
         var jobs = await naqel.Jobs.ListAsync(_stopping.Token).ConfigureAwait(false);
         await naqel.Jobs.PauseManyAsync(
-            [.. jobs.Where(job => job.State is not (JobState.Paused or JobState.Completed or JobState.Seeding or JobState.Failed or JobState.Finishing)).Select(job => job.Id)],
+            [.. jobs.Where(job => job.State is not (JobState.Paused or JobState.Completed or JobState.Seeding or JobState.Failed)).Select(job => job.Id)],
             _stopping.Token).ConfigureAwait(false);
     }
 

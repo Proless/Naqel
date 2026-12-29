@@ -55,19 +55,13 @@ internal sealed class KeptLinkPasswords(ISecretStore secrets)
 {
     private const string Key = "links";
 
-    /// <summary>What a job that has some says so with in its data, so that only its are looked for as Naqel starts;
-    /// one the rules place may have got one with its place.</summary>
-    private const string Mark = "linkPasswords";
-
-    /// <summary>A job marked as having some.</summary>
-    public static JobInfo Marked(JobInfo job) => job with { Data = new Dictionary<string, string>(job.Data, StringComparer.Ordinal) { [Mark] = "true" } };
-
     public Task KeepAsync(string jobId, LinkPasswords passwords, CancellationToken cancellationToken) =>
         secrets.SetAsync(ScopeOf(jobId), Key, JsonSerializer.Serialize(passwords), cancellationToken);
 
-    /// <summary>A job's, or <c>null</c> where it has none.</summary>
+    /// <summary>A job's, or <c>null</c> where it has none. Only those of jobs that say they have some are looked for, as Naqel
+    /// starts; one the rules place may have got one with its place.</summary>
     public async Task<LinkPasswords?> OfAsync(JobInfo job, CancellationToken cancellationToken) =>
-        (job.Data.ContainsKey(Mark) || job.Data.ContainsKey(JobData.ByRules)) && await secrets.GetAsync(ScopeOf(job.Id), Key, cancellationToken).ConfigureAwait(false) is { } kept ? JsonSerializer.Deserialize<LinkPasswords>(kept) : null;
+        (job.HasLinkPasswords || job.ByRules) && await secrets.GetAsync(ScopeOf(job.Id), Key, cancellationToken).ConfigureAwait(false) is { } kept ? JsonSerializer.Deserialize<LinkPasswords>(kept) : null;
 
     public Task ForgetAsync(string jobId, CancellationToken cancellationToken) => secrets.DeleteScopeAsync(ScopeOf(jobId), cancellationToken);
 

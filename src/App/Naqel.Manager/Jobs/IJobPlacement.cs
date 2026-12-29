@@ -3,7 +3,7 @@ using Naqel.Plugins;
 namespace Naqel.Manager;
 
 /// <summary>
-/// Says where a job goes that was added for the rules to place (<see cref="JobData.ByRules"/>), once its engine knows
+/// Says where a job goes that was added for the rules to place (<see cref="JobInfo.ByRules"/>), once its engine knows
 /// what it holds.
 /// </summary>
 public interface IJobPlacement

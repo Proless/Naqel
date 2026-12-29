@@ -9,9 +9,6 @@ public enum ResolverRole
     /// <summary>One site or service, such as a cloud drive or a video site; asked first.</summary>
     Site,
 
-    /// <summary>A standard format on top of a protocol, such as an HLS playlist; asked after sites.</summary>
-    Format,
-
     /// <summary>A standard protocol, such as HTTP or FTP; asked last.</summary>
     Protocol
 }

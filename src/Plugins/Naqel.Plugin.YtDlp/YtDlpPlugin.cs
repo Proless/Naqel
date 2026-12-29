@@ -49,7 +49,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
         var localizer = context.Localizer;
-        registry.AddSettings(
+        registry.AddSettings(new SettingSet(
         [
             new SettingDefinition(ExcludedSetting, "Excluded domains", SettingKind.Text)
             {
@@ -73,16 +73,19 @@ public sealed class YtDlpPlugin : INaqelPlugin
                 Default = "true"
             },
             .. Preset.PluginSettings
-        ], values =>
+        ])
         {
-            foreach (var site in SitesOf(values.GetValueOrDefault(SitesSetting)).Concat(SitesOf(values.GetValueOrDefault(ExcludedSetting))))
+            Check = values =>
             {
-                if (Uri.CheckHostName(site) != UriHostNameType.Dns)
+                foreach (var site in SitesOf(values.GetValueOrDefault(SitesSetting)).Concat(SitesOf(values.GetValueOrDefault(ExcludedSetting))))
                 {
-                    throw new ArgumentException(NotADomain(localizer, site));
+                    if (Uri.CheckHostName(site) != UriHostNameType.Dns)
+                    {
+                        throw new ArgumentException(NotADomain(localizer, site));
+                    }
                 }
+                Preset.Check(values, localizer);
             }
-            Preset.Check(values, localizer);
         });
         registry.AddSettingGroup(new SettingGroup(Preset.SettingsGroup, "Videos")
         {

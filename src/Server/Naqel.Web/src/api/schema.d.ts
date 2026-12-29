@@ -1578,27 +1578,6 @@ export interface components {
              */
             jobViews?: boolean;
         };
-        /**
-         * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
-         *     UIs show as they show everything else: its kind says how its value reads, so sizes and rates read the
-         *     same everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as
-         *     `facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`.
-         */
-        EngineFact: {
-            /** @description Its stable name, such as `peers` */
-            key: string;
-            /** @description What it is, to show, such as `Peers` */
-            title: string;
-            /** @description What its value is */
-            kind: components["schemas"]["FactKind"];
-            /**
-             * Format: double
-             * @description Its value, for every kind but FactKind.Text.
-             */
-            number?: null | number;
-            /** @description Its value, for FactKind.Text. */
-            text?: null | string;
-        };
         /** @description An engine, as a UI shows it. */
         EngineInfo: {
             /** @description Its stable name, which each of its jobs has as string JobInfo.Engine, such as `bittorrent` */
@@ -1610,7 +1589,7 @@ export interface components {
             /** @description The id of the plugin it comes from, or `null` for Naqel's own. */
             pluginId?: null | string;
             /** @description What it has to say about itself now, such as its port. */
-            facts?: components["schemas"]["EngineFact"][];
+            facts?: components["schemas"]["Fact"][];
         };
         /**
          * @description A kind of entry a plugin keeps a list of, such as webhooks: the user adds as many as they like, each with a name and
@@ -1627,6 +1606,27 @@ export interface components {
             settings: components["schemas"]["SettingDefinition"][];
             /** @description What the entries are for, to show above their list. */
             description?: null | string;
+        };
+        /**
+         * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
+         *     UIs show as they show everything else: its kind says how its value reads, so sizes and rates read the
+         *     same everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as
+         *     `facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`.
+         */
+        Fact: {
+            /** @description Its stable name, such as `peers` */
+            key: string;
+            /** @description What it is, to show, such as `Peers` */
+            title: string;
+            /** @description What its value is */
+            kind: components["schemas"]["FactKind"];
+            /**
+             * Format: double
+             * @description Its value, for every kind but FactKind.Text.
+             */
+            number?: null | number;
+            /** @description Its value, for FactKind.Text. */
+            text?: null | string;
         };
         /**
          * @description What a fact's value is, so it reads as values of its kind do everywhere.
@@ -1748,7 +1748,7 @@ export interface components {
             /** @description The links, each what the one before led to */
             links: components["schemas"]["SourceLink"][];
         };
-        /** @description A job as the manager knows it, at a moment: what was added, where it stands, and the data kept with it. */
+        /** @description A job as the manager knows it, at a moment: what was added, where it stands, and what's kept with it. */
         JobInfo: {
             /** @description The manager's id for the job. */
             id: string;
@@ -1787,24 +1787,46 @@ export interface components {
             /** @description Labels the user gave the job, such as `work`, for grouping and filtering. */
             labels?: components["schemas"]["IReadOnlySetOfstring"];
             /**
-             * @description Data plugins keep with the job, such as what a completion step did with it. Keys start with the plugin's name,
-             *     such as `myplugin.moved`; keys starting with `naqel.` belong to Naqel itself.
-             */
-            data?: {
-                [key: string]: string;
-            };
-            /**
              * @description What it's called until its files say: what its engine learned (string? JobSnapshot.Title), or what it was called
-             *     as it was added, such as a video's title from the playlist it's from, kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `title`;
-             *     `null` where neither is known.
+             *     as it was added (string? JobInfo.GivenTitle); `null` where neither is known.
              */
             title?: null | string;
+            /** @description What it was called as it was added, such as a video's title from the playlist it's from, or `null`. */
+            givenTitle?: null | string;
+            /** @description The id of the plugin that added the job (IJobs), or `null` for one the user added. */
+            addedBy?: null | string;
+            /**
+             * @description Whether it was added without a destination while the user had rules, which say where it goes, rather than the user
+             *     for this one.
+             */
+            byRules?: boolean;
+            /**
+             * @description The folder it was given of its own in its destination, such as one for all of a playlist's videos, or empty: also in
+             *     the destination the rules say, and deleted, once empty, with the last of its jobs.
+             */
+            folder?: string;
             /**
              * @description Whether it moves files from one storage location to another, or within one, rather than copying them: each original is
              *     deleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never
-             *     deletes it. Kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `move`.
+             *     deletes it.
              */
             move?: boolean;
+            /**
+             * @description The names of the locations the user may have moved its files to since it completed, beside the one it saved to
+             *     (string? SavedFile.LocationName).
+             */
+            movedTo?: string[];
+            /** @description The ids of the jobs its finished files continued as, such as a torrent's once its torrent file was there. */
+            continuedAs?: string[];
+            /** @description The id of the job whose finished file it continues, such as the download of its torrent file, or `null`. */
+            continuedFrom?: null | string;
+            /** @description Why a finished file another engine takes couldn't be continued, a line for each, or `null`. */
+            followUpProblem?: null | string;
+            /**
+             * @description Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of
+             *     Uri JobInfo.Reference and Uri JobInfo.Destination.
+             */
+            hasLinkPasswords?: boolean;
             /**
              * Format: date-time
              * @description When the job was added.
@@ -1899,14 +1921,14 @@ export interface components {
              * @description What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says
              *     something.
              */
-            facts?: components["schemas"]["EngineFact"][];
+            facts?: components["schemas"]["Fact"][];
         };
         /**
          * @description Where a job stands. An engine reports the states that describe its work; the manager adds
-         *     JobState.Queued and JobState.Finishing, which no engine reports.
+         *     JobState.Queued, which no engine reports.
          * @enum {unknown}
          */
-        JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Finishing" | "Seeding" | "Completed" | "Failed" | "Saving";
+        JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Seeding" | "Completed" | "Failed" | "Saving";
         /** @description What a job is doing now, as its engine shows it. */
         JobView: {
             view: null | components["schemas"]["PluginView"];
@@ -2328,6 +2350,13 @@ export interface components {
             /** @description Who made it. */
             authors?: null | string;
             /**
+             * Format: uri
+             * @description Its home page, where it names one on the web, or `null`.
+             */
+            homePage?: null | string;
+            /** @description The licence it's under, such as `MIT`, or `null` where it doesn't say. */
+            license?: null | string;
+            /**
              * @description What it's mostly for, one of PluginCategories, by which the UIs group plugins; `null`, or one the
              *     UI doesn't know, is uncategorized.
              */
@@ -2453,7 +2482,7 @@ export interface components {
             /** @description The picture's media type, such as `image/jpeg`. */
             imageType?: null | string;
             /** @description What there is to say about it at a glance, such as how long a video is; translated as every fact is. */
-            facts?: components["schemas"]["EngineFact"][];
+            facts?: components["schemas"]["Fact"][];
             /** @description What it holds, in order. */
             blocks?: components["schemas"]["ViewBlock"][];
             /**
@@ -2626,7 +2655,7 @@ export interface components {
              *     quality's size: the UIs show each fact's value after the choice's name, as they show values of its kind.
              */
             choiceFacts?: {
-                [key: string]: components["schemas"]["EngineFact"][];
+                [key: string]: components["schemas"]["Fact"][];
             };
             /**
              * @description Whether a SettingKind.Choice setting can have several of its values at once, such as subtitles in
@@ -2937,7 +2966,7 @@ export interface components {
             /** @enum {string} */
             type: "facts";
             /** @description The facts, in order */
-            facts: components["schemas"]["EngineFact"][];
+            facts: components["schemas"]["Fact"][];
         };
         /**
          * @description Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's
@@ -3056,7 +3085,7 @@ export interface components {
             /** @description Its name, as it is, such as a file's */
             title: string;
             /** @description What there is to say about it, such as its size or how long it is. */
-            facts?: components["schemas"]["EngineFact"][];
+            facts?: components["schemas"]["Fact"][];
             /** @description The items it holds, as a folder its files; it's chosen when they all are. */
             children?: components["schemas"]["ViewItem"][];
             /** @description Whether it's chosen to begin with, for one that holds none. */

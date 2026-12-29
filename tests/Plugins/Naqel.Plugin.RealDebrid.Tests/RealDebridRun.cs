@@ -85,7 +85,7 @@ internal sealed class RealDebridRun : IAsyncDisposable
         var transport = new HttpTransport(Client);
         host.AddBuiltIn("real-debrid", registry => RealDebridPlugin.Register(registry, new Context(this, accounts), Client, transport, Time));
         // What takes the links where the plugin doesn't
-        host.AddBuiltIn("http", registry => registry.AddSourceResolver(new HttpSourceResolver(transport, describe: false), ResolverRole.Protocol));
+        host.AddBuiltIn("http", registry => registry.AddResolver(new TransferResolver { Sources = new HttpSourceResolver(transport, describe: false), Role = ResolverRole.Protocol }));
         var set = await host.LoadAsync(Token);
         _plugin = set.Plugins[0];
         var engineOptions = new NaqelEngineOptions();

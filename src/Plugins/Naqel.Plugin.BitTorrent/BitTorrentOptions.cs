@@ -45,20 +45,12 @@ public sealed record BitTorrentOptions
         var defaults = new BitTorrentOptions();
         return new BitTorrentOptions
         {
-            SeedRatio = double.TryParse(settings.GetValue(BitTorrentPlugin.SeedRatioSetting), NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio) && ratio >= 0
-                ? ratio
-                : defaults.SeedRatio,
-            Port = int.TryParse(settings.GetValue(BitTorrentPlugin.PortSetting), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) && port is >= 0 and <= 65535
-                ? port
-                : defaults.Port,
-            Dht = FlagOf(settings.GetValue(BitTorrentPlugin.DhtSetting), defaults.Dht),
-            PortForwarding = FlagOf(settings.GetValue(BitTorrentPlugin.PortForwardingSetting), defaults.PortForwarding),
-            LocalPeerDiscovery = FlagOf(settings.GetValue(BitTorrentPlugin.LocalPeerDiscoverySetting), defaults.LocalPeerDiscovery),
-            BufferSize = int.TryParse(settings.GetValue(BitTorrentPlugin.BufferSizeSetting), NumberStyles.Integer, CultureInfo.InvariantCulture, out var megabytes) && megabytes > 0
-                ? megabytes * Megabyte
-                : defaults.BufferSize
+            SeedRatio = settings.GetNumber(BitTorrentPlugin.SeedRatioSetting) is { } ratio and >= 0 ? ratio : defaults.SeedRatio,
+            Port = settings.GetNumber(BitTorrentPlugin.PortSetting) is { } port and >= 0 and <= 65535 ? (int)port : defaults.Port,
+            Dht = settings.GetBoolean(BitTorrentPlugin.DhtSetting) ?? defaults.Dht,
+            PortForwarding = settings.GetBoolean(BitTorrentPlugin.PortForwardingSetting) ?? defaults.PortForwarding,
+            LocalPeerDiscovery = settings.GetBoolean(BitTorrentPlugin.LocalPeerDiscoverySetting) ?? defaults.LocalPeerDiscovery,
+            BufferSize = settings.GetNumber(BitTorrentPlugin.BufferSizeSetting) is { } megabytes and >= 1 and <= int.MaxValue ? (long)megabytes * Megabyte : defaults.BufferSize
         };
     }
-
-    private static bool FlagOf(string? value, bool fallback) => bool.TryParse(value, out var flag) ? flag : fallback;
 }

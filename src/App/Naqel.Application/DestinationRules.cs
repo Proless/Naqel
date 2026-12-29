@@ -16,7 +16,7 @@ namespace Naqel.Application;
 internal sealed class DestinationRules(AppSettingsStore settings, Destinations destinations, Func<ITransferEngine, Uri, bool> canSave, TimeProvider time) : IJobPlacement
 {
     public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content) =>
-        Find(job.Reference, engine, job.Labels, content) is { } destination ? Destinations.FolderIn(destination, job.Data.GetValueOrDefault(JobData.Folder) ?? "") : null;
+        Find(job.Reference, engine, job.Labels, content) is { } destination ? Destinations.FolderIn(destination, job.Folder) : null;
 
     /// <summary>
     /// Where the first rule for a job says it goes, or <c>null</c> where there's none; a rule for a type of file isn't for a

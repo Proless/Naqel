@@ -1,20 +1,26 @@
 namespace Naqel.Plugins;
 
 /// <summary>
-/// A resolver the user knows by its name and can choose for a transfer, such as a service that fetches files for its
-/// subscribers: it says how Naqel gets at what a link leads to, or at a destination, and Naqel's own engine then moves it,
-/// with the files to choose from, several connections, and going on where a job stopped. Every engine is one too, for the
-/// links it takes itself, so a job always has one (<see cref="JobInfo.Resolver"/>).
+/// What says how Naqel gets at what a link leads to, or at a destination, such as an HTTP server's or a file host's; Naqel's
+/// own engine then moves it, with the files to choose from, several connections, and going on where a job stopped.
 /// </summary>
-/// <param name="Name">Its stable name, such as <c>real-debrid</c>, which its jobs keep; no engine or other resolver has it</param>
-/// <param name="Title">Its name, to show. Its English: the plugin's catalogs word it as <c>resolvers.&lt;name&gt;.title</c>.</param>
+/// <param name="Name">Its stable name, such as <c>real-debrid</c>, for one the user knows and can choose for a transfer, such as
+/// a service that fetches files for its subscribers: its jobs keep it, and no engine or other resolver has it. Empty for one
+/// nobody has to choose, as nothing else takes its links, such as a protocol's or a site's.</param>
+/// <param name="Title">The name of one the user can choose, to show. Its English: the plugin's catalogs word it as
+/// <c>resolvers.&lt;name&gt;.title</c>.</param>
 /// <remarks>
-/// It has <see cref="Sources"/>, <see cref="Targets"/> or both, each only this resolver's: one whose links nobody has to
-/// choose it for is added with <see cref="IPluginRegistry.AddSourceResolver"/> or
-/// <see cref="IPluginRegistry.AddTargetResolver"/> instead.
+/// It has <see cref="Sources"/>, <see cref="Targets"/> or both. Every engine is a resolver too, for the links it takes itself,
+/// so a job always has one (<see cref="JobInfo.Resolver"/>).
 /// </remarks>
-public sealed record TransferResolver(string Name, string Title)
+public sealed record TransferResolver(string Name = "", string Title = "")
 {
+    /// <summary>
+    /// When one without a name is asked: a site's before a protocol's, and within a role in the order plugins and their calls
+    /// added them. One with a name goes by the order the user's settings have the resolvers in.
+    /// </summary>
+    public ResolverRole Role { get; init; } = ResolverRole.Site;
+
     /// <summary>
     /// Which links it takes and what each leads to, or <c>null</c> for links as Naqel resolves them anyway. It takes a link
     /// also when something is missing that the user can see to, such as an account, and then fails saying what
@@ -27,7 +33,7 @@ public sealed record TransferResolver(string Name, string Title)
     public ITargetResolver? Targets { get; init; }
 
     /// <summary>
-    /// Whether a link it takes may go to it while the user chose no resolver, when it's its turn, or <c>null</c> for always:
+    /// For one with a name: whether a link it takes may go to it while the user chose no resolver, when it's its turn, or <c>null</c> for always:
     /// not while its account is missing, say. Asked as often as <see cref="ISourceResolver.CanResolve"/>, and as quick.
     /// </summary>
     public Func<Uri, bool>? HandlesAutomatically { get; init; }

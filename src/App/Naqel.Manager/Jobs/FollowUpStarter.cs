@@ -33,10 +33,8 @@ internal sealed class FollowUpStarter(JobManager manager) : IJobObserver
             try
             {
                 // One the rules placed goes on where they say for what it holds, or else beside the file it continues
-                var byRules = job.Data.ContainsKey(JobData.ByRules);
-                var data = job.Data.Where(kept => kept.Key is JobData.ByRules or JobData.Folder).ToDictionary();
-                data[JobData.ContinuedFrom] = job.Id;
-                var next = await manager.AddAsync(manager.Prepare(resolver, reference, job.Destination, byRules ? job.Labels : null, writeMode: job.WriteMode, data: data), cancellationToken).ConfigureAwait(false);
+                var next = await manager.AddAsync(manager.Prepare(resolver, reference, job.Destination, job.ByRules ? job.Labels : null, writeMode: job.WriteMode,
+                    with: next => next with { ByRules = job.ByRules, Folder = job.Folder, ContinuedFrom = job.Id }), cancellationToken).ConfigureAwait(false);
                 continued.Add(next.Id);
             }
             catch (Exception ex) when (ex is ArgumentException or TransferException or InvalidOperationException)
@@ -46,11 +44,11 @@ internal sealed class FollowUpStarter(JobManager manager) : IJobObserver
         }
         if (continued.Count > 0)
         {
-            await manager.SetDataAsync(job.Id, JobData.ContinuedAs, string.Join(',', continued), cancellationToken).ConfigureAwait(false);
+            await manager.NoteAsync(job.Id, noted => noted with { ContinuedAs = continued }, cancellationToken).ConfigureAwait(false);
         }
         if (problems.Count > 0)
         {
-            await manager.SetDataAsync(job.Id, JobData.FollowUpProblem, string.Join('\n', problems), cancellationToken).ConfigureAwait(false);
+            await manager.NoteAsync(job.Id, noted => noted with { FollowUpProblem = string.Join('\n', problems) }, cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -86,29 +86,40 @@ public sealed class DatabaseTests : IAsyncLifetime
         WriteMode = WriteMode.Fail,
         Settings = new Dictionary<string, string>(StringComparer.Ordinal) { ["quality"] = "720" },
         Labels = new HashSet<string>(["video", "later"], StringComparer.Ordinal),
-        Data = new Dictionary<string, string>(StringComparer.Ordinal) { ["plugin.key"] = "value" },
+        GivenTitle = "A film",
+        AddedBy = "Some.Plugin",
+        ByRules = true,
+        Folder = "films",
+        Move = true,
+        MovedTo = ["archive", "nas"],
+        ContinuedAs = ["next", "another"],
+        ContinuedFrom = "before",
+        FollowUpProblem = "One\nTwo",
+        HasLinkPasswords = true,
         Error = state == JobState.Failed ? new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) : null
     };
 
     // Records compare collections by reference, so those are compared apart
     private static readonly HashSet<string> NoLabels = [];
-    private static readonly Dictionary<string, string> NoData = [];
+    private static readonly Dictionary<string, string> NoSettings = [];
+    private static readonly string[] NoNames = [];
     private static readonly JobFile[] NoFiles = [];
     private static readonly JobPart[] NoParts = [];
-    private static readonly EngineFact[] NoFacts = [];
+    private static readonly Fact[] NoFacts = [];
 
     private static IEnumerable<(JobFile File, string Parts)> Shape(IEnumerable<JobFile> files) =>
         files.Select(file => (file with { Parts = NoParts }, string.Join("; ", file.Parts)));
 
     private static void AssertSame(JobInfo expected, JobInfo actual)
     {
-        Assert.Equal(expected with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData, Settings = NoData },
-            actual with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData, Settings = NoData });
+        Assert.Equal(expected with { Progress = JobSnapshot.Empty, Labels = NoLabels, MovedTo = NoNames, ContinuedAs = NoNames, Settings = NoSettings },
+            actual with { Progress = JobSnapshot.Empty, Labels = NoLabels, MovedTo = NoNames, ContinuedAs = NoNames, Settings = NoSettings });
         Assert.Equal(expected.Progress with { Files = NoFiles, Facts = NoFacts }, actual.Progress with { Files = NoFiles, Facts = NoFacts });
         Assert.Equal(Shape(expected.Progress.Files), Shape(actual.Progress.Files));
         Assert.Equal(expected.Progress.Facts, actual.Progress.Facts);
         Assert.Equal(expected.Labels.Order(), actual.Labels.Order());
-        Assert.Equal(expected.Data, actual.Data);
+        Assert.Equal(expected.MovedTo, actual.MovedTo);
+        Assert.Equal(expected.ContinuedAs, actual.ContinuedAs);
         Assert.Equal(expected.Settings, actual.Settings);
     }
 

@@ -9,6 +9,8 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   version: '1.0.0',
   description: null,
   authors: null,
+  homePage: null,
+  license: null,
   category: null,
   builtIn: false,
   status: 'Loaded',

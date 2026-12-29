@@ -42,7 +42,7 @@ public sealed class SftpPlugin : INaqelPlugin
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
-        registry.AddStorageKind(Kind, "SFTP",
+        registry.AddStorageKind(new StorageKind(Kind, "SFTP",
         [
             new SettingDefinition(HostSetting, "Server", SettingKind.Text)
             {
@@ -72,7 +72,8 @@ public sealed class SftpPlugin : INaqelPlugin
             {
                 Description = "Fingerprint of the server's host key, as shown by ssh-keygen -l, such as SHA256:uNiVztk…. Leave empty to trust the server's current key when saving. Connections to a server with a different key are rejected."
             }
-        ], Create, PrepareAsync);
+        ], Create)
+        { Prepare = PrepareAsync });
     }
 
     /// <summary>The storage a location of this kind has, from its settings.</summary>

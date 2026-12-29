@@ -28,11 +28,6 @@ public sealed class JobManagerOptions
     public IList<IJobObserver> Observers { get; } = new List<IJobObserver>();
 
     /// <summary>
-    /// The steps that run when a job's content is complete, in order.
-    /// </summary>
-    public IList<ICompletionStep> CompletionSteps { get; } = new List<ICompletionStep>();
-
-    /// <summary>
     /// The storage locations jobs save to and read from. Give the same instance to Naqel's own engine as a source and
     /// target resolver, so its jobs can use them.
     /// </summary>
@@ -120,7 +115,7 @@ public sealed class JobManagerOptions
     public bool CheckSavedFiles { get; set; }
 
     /// <summary>
-    /// What says where the jobs go that the rules place (<see cref="JobData.ByRules"/>), or <c>null</c> to leave each where
+    /// What says where the jobs go that the rules place (<see cref="JobInfo.ByRules"/>), or <c>null</c> to leave each where
     /// it was added to go.
     /// </summary>
     public IJobPlacement? Placement { get; set; }

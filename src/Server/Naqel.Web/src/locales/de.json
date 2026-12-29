@@ -56,7 +56,6 @@
     "Saving": "Wird abgeschlossen",
     "AwaitingResponse": "Antwort erforderlich",
     "Paused": "Pausiert",
-    "Finishing": "Wird abgeschlossen",
     "Seeding": "Wird geteilt",
     "Completed": "Abgeschlossen",
     "Failed": "Fehlgeschlagen"
@@ -539,7 +538,6 @@
       "storage": "Speicher",
       "search": "Suche",
       "automation": "Automatisierung",
-      "processing": "Verarbeitung",
       "notification": "Benachrichtigungen",
       "integration": "Integrationen",
       "none": "Nicht kategorisiert"

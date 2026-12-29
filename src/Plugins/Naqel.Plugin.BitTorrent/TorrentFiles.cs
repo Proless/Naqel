@@ -27,8 +27,8 @@ internal static class TorrentFiles
             Title = torrent.Name,
             Facts =
             [
-                EngineFact.NumberOf("size", "Size", FactKind.Bytes, torrent.Size),
-                EngineFact.NumberOf("files", "Files", FactKind.Count, torrent.Files.Count)
+                Fact.NumberOf("size", "Size", FactKind.Bytes, torrent.Size),
+                Fact.NumberOf("files", "Files", FactKind.Count, torrent.Files.Count)
             ],
             Blocks = blocks
         };
@@ -112,7 +112,7 @@ internal static class TorrentFiles
         return items;
     }
 
-    private static EngineFact Size(long bytes) => EngineFact.NumberOf("size", "Size", FactKind.Bytes, bytes);
+    private static Fact Size(long bytes) => Fact.NumberOf("size", "Size", FactKind.Bytes, bytes);
 
     private sealed class Folder
     {

@@ -148,17 +148,44 @@ internal sealed class PrivateFolder : IDisposable
 
     public void Dispose()
     {
+        if (Delete() != null)
+        {
+            _ = DeleteLaterAsync();
+        }
+    }
+
+    // Something may have it open for a moment, such as a virus scanner that reads what was just written, on Windows
+    private async Task DeleteLaterAsync()
+    {
+        Exception? problem = null;
+        for (var wait = TimeSpan.FromMilliseconds(100); wait < TimeSpan.FromSeconds(10); wait *= 2)
+        {
+            await Task.Delay(wait).ConfigureAwait(false);
+            problem = Delete();
+            if (problem == null)
+            {
+                return;
+            }
+        }
+        // One yt-dlp left running still has open; the next start deletes it
+        System.Diagnostics.Trace.TraceWarning($"What yt-dlp signed in with couldn't be deleted: {problem?.Message}");
+    }
+
+    // Why it couldn't, or null once it's gone
+    private Exception? Delete()
+    {
         try
         {
             Directory.Delete(_path, recursive: true);
+            return null;
         }
         catch (DirectoryNotFoundException)
         {
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // One yt-dlp left running still has open; the next start deletes it
-            System.Diagnostics.Trace.TraceWarning($"What yt-dlp signed in with couldn't be deleted: {ex.Message}");
+            return ex;
         }
     }
 }

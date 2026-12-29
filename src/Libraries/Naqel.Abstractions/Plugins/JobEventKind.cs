@@ -14,7 +14,7 @@ public enum JobEventKind
     /// <summary>The job's state changed, such as to <see cref="JobState.Paused"/> or <see cref="JobState.AwaitingResponse"/>.</summary>
     StateChanged,
 
-    /// <summary>The job's content is complete and its completion steps ran.</summary>
+    /// <summary>The job's content is complete.</summary>
     Completed,
 
     /// <summary>The job failed.</summary>

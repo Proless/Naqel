@@ -2,13 +2,13 @@
 
 	<!--
 		Building a plugin for the Naqel app. A project that sets NaqelPlugin to true gets, from its own properties:
-		the manifest, naqel-plugin.json, in its build output (a plugin folder the app loads) and at its package's root;
+		the manifest, plugin.json, in its build output (a plugin folder the app loads) and at its package's root;
 		and a package the app's catalog installs, tagged naqel-plugin and naqel-abstractions-<version>, with its assemblies, every
 		library it uses among them, and its locales/ in plugin/, without Naqel.Abstractions, which the app brings itself.
 		With NaqelPluginCategory, what it's mostly for, one of NaqelPluginCategories below, the manifest has it and the
 		package the tag naqel-category-<category>, by which the app groups plugins.
-		The manifest's id is the PackageId, its name the Title (or the AssemblyName), and its version, description and
-		authors the package's, and the version of Naqel.Abstractions it's built against the one it references: the oldest
+		The manifest's id is the PackageId, its name the Title (or the AssemblyName), and its version, description,
+		authors, home page (PackageProjectUrl) and licence (PackageLicenseExpression) the package's, and the version of Naqel.Abstractions it's built against the one it references: the oldest
 		the plugin needs, which Naqel compares with its own. Without NaqelPlugin, this file does nothing.
 	-->
 
@@ -17,9 +17,9 @@
 		<EnableDynamicLoading>true</EnableDynamicLoading>
 		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(Title)</NaqelPluginName>
 		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(AssemblyName)</NaqelPluginName>
-		<NaqelPluginManifest>$(BaseIntermediateOutputPath)naqel-plugin/naqel-plugin.json</NaqelPluginManifest>
+		<NaqelPluginManifest>$(BaseIntermediateOutputPath)naqel-plugin/plugin.json</NaqelPluginManifest>
 		<!-- PluginCategories in Naqel.Abstractions has the same list -->
-		<NaqelPluginCategories>protocol;media;file-host;storage;search;automation;processing;notification;integration</NaqelPluginCategories>
+		<NaqelPluginCategories>protocol;media;file-host;storage;search;automation;notification;integration</NaqelPluginCategories>
 		<PackageTags Condition="'$(NaqelPluginCategory)' != ''">naqel-category-$(NaqelPluginCategory) $(PackageTags)</PackageTags>
 		<PackageTags>naqel-plugin $(PackageTags)</PackageTags>
 		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
@@ -30,7 +30,7 @@
 	</PropertyGroup>
 
 	<ItemGroup Condition="'$(NaqelPlugin)' == 'true'">
-		<None Include="$(NaqelPluginManifest)" Link="naqel-plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" Visible="false" />
+		<None Include="$(NaqelPluginManifest)" Link="plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" Visible="false" />
 		<!-- Its words in other languages than English, beside its assembly -->
 		<None Update="locales/*.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
@@ -109,6 +109,8 @@
 			<_NaqelManifestValue Include="assembly" Value="$(TargetFileName)" />
 			<_NaqelManifestValue Include="description" Value="$(Description)" />
 			<_NaqelManifestValue Include="authors" Value="$(Authors)" />
+			<_NaqelManifestValue Include="homePage" Value="$(PackageProjectUrl)" Condition="'$(PackageProjectUrl)' != ''" />
+			<_NaqelManifestValue Include="license" Value="$(PackageLicenseExpression)" Condition="'$(PackageLicenseExpression)' != ''" />
 			<_NaqelManifestValue Include="category" Value="$(NaqelPluginCategory)" Condition="'$(NaqelPluginCategory)' != ''" />
 		</ItemGroup>
 		<NaqelWriteManifest File="$(NaqelPluginManifest)" Values="@(_NaqelManifestValue)" />

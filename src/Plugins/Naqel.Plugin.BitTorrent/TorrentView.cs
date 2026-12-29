@@ -107,21 +107,21 @@ internal static class TorrentView
     private static TableCell CountOf(int? count) => count >= 0 ? TableCell.NumberOf(count.Value) : new TableCell();
 
     // The torrent's own, once its metadata is there
-    private static List<EngineFact> FactsOf(TorrentJob job, TorrentManager? manager)
+    private static List<Fact> FactsOf(TorrentJob job, TorrentManager? manager)
     {
-        List<EngineFact> facts = [EngineFact.TextOf("infoHash", "Info hash", job.Id)];
+        List<Fact> facts = [Fact.TextOf("infoHash", "Info hash", job.Id)];
         if (job is { Torrent: { } torrent, Progress: { } progress })
         {
-            facts.Add(EngineFact.NumberOf("pieces", "Pieces", FactKind.Count, torrent.PieceCount));
-            facts.Add(EngineFact.NumberOf("pieceSize", "Piece size", FactKind.Bytes, torrent.PieceLength));
-            facts.Add(EngineFact.NumberOf("has", "Downloaded", FactKind.Percent, DownloadedOf(job, torrent, progress, manager)));
+            facts.Add(Fact.NumberOf("pieces", "Pieces", FactKind.Count, torrent.PieceCount));
+            facts.Add(Fact.NumberOf("pieceSize", "Piece size", FactKind.Bytes, torrent.PieceLength));
+            facts.Add(Fact.NumberOf("has", "Downloaded", FactKind.Percent, DownloadedOf(job, torrent, progress, manager)));
             if (Said(torrent.CreatedBy) is { } createdBy)
             {
-                facts.Add(EngineFact.TextOf("createdBy", "Created by", createdBy));
+                facts.Add(Fact.TextOf("createdBy", "Created by", createdBy));
             }
             if (Said(torrent.Comment) is { } comment)
             {
-                facts.Add(EngineFact.TextOf("comment", "Comment", comment));
+                facts.Add(Fact.TextOf("comment", "Comment", comment));
             }
         }
         return facts;

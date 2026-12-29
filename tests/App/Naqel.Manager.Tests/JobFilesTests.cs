@@ -533,7 +533,7 @@ public sealed class JobFilesTests : IAsyncDisposable
     {
         var manager = await StartAsync(_engine);
         var job = await manager.AddAsync(new Uri("fake://host/1"), new Uri("location://folder/"),
-            data: new Dictionary<string, string> { [JobData.ByRules] = "true" }, cancellationToken: Token);
+            with: job => job with { ByRules = true }, cancellationToken: Token);
         await StateAsync(manager, job.Id, JobState.Preparing);
         var engineJob = _engine.Job(job.Id);
         // The manager hears of it only once the job is removed

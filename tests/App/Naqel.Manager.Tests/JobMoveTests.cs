@@ -231,7 +231,7 @@ public sealed class JobMoveTests : IAsyncDisposable
         Put(From, new() { ["a.txt"] = "the first" });
         var manager = await StartAsync(new FileStorage(From), new FileStorage(To), _store);
 
-        var job = await manager.AddAsync(new Uri("location://from/trip/a.txt"), new Uri("location://to/films/"), data: new Dictionary<string, string> { [JobData.Move] = "true" }, cancellationToken: Token);
+        var job = await manager.AddAsync(new Uri("location://from/trip/a.txt"), new Uri("location://to/films/"), with: job => job with { Move = true }, cancellationToken: Token);
 
         Assert.Equal(JobState.Completed, (await DoneAsync(manager, job.Id)).State);
         Assert.Equal(new Dictionary<string, string> { ["films/a.txt"] = "the first" }, Files(To));
@@ -246,7 +246,7 @@ public sealed class JobMoveTests : IAsyncDisposable
     }
 
     private static Task<JobInfo> AddAsync(JobManager manager, WriteMode mode = WriteMode.KeepBoth) =>
-        manager.AddAsync(new Uri("location://from/trip/"), new Uri("location://to/trip/"), writeMode: mode, data: new Dictionary<string, string> { [JobData.Move] = "true" }, cancellationToken: Token);
+        manager.AddAsync(new Uri("location://from/trip/"), new Uri("location://to/trip/"), writeMode: mode, with: job => job with { Move = true }, cancellationToken: Token);
 
     private static async Task<JobInfo> DoneAsync(JobManager manager, string jobId)
     {

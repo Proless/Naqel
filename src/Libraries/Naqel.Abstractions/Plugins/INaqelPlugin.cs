@@ -2,12 +2,13 @@ namespace Naqel.Plugins;
 
 /// <summary>
 /// A plugin's entry point: Naqel creates it with its parameterless constructor when it loads the plugin, and the plugin
-/// registers what it brings: resolvers, engines, hooks, account providers and settings.
+/// registers what it brings: resolvers, engines, observers, account providers, settings and work of its own.
 /// </summary>
 /// <remarks>
 /// A plugin's main assembly has exactly one public class that implements this interface. Registering runs once, when
-/// Naqel starts; changing a plugin's settings takes effect when it starts the next time, unless the plugin follows
-/// <see cref="IPluginSettings.Changed"/> itself.
+/// it's loaded; changing a plugin's settings takes effect when it starts the next time, unless the plugin follows
+/// <see cref="IPluginSettings.Changed"/> itself. One that keeps something open, such as a connection, is <see cref="IAsyncDisposable"/>
+/// too: it's disposed when it's unloaded, when Naqel stops, and when it couldn't be used, even if registering failed.
 /// </remarks>
 public interface INaqelPlugin
 {

@@ -829,3 +829,11 @@ Naqel.Contracts.PluginFaultInfo.Deconstruct(out System.DateTimeOffset Time, out 
 Naqel.Contracts.PluginFaultInfo.PluginFaultInfo(System.DateTimeOffset Time, string! Doing, string! Reason) -> void
 Naqel.Contracts.PluginInfo.LastFault.get -> Naqel.Contracts.PluginFaultInfo?
 Naqel.Contracts.PluginInfo.LastFault.init -> void
+Naqel.Contracts.EngineFacts.Deconstruct(out string! Name, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>! Facts) -> void
+Naqel.Contracts.EngineFacts.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!
+Naqel.Contracts.EngineFacts.EngineFacts(string! Name, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>! Facts) -> void
+Naqel.Contracts.EngineInfo.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!
+Naqel.Contracts.PluginInfo.HomePage.get -> System.Uri?
+Naqel.Contracts.PluginInfo.HomePage.init -> void
+Naqel.Contracts.PluginInfo.License.init -> void
+Naqel.Contracts.PluginInfo.License.get -> string?

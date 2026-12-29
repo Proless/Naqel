@@ -248,16 +248,16 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     private static string EnglishOf(string key, Dictionary<string, string> arguments) =>
         arguments.Aggregate(Words[key], (text, argument) => text.Replace($"{{{argument.Key}}}", argument.Value, StringComparison.Ordinal));
 
-    private static IReadOnlyList<EngineFact> FactsOf(Contents account)
+    private static IReadOnlyList<Fact> FactsOf(Contents account)
     {
         static string TitleOf(string fact) => Words[$"facts.{fact}.title"];
         return
         [
-            EngineFact.TextOf("account", TitleOf("account"), account.State!.Name),
+            Fact.TextOf("account", TitleOf("account"), account.State!.Name),
             account.State.PremiumUntil is { } until
-                ? EngineFact.NumberOf("premium", TitleOf("premium"), FactKind.Time, until.ToUnixTimeSeconds())
-                : EngineFact.TextOf("type", TitleOf("type"), "Free"),
-            EngineFact.NumberOf("active", TitleOf("active"), FactKind.Count, account.Torrents.Count(torrent => StateOf(torrent.State) is "Downloading" or "Queued" or "Processing" or "Retrieving metadata"))
+                ? Fact.NumberOf("premium", TitleOf("premium"), FactKind.Time, until.ToUnixTimeSeconds())
+                : Fact.TextOf("type", TitleOf("type"), "Free"),
+            Fact.NumberOf("active", TitleOf("active"), FactKind.Count, account.Torrents.Count(torrent => StateOf(torrent.State) is "Downloading" or "Queued" or "Processing" or "Retrieving metadata"))
         ];
     }
 

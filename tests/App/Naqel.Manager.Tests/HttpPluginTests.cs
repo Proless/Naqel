@@ -51,6 +51,7 @@ public sealed class HttpPluginTests : IDisposable
         Assert.StartsWith(System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(Output, manifest.Assembly)).Version!.ToString(3), manifest.Version, StringComparison.Ordinal);
         Assert.Equal("Downloads and uploads over HTTP and HTTPS, with parallel parts and resuming.", manifest.Description);
         Assert.Equal(PluginCategories.Protocol, manifest.Category);
+        Assert.Equal(("https://github.com/Proless/Naqel", "MIT"), (manifest.HomePage, manifest.License));
         Assert.True(File.Exists(Path.Combine(Output, manifest.Assembly)));
     }
 

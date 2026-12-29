@@ -56,7 +56,6 @@
     "Saving": "قيد الإنهاء",
     "AwaitingResponse": "الرد مطلوب",
     "Paused": "متوقف مؤقتًا",
-    "Finishing": "قيد الإنهاء",
     "Seeding": "قيد المشاركة",
     "Completed": "مكتمل",
     "Failed": "فشل"
@@ -539,7 +538,6 @@
       "storage": "التخزين",
       "search": "البحث",
       "automation": "الأتمتة",
-      "processing": "المعالجة",
       "notification": "الإشعارات",
       "integration": "التكاملات",
       "none": "غير مصنّفة"

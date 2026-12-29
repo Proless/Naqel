@@ -17,7 +17,6 @@ describe('the groups of the transfers', () => {
       Checking: 'in-progress',
       Transferring: 'in-progress',
       Saving: 'in-progress',
-      Finishing: 'in-progress',
       Queued: 'queue',
       Paused: 'queue',
       Completed: 'completed',

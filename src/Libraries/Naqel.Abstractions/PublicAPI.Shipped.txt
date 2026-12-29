@@ -45,12 +45,6 @@ Naqel.Plugins.IAccountSecrets.SetAsync(string! key, string? value, System.Thread
 Naqel.Plugins.IAccounts
 Naqel.Plugins.IAccounts.GetTokenAsync(string! service, string! accountId, bool refresh, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
 Naqel.Plugins.IAccounts.OfService(string! service) -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.AccountInfo!>!
-Naqel.Plugins.ICompletionContext
-Naqel.Plugins.ICompletionContext.Job.get -> Naqel.Plugins.JobInfo!
-Naqel.Plugins.ICompletionContext.SetData(string! key, string? value) -> void
-Naqel.Plugins.ICompletionStep
-Naqel.Plugins.ICompletionStep.Name.get -> string!
-Naqel.Plugins.ICompletionStep.RunAsync(Naqel.Plugins.ICompletionContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Plugins.IEngineHost
 Naqel.Plugins.IEngineHost.Report(string! jobId, Naqel.Plugins.JobSnapshot! snapshot) -> void
 Naqel.Plugins.IEngineHost.State.get -> Naqel.Plugins.IEngineState!
@@ -75,13 +69,8 @@ Naqel.Plugins.IPluginContext.Manifest.get -> Naqel.Plugins.PluginManifest!
 Naqel.Plugins.IPluginContext.Settings.get -> Naqel.Plugins.IPluginSettings!
 Naqel.Plugins.IPluginRegistry
 Naqel.Plugins.IPluginRegistry.AddAccountProvider(Naqel.Plugins.IAccountProvider! provider) -> void
-Naqel.Plugins.IPluginRegistry.AddCompletionStep(Naqel.Plugins.ICompletionStep! completionStep) -> void
 Naqel.Plugins.IPluginRegistry.AddEngine(Naqel.Plugins.ITransferEngine! engine) -> void
 Naqel.Plugins.IPluginRegistry.AddObserver(Naqel.Plugins.IJobObserver! observer) -> void
-Naqel.Plugins.IPluginRegistry.AddSettings(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! settings) -> void
-Naqel.Plugins.IPluginRegistry.AddSourceResolver(Naqel.ISourceResolver! resolver, Naqel.Plugins.ResolverRole role) -> void
-Naqel.Plugins.IPluginRegistry.AddStorageKind(string! kind, string! title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! settings, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, Naqel.Storage.IStorage!>! create) -> void
-Naqel.Plugins.IPluginRegistry.AddTargetResolver(Naqel.ITargetResolver! resolver, Naqel.Plugins.ResolverRole role) -> void
 Naqel.Plugins.IPluginSettings
 Naqel.Plugins.IPluginSettings.Changed -> System.Action<string!>?
 Naqel.Plugins.IPluginSettings.GetValue(string! key) -> string?
@@ -155,8 +144,6 @@ Naqel.Plugins.JobInfo.Added.get -> System.DateTimeOffset
 Naqel.Plugins.JobInfo.Added.init -> void
 Naqel.Plugins.JobInfo.Completed.get -> System.DateTimeOffset?
 Naqel.Plugins.JobInfo.Completed.init -> void
-Naqel.Plugins.JobInfo.Data.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-Naqel.Plugins.JobInfo.Data.init -> void
 Naqel.Plugins.JobInfo.Destination.get -> System.Uri!
 Naqel.Plugins.JobInfo.Destination.init -> void
 Naqel.Plugins.JobInfo.Engine.get -> string!
@@ -231,13 +218,9 @@ Naqel.Plugins.JobSnapshot.Transferred.get -> long
 Naqel.Plugins.JobSnapshot.Transferred.init -> void
 Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Checking = 2 -> Naqel.Plugins.JobState
-Naqel.Plugins.JobState.Completed = 8 -> Naqel.Plugins.JobState
-Naqel.Plugins.JobState.Failed = 9 -> Naqel.Plugins.JobState
-Naqel.Plugins.JobState.Finishing = 6 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Paused = 5 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Preparing = 1 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Queued = 0 -> Naqel.Plugins.JobState
-Naqel.Plugins.JobState.Seeding = 7 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Transferring = 3 -> Naqel.Plugins.JobState
 Naqel.Plugins.PluginContract
 Naqel.Plugins.PluginManifest
@@ -257,8 +240,6 @@ Naqel.Plugins.PluginManifest.PluginManifest() -> void
 Naqel.Plugins.PluginManifest.Version.get -> string!
 Naqel.Plugins.PluginManifest.Version.init -> void
 Naqel.Plugins.ResolverRole
-Naqel.Plugins.ResolverRole.Format = 1 -> Naqel.Plugins.ResolverRole
-Naqel.Plugins.ResolverRole.Protocol = 2 -> Naqel.Plugins.ResolverRole
 Naqel.Plugins.ResolverRole.Site = 0 -> Naqel.Plugins.ResolverRole
 Naqel.Plugins.SettingDefinition
 Naqel.Plugins.SettingDefinition.<Clone>$() -> Naqel.Plugins.SettingDefinition!
@@ -285,7 +266,6 @@ Naqel.Plugins.SettingKind.Choice = 4 -> Naqel.Plugins.SettingKind
 Naqel.Plugins.SettingKind.Number = 2 -> Naqel.Plugins.SettingKind
 Naqel.Plugins.SettingKind.Secret = 1 -> Naqel.Plugins.SettingKind
 Naqel.Plugins.SettingKind.Text = 0 -> Naqel.Plugins.SettingKind
-const Naqel.Plugins.PluginManifest.FileName = "naqel-plugin.json" -> string!
 override Naqel.Plugins.AccountInfo.Equals(object? obj) -> bool
 override Naqel.Plugins.AccountInfo.GetHashCode() -> int
 override Naqel.Plugins.AccountInfo.ToString() -> string!
@@ -361,37 +341,13 @@ static Naqel.Plugins.PluginManifest.operator ==(Naqel.Plugins.PluginManifest? le
 static Naqel.Plugins.SettingDefinition.operator !=(Naqel.Plugins.SettingDefinition? left, Naqel.Plugins.SettingDefinition? right) -> bool
 static Naqel.Plugins.SettingDefinition.operator ==(Naqel.Plugins.SettingDefinition? left, Naqel.Plugins.SettingDefinition? right) -> bool
 Naqel.Plugins.ITransferEngine.Title.get -> string!
-Naqel.Plugins.EngineFact
-override Naqel.Plugins.EngineFact.ToString() -> string!
-static Naqel.Plugins.EngineFact.operator !=(Naqel.Plugins.EngineFact? left, Naqel.Plugins.EngineFact? right) -> bool
-static Naqel.Plugins.EngineFact.operator ==(Naqel.Plugins.EngineFact? left, Naqel.Plugins.EngineFact? right) -> bool
-override Naqel.Plugins.EngineFact.GetHashCode() -> int
-override Naqel.Plugins.EngineFact.Equals(object? obj) -> bool
-Naqel.Plugins.EngineFact.Equals(Naqel.Plugins.EngineFact? other) -> bool
-Naqel.Plugins.EngineFact.<Clone>$() -> Naqel.Plugins.EngineFact!
-Naqel.Plugins.EngineFact.Deconstruct(out string! Key, out string! Title, out Naqel.Plugins.FactKind Kind) -> void
-Naqel.Plugins.EngineFact.Key.get -> string!
-Naqel.Plugins.EngineFact.Key.init -> void
-Naqel.Plugins.EngineFact.Title.get -> string!
-Naqel.Plugins.EngineFact.Title.init -> void
-Naqel.Plugins.EngineFact.Kind.get -> Naqel.Plugins.FactKind
-Naqel.Plugins.EngineFact.Kind.init -> void
 Naqel.Plugins.FactKind
 Naqel.Plugins.FactKind.Text = 0 -> Naqel.Plugins.FactKind
 Naqel.Plugins.FactKind.Count = 1 -> Naqel.Plugins.FactKind
 Naqel.Plugins.FactKind.Bytes = 2 -> Naqel.Plugins.FactKind
 Naqel.Plugins.FactKind.Rate = 3 -> Naqel.Plugins.FactKind
 Naqel.Plugins.FactKind.Ratio = 4 -> Naqel.Plugins.FactKind
-Naqel.Plugins.JobSnapshot.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
 Naqel.Plugins.JobSnapshot.Facts.init -> void
-Naqel.Plugins.ITransferEngine.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
-Naqel.Plugins.EngineFact.EngineFact(string! Key, string! Title, Naqel.Plugins.FactKind Kind) -> void
-Naqel.Plugins.EngineFact.Number.init -> void
-Naqel.Plugins.EngineFact.Text.get -> string?
-Naqel.Plugins.EngineFact.Text.init -> void
-static Naqel.Plugins.EngineFact.TextOf(string! key, string! title, string! text) -> Naqel.Plugins.EngineFact!
-static Naqel.Plugins.EngineFact.NumberOf(string! key, string! title, Naqel.Plugins.FactKind kind, double number) -> Naqel.Plugins.EngineFact!
-Naqel.Plugins.EngineFact.Number.get -> double?
 const Naqel.TargetOpenRequest.DefaultBufferSize = 81920 -> int
 Naqel.ByteRange
 Naqel.ByteRange.ByteRange() -> void

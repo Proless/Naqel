@@ -27,7 +27,7 @@ public sealed class WebDavPlugin : INaqelPlugin
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
-        registry.AddStorageKind(Kind, "WebDAV",
+        registry.AddStorageKind(new StorageKind(Kind, "WebDAV",
         [
             new SettingDefinition(UrlSetting, "URL", SettingKind.Text)
             {
@@ -36,7 +36,7 @@ public sealed class WebDavPlugin : INaqelPlugin
             },
             new SettingDefinition(UserSetting, "User name", SettingKind.Text),
             new SettingDefinition(PasswordSetting, "Password", SettingKind.Secret)
-        ], Create);
+        ], Create));
     }
 
     /// <summary>The storage a location of this kind has, from its settings.</summary>

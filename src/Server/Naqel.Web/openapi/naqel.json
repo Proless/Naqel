@@ -3392,44 +3392,6 @@
         },
         "description": "What an engine can do with its jobs, so the manager and the UI offer only that."
       },
-      "EngineFact": {
-        "required": [
-          "key",
-          "title",
-          "kind"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "Its stable name, such as `peers`"
-          },
-          "title": {
-            "type": "string",
-            "description": "What it is, to show, such as `Peers`"
-          },
-          "kind": {
-            "description": "What its value is",
-            "$ref": "#/components/schemas/FactKind"
-          },
-          "number": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "description": "Its value, for every kind but FactKind.Text.",
-            "format": "double"
-          },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its value, for FactKind.Text."
-          }
-        },
-        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else: its kind says how its value reads, so sizes and rates read the\nsame everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as\n`facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`."
-      },
       "EngineInfo": {
         "required": [
           "name",
@@ -3459,7 +3421,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "What it has to say about itself now, such as its port."
           }
@@ -3498,6 +3460,44 @@
           }
         },
         "description": "A kind of entry a plugin keeps a list of, such as webhooks: the user adds as many as they like, each with a name and\nits own values for IReadOnlyList&lt;SettingDefinition&gt; EntryKind.Settings, and the plugin reads them through IPluginEntries IPluginContext.Entries.\nIts title and description are English: the plugin's catalogs word them as `entryKinds.&lt;kind&gt;.title` and\n`.description`, and its settings as `entryKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and so on."
+      },
+      "Fact": {
+        "required": [
+          "key",
+          "title",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Its stable name, such as `peers`"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it is, to show, such as `Peers`"
+          },
+          "kind": {
+            "description": "What its value is",
+            "$ref": "#/components/schemas/FactKind"
+          },
+          "number": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Its value, for every kind but FactKind.Text.",
+            "format": "double"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its value, for FactKind.Text."
+          }
+        },
+        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else: its kind says how its value reads, so sizes and rates read the\nsame everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as\n`facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`."
       },
       "FactKind": {
         "enum": [
@@ -3806,23 +3806,70 @@
             "description": "Labels the user gave the job, such as `work`, for grouping and filtering.",
             "$ref": "#/components/schemas/IReadOnlySetOfstring"
           },
-          "data": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Data plugins keep with the job, such as what a completion step did with it. Keys start with the plugin's name,\nsuch as `myplugin.moved`; keys starting with `naqel.` belong to Naqel itself."
-          },
           "title": {
             "type": [
               "null",
               "string"
             ],
-            "description": "What it's called until its files say: what its engine learned (string? JobSnapshot.Title), or what it was called\nas it was added, such as a video's title from the playlist it's from, kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `title`;\n`null` where neither is known."
+            "description": "What it's called until its files say: what its engine learned (string? JobSnapshot.Title), or what it was called\nas it was added (string? JobInfo.GivenTitle); `null` where neither is known."
+          },
+          "givenTitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it was called as it was added, such as a video's title from the playlist it's from, or `null`."
+          },
+          "addedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the plugin that added the job (IJobs), or `null` for one the user added."
+          },
+          "byRules": {
+            "type": "boolean",
+            "description": "Whether it was added without a destination while the user had rules, which say where it goes, rather than the user\nfor this one."
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder it was given of its own in its destination, such as one for all of a playlist's videos, or empty: also in\nthe destination the rules say, and deleted, once empty, with the last of its jobs."
           },
           "move": {
             "type": "boolean",
-            "description": "Whether it moves files from one storage location to another, or within one, rather than copying them: each original is\ndeleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never\ndeletes it. Kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `move`."
+            "description": "Whether it moves files from one storage location to another, or within one, rather than copying them: each original is\ndeleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never\ndeletes it."
+          },
+          "movedTo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the locations the user may have moved its files to since it completed, beside the one it saved to\n(string? SavedFile.LocationName)."
+          },
+          "continuedAs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the jobs its finished files continued as, such as a torrent's once its torrent file was there."
+          },
+          "continuedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the job whose finished file it continues, such as the download of its torrent file, or `null`."
+          },
+          "followUpProblem": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why a finished file another engine takes couldn't be continued, a line for each, or `null`."
+          },
+          "hasLinkPasswords": {
+            "type": "boolean",
+            "description": "Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of\nUri JobInfo.Reference and Uri JobInfo.Destination."
           },
           "added": {
             "type": "string",
@@ -3857,7 +3904,7 @@
             "format": "date-time"
           }
         },
-        "description": "A job as the manager knows it, at a moment: what was added, where it stands, and the data kept with it."
+        "description": "A job as the manager knows it, at a moment: what was added, where it stands, and what's kept with it."
       },
       "JobLimits": {
         "type": "object",
@@ -3985,7 +4032,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says\nsomething."
           }
@@ -4000,13 +4047,12 @@
           "Transferring",
           "AwaitingResponse",
           "Paused",
-          "Finishing",
           "Seeding",
           "Completed",
           "Failed",
           "Saving"
         ],
-        "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued and JobState.Finishing, which no engine reports."
+        "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued, which no engine reports."
       },
       "JobView": {
         "required": [
@@ -4838,6 +4884,21 @@
             ],
             "description": "Who made it."
           },
+          "homePage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its home page, where it names one on the web, or `null`.",
+            "format": "uri"
+          },
+          "license": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The licence it's under, such as `MIT`, or `null` where it doesn't say."
+          },
           "category": {
             "type": [
               "null",
@@ -5086,7 +5147,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "What there is to say about it at a glance, such as how long a video is; translated as every fact is."
           },
@@ -5399,7 +5460,7 @@
             "additionalProperties": {
               "type": "array",
               "items": {
-                "$ref": "#/components/schemas/EngineFact"
+                "$ref": "#/components/schemas/Fact"
               }
             },
             "description": "What there is to say about some of a SettingKind.Choice setting's values, by value, such as a\nquality's size: the UIs show each fact's value after the choice's name, as they show values of its kind."
@@ -6049,7 +6110,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "The facts, in order"
           }
@@ -6307,7 +6368,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "What there is to say about it, such as its size or how long it is."
           },

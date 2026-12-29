@@ -5,7 +5,7 @@ import type { Group } from './groups'
 
 /** Whether a job can be paused now, as on the desktop. */
 export function canPause(state: JobState): boolean {
-  return !(state === 'Paused' || state === 'Completed' || state === 'Seeding' || state === 'Failed' || state === 'Finishing')
+  return !(state === 'Paused' || state === 'Completed' || state === 'Seeding' || state === 'Failed')
 }
 
 /** Whether a job can be resumed, or tried again when it failed. */

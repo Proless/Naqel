@@ -22,7 +22,7 @@ public sealed record PluginView
     public string? ImageType { get; init; }
 
     /// <summary>What there is to say about it at a glance, such as how long a video is; translated as every fact is.</summary>
-    public IReadOnlyList<EngineFact> Facts { get; init; } = [];
+    public IReadOnlyList<Fact> Facts { get; init; } = [];
 
     /// <summary>What it holds, in order.</summary>
     public IReadOnlyList<ViewBlock> Blocks { get; init; } = [];
@@ -47,7 +47,13 @@ public sealed record PluginView
 [JsonDerivedType(typeof(TableBlock), "table")]
 [JsonDerivedType(typeof(GroupBlock), "group")]
 [JsonDerivedType(typeof(ActionsBlock), "actions")]
-public abstract record ViewBlock;
+public abstract record ViewBlock
+{
+    // The UIs know the kinds there are, so there are no others
+    private protected ViewBlock()
+    {
+    }
+}
 
 /// <summary>
 /// A text, in English; a plugin's catalog words it as <see cref="Key"/>, with <see cref="Arguments"/>.
@@ -95,7 +101,7 @@ public enum NoticeTone
 
 /// <summary>Facts, more than the view's head shows, such as everything known about a torrent.</summary>
 /// <param name="Facts">The facts, in order</param>
-public sealed record FactsBlock(IReadOnlyList<EngineFact> Facts) : ViewBlock;
+public sealed record FactsBlock(IReadOnlyList<Fact> Facts) : ViewBlock;
 
 /// <summary>
 /// Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's
@@ -140,7 +146,7 @@ public sealed record ItemsBlock(string Key, string Title, IReadOnlyList<ViewItem
 public sealed record ViewItem(string Id, string Title)
 {
     /// <summary>What there is to say about it, such as its size or how long it is.</summary>
-    public IReadOnlyList<EngineFact> Facts { get; init; } = [];
+    public IReadOnlyList<Fact> Facts { get; init; } = [];
 
     /// <summary>The items it holds, as a folder its files; it's chosen when they all are.</summary>
     public IReadOnlyList<ViewItem> Children { get; init; } = [];

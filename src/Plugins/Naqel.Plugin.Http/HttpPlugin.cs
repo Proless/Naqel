@@ -19,17 +19,16 @@ public sealed class HttpPlugin : INaqelPlugin
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
-        registry.AddSettings(
+        registry.AddSettings(new SettingSet(
         [
             new SettingDefinition(UserAgentSetting, "User-Agent", SettingKind.Text)
             {
                 Description = "Sent with every request.",
                 Default = HttpTransport.DefaultUserAgent
             }
-        ]);
+        ]));
 
         var resolver = new HttpResolver(context.Settings);
-        registry.AddSourceResolver(resolver, ResolverRole.Protocol);
-        registry.AddTargetResolver(resolver, ResolverRole.Protocol);
+        registry.AddResolver(new TransferResolver { Sources = resolver, Targets = resolver, Role = ResolverRole.Protocol });
     }
 }

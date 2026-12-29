@@ -6,7 +6,7 @@ using Naqel.Storage;
 namespace Naqel.Manager;
 
 /// <summary>
-/// The folders jobs were given of their own in their destination (<see cref="JobData.Folder"/>), such as one for a
+/// The folders jobs were given of their own in their destination (<see cref="JobInfo.Folder"/>), such as one for a
 /// playlist's videos, each a job: their engines save into them as wherever the user has jobs go, so it's the manager that
 /// deletes one with the last of its jobs, once nothing is in it.
 /// </summary>
@@ -23,7 +23,7 @@ internal sealed class JobFolders(StorageLocations locations, bool localFiles)
     /// </summary>
     public async Task DeleteEmptyAsync(JobInfo job, IEnumerable<JobInfo> others, CancellationToken cancellationToken)
     {
-        if (job.Data.GetValueOrDefault(JobData.Folder) is not { Length: > 0 } folder || others.Any(other => other.Destination == job.Destination && !other.IsCompleted()))
+        if (job.Folder is not { Length: > 0 } folder || others.Any(other => other.Destination == job.Destination && !other.IsCompleted()))
         {
             return;
         }

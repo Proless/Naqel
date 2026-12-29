@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pluginMessages } from '../i18n/plugins'
-import { factsLine, factTitle, factValue, type EngineFact } from './facts'
+import { factsLine, factTitle, factValue, type Fact } from './facts'
 import { absoluteTime } from './format'
 
 // Numbers as the machine's language writes them, as the UI's are
@@ -8,7 +8,7 @@ const decimal = (value: number) => new Intl.NumberFormat('en', { maximumFraction
 const twoPlaces = (value: number) => new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 const share = (value: number) => new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 }).format(value)
 
-const fact = (kind: EngineFact['kind'], value: number | string, title = 'Fact'): EngineFact =>
+const fact = (kind: Fact['kind'], value: number | string, title = 'Fact'): Fact =>
   typeof value === 'string' ? { key: title, title, kind, text: value } : { key: title, title, kind, number: value }
 
 describe("an engine's facts", () => {
