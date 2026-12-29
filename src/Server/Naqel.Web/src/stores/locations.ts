@@ -131,6 +131,18 @@ export const useLocations = defineStore('locations', () => {
     async browse(name: string, path: string): Promise<LocationItem[]> {
       return dataOf(await api.GET('/api/v1/locations/{name}/items', { params: { path: { name }, query: { path } } }))
     },
+    /**
+     * Has the browser save a file on the user's device, or a folder as a ZIP file, in its own downloads, where it can be paused and resumed.
+     * It's asked for once before that, and stopped as it begins, as the browser wouldn't say why one can't be read.
+     */
+    async saveToDevice(name: string, path: string): Promise<void> {
+      const { response } = await api.GET('/api/v1/locations/{name}/content', { params: { path: { name }, query: { path } }, parseAs: 'stream' })
+      await response.body?.cancel()
+      const link = document.createElement('a')
+      link.href = `/api/v1/locations/${encodeURIComponent(name)}/content?path=${encodeURIComponent(path)}`
+      link.download = ''
+      link.click()
+    },
     async createFolder(name: string, path: string): Promise<LocationItem> {
       return dataOf(await api.POST('/api/v1/locations/{name}/folders', { params: { path: { name } }, body: { path } }))
     },

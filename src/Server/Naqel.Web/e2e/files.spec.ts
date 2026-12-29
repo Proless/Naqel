@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
-// FR-LOC-13, FR-LOC-14 and FR-LOC-20: what's in a location is tidied up, copied and moved, and what's deleted waits in its trash
+// FR-LOC-13, FR-LOC-14, FR-LOC-20 and FR-LOC-22: what's in a location is tidied up, copied, moved and saved on the user's device, and what's
+// deleted waits in its trash
 test.use({ baseURL: servers.actions })
 
 type Job = { id: string; state: string; destination: string; progress: { files: { location: string | null }[] } }
@@ -85,6 +87,17 @@ test('files and folders are made, renamed, moved and deleted, and restored from 
   await page.goBack()
   await expect(item(page, 'sorted')).toBeVisible()
   await page.goForward()
+
+  // Saved on the user's device by the browser, a folder as a ZIP file
+  const saved = async (path: string) => {
+    const [download] = await Promise.all([page.waitForEvent('download'), choose(page, path, 'Save to this device')])
+    return { name: download.suggestedFilename(), content: await readFile(await download.path()) }
+  }
+  const file = await saved('sorted/hello.bin')
+  expect([file.name, file.content.length]).toEqual(['hello.bin', 2_097_152])
+  const folder = await saved('sorted/old')
+  expect([folder.name, folder.content.subarray(0, 4).toString('latin1')]).toEqual(['old.zip', 'PK\x03\x04'])
+  expect(folder.content.includes(file.content)).toBe(true)
 
   // Deleted, it can be had back at once, or from the trash
   await choose(page, 'sorted/hello.bin', 'Delete')

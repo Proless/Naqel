@@ -1136,6 +1136,8 @@
     "moving": "{count, plural, one {{name} wird verschoben} other {# Dateien und Ordner werden verschoben}}",
     "notCopied": "{name} konnte nicht kopiert werden",
     "notMoved": "{name} konnte nicht verschoben werden",
+    "saveToDevice": "Auf diesem Gerät speichern",
+    "notSaved": "{name} konnte nicht gespeichert werden",
     "showTransfers": "Übertragungen anzeigen",
     "trashed": "{count, plural, one {{name} in den Papierkorb verschoben} other {# Dateien und Ordner in den Papierkorb verschoben}}",
     "empty": "Dieser Ordner ist leer",

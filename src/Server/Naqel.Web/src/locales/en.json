@@ -1136,6 +1136,8 @@
     "moving": "{count, plural, one {Moving {name}} other {Moving # files and folders}}",
     "notCopied": "Couldn't copy {name}",
     "notMoved": "Couldn't move {name}",
+    "saveToDevice": "Save to this device",
+    "notSaved": "Couldn't save {name}",
     "showTransfers": "Show transfers",
     "trashed": "{count, plural, one {Moved {name} to the trash} other {Moved # files and folders to the trash}}",
     "empty": "This folder is empty",

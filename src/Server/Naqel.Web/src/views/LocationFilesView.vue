@@ -17,16 +17,18 @@ import { absoluteTime, bytes, jobName, relativeTime } from '../lib/format'
 import { locationTitle, summaryOf, type LocationInfo, type LocationItem, type TrashedItem } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
+import { useServer } from '../stores/server'
 import { useTransfers } from '../stores/transfers'
 
 // What's in a location, a folder at a time, the folder in the address (?path=), to tidy up: new folders, and files and
-// folders renamed, copied, moved and deleted, one or several at once, also to other locations, as transfers; and its trash (…/trash),
+// folders renamed, copied, moved and deleted, one or several at once, also to other locations, as transfers, and saved on the user's device by the browser; and its trash (…/trash),
 // where what's deleted waits to be restored or deleted for good. Naqel keeps its transfers in step, and refuses what one not yet completed uses, saying
 // which. Only what the location's storage can do is offered.
 const route = useRoute()
 const router = useRouter()
 const locations = useLocations()
 const transfers = useTransfers()
+const server = useServer()
 const toast = useToast()
 const { t } = useI18n()
 
@@ -164,6 +166,16 @@ async function moveWithin(them: LocationItem[], folder: string): Promise<void> {
   if (moved.length > 0) toast.add({ color: 'success', icon: 'i-lucide-folder-input', title: t('files.moved', { count: moved.length, name: moved[0]!.name }) })
 }
 
+// The desktop app's own window has no downloads, nor needs any for files its computer reaches itself
+const canSave = computed(() => !server.access?.desktop)
+async function saveToDevice(item: LocationItem): Promise<void> {
+  try {
+    await locations.saveToDevice(name.value, item.path)
+  } catch (error) {
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('files.notSaved', { name: item.name }), description: messageOf(error) })
+  }
+}
+
 // Into the trash, from which it can come back, so nothing's asked first
 async function remove(them: LocationItem[]): Promise<void> {
   const trashed = await each(them, (item) => locations.trash(name.value, item.path))
@@ -194,6 +206,7 @@ function menu(item: LocationItem): DropdownMenuItem[] {
     ...(abilities.value.move ? [{ label: t('files.rename'), icon: 'i-lucide-pencil', onSelect: () => ((renaming.value = item), (renameOpen.value = true)) }] : []),
     { label: t('files.copy'), icon: 'i-lucide-copy', onSelect: () => askSend([item], false) },
     ...(canMove.value ? [{ label: t('files.move'), icon: 'i-lucide-folder-input', onSelect: () => askSend([item], true) }] : []),
+    ...(canSave.value ? [{ label: t('files.saveToDevice'), icon: 'i-lucide-download', onSelect: () => void saveToDevice(item) }] : []),
     ...(canTrash.value ? [{ label: t('files.delete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => void remove([item]) }] : []),
   ]
 }
