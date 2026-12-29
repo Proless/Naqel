@@ -136,7 +136,7 @@ internal sealed class PluginSettings(IReadOnlyDictionary<string, string> values)
         }
         foreach (var key in changes.Keys)
         {
-            Changed?.Invoke(key);
+            Changed.Raise("Settings.Changed", key);
         }
     }
 }

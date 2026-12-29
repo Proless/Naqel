@@ -127,5 +127,8 @@ public sealed class LoadedPlugin
     /// </summary>
     public bool UsesNativeFiles => Context?.UsesNativeFiles ?? false;
 
+    /// <summary>What went wrong last in its code since it loaded, which Naqel went on without, or <c>null</c>.</summary>
+    public PluginFault? LastFault => Context?.LastFault;
+
     internal PluginLoadContext? Context { get; }
 }

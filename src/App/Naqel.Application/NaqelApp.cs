@@ -308,9 +308,6 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _manager = new JobManager(managerOptions);
         _manager.Prompts.Opened += prompt => Events.Publish(new PromptOpened { Time = Now, Prompt = _prompts.ToInfo(prompt) });
         _manager.Prompts.Closed += prompt => Events.Publish(new PromptClosed { Time = Now, PromptId = prompt.Id });
-        // An observer that fails, such as a plugin's notifications, fails nothing else, but says why where warnings go
-        _manager.ObserverFailed += (observer, jobEvent, exception) => System.Diagnostics.Trace.TraceWarning(
-            $"{observer.GetType().FullName} failed on transfer {jobEvent.Job.Id} ({jobEvent.Kind}): {exception.Message}");
         _manager.Faulted += exception => System.Diagnostics.Trace.TraceWarning($"Naqel couldn't take in what an engine or a prompt said, or an engine that files moved: {exception.Message}");
         // Before the jobs that go on start, as a plugin may need an account for them, such as to take their links at all
         _host.Bind(_manager.Accounts);

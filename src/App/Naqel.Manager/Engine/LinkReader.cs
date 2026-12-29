@@ -12,7 +12,7 @@ internal sealed class LinkReader(NaqelEngine engine) : ILinkReader
         ArgumentNullException.ThrowIfNull(link);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
         ResolvedSource? only = null;
-        await foreach (var source in Resolve.SourcesAsync(link, engine.SourceResolvers, cancellationToken: cancellationToken).ConfigureAwait(false))
+        await foreach (var source in Resolve.SourcesAsync(link, NaqelEngine.Guarded(engine.SourceResolvers), cancellationToken: cancellationToken).ConfigureAwait(false))
         {
             only = only == null ? source : throw new TransferException("The link leads to several files, not one", TransferErrorKind.Unsupported, side: TransferSide.Source);
         }

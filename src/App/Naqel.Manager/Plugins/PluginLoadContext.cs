@@ -20,6 +20,7 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 
     private readonly string _directory;
     private readonly AssemblyDependencyResolver _resolver;
+    private PluginFault? _lastFault;
 
     public PluginLoadContext(string pluginId, string mainAssembly) : base(pluginId, isCollectible: true)
     {
@@ -30,6 +31,13 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 
     /// <summary>The plugin the context belongs to.</summary>
     public string PluginId { get; }
+
+    /// <summary>What went wrong last in the plugin's code (<see cref="PluginGuard"/>), or <c>null</c>.</summary>
+    public PluginFault? LastFault
+    {
+        get => Volatile.Read(ref _lastFault);
+        set => Volatile.Write(ref _lastFault, value);
+    }
 
     /// <summary>Whether a native library of the plugin loaded, whose file stays in use until the process ends.</summary>
     public bool UsesNativeFiles { get; private set; }

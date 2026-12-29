@@ -11,13 +11,15 @@ internal sealed class ObserverQueue
     private readonly Channel<JobEvent> _events = Channel.CreateUnbounded<JobEvent>(new UnboundedChannelOptions { SingleReader = true });
     private readonly IJobObserver _observer;
     private readonly Action<IJobObserver, JobEvent, Exception> _failed;
+    private readonly CancellationTokenSource _givenUp;
     private readonly Task _loop;
 
     public ObserverQueue(IJobObserver observer, Action<IJobObserver, JobEvent, Exception> failed, CancellationToken shutdown)
     {
         _observer = observer;
         _failed = failed;
-        _loop = Task.Run(() => RunAsync(shutdown), CancellationToken.None);
+        _givenUp = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
+        _loop = Task.Run(() => RunAsync(shutdown, _givenUp.Token), CancellationToken.None);
     }
 
     public IJobObserver Observer => _observer;
@@ -33,17 +35,37 @@ internal sealed class ObserverQueue
         return _loop;
     }
 
-    private async Task RunAsync(CancellationToken shutdown)
+    /// <summary>
+    /// Lets the observer finish the events it already has, but only for so long: one that hangs is told to stop, and left behind.
+    /// </summary>
+    /// <returns>Whether it finished</returns>
+    public async Task<bool> StopAsync(TimeSpan patience, TimeProvider time)
     {
         try
         {
-            await foreach (var jobEvent in _events.Reader.ReadAllAsync(shutdown).ConfigureAwait(false))
+            await StopAsync().WaitAsync(patience, time).ConfigureAwait(false);
+            _givenUp.Dispose();
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            await _givenUp.CancelAsync().ConfigureAwait(false);
+            return false;
+        }
+    }
+
+    // Shutting down is told apart from being given up, as what hears of the first may do so before the other's token does
+    private async Task RunAsync(CancellationToken shutdown, CancellationToken ended)
+    {
+        try
+        {
+            await foreach (var jobEvent in _events.Reader.ReadAllAsync(ended).ConfigureAwait(false))
             {
                 try
                 {
-                    await _observer.OnEventAsync(jobEvent, shutdown).ConfigureAwait(false);
+                    await _observer.OnEventAsync(jobEvent, ended).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (shutdown.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException)
+                catch (Exception ex) when ((shutdown.IsCancellationRequested || ended.IsCancellationRequested) && ex is OperationCanceledException or ObjectDisposedException)
                 {
                     // Shutting down: what it was doing ends with the manager, which an observer such as the hand-over
                     // may have been calling
@@ -56,7 +78,7 @@ internal sealed class ObserverQueue
                 }
             }
         }
-        catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
+        catch (OperationCanceledException) when (ended.IsCancellationRequested)
         {
             // Shutting down
         }

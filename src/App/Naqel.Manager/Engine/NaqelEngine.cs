@@ -134,7 +134,7 @@ public sealed class NaqelEngine : ITransferEngine
     internal ILinkReader Reader => new LinkReader(this);
 
     /// <summary>Whether one of its resolvers uploads to a link.</summary>
-    internal bool UploadsTo(Uri link) => Array.Exists(_resolvers.Targets, resolver => resolver.CanResolve(link));
+    internal bool UploadsTo(Uri link) => Array.Exists(_resolvers.Targets, resolver => resolver.Takes(link));
 
     /// <summary>The target of what a job of another engine uploads to the link it goes to.</summary>
     /// <param name="request">The job</param>
@@ -142,7 +142,7 @@ public sealed class NaqelEngine : ITransferEngine
     /// <param name="info">What's known of the content</param>
     /// <param name="cancellationToken">Stops resolving</param>
     internal Task<ITransferTarget> UploadAsync(JobRequest request, string path, SourceInfo info, CancellationToken cancellationToken) =>
-        Resolve.TargetAsync(request.Destination, path, info, TargetsFor(request.Resolver), ContextOf(request), cancellationToken).AsTask();
+        Resolve.TargetAsync(request.Destination, path, info, Guarded(TargetsFor(request.Resolver)), ContextOf(request), cancellationToken).AsTask();
 
     /// <summary>What a job's resolvers go by: they can ask the user about the job, read other links, and write with its mode.</summary>
     internal ResolveContext ContextOf(JobRequest request) => ResolveContext.Default
@@ -167,11 +167,12 @@ public sealed class NaqelEngine : ITransferEngine
         _jobs.TryGetValue(jobId, out var job) ? job.UsedPlugins : [];
 
     /// <inheritdoc />
-    public bool CanHandle(Uri reference) => reference != null && SourceResolvers.Any(resolver => resolver.CanResolve(reference));
+    public bool CanHandle(Uri reference) => reference != null && SourceResolvers.Any(resolver => resolver.Takes(reference));
 
     /// <inheritdoc />
     public JobHost? HostOf(Uri reference) =>
-        (Array.Find(_resolvers.Sources, resolver => resolver.CanResolve(reference)) as ISiteHost)?.HostOf(reference);
+        Array.Find(_resolvers.Sources, resolver => resolver.Takes(reference)) is ISiteHost site
+            ? PluginGuard.Ask(site, nameof(ISiteHost.HostOf), () => site.HostOf(reference), otherwise: null) : null;
 
     /// <inheritdoc />
     /// <remarks>
@@ -182,7 +183,7 @@ public sealed class NaqelEngine : ITransferEngine
     {
         ArgumentNullException.ThrowIfNull(reference);
         var resolvers = _resolvers;
-        return Array.Find(resolvers.Sources, resolver => resolver.CanResolve(reference)) is { } resolver && resolvers.Shown.Contains(resolver)
+        return Array.Find(resolvers.Sources, resolver => resolver.Takes(reference)) is { } resolver && resolvers.Shown.Contains(resolver)
             ? await ViewOfAsync(reference, resolvers.Sources, cancellationToken).ConfigureAwait(false)
             : null;
     }
@@ -191,7 +192,7 @@ public sealed class NaqelEngine : ITransferEngine
     internal Task<PluginView?> InspectWithAsync(ISourceResolver sources, Uri reference, CancellationToken cancellationToken) => ViewOfAsync(reference, [sources], cancellationToken);
 
     private Task<PluginView?> ViewOfAsync(Uri reference, IReadOnlyList<ISourceResolver> sources, CancellationToken cancellationToken) =>
-        LinkFiles.ViewOfAsync(Resolve.SourcesAsync(reference, sources, ResolveContext.Default.With(Reader), cancellationToken: cancellationToken), cancellationToken);
+        LinkFiles.ViewOfAsync(Resolve.SourcesAsync(reference, Guarded(sources), ResolveContext.Default.With(Reader), cancellationToken: cancellationToken), cancellationToken);
 
     /// <inheritdoc />
     public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)
@@ -254,6 +255,26 @@ public sealed class NaqelEngine : ITransferEngine
         var job = new NaqelJob(this, request);
         _jobs[request.JobId] = job;
         return job;
+    }
+
+    // Resolvers as a link is resolved with them, whose own asks each in turn: one that throws takes nothing
+    internal static IReadOnlyList<ISourceResolver> Guarded(IEnumerable<ISourceResolver> resolvers) => [.. resolvers.Select(resolver => new GuardedSource(resolver))];
+
+    internal static IReadOnlyList<ITargetResolver> Guarded(IEnumerable<ITargetResolver> resolvers) => [.. resolvers.Select(resolver => new GuardedTarget(resolver))];
+
+    private sealed class GuardedSource(ISourceResolver inner) : ISourceResolver
+    {
+        public bool CanResolve(Uri reference) => inner.Takes(reference);
+
+        public IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, CancellationToken cancellationToken) => inner.ResolveAsync(reference, context, cancellationToken);
+    }
+
+    private sealed class GuardedTarget(ITargetResolver inner) : ITargetResolver
+    {
+        public bool CanResolve(Uri destination) => inner.Takes(destination);
+
+        public ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken) =>
+            inner.ResolveAsync(destination, relativePath, info, context, cancellationToken);
     }
 
     // The resolvers of one moment, replaced together, so nobody sees a plugin's half there and half gone

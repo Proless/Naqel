@@ -30,7 +30,7 @@ public sealed class JobResolver
     public bool AcceptsAnyLink => Added == null && Engine.Capabilities.AcceptsAnyLink;
 
     /// <summary>The settings a job of it can have of its own.</summary>
-    public IReadOnlyList<SettingDefinition> JobSettings => Engine.JobSettings;
+    public IReadOnlyList<SettingDefinition> JobSettings => PluginGuard.Ask<IReadOnlyList<SettingDefinition>>(Engine, nameof(ITransferEngine.JobSettings), () => Engine.JobSettings, otherwise: []);
 
     /// <summary>
     /// Why a job of it can't have <paramref name="settings"/>: a setting that isn't one of its jobs', or a value its kind
@@ -60,13 +60,17 @@ public sealed class JobResolver
     /// <param name="reference">The link</param>
     /// <param name="destination">Where it goes, or <c>null</c> while that isn't known, as before the rules said</param>
     public bool CanHandle(Uri reference, Uri? destination = null) =>
-        (Added?.Sources?.CanResolve(reference) ?? Engine.CanHandle(reference)) && (Added?.Targets == null || destination != null && Added.Targets.CanResolve(destination));
+        (Added?.Sources?.Takes(reference) ?? PluginGuard.Ask(Engine, nameof(ITransferEngine.CanHandle), () => Engine.CanHandle(reference), otherwise: false))
+        && (Added?.Targets == null || destination != null && Added.Targets.Takes(destination));
 
     /// <summary>Whether it takes a transfer while no resolver is chosen for it, when it's its turn.</summary>
-    public bool HandlesAutomatically(Uri reference, Uri? destination = null) => CanHandle(reference, destination) && Added?.HandlesAutomatically?.Invoke(reference) != false;
+    public bool HandlesAutomatically(Uri reference, Uri? destination = null) => CanHandle(reference, destination)
+        && (Added?.HandlesAutomatically is not { } automatically || PluginGuard.Ask(automatically, nameof(TransferResolver.HandlesAutomatically), () => automatically(reference), otherwise: false));
 
     /// <summary>Where a job for <paramref name="reference"/> gets its content from, as it says.</summary>
-    internal JobHost? HostOf(Uri reference) => Added?.Sources is { } sources ? (sources as ISiteHost)?.HostOf(reference) : Engine.HostOf(reference);
+    internal JobHost? HostOf(Uri reference) => Added?.Sources is { } sources
+        ? sources is ISiteHost site ? PluginGuard.Ask(site, nameof(ISiteHost.HostOf), () => site.HostOf(reference), otherwise: null) : null
+        : PluginGuard.Ask(Engine, nameof(ITransferEngine.HostOf), () => Engine.HostOf(reference), otherwise: null);
 
     /// <summary>What it finds at a link before a job is added for it (<see cref="ITransferEngine.InspectAsync"/>).</summary>
     public Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>

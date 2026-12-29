@@ -2303,6 +2303,18 @@ export interface components {
             /** @description The keys of its secret settings that have a value, which isn't shown. */
             secrets?: string[];
         };
+        /** @description Something that went wrong in a plugin's code, which Naqel went on without. */
+        PluginFaultInfo: {
+            /**
+             * Format: date-time
+             * @description When
+             */
+            time: string;
+            /** @description What Naqel had it do, in the plugin contracts' words, such as `CanHandle` */
+            doing: string;
+            /** @description What it said, in the plugin's words */
+            reason: string;
+        };
         /** @description A plugin. */
         PluginInfo: {
             /** @description Its id */
@@ -2332,6 +2344,7 @@ export interface components {
             problemArguments?: null | {
                 [key: string]: string;
             };
+            lastFault?: null | components["schemas"]["PluginFaultInfo"];
             /** @description The version it's updated to on the next start, as its files are in use, or `null`. */
             pendingVersion?: null | string;
             /** @description Whether it's removed on the next start, as its files are in use. */
