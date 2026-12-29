@@ -53,6 +53,26 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles,
         return storage != null;
     }
 
+    /// <summary>
+    /// Whether <paramref name="destination"/> is the folder <paramref name="reference"/> leads to, or one in it, however each
+    /// is said: two folders of this computer by their paths, whether they're in locations or not.
+    /// </summary>
+    public bool IsWithin(Uri destination, Uri reference)
+    {
+        if (!TryLocate(reference, out var source, out var from) || !TryLocate(destination, out var target, out var to))
+        {
+            return false;
+        }
+        if (source is ILocalStorage read && target is ILocalStorage written)
+        {
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var folder = Path.TrimEndingDirectorySeparator(read.LocalPathOf(from));
+            var saved = Path.TrimEndingDirectorySeparator(written.LocalPathOf(to));
+            return saved.Equals(folder, comparison) || saved.StartsWith(Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar, comparison);
+        }
+        return reference.Scheme == destination.Scheme && reference.Host == destination.Host && (from.Length == 0 || to == from || to.StartsWith(from + "/", StringComparison.Ordinal));
+    }
+
     /// <summary>The folder of this computer that's the location a destination is in, or <c>null</c> where it's in none.</summary>
     public string? FolderOf(Uri destination) => destination.Scheme == StorageLocations.Scheme && TryLocate(destination, out var storage, out _) && storage is FileStorage folder ? folder.Root : null;
 

@@ -1169,6 +1169,365 @@
         }
       }
     },
+    "/api/v1/locations/{name}/content": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "The content of a file of a location, or of a folder as a ZIP file; all of the location unless a path is given. It can be read in ranges, and goes on after a break with If-Range and the ETag.",
+        "operationId": "ReadLocationContent",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              },
+              "application/zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Partial Content",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              },
+              "application/zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/archives": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Puts several files and folders of a location together, to be read as one ZIP file, which is made as it's read. It's forgotten once nobody has read it for a week.",
+        "operationId": "CreateLocationArchive",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateArchiveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationArchive"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/archives/{archiveId}/content": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "The content of an archive, a ZIP file, which can be read as a folder's.",
+        "operationId": "ReadLocationArchive",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "archiveId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Partial Content",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/uploads": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Begins writing a file in a location, whose folders are made for it. It gets its name once it's completed, and is canceled after a day nobody wrote to it.",
+        "operationId": "CreateLocationUpload",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationUpload"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/uploads/{uploadId}": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "How far an upload is, such as to go on after a break with what's missing.",
+        "operationId": "GetLocationUpload",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationUpload"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Writes a part of an upload's content, of any size. What arrived before it broke off is kept.",
+        "operationId": "WriteLocationUpload",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            },
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationUpload"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Cancels an upload and deletes what was written of it.",
+        "operationId": "CancelLocationUpload",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/uploads/{uploadId}/complete": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Gives an upload's file its name, once all of its content is written.",
+        "operationId": "CompleteLocationUpload",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prompts": {
       "get": {
         "tags": [
@@ -2777,6 +3136,42 @@
         ],
         "description": "Whether the UI is light or dark."
       },
+      "ContentRange": {
+        "required": [
+          "offset",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "description": "Where it begins",
+            "format": "int64"
+          },
+          "length": {
+            "type": "integer",
+            "description": "How many bytes it has",
+            "format": "int64"
+          }
+        },
+        "description": "A part of a file's content."
+      },
+      "CreateArchiveRequest": {
+        "required": [
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where they are, such as `photos/2026` and `photos/list.txt`"
+          }
+        },
+        "description": "Files and folders of a location to read as one ZIP file."
+      },
       "CreateFolderRequest": {
         "required": [
           "path"
@@ -2802,6 +3197,29 @@
           }
         },
         "description": "A new API key."
+      },
+      "CreateUploadRequest": {
+        "required": [
+          "path",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The file, such as `photos/2026/beach.jpg`, whose folders are made for it"
+          },
+          "length": {
+            "type": "integer",
+            "description": "Its length in bytes",
+            "format": "int64"
+          },
+          "mode": {
+            "description": "What happens when a file is there already.",
+            "$ref": "#/components/schemas/WriteMode"
+          }
+        },
+        "description": "A file to write in a location."
       },
       "DestinationRule": {
         "required": [
@@ -3634,6 +4052,27 @@
         },
         "description": "The resolvers of one link."
       },
+      "LocationArchive": {
+        "required": [
+          "id",
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What it's read by"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What's in it, in order, without what's in a folder that is itself"
+          }
+        },
+        "description": "Files and folders of a location that are read as one ZIP file."
+      },
       "LocationDetails": {
         "type": "object",
         "properties": {
@@ -3802,6 +4241,41 @@
           }
         },
         "description": "How a location that works was tried."
+      },
+      "LocationUpload": {
+        "required": [
+          "id",
+          "path",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What it's written, completed or canceled by"
+          },
+          "path": {
+            "type": "string",
+            "description": "The file it becomes"
+          },
+          "length": {
+            "type": "integer",
+            "description": "Its length in bytes",
+            "format": "int64"
+          },
+          "written": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentRange"
+            },
+            "description": "What's written and kept of it, in order, with nothing between two that touch."
+          },
+          "anyOrder": {
+            "type": "boolean",
+            "description": "Whether its parts can be written in any order, several at once, and go on after Naqel restarted; otherwise, as on a\nWebDAV server, each part begins where the one before ended, and nothing's written any more once Naqel restarted, or\nthe server refused a part."
+          }
+        },
+        "description": "A file being written in a location."
       },
       "MoveItemRequest": {
         "required": [

@@ -4,11 +4,15 @@ import type { JobInfo } from '../api/client'
 import { DETAILS_FOR, useLocations } from './locations'
 
 // The server, as far as the locations need it: what it lists, and how often it was asked how much room each has
-const server = vi.hoisted(() => ({ locations: [] as object[], asked: [] as string[], fails: false }))
+const server = vi.hoisted(() => ({ locations: [] as object[], asked: [] as string[], fails: false, contents: [] as object[] }))
 vi.mock('../api/client', async (original) => ({
   ...(await original<typeof import('../api/client')>()),
   api: {
     GET: async (path: string, options?: { params: { path: { name: string } } }) => {
+      if (path.endsWith('/content')) {
+        server.contents.push(options!.params)
+        return { response: new Response('zip') }
+      }
       if (path === '/api/v1/locations') return { data: server.locations }
       if (path === '/api/v1/storage-kinds') return { data: [] }
       server.asked.push(options!.params.path.name)
@@ -16,7 +20,7 @@ vi.mock('../api/client', async (original) => ({
       return { data: { available: 10 * server.asked.length, total: 100 } }
     },
     DELETE: async () => ({}),
-    POST: async () => ({ data: { written: true } }),
+    POST: async (path: string, options?: { body: { paths: string[] } }) => ({ data: path.endsWith('/archives') ? { id: 'abc', paths: options!.body.paths } : { written: true } }),
   },
 }))
 
@@ -35,6 +39,22 @@ describe('what is in the locations', () => {
     locations.take(completed('location://nas/a/', 'location://downloads/b', true))
     locations.take(completed('location://nas/a/', 'location://nas/b', true))
     expect(locations.changes).toEqual({ nas: 3, downloads: 1 })
+  })
+})
+
+describe("what's saved on the device by the browser", () => {
+  it('is a file or folder by its path, and several by the archive the server keeps of them', async () => {
+    setActivePinia(createPinia())
+    const locations = useLocations()
+    const saved: (string | null)[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.getAttribute('href'))
+    })
+    await locations.saveToDevice('nas', ['a & b/50%.txt'])
+    await locations.saveToDevice('nas', ['a', 'b.txt'])
+    expect(saved).toEqual(['/api/v1/locations/nas/content?path=a%20%26%20b%2F50%25.txt', '/api/v1/locations/nas/archives/abc/content'])
+    expect(server.contents).toEqual([{ path: { name: 'nas' }, query: { path: 'a & b/50%.txt' } }, { path: { name: 'nas', archiveId: 'abc' } }])
+    vi.restoreAllMocks()
   })
 })
 

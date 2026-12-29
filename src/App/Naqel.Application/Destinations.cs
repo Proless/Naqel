@@ -42,10 +42,13 @@ internal sealed class Destinations(StorageLocations locations, Func<PluginSet> p
         }
     }
 
-    /// <summary>A folder in a destination, which is a folder itself then; the destination as it is for none.</summary>
+    /// <summary>
+    /// A folder in a destination, which is a folder itself then; the destination as it is for none. In a folder of this
+    /// computer, it's named as the system allows, as what's saved in it is.
+    /// </summary>
     public static Uri FolderIn(Uri destination, string folder) => folder.Length == 0
         ? destination
-        : new Uri(AsFolder(destination).AbsoluteUri + string.Join('/', folder.Split('/').Select(Uri.EscapeDataString)) + "/");
+        : new Uri(AsFolder(destination).AbsoluteUri + string.Join('/', folder.Split('/').Select(name => Uri.EscapeDataString(destination.IsFile ? SafeNames.Of(name) : name))) + "/");
 
     /// <summary>A destination as a folder, which ends in a slash.</summary>
     public static Uri AsFolder(Uri destination) => destination.AbsoluteUri.EndsWith('/') ? destination : new Uri(destination.AbsoluteUri + "/");

@@ -305,4 +305,20 @@ public sealed class ContractJsonTests
 
         Assert.Equal(speeds, RoundTrip(speeds));
     }
+
+    [Fact]
+    public void Uploads_and_archives_and_the_requests_for_them_come_back_whole()
+    {
+        var archive = new LocationArchive("b2", ["photos/2026", "photos/ä.txt"]);
+        Assert.Equal((archive.Id, "photos/2026, photos/ä.txt"), (RoundTrip(archive).Id, string.Join(", ", RoundTrip(archive).Paths)));
+        Assert.Equal(archive.Paths, RoundTrip(new CreateArchiveRequest(archive.Paths)).Paths);
+        var request = new CreateUploadRequest("photos/2026/beach.jpg", 5_000_000_000) { Mode = WriteMode.KeepBoth };
+        var upload = new LocationUpload("a1", request.Path, request.Length) { Written = [new ContentRange(0, 4_500_000_000), new ContentRange(4_600_000_000, 1)], AnyOrder = true };
+
+        var back = RoundTrip(upload);
+
+        Assert.Equal(request, RoundTrip(request));
+        Assert.Equal(upload.Written, back.Written);
+        Assert.Equal(upload with { Written = back.Written }, back);
+    }
 }

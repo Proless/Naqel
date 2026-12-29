@@ -397,6 +397,17 @@ public sealed class JobManager : IAsyncDisposable
         return _routes.Find(engine.Needs, destination) != null;
     }
 
+    /// <summary>
+    /// Whether a job for <paramref name="reference"/> would save to <paramref name="destination"/> in the very folder it reads,
+    /// so whatever it saved would be the folder's too.
+    /// </summary>
+    public bool SavesIntoItself(Uri reference, Uri destination)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(destination);
+        return _routes.IsWithin(destination, reference);
+    }
+
     private void ThrowIfCannotSave(ITransferEngine engine, Uri destination, string parameter)
     {
         if (!CanSaveTo(engine, destination))
@@ -1038,6 +1049,34 @@ public sealed class JobManager : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(planned);
         ArgumentNullException.ThrowIfNull(move);
         return _moves.MoveAsync(planned, deleting, move, cancellationToken);
+    }
+
+    /// <summary>
+    /// Has something other than a job write a file, such as whoever uses Naqel's API, so no job writes it at the same time;
+    /// jobs that are to replace it wait until <c>Claim</c> is disposed of.
+    /// </summary>
+    /// <param name="destination">The file's link, as a job would have it</param>
+    /// <param name="target">Writes it</param>
+    /// <param name="about">What's known of the content</param>
+    /// <param name="cancellationToken">Stops looking for a free name</param>
+    /// <returns>The target to write with, which writes a file beside it where it's to keep both, and what to dispose of once
+    /// it's written, or <c>null</c> while something else writes the file</returns>
+    public async Task<(ITransferTarget Target, IDisposable? Claim)?> TryClaimFileAsync(Uri destination, ITransferTarget target, SourceInfo about, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(about);
+        // No job's id, as whoever this is for doesn't wait in the queue
+        var id = $"naqel.{Guid.NewGuid():N}";
+        try
+        {
+            return await _files.ClaimAsync(id, destination, target, about, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is FileInUseException or TransferException { Kind: TransferErrorKind.AlreadyExists })
+        {
+            _files.Forget(id);
+            return null;
+        }
     }
 
     // Where a job's content goes, now its engine knows what it holds. An engine asks also while it adds the job, under the

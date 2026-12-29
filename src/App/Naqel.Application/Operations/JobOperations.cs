@@ -101,6 +101,11 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             CheckMove(request.Reference, request.Destination == null ? null : destination);
         }
+        else if (resolver.Engine is NaqelEngine && app.Manager.SavesIntoItself(request.Reference, destination))
+        {
+            // What it saved there would be the folder's too, and copied with it by the next run
+            throw Errors.Invalid("jobs.copyIntoItself", ("path", Uri.UnescapeDataString(request.Reference.AbsolutePath).Trim('/') is { Length: > 0 } path ? path : request.Reference.Host));
+        }
         // A job that doesn't say what to do with a file that's there gets the setting's, kept with it
         var writeMode = request.WriteMode ?? app.AppSettings.Current.WriteMode;
         if (!Enum.IsDefined(writeMode))

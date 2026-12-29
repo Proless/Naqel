@@ -16,8 +16,8 @@ namespace Naqel.Desktop;
 /// The window, showing the web UI in the system's web view: WebView2 on Windows, WebKitGTK on Linux. It
 /// shows this computer's Naqel from the app's own API, or a server's, whichever the switcher in its title
 /// bar picks, signed in with a link the app hands it. It stays on the pages of what it shows, opens every other link in
-/// the user's browser, and passes only this computer's page's messages to the bridge. Until Naqel has started, or when
-/// a server can't be shown, it says why.
+/// the user's browser, and passes the page's messages to the bridge for it: this computer's page has one, and a server's
+/// another, which does far less. Until Naqel has started, or when a server can't be shown, it says why.
 /// </summary>
 internal sealed class WebWindow : NaqelWindow, IConnectionView
 {
@@ -29,8 +29,8 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     private NativeWebView? _page;
     private ServersPanel? _servers;
     private ConnectionSwitcher? _switcher;
-    private Uri? _localAddress;
     private Uri? _site;
+    private PageBridge? _bridge;
     private bool _local = true;
 
     public WebWindow()
@@ -71,6 +71,12 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
 
     /// <summary>The servers' panel, once it was opened.</summary>
     internal ServersPanel? Servers => _servers;
+
+    /// <summary>What this computer's page may ask of the app.</summary>
+    public DesktopBridge? LocalBridge { get; set; }
+
+    /// <summary>Makes what a server's page may ask of the app, for each time one is shown.</summary>
+    public Func<ServerConnection, PageBridge>? ServerBridge { get; set; }
 
     /// <summary>
     /// Which Naqel the window shows; set once the app has its servers, it puts the switcher in the title bar.
@@ -128,19 +134,17 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     }
 
     /// <summary>
-    /// Makes the web view, with the page's messages going to the bridge while it's this computer's, and its other
-    /// links going to the browser. What it shows comes from <see cref="ShowPage"/>.
+    /// Makes the web view, with the page's messages going to the bridge for it, and its other links going to the browser.
+    /// What it shows comes from <see cref="ShowPage"/>.
     /// </summary>
     /// <param name="server">The app's own API</param>
-    /// <param name="bridge">What this computer's page may ask of the app</param>
     /// <param name="dataDirectory">Naqel's data folder, where the web view keeps what the page stores, such as its theme</param>
     /// <param name="openExternally">Opens a link in the user's browser</param>
-    public void Open(DesktopServer server, DesktopBridge bridge, string dataDirectory, Func<Uri, Task> openExternally)
+    public void Open(DesktopServer server, string dataDirectory, Func<Uri, Task> openExternally)
     {
         ArgumentNullException.ThrowIfNull(server);
-        ArgumentNullException.ThrowIfNull(bridge);
-        _localAddress = server.Address;
         _site = server.Address;
+        _bridge = LocalBridge;
         var page = new NativeWebView { IsVisible = false };
         page.EnvironmentRequested += (_, e) => Configure(e, dataDirectory);
         page.NavigationStarted += (_, e) =>
@@ -155,7 +159,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
                 }
                 return;
             }
-            bridge.PageChanged();
+            LocalBridge?.PageChanged();
         };
         page.NavigationCompleted += (_, e) =>
         {
@@ -180,10 +184,9 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
                 _ = openExternally(to);
             }
         };
-        // Only this computer's page talks to the app; a server's page has no say in it
         page.WebMessageReceived += (_, e) =>
         {
-            if (e.Body is { } body && IsLocalPage())
+            if (e.Body is { } body && BridgeFor(page.Source) is { } bridge)
             {
                 _ = bridge.ReceiveAsync(body);
             }
@@ -212,12 +215,16 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         }, DispatcherPriority.Background);
     }
 
-    /// <summary>Opens a page, keeping to <paramref name="site"/>'s pages; only this computer's may use the bridge.</summary>
+    /// <summary>
+    /// Opens a page, keeping to <paramref name="site"/>'s pages; this computer's talks to <see cref="LocalBridge"/>, and a
+    /// server's to one of its own.
+    /// </summary>
     public void ShowPage(Uri link, Uri site, bool local)
     {
         ArgumentNullException.ThrowIfNull(link);
         _site = site;
         _local = local;
+        _bridge = local ? LocalBridge : _switcher?.Current is { } shown ? ServerBridge?.Invoke(shown) : null;
         if (_servers != null)
         {
             _servers.IsVisible = false;
@@ -236,10 +243,13 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
             ("reason", info.UnavailableReason?.TrimEnd('.') ?? Localizer.Format("window.noWebViewReason")),
             ("install", Localizer.Format(OperatingSystem.IsWindows() ? "window.installWebView2" : "window.installWebKit")));
 
-    /// <summary>Runs a script in the page, once it's loaded; one before then, or on another page, is dropped.</summary>
-    public async Task RunScriptAsync(string script)
+    /// <summary>
+    /// Runs a script of <paramref name="bridge"/>'s in the page that talks to it, once it's loaded; one before then, or when
+    /// another page is shown, is dropped.
+    /// </summary>
+    public async Task RunScriptAsync(PageBridge bridge, string script)
     {
-        if (_page == null || !IsLocalPage())
+        if (_page == null || BridgeFor(_page.Source) != bridge)
         {
             return;
         }
@@ -259,13 +269,11 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
             ? [.. files.Select(file => file.TryGetLocalPath()).OfType<string>()]
             : [.. (dropped.TryGetText() ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(line => Uri.TryCreate(line, UriKind.Absolute, out var link) && !link.IsFile)];
 
-    private bool IsLocalPage() => _localAddress is { } address && TalksToApp(address, _local, _page?.Source);
-
     /// <summary>
-    /// Whether the page at <paramref name="source"/> may talk to the app through the bridge: only this computer's,
-    /// while it's what the window shows, never a server's.
+    /// What the page at <paramref name="source"/> talks to the app through: the bridge for what the window shows, if it's one
+    /// of its pages; <c>null</c> for any other, such as the one before while another is on its way.
     /// </summary>
-    public static bool TalksToApp(Uri localAddress, bool localShown, Uri? source) => localShown && source != null && IsOwn(localAddress, source);
+    internal PageBridge? BridgeFor(Uri? source) => source != null && _site is { } site && IsOwn(site, source) ? _bridge : null;
 
     // In place of the page: what's going on, or why it can't be shown, with what can be done
     private void ShowMessage(string text, IReadOnlyList<(string Label, Action Act)> actions)

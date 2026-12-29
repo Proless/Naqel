@@ -4,6 +4,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Naqel.Application;
 using Naqel.Contracts;
 using Naqel.Manager.Tests.Fakes;
@@ -65,6 +67,81 @@ public sealed class ServerTests : IAsyncLifetime
         JobInfo? job = null;
         await Eventually.Async(async () => (job = await api.GetAsync<JobInfo>($"jobs/{jobId}")).State == state, $"the job is {state}");
         return job!;
+    }
+
+    [Fact]
+    public async Task A_file_or_folder_is_downloaded_as_browsers_do_it_and_goes_on_after_a_break()
+    {
+        var api = Start();
+        var media = Folder("media");
+        await FolderAsync(api, "media", media);
+        File.WriteAllText(Path.Combine(media, "page ä.html"), "<script>0123456789</script>");
+        async Task<HttpResponseMessage> GetAsync(string path, HttpMethod? method = null, long? from = null, string? ifRange = null)
+        {
+            using var request = new HttpRequestMessage(method ?? HttpMethod.Get, new Uri($"locations/media/content?path={Uri.EscapeDataString(path)}", UriKind.Relative));
+            if (from != null)
+            {
+                request.Headers.Range = new(from, null);
+                request.Headers.IfRange = ifRange == null ? null : new(ifRange);
+            }
+            return await api.SendAsync(request, Token);
+        }
+
+        using var file = await GetAsync("page ä.html");
+        using var head = await GetAsync("page ä.html", HttpMethod.Head);
+        var version = file.Headers.ETag!.Tag;
+        using var rest = await GetAsync("page ä.html", from: 20, ifRange: version);
+        using var folder = await GetAsync("");
+
+        // It's saved, never shown, whatever is in it
+        Assert.Equal(("attachment", "page ä.html"), (file.Content.Headers.ContentDisposition!.DispositionType, file.Content.Headers.ContentDisposition.FileNameStar));
+        Assert.Equal("application/octet-stream", file.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(["nosniff"], file.Headers.GetValues("X-Content-Type-Options"));
+        Assert.Equal(["bytes"], file.Headers.AcceptRanges);
+        Assert.Equal((27, version), (head.Content.Headers.ContentLength, head.Headers.ETag!.Tag));
+        Assert.Equal((HttpStatusCode.PartialContent, "script>"), (rest.StatusCode, await rest.Content.ReadAsStringAsync(Token)));
+        Assert.Equal(("media.zip", "application/zip"), (folder.Content.Headers.ContentDisposition!.FileNameStar, folder.Content.Headers.ContentType!.MediaType));
+        Assert.Equal(folder.Content.Headers.ContentLength, (await folder.Content.ReadAsByteArrayAsync(Token)).Length);
+
+        // Several, where their archive says, as their folder's ZIP file is
+        using var created = await api.PostAsync("locations/media/archives", new CreateArchiveRequest(["page ä.html"]));
+        using var archive = await api.GetAsync(created.Headers.Location, Token);
+        Assert.Equal((HttpStatusCode.Created, "media.zip", "bytes"), (created.StatusCode, archive.Content.Headers.ContentDisposition!.FileNameStar, string.Join(',', archive.Headers.AcceptRanges)));
+        Assert.Equal(await folder.Content.ReadAsByteArrayAsync(Token), await archive.Content.ReadAsByteArrayAsync(Token));
+
+        // Changed, it's sent from its start
+        File.WriteAllText(Path.Combine(media, "page ä.html"), "other");
+        using var changed = await GetAsync("page ä.html", from: 20, ifRange: version);
+        Assert.Equal((HttpStatusCode.OK, "other"), (changed.StatusCode, await changed.Content.ReadAsStringAsync(Token)));
+        using var missing = await GetAsync("nothing");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal("locations.pathNotFound", (await missing.ProblemAsync()).GetProperty("key").GetString());
+
+        // A server that stops doesn't wait until it's sent
+        File.WriteAllBytes(Path.Combine(media, "large.bin"), new byte[20_000_000]);
+        using var large = await api.GetAsync(new Uri("locations/media/content?path=large.bin", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, Token);
+        _servers[0].Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => large.Content.CopyToAsync(Stream.Null, Token).WaitAsync(TimeSpan.FromSeconds(20), Token));
+    }
+
+    [Theory]
+    [InlineData("image/png")]
+    [InlineData(null)]
+    public async Task An_upload_takes_its_content_whatever_type_a_client_says(string? type)
+    {
+        var api = Start();
+        var media = Folder("media");
+        await FolderAsync(api, "media", media);
+        using var created = await api.PostAsync("locations/media/uploads", new CreateUploadRequest("a.png", 5));
+        var upload = await created.ReadAsync<LocationUpload>();
+
+        using var content = new ByteArrayContent([1, 2, 3, 4, 5]);
+        content.Headers.ContentType = type == null ? null : new(type);
+        using var written = await api.PutAsync(new Uri($"locations/media/uploads/{upload!.Id}?offset=0", UriKind.Relative), content, Token);
+        using var completed = await api.PostAsync(new Uri($"locations/media/uploads/{upload.Id}/complete", UriKind.Relative), null, Token);
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.OK, HttpStatusCode.OK), (created.StatusCode, written.StatusCode, completed.StatusCode));
+        Assert.Equal([1, 2, 3, 4, 5], File.ReadAllBytes(Path.Combine(media, "a.png")));
     }
 
     [Fact]
@@ -365,6 +442,7 @@ public sealed class ServerTests : IAsyncLifetime
         [
             "GetInfo", "ListJobs", "GetSpeedHistory", "GetJob", "GetJobView", "GetJobLinks", "AddJob", "AddJobs", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "PauseJobs", "ResumeJobs", "RemoveJobs", "SetJobLimits", "SetJobLabels", "StoreFile", "SetJobResolver", "ListResolvers", "FindResolvers",
             "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationDetails", "UseLocationWithoutMount", "RemoveLocation", "BrowseLocation",
+            "ReadLocationContent", "CreateLocationArchive", "ReadLocationArchive", "CreateLocationUpload", "GetLocationUpload", "WriteLocationUpload", "CompleteLocationUpload", "CancelLocationUpload",
             "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListPrompts", "RespondToPrompt",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ShowPluginPage", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "GetWorkFolder", "TestWorkFolder", "UseWorkFolderWithoutMount", "ListEngines",

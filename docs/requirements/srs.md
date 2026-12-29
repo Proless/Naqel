@@ -156,6 +156,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LOC-19 | A copy within a storage, or between two on one server, should be made by the server where it can, without its content passing through Naqel, and through Naqel where it can't; empty folders should be copied too. | Should | Done | `ServerCopyTests`, `StorageTests`, `StorageResolverTests`, `NaqelEngineTests`; `build/test-storage-servers.sh` |
 | FR-LOC-20 | The user should be able to move files and folders from any location to any other, as a transfer. An original must be deleted only once its copy is there and checked, so that stopping at any moment leaves each file whole in at least one place, and removing a move from the list must never delete files. | Should | Done | `JobMoveTests`, `StorageTests`, `ItemMoveTests`, `BitTorrentPluginTests`, `NaqelContractTests`; e2e `files.spec.ts`, `actions.spec.ts` |
 | FR-LOC-21 | The user must be able to name the work folder, such as another disk or a mounted share, in the UI at any time and in the server's configuration before its first start, with its limit and whether it's used only when needed or whenever there's room; without one, Naqel must use a folder in its data. It must be tested before it's kept, transfers under way must finish where they began, and nothing must be written below a share that isn't mounted. | Must | Done | `WorkFolderTests`, `CollectedFilesTests`, `TorrentInOrderTests`, `NaqelContractTests`, `ConfigurationTests`, `settings.spec.ts` |
+| FR-LOC-22 | The user should be able to save files and folders of any location on the device they use, one or several at once, a folder or several as a ZIP file with everything in it, as a download of their browser that Naqel keeps no copy of. One that was paused or broke off should continue where it stopped, and never with other content where something changed meanwhile. | Should | Done | `NaqelContractTests` (in-process and over the API), `LocationContentsTests`, `ServerTests`; `useSaveToDevice.test.ts`, `locations.test.ts`; e2e `files.spec.ts` |
 
 ### 3.4 Plugins
 
@@ -220,6 +221,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-DSK-12 | It must keep a server's API key, never its password, in the desktop's keyring on Linux, or where there's none and on Windows in a file encrypted for the data folder. | Must | Done | `ConnectionTests` (the keyring in CI) |
 | FR-DSK-10 | Its windows must draw their own title bar, keeping the system's dragging and snapping. | Should | Done | `WebWindowTests`; *by hand* (dragging, snapping) |
 | FR-DSK-11 | It must show the web UI, the same as the server's, in its window, with its API private to that window, and pick local folders and take links handed over through a bridge to the host. | Must | Done | `DesktopServerTests`, `HostTests`, `WebWindowTests`; `host.test.ts`; e2e `desktop.spec.ts`; *by hand* (the web view on Windows and Linux) |
+| FR-DSK-13 | It should save files and folders of a location, this computer's or a server's shown in its window, in a folder the user picks, as transfers of its own that continue after a break or a restart. A server's page must not learn where they go, nor be able to ask the app for anything else but to show those transfers. | Should | Done | `SaveToDeviceTests`, `WebWindowTests`, `ClientTests`; `useSaveToDevice.test.ts`, `host.test.ts`; *by hand* (the web view) |
 
 ### 3.8 Server
 
@@ -237,6 +239,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-SRV-10 | The server must be available as a Docker image for linux/amd64 and linux/arm64. | Must | Done | `smoke-test.sh`; CI |
 | FR-SRV-12 | An app with an API key must get links that sign a browser in once, within a minute, so its key never reaches a page. | Must | Done | `AccessTests`, `DesktopServerTests` |
 | FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 14): designed with the first plugin that signs in this way | — |
+| FR-SRV-13 | A client must be able to read and write the files of a location over the API: read any part of a file, or of a folder or several files and folders as a ZIP file, and write a file in parts of any size, which continue after what arrived when a connection broke. A file must get its name only once all of it is there, and an upload nobody continues must be deleted. | Must | Done | `NaqelContractTests` (in-process and over the API), `LocationContentsTests`, `ServerTests` |
 
 ### 3.9 Client
 

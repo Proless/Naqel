@@ -31,6 +31,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private AppEnvironment? _environment;
     private Task? _progress;
     private Task _checking = Task.CompletedTask;
+    private Task _sweeping = Task.CompletedTask;
     private bool _disposed;
     // As the contracts have them, and as Naqel itself uses them
     private readonly JobOperations _jobs;
@@ -66,6 +67,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Resolvers = new ResolverOperations(this);
         StoredFiles = new StoredFiles(Path.Combine(data, "stored-files"), () => Manager, options.TimeProvider);
         Device = new DeviceFileOperations(Path.Combine(data, "device-files"), StorageLocations, () => Manager, options.TimeProvider, _stopping.Token);
+        Uploads = new LocationUploads(Path.Combine(data, "uploads"), () => Manager, options.TimeProvider);
+        Archives = new LocationArchives(Path.Combine(data, "archives"), options.TimeProvider);
+        Reader = new LocationReader(options.TimeProvider);
         Settings = new SettingsOperations(this);
         Destinations = new Destinations(StorageLocations, () => PluginSet, options.LocalFiles);
         Rules = new DestinationRules(AppSettings, Destinations, (engine, destination) => Manager.CanSaveTo(engine, destination), options.TimeProvider);
@@ -121,6 +125,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal StoredFiles StoredFiles { get; }
 
     internal DeviceFileOperations Device { get; }
+
+    internal LocationUploads Uploads { get; }
+
+    internal LocationArchives Archives { get; }
+
+    internal LocationReader Reader { get; }
 
     internal JobManager Manager => _manager ?? throw new InvalidOperationException("Naqel didn't start");
 
@@ -191,6 +201,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             await _progress.ConfigureAwait(false);
         }
         await _checking.ConfigureAwait(false);
+        await _sweeping.ConfigureAwait(false);
+        await Uploads.ReleaseAsync().ConfigureAwait(false);
         if (_manager != null)
         {
             await _manager.DisposeAsync().ConfigureAwait(false);
@@ -262,6 +274,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await WorkFolder.LoadAsync(cancellationToken).ConfigureAwait(false);
         StoredFiles.Start(StorageLocations);
         Device.Start();
+        Uploads.Start();
 
         var engineOptions = new NaqelEngineOptions();
         set.ApplyTo(engineOptions);
@@ -308,6 +321,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _checking = Task.Run(() => WorkFolder.CheckAsync(_stopping.Token), CancellationToken.None);
         StoredFiles.Sweep();
         Device.Sweep();
+        // Not waited for either
+        _sweeping = Task.Run(() => Uploads.SweepAsync(_locations.FindStorageAsync, _stopping.Token), CancellationToken.None);
         _runtime = new PluginRuntime(_host, _manager, engine);
         if (await _runtime.RejectFailedAsync().ConfigureAwait(false))
         {

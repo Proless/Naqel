@@ -11,6 +11,7 @@ import PageHeader from '../components/layout/PageHeader.vue'
 import FolderDialog from '../components/locations/FolderDialog.vue'
 import FolderTrail from '../components/locations/FolderTrail.vue'
 import NameDialog from '../components/locations/NameDialog.vue'
+import { useSaveToDevice } from '../composables/useSaveToDevice'
 import { cleanFolder } from '../lib/destinations'
 import { folderOf, iconOf, pathIn, seedingAmong, transfersInto, usingAmong, whyNotInto } from '../lib/files'
 import { absoluteTime, bytes, jobName, relativeTime } from '../lib/format'
@@ -20,7 +21,7 @@ import { useLocations } from '../stores/locations'
 import { useTransfers } from '../stores/transfers'
 
 // What's in a location, a folder at a time, the folder in the address (?path=), to tidy up: new folders, and files and
-// folders renamed, copied, moved and deleted, one or several at once, also to other locations, as transfers; and its trash (…/trash),
+// folders renamed, copied, moved and deleted, one or several at once, also to other locations, as transfers, and saved on the user's device; and its trash (…/trash),
 // where what's deleted waits to be restored or deleted for good. Naqel keeps its transfers in step, and refuses what one not yet completed uses, saying
 // which. Only what the location's storage can do is offered.
 const route = useRoute()
@@ -164,6 +165,11 @@ async function moveWithin(them: LocationItem[], folder: string): Promise<void> {
   if (moved.length > 0) toast.add({ color: 'success', icon: 'i-lucide-folder-input', title: t('files.moved', { count: moved.length, name: moved[0]!.name }) })
 }
 
+const { available: canSave, save } = useSaveToDevice()
+async function saveToDevice(them: LocationItem[]): Promise<void> {
+  if (await save(name.value, them)) selected.clear()
+}
+
 // Into the trash, from which it can come back, so nothing's asked first
 async function remove(them: LocationItem[]): Promise<void> {
   const trashed = await each(them, (item) => locations.trash(name.value, item.path))
@@ -194,6 +200,7 @@ function menu(item: LocationItem): DropdownMenuItem[] {
     ...(abilities.value.move ? [{ label: t('files.rename'), icon: 'i-lucide-pencil', onSelect: () => ((renaming.value = item), (renameOpen.value = true)) }] : []),
     { label: t('files.copy'), icon: 'i-lucide-copy', onSelect: () => askSend([item], false) },
     ...(canMove.value ? [{ label: t('files.move'), icon: 'i-lucide-folder-input', onSelect: () => askSend([item], true) }] : []),
+    ...(canSave.value ? [{ label: t('files.saveToDevice'), icon: 'i-lucide-download', onSelect: () => void saveToDevice([item]) }] : []),
     ...(canTrash.value ? [{ label: t('files.delete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => void remove([item]) }] : []),
   ]
 }
@@ -241,6 +248,7 @@ function menu(item: LocationItem): DropdownMenuItem[] {
             <span class="bar__count">{{ t('files.selected', { count: chosen.length }) }}</span>
             <AppButton kind="secondary" size="sm" icon="i-lucide-copy" @click="askSend(chosen, false)">{{ t('files.copy') }}</AppButton>
             <AppButton v-if="canMove" kind="secondary" size="sm" icon="i-lucide-folder-input" @click="askSend(chosen, true)">{{ t('files.move') }}</AppButton>
+            <AppButton v-if="canSave" kind="secondary" size="sm" icon="i-lucide-download" @click="saveToDevice(chosen)">{{ t('files.saveToDevice') }}</AppButton>
             <AppButton v-if="canTrash" kind="danger-quiet" size="sm" icon="i-lucide-trash-2" @click="remove(chosen)">{{ t('files.delete') }}</AppButton>
           </div>
           <AppButton v-else kind="quiet" size="sm" icon="i-lucide-refresh-cw" class="bar__refresh" :aria-label="t('files.refresh')" :title="t('files.refresh')" @click="load" />

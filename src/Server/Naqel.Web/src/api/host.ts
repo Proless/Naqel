@@ -1,10 +1,11 @@
 import { t } from '../i18n'
+import type { components } from './schema'
 
 /**
  * The desktop app the page runs in, when it does: its window's web view gives the page invokeCSharpAction
  * to send it messages, and the app answers, and hands over links from another start of Naqel, by calling
- * window.naqelHost. Each call has an id its answer comes back with. Elsewhere, such as in a browser on a server, there's
- * no host, and none of this is offered.
+ * window.naqelHost. Each call has an id its answer comes back with. A server's page in the window may only ask it to save files of
+ * the server on the computer (saveToDevice) and to show them (showTransfers). In a browser, there's no host, and none of this is offered.
  */
 
 /** A folder of the computer the desktop app runs on, as the user picked it, and as jobs save to it. */
@@ -26,6 +27,12 @@ export interface DesktopOptions {
   startsWithSystem: boolean
   canOpenTorrents: boolean
   opensTorrents: boolean
+}
+
+/** A file or folder of a location to save on the computer the desktop app runs on. */
+export interface SavedItem {
+  path: string
+  isFolder: boolean
 }
 
 export type DesktopOption = 'startsWithSystem' | 'opensTorrents'
@@ -52,10 +59,26 @@ export function hostAvailable(): boolean {
   return typeof window.invokeCSharpAction === 'function'
 }
 
+// What the app calls, there before it's asked anything
+function listen(): void {
+  window.naqelHost ??= {
+    answer(id, result, error) {
+      const waiting = pending.get(id)
+      pending.delete(id)
+      if (error) waiting?.reject(new Error(error))
+      else waiting?.resolve(result)
+    },
+    links(links) {
+      linkListeners.forEach((listener) => listener(links))
+    },
+  }
+}
+
 function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!hostAvailable()) {
     return Promise.reject(new Error(t('errors.desktopOnly')))
   }
+  listen()
   const id = nextId++
   return new Promise<T>((resolve, reject) => {
     pending.set(id, { resolve: resolve as (value: unknown) => void, reject })
@@ -68,17 +91,7 @@ function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
  * invokeCSharpAction as it loads, so this waits for it a little, and gives up after the given time.
  */
 export async function connectHost(waitMs = 3000): Promise<boolean> {
-  window.naqelHost = {
-    answer(id, result, error) {
-      const waiting = pending.get(id)
-      pending.delete(id)
-      if (error) waiting?.reject(new Error(error))
-      else waiting?.resolve(result)
-    },
-    links(links) {
-      linkListeners.forEach((listener) => listener(links))
-    },
-  }
+  listen()
   for (const until = Date.now() + waitMs; !hostAvailable() && Date.now() < until; ) {
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
@@ -92,6 +105,13 @@ export const host = {
   pickFolder: (title: string) => call<PickedFolder | null>('pickFolder', { title }),
   /** Lets the user pick files of the computer; none when they didn't. */
   pickFiles: (title: string) => call<PickedFile[]>('pickFiles', { title }),
+  /**
+   * On a server's page: has the user pick a folder of the computer, and saves files and folders of one of the server's locations there, as
+   * transfers of the computer's; why each can't be, or null for one that's on its way. Null when no folder was picked.
+   */
+  saveToDevice: (location: string, items: SavedItem[]) => call<(components['schemas']['NaqelError'] | null)[] | null>('saveToDevice', { location, items }),
+  /** On a server's page: shows the computer's transfers in its place. */
+  showTransfers: () => call<null>('showTransfers'),
   options: () => call<DesktopOptions>('desktopOptions'),
   /** Switches an option; answers with the options as the system has them now. */
   setOption: (option: DesktopOption, value: boolean) => call<DesktopOptions>('setDesktopOption', { option, value }),

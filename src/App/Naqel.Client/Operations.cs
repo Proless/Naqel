@@ -117,6 +117,33 @@ internal sealed class LocationOperations(ServerApi api) : ILocationOperations
 
     public Task EmptyTrashAsync(string name, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}/trash", cancellationToken);
+
+    public Task<LocationContent> OpenReadAsync(string name, string path = "", CancellationToken cancellationToken = default) =>
+        ServerContent.OpenAsync(api, $"locations/{Segment(name)}/content?path={Value(path)}", cancellationToken);
+
+    public Task<LocationArchive> CreateArchiveAsync(string name, CreateArchiveRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationArchive>(HttpMethod.Post, $"locations/{Segment(name)}/archives", request, cancellationToken);
+
+    public Task<LocationContent> OpenArchiveAsync(string name, string archiveId, CancellationToken cancellationToken = default) =>
+        ServerContent.OpenAsync(api, $"locations/{Segment(name)}/archives/{Segment(archiveId)}/content", cancellationToken);
+
+    public Task<LocationUpload> CreateUploadAsync(string name, CreateUploadRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationUpload>(HttpMethod.Post, $"locations/{Segment(name)}/uploads", request, cancellationToken);
+
+    public Task<LocationUpload> GetUploadAsync(string name, string uploadId, CancellationToken cancellationToken = default) =>
+        api.GetAsync<LocationUpload>($"locations/{Segment(name)}/uploads/{Segment(uploadId)}", cancellationToken);
+
+    public Task<LocationUpload> WriteUploadAsync(string name, string uploadId, long offset, Stream content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return api.SendAsync<LocationUpload>(HttpMethod.Put, FormattableString.Invariant($"locations/{Segment(name)}/uploads/{Segment(uploadId)}?offset={offset}"), content, cancellationToken);
+    }
+
+    public Task<LocationItem> CompleteUploadAsync(string name, string uploadId, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationItem>(HttpMethod.Post, $"locations/{Segment(name)}/uploads/{Segment(uploadId)}/complete", null, cancellationToken);
+
+    public Task CancelUploadAsync(string name, string uploadId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}/uploads/{Segment(uploadId)}", cancellationToken);
 }
 
 internal sealed class PromptOperations(ServerApi api) : IPromptOperations

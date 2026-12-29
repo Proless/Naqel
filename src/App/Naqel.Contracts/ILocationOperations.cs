@@ -139,7 +139,179 @@ public interface ILocationOperations
     /// Deletes everything in a storage location's trash for good.
     /// </summary>
     Task EmptyTrashAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads a file of a storage location, or a folder with everything in it as a ZIP file, whose content is as good as a
+    /// file's: its length and version are known, and it can be read from anywhere, so reading it can go on after a break.
+    /// </summary>
+    /// <param name="name">The location's name</param>
+    /// <param name="path">The file or folder, such as <c>photos/2026</c>; empty for all of the location</param>
+    /// <param name="cancellationToken">Stops opening it</param>
+    /// <returns>The content, to be disposed of; reading it throws <see cref="NaqelException"/> where it can't go on, such as
+    /// when it changed meanwhile</returns>
+    /// <exception cref="NaqelException">There's no such location, file or folder (<see cref="NaqelErrorCode.NotFound"/>),
+    /// the path isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>), the location isn't available
+    /// (<see cref="NaqelErrorCode.InvalidState"/>), or reading it failed (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<LocationContent> OpenReadAsync(string name, string path = "", CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Puts several files and folders of a storage location together, to be read as one ZIP file with
+    /// <see cref="OpenArchiveAsync"/>. Only which they are is kept, until nobody has read it for a week; the ZIP file is made
+    /// as it's read, of what they are then.
+    /// </summary>
+    /// <returns>The archive, the same whenever it's asked for with the same files and folders</returns>
+    /// <exception cref="NaqelException">There's no such location (<see cref="NaqelErrorCode.NotFound"/>), or there are no paths,
+    /// or one isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
+    Task<LocationArchive> CreateArchiveAsync(string name, CreateArchiveRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads an archive as a ZIP file, called what the folder is called that all of it is in, whose content is as
+    /// <see cref="OpenReadAsync"/> gives a folder's.
+    /// </summary>
+    /// <param name="name">The location's name</param>
+    /// <param name="archiveId">The archive</param>
+    /// <param name="cancellationToken">Stops opening it</param>
+    /// <returns>The content, to be disposed of</returns>
+    /// <exception cref="NaqelException">There's no such location or archive, or a file or folder of it is gone
+    /// (<see cref="NaqelErrorCode.NotFound"/>), and as <see cref="OpenReadAsync"/></exception>
+    Task<LocationContent> OpenArchiveAsync(string name, string archiveId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Begins writing a file in a storage location, whose content is sent with <see cref="WriteUploadAsync"/>, in as many
+    /// parts as it takes, and which gets its name with <see cref="CompleteUploadAsync"/>, once it's whole. An upload nobody
+    /// has written to for a day is canceled.
+    /// </summary>
+    /// <exception cref="NaqelException">There's something at the path already (<see cref="NaqelErrorCode.AlreadyExists"/>),
+    /// the path or the length isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>), there's no such location
+    /// (<see cref="NaqelErrorCode.NotFound"/>), it isn't available, or something else is writing the file
+    /// (<see cref="NaqelErrorCode.InvalidState"/>), or its storage failed (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<LocationUpload> CreateUploadAsync(string name, CreateUploadRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// How far an upload is, such as to go on after a break with what <see cref="LocationUpload.Written"/> lacks.
+    /// </summary>
+    /// <exception cref="NaqelException">There's no such location or upload (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    Task<LocationUpload> GetUploadAsync(string name, string uploadId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Writes a part of an upload's content. Where it breaks off, what arrived is kept, and a new part goes on after it. With
+    /// <see cref="LocationUpload.AnyOrder"/>, several parts can be written at once; a part that begins within one that's
+    /// still being written takes over from it, such as after a connection that's gone without the server knowing.
+    /// </summary>
+    /// <param name="name">The location's name</param>
+    /// <param name="uploadId">The upload</param>
+    /// <param name="offset">Where in the file the part begins; without <see cref="LocationUpload.AnyOrder"/>, no further than
+    /// what's written goes</param>
+    /// <param name="content">The part, read to its end</param>
+    /// <param name="cancellationToken">Stops writing, which keeps what arrived</param>
+    /// <returns>How far the upload is now</returns>
+    /// <exception cref="NaqelException">There's no such location or upload (<see cref="NaqelErrorCode.NotFound"/>), the part
+    /// is beyond the file's length (<see cref="NaqelErrorCode.InvalidArgument"/>), it isn't where the content goes on, or the
+    /// location isn't available (<see cref="NaqelErrorCode.InvalidState"/>), or writing it failed
+    /// (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<LocationUpload> WriteUploadAsync(string name, string uploadId, long offset, Stream content, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gives an upload's file its name, once all of its content is written. Asked again, it answers the same.
+    /// </summary>
+    /// <returns>The file, whose name differs from the one asked for where it's kept beside another
+    /// (<see cref="WriteMode.KeepBoth"/>)</returns>
+    /// <exception cref="NaqelException">Some of the content is missing, or the location isn't available
+    /// (<see cref="NaqelErrorCode.InvalidState"/>), another file took the name (<see cref="NaqelErrorCode.AlreadyExists"/>),
+    /// there's no such location or upload (<see cref="NaqelErrorCode.NotFound"/>), or its storage failed
+    /// (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<LocationItem> CompleteUploadAsync(string name, string uploadId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cancels an upload and deletes what was written of it; one that's complete keeps its file.
+    /// </summary>
+    /// <exception cref="NaqelException">There's no such location or upload (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    Task CancelUploadAsync(string name, string uploadId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// What's read of a file of a location, or of a folder as a ZIP file.
+/// </summary>
+/// <param name="name">What it's called when it's saved, such as <c>photos.zip</c></param>
+/// <param name="contentType">Its media type</param>
+/// <param name="content">The content, which can seek where <see cref="Version"/> and <see cref="Length"/> are known</param>
+public sealed class LocationContent(string name, string contentType, Stream content) : IAsyncDisposable
+{
+    /// <summary>What it's called when it's saved, such as <c>photos.zip</c>.</summary>
+    public string Name { get; } = name;
+
+    /// <summary>Its media type, such as <c>application/zip</c>.</summary>
+    public string ContentType { get; } = contentType;
+
+    /// <summary>
+    /// The content. Where <see cref="Length"/> and <see cref="Version"/> are known it can seek, without reading what it skips.
+    /// </summary>
+    public Stream Content { get; } = content;
+
+    /// <summary>Its length in bytes, or <c>null</c> where the storage can't say.</summary>
+    public long? Length { get; init; }
+
+    /// <summary>
+    /// What changes whenever the content does, so what was read before can go on; <c>null</c> where the storage can't say.
+    /// </summary>
+    public string? Version { get; init; }
+
+    /// <summary>When it last changed, where the storage says.</summary>
+    public DateTimeOffset? Modified { get; init; }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => Content.DisposeAsync();
+}
+
+/// <summary>
+/// Files and folders of a location to read as one ZIP file.
+/// </summary>
+/// <param name="Paths">Where they are, such as <c>photos/2026</c> and <c>photos/list.txt</c></param>
+public sealed record CreateArchiveRequest(IReadOnlyList<string> Paths);
+
+/// <summary>
+/// Files and folders of a location that are read as one ZIP file.
+/// </summary>
+/// <param name="Id">What it's read by</param>
+/// <param name="Paths">What's in it, in order, without what's in a folder that is itself</param>
+public sealed record LocationArchive(string Id, IReadOnlyList<string> Paths);
+
+/// <summary>
+/// A file to write in a location.
+/// </summary>
+/// <param name="Path">The file, such as <c>photos/2026/beach.jpg</c>, whose folders are made for it</param>
+/// <param name="Length">Its length in bytes</param>
+public sealed record CreateUploadRequest(string Path, long Length)
+{
+    /// <summary>What happens when a file is there already.</summary>
+    public WriteMode Mode { get; init; } = WriteMode.Fail;
+}
+
+/// <summary>
+/// A file being written in a location.
+/// </summary>
+/// <param name="Id">What it's written, completed or canceled by</param>
+/// <param name="Path">The file it becomes</param>
+/// <param name="Length">Its length in bytes</param>
+public sealed record LocationUpload(string Id, string Path, long Length)
+{
+    /// <summary>What's written and kept of it, in order, with nothing between two that touch.</summary>
+    public IReadOnlyList<ContentRange> Written { get; init; } = [];
+
+    /// <summary>
+    /// Whether its parts can be written in any order, several at once, and go on after Naqel restarted; otherwise, as on a
+    /// WebDAV server, each part begins where the one before ended, and nothing's written any more once Naqel restarted, or
+    /// the server refused a part.
+    /// </summary>
+    public bool AnyOrder { get; init; }
+}
+
+/// <summary>
+/// A part of a file's content.
+/// </summary>
+/// <param name="Offset">Where it begins</param>
+/// <param name="Length">How many bytes it has</param>
+public sealed record ContentRange(long Offset, long Length);
 
 /// <summary>
 /// A file or folder to move or rename within its location.
