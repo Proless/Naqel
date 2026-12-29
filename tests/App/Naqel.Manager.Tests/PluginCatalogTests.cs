@@ -114,6 +114,38 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task What_an_interrupted_install_left_isnt_pending_and_goes_on_the_next_start()
+    {
+        PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
+        var catalog = Catalog();
+        await catalog.InstallAsync("Acme.Greeting", cancellationToken: Token);
+        var left = Path.Combine(Plugins, ".pending", "Acme.Other.staging");
+        Directory.CreateDirectory(left);
+        File.WriteAllText(Path.Combine(left, "Acme.Other.dll"), "half");
+
+        Assert.Equal([new PendingPluginChange("Acme.Greeting", "1.0.0")], catalog.Pending);
+        PluginCatalog.ApplyPending(Plugins);
+
+        Assert.False(Directory.Exists(left));
+        Assert.Empty(catalog.Pending);
+        Assert.Equal(["Acme.Greeting"], catalog.Installed.Select(installed => installed.Id));
+    }
+
+    [Fact]
+    public async Task An_install_that_fails_leaves_nothing_behind()
+    {
+        PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
+        // A file where the plugin's folder goes, so moving it there fails once everything is staged
+        var pending = Path.Combine(Plugins, ".pending");
+        Directory.CreateDirectory(pending);
+        File.WriteAllText(Path.Combine(pending, "Acme.Greeting"), "in the way");
+
+        await Assert.ThrowsAnyAsync<IOException>(() => Catalog().InstallAsync("Acme.Greeting", cancellationToken: Token));
+
+        Assert.Empty(Directory.GetDirectories(pending));
+    }
+
+    [Fact]
     public async Task Updating_a_plugin_replaces_it_and_keeps_its_data()
     {
         PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
