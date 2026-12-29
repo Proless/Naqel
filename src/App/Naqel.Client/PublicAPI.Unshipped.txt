@@ -7,3 +7,4 @@ Naqel.Client.DeviceFileSender.AddAsync(System.Collections.Generic.IEnumerable<st
 Naqel.Client.DeviceFileSender.ContinueAsync(string! id, string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 Naqel.Client.DeviceFileSender.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Naqel.Client.NaqelClient.DeviceFiles.get -> Naqel.Contracts.IDeviceFileOperations!
+Naqel.Client.NaqelClient.GetStorage(string! location) -> Naqel.Storage.IStorage!

@@ -132,14 +132,25 @@ export const useLocations = defineStore('locations', () => {
       return dataOf(await api.GET('/api/v1/locations/{name}/items', { params: { path: { name }, query: { path } } }))
     },
     /**
-     * Has the browser save a file on the user's device, or a folder as a ZIP file, in its own downloads, where it can be paused and resumed.
-     * It's asked for once before that, and stopped as it begins, as the browser wouldn't say why one can't be read.
+     * Has the browser save a file on the user's device, or a folder or several of either as a ZIP file, in its own downloads, where it can be
+     * paused and resumed. It's asked for once before that, and stopped as it begins, as the browser wouldn't say why one can't be read.
      */
-    async saveToDevice(name: string, path: string): Promise<void> {
-      const { response } = await api.GET('/api/v1/locations/{name}/content', { params: { path: { name }, query: { path } }, parseAs: 'stream' })
-      await response.body?.cancel()
+    async saveToDevice(name: string, paths: string[]): Promise<void> {
+      const location = `/api/v1/locations/${encodeURIComponent(name)}`
+      let content: string
+      let begun: { response: Response }
+      if (paths.length === 1) {
+        content = `${location}/content?path=${encodeURIComponent(paths[0]!)}`
+        begun = await api.GET('/api/v1/locations/{name}/content', { params: { path: { name }, query: { path: paths[0]! } }, parseAs: 'stream' })
+      } else {
+        // The server keeps which they are, as an address would be too long for many
+        const { id } = dataOf(await api.POST('/api/v1/locations/{name}/archives', { params: { path: { name } }, body: { paths } }))
+        content = `${location}/archives/${id}/content`
+        begun = await api.GET('/api/v1/locations/{name}/archives/{archiveId}/content', { params: { path: { name, archiveId: id } }, parseAs: 'stream' })
+      }
+      await begun.response.body?.cancel()
       const link = document.createElement('a')
-      link.href = `/api/v1/locations/${encodeURIComponent(name)}/content?path=${encodeURIComponent(path)}`
+      link.href = content
       link.download = ''
       link.click()
     },

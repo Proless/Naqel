@@ -70,7 +70,8 @@
     "tooOld": "Der Server verwendet Naqel {version}, das für diese App zu alt ist. Aktualisieren Sie den Server.",
     "tooNew": "Der Server verwendet Naqel {version}, das für diese App zu neu ist. Aktualisieren Sie Naqel auf diesem Computer.",
     "refused": "{server} hat das Passwort oder den API-Schlüssel abgelehnt: {problem}",
-    "keyringLocked": "Der Schlüsselbund ist gesperrt, daher konnte der API-Schlüssel des Servers nicht gespeichert oder gelesen werden"
+    "keyringLocked": "Der Schlüsselbund ist gesperrt, daher konnte der API-Schlüssel des Servers nicht gespeichert oder gelesen werden",
+    "notConnected": "{server} ist nicht verbunden. Fügen Sie den Server erneut zu Naqel hinzu und versuchen Sie es dann erneut."
   },
   "notifications": {
     "completed": "Übertragung abgeschlossen",
@@ -81,6 +82,7 @@
   },
   "pickers": {
     "folder": "Ordner wählen",
-    "files": "Dateien wählen"
+    "files": "Dateien wählen",
+    "saveFrom": "Ordner für die Dateien von {server} wählen"
   }
 }

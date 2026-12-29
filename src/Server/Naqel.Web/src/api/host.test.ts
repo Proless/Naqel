@@ -60,6 +60,14 @@ describe('the desktop app the page runs in', () => {
     await expect(host.setOption('startsWithSystem', true)).rejects.toThrow('Access to the registry key is denied.')
   })
 
+  it("answers a server's page too, which never says it's ready", async () => {
+    const messages = fakeApp((message) => ({ result: message.call === 'saveToDevice' ? [null] : null }))
+    const items = [{ path: 'films/a.mkv', isFolder: false }]
+    expect(await host.saveToDevice('media', items)).toEqual([null])
+    await host.showTransfers()
+    expect(messages).toMatchObject([{ call: 'saveToDevice', location: 'media', items }, { call: 'showTransfers' }])
+  })
+
   it('hears the links the app hands over', async () => {
     fakeApp(() => undefined)
     await connectHost()

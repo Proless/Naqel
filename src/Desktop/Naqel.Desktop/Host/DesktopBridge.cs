@@ -1,4 +1,3 @@
-using System.Security;
 using System.Text.Json;
 using Naqel.Desktop.Integration;
 using Naqel.Desktop.Localization;
@@ -21,17 +20,13 @@ internal interface IBridgeHost
 }
 
 /// <summary>
-/// The bridge between the web UI in the window and the app. The page sends JSON messages through the web
-/// view's <c>invokeCSharpAction</c>, each a <c>call</c> with an <c>id</c> to answer; the app answers, and hands the
-/// page links from another start of Naqel, by running a script that calls <c>window.naqelHost</c>. Links wait until
-/// the page says it's <c>ready</c>, as it does whenever it's loaded.
+/// What this computer's page may ask of the app: the system's pickers and the app's own options. The app also hands it links
+/// from another start of Naqel, which wait until the page says it's <c>ready</c>, as it does whenever it's loaded.
 /// </summary>
 /// <param name="host">What the app does for the page</param>
 /// <param name="runScript">Runs a script in the page</param>
-internal sealed class DesktopBridge(IBridgeHost host, Func<string, Task> runScript)
+internal sealed class DesktopBridge(IBridgeHost host, Func<PageBridge, string, Task> runScript) : PageBridge(runScript)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
     private readonly List<IReadOnlyList<string>> _waiting = [];
     private bool _ready;
 
@@ -46,62 +41,27 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<string, Task> runScri
             _waiting.Add(links);
             return;
         }
-        await runScript(Call("links", links)).ConfigureAwait(true);
+        await CallAsync("links", links).ConfigureAwait(true);
     }
 
-    /// <summary>Takes a message from the page, does what it asks, and answers it.</summary>
-    public async Task ReceiveAsync(string body)
+    protected override async Task<object?> DoAsync(string call, JsonElement message)
     {
-        JsonElement message;
-        try
+        switch (call)
         {
-            message = JsonSerializer.Deserialize<JsonElement>(body, Json);
-        }
-        catch (JsonException)
-        {
-            return;
-        }
-        if (message.ValueKind != JsonValueKind.Object || !message.TryGetProperty("call", out var call) || call.ValueKind != JsonValueKind.String)
-        {
-            return;
-        }
-        var id = message.TryGetProperty("id", out var number) && number.TryGetInt32(out var value) ? value : (int?)null;
-
-        object? result = null;
-        string? error = null;
-        try
-        {
-            switch (call.GetString())
-            {
-                case "ready":
-                    await ReadyAsync().ConfigureAwait(true);
-                    break;
-                case "pickFolder":
-                    var title = message.TryGetProperty("title", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString()! : Localizer.Format("pickers.folder");
-                    result = await host.PickFolderAsync(title).ConfigureAwait(true) is { } path ? new PickedFolder(path, FolderUri(path)) : null;
-                    break;
-                case "pickFiles":
-                    var heading = message.TryGetProperty("title", out var words) && words.ValueKind == JsonValueKind.String ? words.GetString()! : Localizer.Format("pickers.files");
-                    result = (await host.PickFilesAsync(heading).ConfigureAwait(true)).Select(file => new PickedFile(file, Path.GetFileName(file), FileUri(file))).ToList();
-                    break;
-                case "desktopOptions":
-                    result = Options();
-                    break;
-                case "setDesktopOption":
-                    result = SetOption(message);
-                    break;
-                default:
-                    error = $"The app doesn't know '{call.GetString()}'";
-                    break;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or ArgumentException or FormatException)
-        {
-            error = ex.Message;
-        }
-        if (id is { } answered)
-        {
-            await runScript(Call("answer", answered, result, error)).ConfigureAwait(true);
+            case "ready":
+                await ReadyAsync().ConfigureAwait(true);
+                return null;
+            case "pickFolder":
+                return await host.PickFolderAsync(TitleIn(message) ?? Localizer.Format("pickers.folder")).ConfigureAwait(true) is { } path ? new PickedFolder(path, FolderUri(path)) : null;
+            case "pickFiles":
+                var files = await host.PickFilesAsync(TitleIn(message) ?? Localizer.Format("pickers.files")).ConfigureAwait(true);
+                return files.Select(file => new PickedFile(file, Path.GetFileName(file), FileUri(file))).ToList();
+            case "desktopOptions":
+                return Options();
+            case "setDesktopOption":
+                return SetOption(message);
+            default:
+                return await base.DoAsync(call, message).ConfigureAwait(true);
         }
     }
 
@@ -120,9 +80,12 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<string, Task> runScri
         _waiting.Clear();
         foreach (var links in waiting)
         {
-            await runScript(Call("links", links)).ConfigureAwait(true);
+            await CallAsync("links", links).ConfigureAwait(true);
         }
     }
+
+    private static string? TitleIn(JsonElement message) =>
+        message.TryGetProperty("title", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
 
     private DesktopOptions Options() => host.Integration is { } integration
         ? new DesktopOptions(integration.CanStartWithSystem, integration.StartsWithSystem, integration.CanOpenTorrents, integration.OpensTorrents)
@@ -148,10 +111,6 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<string, Task> runScri
         }
         return Options();
     }
-
-    // A call of window.naqelHost's, with its arguments as JSON, which escapes what could end the script early
-    private static string Call(string function, params object?[] arguments) =>
-        $"window.naqelHost && window.naqelHost.{function}({string.Join(", ", arguments.Select(argument => JsonSerializer.Serialize(argument, Json)))});";
 
     private sealed record PickedFolder(string Path, string Uri);
 

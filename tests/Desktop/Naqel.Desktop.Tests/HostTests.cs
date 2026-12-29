@@ -16,7 +16,7 @@ public sealed class HostTests
     private readonly List<string> _scripts = [];
     private readonly DesktopBridge _bridge;
 
-    public HostTests() => _bridge = new DesktopBridge(_host, script =>
+    public HostTests() => _bridge = new DesktopBridge(_host, (_, script) =>
     {
         _scripts.Add(script);
         return Task.CompletedTask;
@@ -184,15 +184,6 @@ public sealed class HostTests
 
         Assert.Equal("example.test", DesktopEvents.NameOf(new Uri("https://example.test/")));
     }
-
-    [Theory]
-    [InlineData("http://127.0.0.1:5123/transfers", true, true)]
-    [InlineData("http://127.0.0.1:5123/transfers", false, false)]
-    [InlineData("http://nas:8080/transfers", true, false)]
-    [InlineData("http://nas:8080/transfers", false, false)]
-    [InlineData(null, true, false)]
-    public void Only_this_computers_page_talks_to_the_app_never_a_servers(string? page, bool localShown, bool talks) =>
-        Assert.Equal(talks, WebWindow.TalksToApp(new Uri("http://127.0.0.1:5123/"), localShown, page == null ? null : new Uri(page)));
 
     [Theory]
     [InlineData("http://127.0.0.1:5123/transfers", true)]

@@ -7,6 +7,8 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Naqel.Contracts;
+using Naqel.Desktop.Connections;
+using Naqel.Desktop.Host;
 
 namespace Naqel.Desktop.Tests;
 
@@ -85,6 +87,40 @@ public sealed class WebWindowTests
     /// own colours.
     /// </summary>
     [Fact]
+    public Task Each_page_talks_only_to_the_bridge_for_it() => TestApp.RunAsync(() =>
+    {
+        Uri local = new("http://127.0.0.1:5123/"), nas = new("http://nas:8080/");
+        var store = new ConnectionStore(Path.Combine(Path.GetTempPath(), "NaqelBridgeTests", Guid.NewGuid().ToString("N")));
+        var served = new List<string>();
+        var window = new WebWindow
+        {
+            LocalBridge = new DesktopBridge(null!, (_, _) => Task.CompletedTask),
+            ServerBridge = server =>
+            {
+                served.Add(server.Name);
+                return new ServerPageBridge(server, null!, null!, null!, (_, _) => Task.CompletedTask);
+            }
+        };
+        var switcher = new ConnectionSwitcher(new ServerConnector(store, null!, () => new Silent()), store, (local, () => local), window);
+        window.Switcher = switcher;
+
+        window.ShowPage(local, local, local: true);
+        Assert.Same(window.LocalBridge, window.BridgeFor(new Uri(local, "transfers")));
+        Assert.Null(window.BridgeFor(new Uri(nas, "transfers")));
+        Assert.Null(window.BridgeFor(null));
+
+        // The one before is still there while a server's page is on its way, and has nothing to say any more
+        _ = switcher.ShowAsync(new ServerConnection("1", "NAS", nas));
+        window.ShowPage(nas, nas, local: false);
+        var shown = Assert.IsType<ServerPageBridge>(window.BridgeFor(new Uri(nas, "locations/films")));
+        Assert.Null(window.BridgeFor(new Uri(local, "transfers")));
+        // Another page of it doesn't get what the one before asked for
+        window.ShowPage(nas, nas, local: false);
+        Assert.NotSame(shown, window.BridgeFor(nas));
+        Assert.Equal(["NAS", "NAS"], served);
+    });
+
+    [Fact]
     public Task Its_window_is_light_or_dark_as_the_settings_say_in_the_pages_colours() => TestApp.RunAsync(() =>
     {
         var app = (App)Avalonia.Application.Current!;
@@ -119,5 +155,11 @@ public sealed class WebWindowTests
         }
 
         protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name == "get_Path" ? _path : null;
+    }
+
+    // A server that never answers
+    private sealed class Silent : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => new TaskCompletionSource<HttpResponseMessage>().Task;
     }
 }

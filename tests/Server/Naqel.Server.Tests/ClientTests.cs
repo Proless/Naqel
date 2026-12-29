@@ -1,5 +1,7 @@
+using Naqel.Application;
 using Naqel.Client;
 using Naqel.Contracts;
+using Naqel.Storage;
 
 namespace Naqel.Server.Tests;
 
@@ -68,6 +70,48 @@ public sealed class ClientTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.Failed, error.Code);
         // A subscription that failed doesn't hold up the operations
         Assert.Equal(NaqelErrorCode.Failed, (await Assert.ThrowsAsync<NaqelException>(() => client.Settings.GetAsync(Token))).Code);
+    }
+
+    [Fact]
+    public async Task A_servers_location_is_a_storage_whose_files_are_read_from_anywhere_as_long_as_they_are_the_same()
+    {
+        await using var client = Connect();
+        var folder = Directory.CreateDirectory(Path.Combine(_temp, "media", "a & b", "deeper")).Parent!.FullName;
+        await client.Locations.AddAsync(new AddLocationRequest("media", NaqelApp.FolderKind) { Settings = new Dictionary<string, string> { ["path"] = Path.Combine(_temp, "media") } }, Token);
+        await File.WriteAllTextAsync(Path.Combine(folder, "50%.txt"), "0123456789", Token);
+        var storage = client.GetStorage("media");
+        async Task<List<string>> ListAsync(string path, bool recursive)
+        {
+            var items = new List<string>();
+            await foreach (var item in storage.ListAsync(path, recursive, Token))
+            {
+                items.Add(item.Path);
+            }
+            return items;
+        }
+
+        Assert.Equal(["a & b"], await ListAsync("", recursive: false));
+        Assert.Equal(["a & b", "a & b/50%.txt", "a & b/deeper"], (await ListAsync("", recursive: true)).Order(StringComparer.Ordinal));
+        Assert.True((await storage.GetAsync("", Token))!.IsFolder);
+        Assert.True((await storage.GetAsync("a & b", Token))!.IsFolder);
+        Assert.Null(await storage.GetAsync("a & b/gone.txt", Token));
+        Assert.Null(await storage.GetAsync("gone/gone.txt", Token));
+        var file = (await storage.GetAsync("a & b/50%.txt", Token))!;
+        Assert.Equal((10, false), (file.Size, file.IsFolder));
+
+        var source = storage.OpenRead(file);
+        var info = await source.GetInfoAsync(Token);
+        Assert.Equal((10, true, "50%.txt"), (info.Length, info.SupportsRanges, info.Name));
+        using (var middle = await source.OpenReadAsync(new ReadRequest(new ByteRange(4, 3), info.Version), Token))
+        {
+            Assert.Equal("456", await new StreamReader(middle.Content).ReadToEndAsync(Token));
+        }
+        await File.WriteAllTextAsync(Path.Combine(folder, "50%.txt"), "something else", Token);
+        var changed = await Assert.ThrowsAnyAsync<TransferException>(() => source.OpenReadAsync(new ReadRequest(new ByteRange(4, 3), info.Version), Token));
+        Assert.Equal(TransferErrorKind.SourceChanged, changed.Kind);
+
+        Assert.Equal(TransferErrorKind.NotFound, (await Assert.ThrowsAnyAsync<TransferException>(() => ListAsync("gone", recursive: false))).Kind);
+        Assert.Equal(TransferErrorKind.Unsupported, Assert.ThrowsAny<TransferException>(() => storage.OpenWrite("b.txt", WriteMode.KeepBoth, null)).Kind);
     }
 
     [Fact]

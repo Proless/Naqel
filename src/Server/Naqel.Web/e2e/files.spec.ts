@@ -88,9 +88,10 @@ test('files and folders are made, renamed, moved and deleted, and restored from 
   await expect(item(page, 'sorted')).toBeVisible()
   await page.goForward()
 
-  // Saved on the user's device by the browser, a folder as a ZIP file
-  const saved = async (path: string) => {
-    const [download] = await Promise.all([page.waitForEvent('download'), choose(page, path, 'Save to this device')])
+  // Saved on the user's device by the browser, a folder as a ZIP file, and so are several at once
+  const saved = async (path: string | null) => {
+    const save = path ? choose(page, path, 'Save to this device') : page.getByRole('button', { name: 'Save to this device' }).click()
+    const [download] = await Promise.all([page.waitForEvent('download'), save])
     return { name: download.suggestedFilename(), content: await readFile(await download.path()) }
   }
   const file = await saved('sorted/hello.bin')
@@ -98,6 +99,10 @@ test('files and folders are made, renamed, moved and deleted, and restored from 
   const folder = await saved('sorted/old')
   expect([folder.name, folder.content.subarray(0, 4).toString('latin1')]).toEqual(['old.zip', 'PK\x03\x04'])
   expect(folder.content.includes(file.content)).toBe(true)
+  await page.getByRole('checkbox', { name: 'Select all' }).click()
+  const both = await saved(null)
+  expect([both.name, both.content.length > folder.content.length + file.content.length]).toEqual(['sorted.zip', true])
+  await expect(page.getByRole('button', { name: 'Save to this device' })).toHaveCount(0)
 
   // Deleted, it can be had back at once, or from the trash
   await choose(page, 'sorted/hello.bin', 'Delete')

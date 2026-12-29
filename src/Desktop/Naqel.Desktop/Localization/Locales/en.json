@@ -70,7 +70,8 @@
     "tooOld": "The server runs Naqel {version}, which is too old for this app. Update the server.",
     "tooNew": "The server runs Naqel {version}, which is too new for this app. Update Naqel on this computer.",
     "refused": "{server} rejected the password or API key: {problem}",
-    "keyringLocked": "The keyring is locked, so the server's API key couldn't be saved or read"
+    "keyringLocked": "The keyring is locked, so the server's API key couldn't be saved or read",
+    "notConnected": "{server} isn't connected. Add the server to Naqel again, then retry the transfer."
   },
   "notifications": {
     "completed": "Transfer completed",
@@ -81,6 +82,7 @@
   },
   "pickers": {
     "folder": "Choose a folder",
-    "files": "Choose files"
+    "files": "Choose files",
+    "saveFrom": "Choose a folder for the files from {server}"
   }
 }

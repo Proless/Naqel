@@ -12,6 +12,7 @@ using Naqel.Desktop.Host;
 using Naqel.Desktop.Integration;
 using Naqel.Server;
 using Naqel.Desktop.Localization;
+using Naqel.Plugins;
 
 namespace Naqel.Desktop;
 
@@ -29,7 +30,6 @@ internal sealed partial class App : Avalonia.Application
     private WebWindow? _window;
     private NaqelApp? _naqel;
     private DesktopServer? _server;
-    private DesktopBridge? _bridge;
     private FollowedNaqels? _followed;
     private DroppedItems? _dropped;
     private NativeMenuItem? _show;
@@ -37,6 +37,7 @@ internal sealed partial class App : Avalonia.Application
     private NativeMenuItem? _resumeAll;
     private NativeMenuItem? _quit;
     private IKeyStore? _keys;
+    private ServerFiles? _serverFiles;
     private bool _quitting;
 
     /// <summary>What <see cref="Program"/> started the app with; the tests leave it unset.</summary>
@@ -82,14 +83,18 @@ internal sealed partial class App : Avalonia.Application
                 ShowProblem(Localizer.Format("app.alreadyRunning", ("folder", command.DataDirectory)));
                 return;
             }
-            // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
-            // The plugins that come with the app, and the user's Downloads folder as the first location
+            // The plugins that come with the app, and the user's Downloads folder as the first location. The transfers go on as
+            // Naqel starts, and those from servers once the app has their keys
+            var connectorReady = new TaskCompletionSource<ServerConnector>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var serverFiles = _serverFiles = new ServerFiles(connectorReady.Task);
             var options = new NaqelAppOptions
             {
                 DataDirectory = command.DataDirectory,
                 BundledPlugins = Path.Combine(AppContext.BaseDirectory, "plugins"),
-                DefaultLocation = KnownFolders.Downloads()
+                DefaultLocation = KnownFolders.Downloads(),
+                BuiltIns = { new BuiltInPlugin("servers", registry => registry.AddSourceResolver(serverFiles, ResolverRole.Protocol)) }
             };
+            // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
             _naqel = await Task.Run(() => NaqelApp.StartAsync(options)).ConfigureAwait(true);
             Use(await _naqel.Settings.GetAsync().ConfigureAwait(true));
             // Naqel's API, events and web UI on the loopback address, for the window to show
@@ -99,24 +104,29 @@ internal sealed partial class App : Avalonia.Application
             var services = new WindowServices(_window!);
             // The page asks the app for what only it can do; the app tells the user through the system while they
             // don't look at the page, which tells them itself
-            _bridge = new DesktopBridge(new BridgeHost(services, integration), _window!.RunScriptAsync);
-            Action<string, string> notify = (title, message) => Dispatcher.UIThread.Post(() =>
+            _window!.LocalBridge = new DesktopBridge(new BridgeHost(services, integration), _window.RunScriptAsync);
+            Action<string, string> NotifyUnless(Func<bool> seen) => (title, message) => Dispatcher.UIThread.Post(() =>
             {
-                if (!IsLookedAt())
+                if (!seen())
                 {
                     notifier?.TryShow(title, message);
                 }
             });
-            var local = new DesktopEvents(_naqel, notify) { OnSettings = settings => Dispatcher.UIThread.Post(() => Use(settings)) };
+            // A server's page says nothing of this computer's transfers, such as those that save its files here
+            var local = new DesktopEvents(_naqel, NotifyUnless(() => IsLookedAt() && _window.Switcher?.Current == null)) { OnSettings = settings => Dispatcher.UIThread.Post(() => Use(settings)) };
             local.Start();
-            _window.Open(_server, _bridge, command.DataDirectory, services.OpenUrlAsync);
+            _window.Open(_server, command.DataDirectory, services.OpenUrlAsync);
             // This computer's Naqel or one of the servers, whichever was shown last. The app follows this
             // computer's always, as its downloads go on, and the server shown; the tray acts on the one shown
             _keys = await KeyStores.OpenAsync(command.DataDirectory).ConfigureAwait(true);
             var connections = new ConnectionStore(command.DataDirectory);
             var server = _server;
-            var switcher = new ConnectionSwitcher(new ServerConnector(connections, _keys), connections, (server.Address, server.NewSignInAddress), _window);
-            _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), notify);
+            var connector = new ServerConnector(connections, _keys);
+            connectorReady.SetResult(connector);
+            var switcher = new ConnectionSwitcher(connector, connections, (server.Address, server.NewSignInAddress), _window);
+            var jobs = _naqel.Jobs;
+            _window.ServerBridge = shown => new ServerPageBridge(shown, services.PickFolderAsync, jobs, switcher.ShowLocalAsync, _window.RunScriptAsync);
+            _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), NotifyUnless(IsLookedAt));
             switcher.Changed += (_, _) => _ = FollowShownAsync(switcher);
             _window.Switcher = switcher;
             _dropped = new DroppedItems(connection => switcher.ClientAsync(connection));
@@ -163,9 +173,9 @@ internal sealed partial class App : Avalonia.Application
     // Links open in New transfer: through the bridge on this computer's page, on a server's own page for a server
     private async Task HandOverAsync(IReadOnlyList<string> links)
     {
-        if (_window?.Switcher?.HandOver(links) != true && _bridge != null)
+        if (_window?.Switcher?.HandOver(links) != true && _window?.LocalBridge is { } bridge)
         {
-            await _bridge.HandOverAsync(links).ConfigureAwait(true);
+            await bridge.HandOverAsync(links).ConfigureAwait(true);
         }
     }
 
@@ -284,7 +294,8 @@ internal sealed partial class App : Avalonia.Application
                 (_keys as IDisposable)?.Dispose();
                 return default;
             },
-            () => _naqel?.DisposeAsync() ?? default).ConfigureAwait(false);
+            () => _naqel?.DisposeAsync() ?? default,
+            () => _serverFiles?.DisposeAsync() ?? default).ConfigureAwait(false);
         Dispatcher.UIThread.Post(() => _desktop?.Shutdown());
     }
 

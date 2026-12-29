@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Naqel.Contracts;
+using Naqel.Http;
+using Naqel.Storage;
 
 namespace Naqel.Client;
 
@@ -29,6 +31,8 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
     private const int MaxWaitingEvents = 10_000;
 
     private readonly HttpClient _http;
+    // The same client, for the files' sources
+    private readonly HttpTransport _files;
     private readonly HubConnection _hub;
     private readonly SemaphoreSlim _connecting = new(1, 1);
     private readonly CancellationTokenSource _disposed = new();
@@ -66,6 +70,8 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
         {
             _http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
         }
+
+        _files = new HttpTransport(_http);
 
         _hub = new HubConnectionBuilder()
             .WithUrl(new Uri(api, "events"), connection =>
@@ -138,6 +144,18 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
     /// <remarks>It's outside the API's version, so it answers whichever versions the server supports.</remarks>
     public Task<NaqelInfo> GetInfoAsync(CancellationToken cancellationToken = default) =>
         _info.GetAsync<NaqelInfo>("../info", cancellationToken);
+
+    /// <summary>
+    /// One of the server's locations as a storage, whose files and folders are read from there, such as by a transfer to
+    /// this computer: several parts of a file at once, and on from where a transfer broke off, as long as the file is the
+    /// same. Nothing can be written to it. It's of no use once the client is disposed of.
+    /// </summary>
+    /// <param name="location">The location's name</param>
+    public IStorage GetStorage(string location)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(location);
+        return new LocationStorage(location, Locations, _files);
+    }
 
     /// <summary>
     /// Whether the server has a password, and whether this client may use it: it has none, or the client's API key is
@@ -349,6 +367,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
         }
         await _disposed.CancelAsync().ConfigureAwait(false);
         await _hub.DisposeAsync().ConfigureAwait(false);
+        _files.Dispose();
         _http.Dispose();
         _connecting.Dispose();
         _disposed.Dispose();

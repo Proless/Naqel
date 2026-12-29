@@ -191,6 +191,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Among a location's files, *Move to…* a folder with a large file, an empty folder and a few small files to a location on another server or disk, and restart Naqel in the middle | A transfer of type *Move*, which goes on after the restart, reads each copy back before its original goes, and at the end the folder is whole in the new place and gone from the old. *Remove* from the list has no option to delete files |
 | The same to another folder of the same share or disk | It takes a moment, however large the folder is |
 | Among a location's files, *Save to this device* a large file and a folder with a few gigabytes in it, and among the browser's downloads pause each and resume it; do it again with the server restarted in between | The browser says how large each is from the start and goes on where it was. The folder is a ZIP file that opens with the system's own tool and the usual ones, with everything in it, also empty folders and names in Arabic |
+| Select several files and folders and choose *Save to this device* | One ZIP file named after the folder they're in, with only those; on the desktop, a transfer for each into the folder picked |
 | *Save to this device* a file, pause it in the browser, replace the file on the server with another, and resume | The browser begins anew or says that it failed; it never joins the two |
 | Among a location's files, *Move to…* a folder of which a transfer that isn't completed uses a file | The dialog names that transfer, and *Move here* is disabled until it's completed or removed |
 | The same through *New transfer*, with *Move* | The move fails, naming that transfer, and nothing has moved. After removing the other transfer, *Retry* moves it |
@@ -255,6 +256,8 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Hide the window and let it finish | The notification comes from the server's download, with the server's name |
 | Use the tray's *Pause all* | It pauses the server's transfers, as the server is shown |
 | Click a magnet link while the server is shown | It opens in the server's *New transfer* |
+| Select a large file and a folder in one of the server's locations, choose *Save to this device*, and pick a folder | The system's dialog names the server. The page says they're being saved, and *Show transfers on this computer* switches to them: one transfer for the file and one for the folder, which has its files as they are, not a ZIP file |
+| Quit Naqel while the large file is on its way, and start it again; then restart the server while it is | It goes on where it was by itself after the first, and after the second too, or with *Retry* where the server was away for longer; the file is the same as the server's |
 | Switch back to *This computer* | This computer's transfers, as they were |
 | Change the server's password in its *Settings* › *Access*, then open it again from the switcher | The app's key still works, as changing the password keeps the keys; *Servers…* › *Remove* removes the server, and its key there |
 
