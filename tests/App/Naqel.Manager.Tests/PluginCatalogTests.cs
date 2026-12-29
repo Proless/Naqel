@@ -414,6 +414,24 @@ public sealed class PluginCatalogTests : IDisposable
         Assert.Empty(Catalog().Pending);
     }
 
+    [Fact]
+    public async Task One_that_comes_with_naqel_replaces_its_folder_when_that_cant_be_read_but_isnt_installed_again_once_removed()
+    {
+        var folder = Path.Combine(_temp, "bundled");
+        PluginPackages.Write(folder, "Naqel.Plugin.Broken", "1.0.0");
+        PluginPackages.Write(folder, "Naqel.Plugin.Removed", "1.0.0");
+        var catalog = Catalog();
+        var offered = await catalog.InstallBundledAsync(folder, new Dictionary<string, string>(), Token);
+        PluginCatalog.ApplyPending(Plugins);
+        File.Delete(Path.Combine(Plugins, "Naqel.Plugin.Broken", PluginManifest.FileName));
+        Directory.Delete(Path.Combine(Plugins, "Naqel.Plugin.Removed"), recursive: true);
+
+        await catalog.InstallBundledAsync(folder, offered, Token);
+        PluginCatalog.ApplyPending(Plugins);
+
+        Assert.Equal(["Naqel.Plugin.Broken"], catalog.Installed.Select(manifest => manifest.Id));
+    }
+
     // A folder that stands in for nuget.org, whose packages say who owns them as nuget.org itself does
     private string NuGetOrg => Path.Combine(_temp, "nuget.org");
 
@@ -487,9 +505,9 @@ public sealed class PluginCatalogTests : IDisposable
     public async Task A_source_that_cant_be_reached_keeps_nothing_from_the_others()
     {
         PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
-        // Nothing listens on port 1
+        // Nothing listens on port 1, which NuGet tries again and again
         var gone = "https://127.0.0.1:1/index.json";
-        var catalog = new PluginCatalog(Plugins, [gone, Feed]);
+        var catalog = new PluginCatalog(Plugins, [gone, Feed]) { Patience = TimeSpan.FromSeconds(3) };
 
         var search = await catalog.SearchAsync(cancellationToken: Token);
         var update = await catalog.FindUpdateAsync("Acme.Greeting", "0.9.0", Token);
@@ -500,7 +518,7 @@ public sealed class PluginCatalogTests : IDisposable
         Assert.Equal("1.0.0", update?.Version);
         Assert.Single(catalog.Pending);
         // With no other, why it can't be reached is said, rather than that there's nothing
-        var alone = new PluginCatalog(Plugins, [gone]);
+        var alone = new PluginCatalog(Plugins, [gone]) { Patience = TimeSpan.FromSeconds(0.3) };
         await Assert.ThrowsAnyAsync<Exception>(() => alone.SearchAsync(cancellationToken: Token));
         await Assert.ThrowsAnyAsync<Exception>(() => alone.FindUpdateAsync("Acme.Greeting", null, Token));
         Assert.IsNotType<KeyNotFoundException>(await Assert.ThrowsAnyAsync<Exception>(() => alone.InstallAsync("Acme.Greeting", cancellationToken: Token)));
