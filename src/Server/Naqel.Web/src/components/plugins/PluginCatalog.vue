@@ -61,10 +61,10 @@ async function install(found: PluginPackage): Promise<void> {
       icon="i-lucide-triangle-alert"
       :title="t('plugins.search.unreachable', { sources: plugins.unreachable.map(plugins.sourceName).join(', ') })"
       :description="t('plugins.search.unreachableDescription')"
-      class="m-4"
+      class="m-4 w-auto"
       data-testid="unreachable"
     />
-    <UAlert v-if="searchError" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('plugins.search.failed')" :description="searchError" class="m-4" />
+    <UAlert v-if="searchError" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('plugins.search.failed')" :description="searchError" class="m-4 w-auto" />
     <div v-else-if="plugins.found === null" class="catalog__loading" :aria-label="t('plugins.search.searching')" aria-busy="true">
       <USkeleton v-for="row in 2" :key="row" class="h-14 w-full" />
     </div>
