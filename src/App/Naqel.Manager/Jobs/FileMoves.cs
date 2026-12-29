@@ -110,7 +110,7 @@ internal sealed class FileMoves(JobTable jobs, SavedFiles saved, Action released
         var inUse = new List<JobInfo>();
         foreach (var job in jobs.All.Where(job => job.Info.Id != except))
         {
-            var files = planned.PathOf(job.Info.Destination) != null || JobData.LocationsMovedTo(job.Info.Data).Contains(planned.Location)
+            var files = planned.PathOf(job.Info.Destination) != null || job.Info.MovedTo.Contains(planned.Location)
                 ? await FilesOfAsync(job, planned.Location).ConfigureAwait(false) : [];
             var saves = planned.PathOf(job.Info.Destination) is { } folder && planned.Moves(folder);
             // What a job copies or uploads, or a folder that's in
@@ -141,10 +141,9 @@ internal sealed class FileMoves(JobTable jobs, SavedFiles saved, Action released
             throw new FilesInUseException($"{planned.From} is shared by {sharing.Count} job(s)", [.. sharing.Select(job => job.Info)]) { Sharing = true };
         }
         // Noted before anything moves, so that it's known whatever happens then
-        foreach (var (job, _) in affected.Where(each => planned.ToLocation is { } to && !JobData.LocationsMovedTo(each.Job.Info.Data).Contains(to)))
+        foreach (var (job, _) in affected.Where(each => planned.ToLocation is { } to && !each.Job.Info.MovedTo.Contains(to)))
         {
-            var places = string.Join(',', JobData.LocationsMovedTo(job.Info.Data).Append(planned.ToLocation));
-            await jobs.ChangeDataAsync(job, job.Info with { Data = JobData.With(job.Info.Data, [new(JobData.MovedTo, places)]) }).ConfigureAwait(false);
+            await jobs.ChangeDataAsync(job, job.Info with { MovedTo = [.. job.Info.MovedTo, planned.ToLocation!] }).ConfigureAwait(false);
         }
         foreach (var job in sharing)
         {

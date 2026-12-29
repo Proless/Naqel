@@ -848,3 +848,22 @@ Naqel.Plugins.JobState.Failed = 8 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Saving = 9 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Seeding = 6 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Completed = 7 -> Naqel.Plugins.JobState
+Naqel.Plugins.JobInfo.GivenTitle.init -> void
+Naqel.Plugins.JobInfo.AddedBy.init -> void
+Naqel.Plugins.JobInfo.Folder.get -> string!
+Naqel.Plugins.JobInfo.ByRules.init -> void
+Naqel.Plugins.JobInfo.MovedTo.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.JobInfo.ContinuedFrom.get -> string?
+Naqel.Plugins.JobInfo.FollowUpProblem.get -> string?
+Naqel.Plugins.JobInfo.FollowUpProblem.init -> void
+Naqel.Plugins.JobInfo.HasLinkPasswords.get -> bool
+Naqel.Plugins.JobInfo.HasLinkPasswords.init -> void
+Naqel.Plugins.JobInfo.ContinuedFrom.init -> void
+Naqel.Plugins.JobInfo.ContinuedAs.init -> void
+Naqel.Plugins.JobInfo.Move.init -> void
+Naqel.Plugins.JobInfo.ByRules.get -> bool
+Naqel.Plugins.JobInfo.ContinuedAs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.JobInfo.MovedTo.init -> void
+Naqel.Plugins.JobInfo.Folder.init -> void
+Naqel.Plugins.JobInfo.AddedBy.get -> string?
+Naqel.Plugins.JobInfo.GivenTitle.get -> string?

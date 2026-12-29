@@ -1748,7 +1748,7 @@ export interface components {
             /** @description The links, each what the one before led to */
             links: components["schemas"]["SourceLink"][];
         };
-        /** @description A job as the manager knows it, at a moment: what was added, where it stands, and the data kept with it. */
+        /** @description A job as the manager knows it, at a moment: what was added, where it stands, and what's kept with it. */
         JobInfo: {
             /** @description The manager's id for the job. */
             id: string;
@@ -1787,24 +1787,46 @@ export interface components {
             /** @description Labels the user gave the job, such as `work`, for grouping and filtering. */
             labels?: components["schemas"]["IReadOnlySetOfstring"];
             /**
-             * @description Data plugins keep with the job, such as what a completion step did with it. Keys start with the plugin's name,
-             *     such as `myplugin.moved`; keys starting with `naqel.` belong to Naqel itself.
-             */
-            data?: {
-                [key: string]: string;
-            };
-            /**
              * @description What it's called until its files say: what its engine learned (string? JobSnapshot.Title), or what it was called
-             *     as it was added, such as a video's title from the playlist it's from, kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `title`;
-             *     `null` where neither is known.
+             *     as it was added (string? JobInfo.GivenTitle); `null` where neither is known.
              */
             title?: null | string;
+            /** @description What it was called as it was added, such as a video's title from the playlist it's from, or `null`. */
+            givenTitle?: null | string;
+            /** @description The id of the plugin that added the job (IJobs), or `null` for one the user added. */
+            addedBy?: null | string;
+            /**
+             * @description Whether it was added without a destination while the user had rules, which say where it goes, rather than the user
+             *     for this one.
+             */
+            byRules?: boolean;
+            /**
+             * @description The folder it was given of its own in its destination, such as one for all of a playlist's videos, or empty: also in
+             *     the destination the rules say, and deleted, once empty, with the last of its jobs.
+             */
+            folder?: string;
             /**
              * @description Whether it moves files from one storage location to another, or within one, rather than copying them: each original is
              *     deleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never
-             *     deletes it. Kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `move`.
+             *     deletes it.
              */
             move?: boolean;
+            /**
+             * @description The names of the locations the user may have moved its files to since it completed, beside the one it saved to
+             *     (string? SavedFile.LocationName).
+             */
+            movedTo?: string[];
+            /** @description The ids of the jobs its finished files continued as, such as a torrent's once its torrent file was there. */
+            continuedAs?: string[];
+            /** @description The id of the job whose finished file it continues, such as the download of its torrent file, or `null`. */
+            continuedFrom?: null | string;
+            /** @description Why a finished file another engine takes couldn't be continued, a line for each, or `null`. */
+            followUpProblem?: null | string;
+            /**
+             * @description Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of
+             *     Uri JobInfo.Reference and Uri JobInfo.Destination.
+             */
+            hasLinkPasswords?: boolean;
             /**
              * Format: date-time
              * @description When the job was added.

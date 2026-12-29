@@ -3,7 +3,7 @@ using Naqel.Storage;
 namespace Naqel.Plugins;
 
 /// <summary>
-/// A job as the manager knows it, at a moment: what was added, where it stands, and the data kept with it.
+/// A job as the manager knows it, at a moment: what was added, where it stands, and what's kept with it.
 /// </summary>
 public sealed record JobInfo
 {
@@ -47,24 +47,56 @@ public sealed record JobInfo
     public IReadOnlySet<string> Labels { get; init; } = new HashSet<string>();
 
     /// <summary>
-    /// Data plugins keep with the job, such as what a completion step did with it. Keys start with the plugin's name,
-    /// such as <c>myplugin.moved</c>; keys starting with <c>naqel.</c> belong to Naqel itself.
+    /// What it's called until its files say: what its engine learned (<see cref="JobSnapshot.Title"/>), or what it was called
+    /// as it was added (<see cref="GivenTitle"/>); <c>null</c> where neither is known.
     /// </summary>
-    public IReadOnlyDictionary<string, string> Data { get; init; } = new Dictionary<string, string>();
+    public string? Title => Progress.Title ?? GivenTitle;
+
+    /// <summary>What it was called as it was added, such as a video's title from the playlist it's from, or <c>null</c>.</summary>
+    public string? GivenTitle { get; init; }
+
+    /// <summary>The id of the plugin that added the job (<see cref="IJobs"/>), or <c>null</c> for one the user added.</summary>
+    public string? AddedBy { get; init; }
 
     /// <summary>
-    /// What it's called until its files say: what its engine learned (<see cref="JobSnapshot.Title"/>), or what it was called
-    /// as it was added, such as a video's title from the playlist it's from, kept in <see cref="Data"/> as <c>title</c>;
-    /// <c>null</c> where neither is known.
+    /// Whether it was added without a destination while the user had rules, which say where it goes, rather than the user
+    /// for this one.
     /// </summary>
-    public string? Title => Progress.Title ?? (Data.TryGetValue("title", out var title) ? title : null);
+    public bool ByRules { get; init; }
+
+    /// <summary>
+    /// The folder it was given of its own in its destination, such as one for all of a playlist's videos, or empty: also in
+    /// the destination the rules say, and deleted, once empty, with the last of its jobs.
+    /// </summary>
+    public string Folder { get; init; } = "";
 
     /// <summary>
     /// Whether it moves files from one storage location to another, or within one, rather than copying them: each original is
     /// deleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never
-    /// deletes it. Kept in <see cref="Data"/> as <c>move</c>.
+    /// deletes it.
     /// </summary>
-    public bool Move => Data.ContainsKey("move");
+    public bool Move { get; init; }
+
+    /// <summary>
+    /// The names of the locations the user may have moved its files to since it completed, beside the one it saved to
+    /// (<see cref="SavedFile.LocationName"/>).
+    /// </summary>
+    public IReadOnlyList<string> MovedTo { get; init; } = [];
+
+    /// <summary>The ids of the jobs its finished files continued as, such as a torrent's once its torrent file was there.</summary>
+    public IReadOnlyList<string> ContinuedAs { get; init; } = [];
+
+    /// <summary>The id of the job whose finished file it continues, such as the download of its torrent file, or <c>null</c>.</summary>
+    public string? ContinuedFrom { get; init; }
+
+    /// <summary>Why a finished file another engine takes couldn't be continued, a line for each, or <c>null</c>.</summary>
+    public string? FollowUpProblem { get; init; }
+
+    /// <summary>
+    /// Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of
+    /// <see cref="Reference"/> and <see cref="Destination"/>.
+    /// </summary>
+    public bool HasLinkPasswords { get; init; }
 
     /// <summary>When the job was added.</summary>
     public DateTimeOffset Added { get; init; }

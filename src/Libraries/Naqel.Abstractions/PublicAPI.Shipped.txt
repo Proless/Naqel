@@ -148,8 +148,6 @@ Naqel.Plugins.JobInfo.Added.get -> System.DateTimeOffset
 Naqel.Plugins.JobInfo.Added.init -> void
 Naqel.Plugins.JobInfo.Completed.get -> System.DateTimeOffset?
 Naqel.Plugins.JobInfo.Completed.init -> void
-Naqel.Plugins.JobInfo.Data.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-Naqel.Plugins.JobInfo.Data.init -> void
 Naqel.Plugins.JobInfo.Destination.get -> System.Uri!
 Naqel.Plugins.JobInfo.Destination.init -> void
 Naqel.Plugins.JobInfo.Engine.get -> string!

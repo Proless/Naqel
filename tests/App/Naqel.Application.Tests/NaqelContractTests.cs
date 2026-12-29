@@ -486,8 +486,8 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         await CompletedAsync(naqel, added.Id);
         Assert.Equal(("greeting:repeated", ToDownloads, WriteMode.Overwrite), (added.Reference.OriginalString, added.Destination, added.WriteMode));
         Assert.Equal(["repeated"], added.Labels);
-        Assert.Equal("Naqel.TestPlugin", added.Data["addedBy"]);
-        Assert.False(first.Data.ContainsKey("addedBy"));
+        Assert.Equal("Naqel.TestPlugin", added.AddedBy);
+        Assert.Null(first.AddedBy);
         Assert.True(File.Exists(Path.Combine(Downloads, "repeated.txt")));
 
         var refused = Path.Combine(Data, "plugin-data", "Naqel.TestPlugin", "refused.txt");
@@ -620,7 +620,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
 
         await CompletedAsync(naqel, job.Id);
         await Eventually.Async(
-            () => warnings.Messages.Contains($"{typeof(FailingObserver).FullName} failed on transfer {job.Id} (Completed): The service couldn't be reached"),
+            () => warnings.Messages.Contains($"{typeof(FailingObserver).FullName} failed (OnEventAsync, Completed of transfer {job.Id}), which Naqel goes on without: The service couldn't be reached"),
             "the observer's failure was a warning");
     }
 
@@ -940,7 +940,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         Assert.Equal(["media/film.MKV", "mine/song.mp3", "picture.jpg", "Work/Documents/report.pdf"], Saved().Order(StringComparer.OrdinalIgnoreCase));
         Assert.Equal(["location://downloads/media/", "location://downloads/Work/Documents/", "location://downloads/", "location://downloads/mine/"],
             new[] { film, report, picture, chosen }.Select(job => job.Destination.AbsoluteUri));
-        Assert.Equal([true, true, true, false], new[] { film, report, picture, chosen }.Select(job => job.Data.ContainsKey("byRules")));
+        Assert.Equal([true, true, true, false], new[] { film, report, picture, chosen }.Select(job => job.ByRules));
         // The UIs hear of where it goes as the rules say it
         await events.WaitForAsync<JobChanged>(e => e.Job.Id == film.Id && e.Kind == JobEventKind.DataChanged && e.Job.Destination == film.Destination, "it said where it goes");
 

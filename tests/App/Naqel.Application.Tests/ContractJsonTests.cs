@@ -32,7 +32,16 @@ public sealed class ContractJsonTests
         WriteMode = WriteMode.Fail,
         Settings = new Dictionary<string, string> { ["quality"] = "720" },
         Labels = new HashSet<string>(["video"]),
-        Data = new Dictionary<string, string> { ["k"] = "v" },
+        GivenTitle = "A film",
+        AddedBy = "Some.Plugin",
+        ByRules = true,
+        Folder = "films",
+        Move = true,
+        MovedTo = ["archive", "nas"],
+        ContinuedAs = ["next", "another"],
+        ContinuedFrom = "before",
+        FollowUpProblem = "One\nTwo",
+        HasLinkPasswords = true,
         Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) { Key = "errors.broke", Arguments = new Dictionary<string, string> { ["host"] = "a.test" }, RetryDelay = TimeSpan.FromMinutes(90) },
         WaitsUntil = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero)
     };
@@ -57,7 +66,10 @@ public sealed class ContractJsonTests
         Assert.Equal(WriteMode.Fail, back.WriteMode);
         Assert.Equal("720", Assert.Single(back.Settings).Value);
         Assert.Equal(["video"], back.Labels);
-        Assert.Equal("v", back.Data["k"]);
+        Assert.Equal(("A film", "A film", "Some.Plugin", true, "films", true), (back.Title, back.GivenTitle, back.AddedBy, back.ByRules, back.Folder, back.Move));
+        Assert.Equal((Job.ContinuedFrom, Job.FollowUpProblem, true), (back.ContinuedFrom, back.FollowUpProblem, back.HasLinkPasswords));
+        Assert.Equal(Job.MovedTo, back.MovedTo);
+        Assert.Equal(Job.ContinuedAs, back.ContinuedAs);
 
         var links = new JobFileLinks("a/b.bin", "b.bin", [new SourceLink(new Uri("https://example.test/b?key=1%2F2"), IsDirect: true)]);
         var linksBack = RoundTrip(links);

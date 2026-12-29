@@ -115,7 +115,7 @@ public sealed class JobManagerOptions
     public bool CheckSavedFiles { get; set; }
 
     /// <summary>
-    /// What says where the jobs go that the rules place (<see cref="JobData.ByRules"/>), or <c>null</c> to leave each where
+    /// What says where the jobs go that the rules place (<see cref="JobInfo.ByRules"/>), or <c>null</c> to leave each where
     /// it was added to go.
     /// </summary>
     public IJobPlacement? Placement { get; set; }

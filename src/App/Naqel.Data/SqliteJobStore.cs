@@ -65,7 +65,7 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         row.WriteMode = info.WriteMode;
         row.Settings = DataJson.Write(info.Settings);
         row.Labels = DataJson.Write(info.Labels.Order(StringComparer.Ordinal).ToList());
-        row.Data = DataJson.Write(info.Data);
+        row.Data = DataJson.Write(NotesOf(info));
         row.Error = info.Error == null ? null : DataJson.Write(info.Error);
     }
 
@@ -110,7 +110,42 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }, cancellationToken);
 
-    private static StoredJob ToStored(JobRow row) => new(new JobInfo
+    // What few jobs have, by name, only where one has it
+    private static Dictionary<string, string> NotesOf(JobInfo job) => new (string Name, string? Value)[]
+    {
+        ("title", job.GivenTitle),
+        ("addedBy", job.AddedBy),
+        ("byRules", job.ByRules ? "true" : null),
+        ("folder", job.Folder),
+        ("move", job.Move ? "true" : null),
+        ("movedTo", string.Join(',', job.MovedTo)),
+        ("continuedAs", string.Join(',', job.ContinuedAs)),
+        ("continuedFrom", job.ContinuedFrom),
+        ("followUpProblem", job.FollowUpProblem),
+        ("linkPasswords", job.HasLinkPasswords ? "true" : null)
+    }.Where(note => !string.IsNullOrEmpty(note.Value)).ToDictionary(note => note.Name, note => note.Value!, StringComparer.Ordinal);
+
+    private static string[] ListOf(string? note) => note?.Split(',') ?? [];
+
+    private static StoredJob ToStored(JobRow row)
+    {
+        var notes = DataJson.Read<Dictionary<string, string>>(row.Data) ?? [];
+        return new(ToJob(row) with
+        {
+            GivenTitle = notes.GetValueOrDefault("title"),
+            AddedBy = notes.GetValueOrDefault("addedBy"),
+            ByRules = notes.ContainsKey("byRules"),
+            Folder = notes.GetValueOrDefault("folder") ?? "",
+            Move = notes.ContainsKey("move"),
+            MovedTo = ListOf(notes.GetValueOrDefault("movedTo")),
+            ContinuedAs = ListOf(notes.GetValueOrDefault("continuedAs")),
+            ContinuedFrom = notes.GetValueOrDefault("continuedFrom"),
+            FollowUpProblem = notes.GetValueOrDefault("followUpProblem"),
+            HasLinkPasswords = notes.ContainsKey("linkPasswords")
+        }, row.EngineJobId);
+    }
+
+    private static JobInfo ToJob(JobRow row) => new()
     {
         Id = row.Id,
         Reference = new Uri(row.Reference, UriKind.RelativeOrAbsolute),
@@ -125,7 +160,6 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         WriteMode = row.WriteMode,
         Settings = new Dictionary<string, string>(DataJson.Read<Dictionary<string, string>>(row.Settings) ?? [], StringComparer.Ordinal),
         Labels = new HashSet<string>(DataJson.Read<List<string>>(row.Labels) ?? [], StringComparer.Ordinal),
-        Data = new Dictionary<string, string>(DataJson.Read<Dictionary<string, string>>(row.Data) ?? [], StringComparer.Ordinal),
         Error = row.Error == null ? null : DataJson.Read<JobError>(row.Error)
-    }, row.EngineJobId);
+    };
 }

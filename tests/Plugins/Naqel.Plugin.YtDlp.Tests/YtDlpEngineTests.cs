@@ -1144,7 +1144,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var rules = new ByChannel();
         await using var manager = await ManagerAsync(placement: rules);
 
-        var job = await manager.AddAsync(Clip, Downloads, data: new Dictionary<string, string> { [JobData.ByRules] = "true" }, cancellationToken: Token);
+        var job = await manager.AddAsync(Clip, Downloads, with: job => job with { ByRules = true }, cancellationToken: Token);
         var done = await UntilAsync(manager, job.Id, JobState.Completed);
 
         Assert.Equal(["A channel/A clip [abc123].mp4"], Saved());

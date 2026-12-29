@@ -381,7 +381,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
             id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/new/"), cancellationToken: Token)).Id;
             await UntilAsync(manager, id, JobState.Seeding);
 
-            var move = await manager.AddAsync(new Uri(moved), new Uri("location://archive/music/"), data: new Dictionary<string, string> { [JobData.Move] = "true" }, cancellationToken: Token);
+            var move = await manager.AddAsync(new Uri(moved), new Uri("location://archive/music/"), with: job => job with { Move = true }, cancellationToken: Token);
             await UntilAsync(manager, move.Id, JobState.Completed);
             Assert.Equal(all, !Directory.Exists(Path.Combine(Downloads, "new")));
             await EventuallyAsync(() => manager.Find(id)!.Destination == new Uri(all ? "location://archive/music/" : "location://downloads/new/"), "it says where it saves");
@@ -520,9 +520,9 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Assert.Equal(Swarm.Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FileName), Token));
         // Nothing is taken away: the torrent file stays, and both jobs say how they're linked
         Assert.True(File.Exists(Path.Combine(Downloads, Swarm.FileName + ".torrent")));
-        await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.ContinuedAs), "the download says what it continued as");
-        Assert.Equal(torrent.Id, manager.Find(download.Id)!.Data[JobData.ContinuedAs]);
-        Assert.Equal(download.Id, manager.Find(torrent.Id)!.Data[JobData.ContinuedFrom]);
+        await EventuallyAsync(() => manager.Find(download.Id)!.ContinuedAs.Count > 0, "the download says what it continued as");
+        Assert.Equal([torrent.Id], manager.Find(download.Id)!.ContinuedAs);
+        Assert.Equal(download.Id, manager.Find(torrent.Id)!.ContinuedFrom);
     }
 
     [Fact]
@@ -657,7 +657,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
         {
             await manager.StartAsync(Token);
             var job = await manager.AddAsync(magnet ? Swarm.MagnetLink : new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files("0,2"),
-                data: new Dictionary<string, string> { [JobData.ByRules] = "true" }, cancellationToken: Token);
+                with: job => job with { ByRules = true }, cancellationToken: Token);
             await UntilAsync(manager, job.Id, JobState.Completed);
 
             Assert.Equal(new Uri("location://downloads/of/album/"), manager.Find(job.Id)!.Destination);

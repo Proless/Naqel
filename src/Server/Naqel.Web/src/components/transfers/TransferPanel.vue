@@ -158,15 +158,11 @@ async function retryWith(resolver: string): Promise<void> {
 }
 
 // The jobs it's linked to: those its finished files continued as, such as a torrent, and the one it continues
-const linked = (ids: string | undefined) =>
-  (ids ?? '')
-    .split(',')
-    .filter(Boolean)
-    .map((id) => ({ id, job: transfers.get(id) }))
+const linked = (ids: string[]) => ids.map((id) => ({ id, job: transfers.get(id) }))
 const links = computed(() =>
   [
-    { key: 'continuedAs', testid: 'continued-as', jobs: linked(props.job.data.continuedAs) },
-    { key: 'continues', testid: 'continues', jobs: linked(props.job.data.continuedFrom) },
+    { key: 'continuedAs', testid: 'continued-as', jobs: linked(props.job.continuedAs) },
+    { key: 'continues', testid: 'continues', jobs: linked(props.job.continuedFrom ? [props.job.continuedFrom] : []) },
   ].filter((link) => link.jobs.length > 0),
 )
 </script>
@@ -215,7 +211,7 @@ const links = computed(() =>
     </template>
   </section>
 
-  <div v-if="job.error || job.data.followUpProblem || others.length > 0" class="why">
+  <div v-if="job.error || job.followUpProblem || others.length > 0" class="why">
     <!-- Why it failed, or why it waits and until when -->
     <UAlert
       v-if="job.error"
@@ -238,12 +234,12 @@ const links = computed(() =>
       </AppButton>
     </div>
     <UAlert
-      v-if="job.data.followUpProblem"
+      v-if="job.followUpProblem"
       color="warning"
       variant="subtle"
       icon="i-lucide-triangle-alert"
       :title="t('transfers.details.followUpProblem')"
-      :description="job.data.followUpProblem"
+      :description="job.followUpProblem"
       data-testid="hand-over-problem"
     />
   </div>
@@ -278,7 +274,7 @@ const links = computed(() =>
               ><RouterLink :to="{ name: 'location-files', params: { name: place.name }, query: place.folder ? { path: place.folder } : {} }" class="facts__link"><bdi>{{ locationTitle(place.name) }}</bdi></RouterLink
               ><template v-if="place.folder"> / <bdi>{{ place.folder }}</bdi></template></template
             ><bdi v-else>{{ job.destination }}</bdi
-            ><span v-if="job.data.byRules" class="facts__by-rules"> · {{ t('transfers.details.byRules') }}</span>
+            ><span v-if="job.byRules" class="facts__by-rules"> · {{ t('transfers.details.byRules') }}</span>
           </dd>
         </div>
         <div class="facts__fact">
@@ -308,9 +304,9 @@ const links = computed(() =>
           <dd data-testid="write-mode">{{ writeModeText }}</dd>
         </div>
         <!-- A plugin that added it itself, rather than the user -->
-        <div v-if="job.data.addedBy" class="facts__fact">
+        <div v-if="job.addedBy" class="facts__fact">
           <dt>{{ t('transfers.details.addedBy') }}</dt>
-          <dd data-testid="added-by">{{ plugins.nameOf(job.data.addedBy) }}</dd>
+          <dd data-testid="added-by">{{ plugins.nameOf(job.addedBy) }}</dd>
         </div>
         <!-- What it chose for itself as it was added, such as a video's quality -->
         <div v-for="setting in chosenSettings" :key="setting.key" class="facts__fact">

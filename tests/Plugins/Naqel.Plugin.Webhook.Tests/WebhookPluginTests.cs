@@ -204,7 +204,7 @@ public sealed class WebhookPluginTests : IDisposable
         await notifier.OnEventAsync(Completed() with { Job = Job() with { Progress = new JobSnapshot { Files = [new JobFile("a/one.txt", "one.txt", 1, 1, true)] } } }, Token);
         await notifier.OnEventAsync(Completed() with { Job = Job() with { Reference = new Uri("https://example.com/") } }, Token);
         await notifier.OnEventAsync(Completed() with { Job = Job() with { Reference = new Uri("location://downloads/folder/") } }, Token);
-        await notifier.OnEventAsync(Completed() with { Job = Job() with { Data = new Dictionary<string, string> { ["title"] = "A song" } } }, Token);
+        await notifier.OnEventAsync(Completed() with { Job = Job() with { GivenTitle = "A song" } }, Token);
 
         Assert.Equal(["Große Datei.iso", "one.txt", "example.com", "folder", "A song"], _services.Requests.Select(request => request.Body.GetProperty("transfer").GetProperty("name").GetString()));
         Assert.All(_services.Requests, request => Assert.Equal(JsonValueKind.Null, request.Body.GetProperty("transfer").GetProperty("error").ValueKind));

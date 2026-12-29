@@ -129,7 +129,7 @@ public sealed class JobManagerTests : IAsyncDisposable
         var place = new Uri("fake://me:secret@host/films/");
         JobManagerOptions Options() => new() { Engines = { engine }, Store = store, Secrets = secrets, Placement = new Rules(place.AbsoluteUri[..^1]) };
         var manager = await StartAsync(Options());
-        var job = await manager.AddAsync(Link(1), Destination, data: PlacedByRules, cancellationToken: Token);
+        var job = await manager.AddAsync(Link(1), Destination, with: ByRules, cancellationToken: Token);
         await StateAsync(manager, job.Id, JobState.Preparing);
 
         Assert.Equal(place, await engine.Host!.PlaceAsync(engine.Job(job.Id).Request, Film, Token));
@@ -164,7 +164,7 @@ public sealed class JobManagerTests : IAsyncDisposable
         }
     }
 
-    private static readonly Dictionary<string, string> PlacedByRules = new(StringComparer.Ordinal) { [JobData.ByRules] = "true" };
+    private static JobInfo ByRules(JobInfo job) => job with { ByRules = true };
 
     private static readonly JobContent Film = new() { Files = [new ContentFile("film.mkv", 10)] };
 
@@ -176,7 +176,7 @@ public sealed class JobManagerTests : IAsyncDisposable
         var rules = new Rules("films");
         JobManagerOptions Options() => new() { Engines = { engine }, Store = store, Placement = rules };
         var manager = await StartAsync(Options());
-        var job = await manager.AddAsync(Link(1), Destination, data: PlacedByRules, cancellationToken: Token);
+        var job = await manager.AddAsync(Link(1), Destination, with: ByRules, cancellationToken: Token);
         await StateAsync(manager, job.Id, JobState.Preparing);
 
         var request = engine.Job(job.Id).Request;
@@ -201,7 +201,7 @@ public sealed class JobManagerTests : IAsyncDisposable
         var rules = new Rules("films");
         var manager = await StartAsync(new JobManagerOptions { Engines = { engine }, Placement = rules });
         var chosen = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
-        var none = await manager.AddAsync(Link(2), Destination, data: PlacedByRules, cancellationToken: Token);
+        var none = await manager.AddAsync(Link(2), Destination, with: ByRules, cancellationToken: Token);
         await StateAsync(manager, none.Id, JobState.Preparing);
 
         Assert.Equal(Destination, await engine.Host!.PlaceAsync(engine.Job(chosen.Id).Request, Film, Token));
@@ -218,7 +218,7 @@ public sealed class JobManagerTests : IAsyncDisposable
         var torrents = TorrentEngine();
         var manager = await StartAsync(new JobManagerOptions { Engines = { torrents, engine }, Placement = new Rules("films") });
         var placed = await manager.AddAsync(Link(1), new Uri("location://downloads/"), labels: ["linux"],
-            data: new Dictionary<string, string>(PlacedByRules) { [JobData.Folder] = "all", [JobData.Title] = "Film" }, cancellationToken: Token);
+            with: job => job with { ByRules = true, Folder = "all", GivenTitle = "Film" }, cancellationToken: Token);
         await StateAsync(manager, placed.Id, JobState.Preparing);
 
         engine.Job(placed.Id).Complete("film.torrent");
@@ -227,7 +227,7 @@ public sealed class JobManagerTests : IAsyncDisposable
         var next = manager.Jobs.Single(job => job.Engine == "torrents");
         Assert.Equal(["linux"], next.Labels);
         // In the same folder of wherever that is; but it's called what it is itself
-        Assert.Equal(("all", null), (next.Data[JobData.Folder], next.Title));
+        Assert.Equal(("all", null), (next.Folder, next.Title));
         Assert.Equal(new Uri("location://downloads/films/"), await torrents.Host!.PlaceAsync(torrents.Jobs[0].Request, Film, Token));
     }
 
@@ -531,9 +531,9 @@ public sealed class JobManagerTests : IAsyncDisposable
         Assert.Equal(WriteMode.Fail, torrent.WriteMode);
         await EventuallyAsync(() => torrents.Jobs.Any(job => job.Request.JobId == torrent.Id), "the torrent started");
         Assert.Equal(WriteMode.Fail, torrents.Job(torrent.Id).Request.WriteMode);
-        await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.ContinuedAs), "the download says what it continued as");
-        Assert.Equal(torrent.Id, manager.Find(download.Id)!.Data[JobData.ContinuedAs]);
-        Assert.Equal(download.Id, manager.Find(torrent.Id)!.Data[JobData.ContinuedFrom]);
+        await EventuallyAsync(() => manager.Find(download.Id)!.ContinuedAs.Count > 0, "the download says what it continued as");
+        Assert.Equal([torrent.Id], manager.Find(download.Id)!.ContinuedAs);
+        Assert.Equal(download.Id, manager.Find(torrent.Id)!.ContinuedFrom);
     }
 
     [Fact]
@@ -564,7 +564,7 @@ public sealed class JobManagerTests : IAsyncDisposable
         await EventuallyAsync(() => added.Jobs.Count == 3, "the second one did too");
         Assert.Equal(new Uri("location://downloads/b.torrent"), added.Jobs[2].Reference);
         // Each says where it's from as it's added
-        Assert.All(added.Jobs.Skip(1), job => Assert.Equal(download.Id, job.Data.GetValueOrDefault(JobData.ContinuedFrom)));
+        Assert.All(added.Jobs.Skip(1), job => Assert.Equal(download.Id, job.ContinuedFrom));
     }
 
     // The jobs of the events of one kind
@@ -645,8 +645,8 @@ public sealed class JobManagerTests : IAsyncDisposable
         var download = await manager.AddAsync(Link(1), new Uri("https://example.test/in/"), cancellationToken: Token);
         naqel.Job(download.Id).Complete("film.torrent");
 
-        await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.FollowUpProblem), "the download says why it couldn't continue");
-        Assert.StartsWith("film.torrent: torrents can't save to https://example.test/in/", manager.Find(download.Id)!.Data[JobData.FollowUpProblem], StringComparison.Ordinal);
+        await EventuallyAsync(() => manager.Find(download.Id)!.FollowUpProblem != null, "the download says why it couldn't continue");
+        Assert.StartsWith("film.torrent: torrents can't save to https://example.test/in/", manager.Find(download.Id)!.FollowUpProblem, StringComparison.Ordinal);
         Assert.Equal(JobState.Completed, manager.Find(download.Id)!.State);
         Assert.Single(manager.Jobs);
     }
@@ -1260,7 +1260,7 @@ public sealed class JobManagerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Labels_and_data_are_kept_with_the_job_and_reported()
+    public async Task Labels_are_kept_with_the_job_and_reported()
     {
         var engine = new FakeEngine();
         var store = new MemoryJobStore();
@@ -1271,16 +1271,11 @@ public sealed class JobManagerTests : IAsyncDisposable
         var manager = await StartAsync(options);
         var job = await manager.AddAsync(Link(1), Destination, labels: ["work"], cancellationToken: Token);
 
-        await manager.SetDataAsync(job.Id, "myplugin.note", "hello", Token);
         await manager.SetLabelsAsync(job.Id, ["work", "urgent"], Token);
 
         var stored = Assert.Single(await store.LoadAsync(Token)).Job;
-        Assert.Equal("hello", stored.Data["myplugin.note"]);
         Assert.Equal(["urgent", "work"], stored.Labels.Order());
-        await EventuallyAsync(() => observer.Kinds(job.Id).Count(kind => kind == JobEventKind.DataChanged) == 2, "both changes were reported");
-
-        await manager.SetDataAsync(job.Id, "myplugin.note", null, Token);
-        Assert.False(manager.Find(job.Id)!.Data.ContainsKey("myplugin.note"));
+        await EventuallyAsync(() => observer.Kinds(job.Id).Contains(JobEventKind.DataChanged), "the change was reported");
     }
 
     #endregion

@@ -282,7 +282,8 @@ public sealed class JobManager : IAsyncDisposable
     /// chosen for any link (<see cref="JobResolver.AcceptsAnyLink"/>), or <c>null</c> for the first that takes it</param>
     /// <param name="resolverSettings">The job's own settings (<see cref="JobResolver.JobSettings"/>) for each resolver
     /// it may go to, by the resolver's name; the job keeps those of the one it goes to</param>
-    /// <param name="data">What to keep with the job from the start (<see cref="JobInfo.Data"/>), if anything</param>
+    /// <param name="with">Says what else to keep with the job from the start, such as that it moves its files
+    /// (<see cref="JobInfo.Move"/>), if anything</param>
     /// <param name="cancellationToken">Stops adding</param>
     /// <returns>The job, as it was added</returns>
     /// <exception cref="TransferException">No resolver takes <paramref name="reference"/>, or the one named doesn't
@@ -291,9 +292,9 @@ public sealed class JobManager : IAsyncDisposable
     /// its jobs' or can't have its value</exception>
     public async Task<JobInfo> AddAsync(Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
         WriteMode writeMode = WriteMode.KeepBoth, string? resolver = null,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, IReadOnlyDictionary<string, string>? data = null,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, Func<JobInfo, JobInfo>? with = null,
         CancellationToken cancellationToken = default) =>
-        await AddAsync(Prepare(reference, destination, labels, limits, writeMode, resolver, resolverSettings, data), cancellationToken).ConfigureAwait(false);
+        await AddAsync(Prepare(reference, destination, labels, limits, writeMode, resolver, resolverSettings, with), cancellationToken).ConfigureAwait(false);
 
     /// <summary>
     /// Adds a job that was checked, and starts it if it may start.
@@ -335,7 +336,7 @@ public sealed class JobManager : IAsyncDisposable
     {
         var now = _jobs.Now;
         var added = jobs.Select(job => LinkPasswords.Of(job.Info) is { } passwords
-            ? new ManagedJob(KeptLinkPasswords.Marked(job.Info) with { Added = now }, job.Engine, engineJobId: null, passwords)
+            ? new ManagedJob(job.Info with { Added = now, HasLinkPasswords = true }, job.Engine, engineJobId: null, passwords)
             : new ManagedJob(job.Info with { Added = now }, job.Engine, engineJobId: null)).ToList();
         foreach (var job in added)
         {
@@ -364,7 +365,7 @@ public sealed class JobManager : IAsyncDisposable
     /// </summary>
     public PreparedJob Prepare(Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
         WriteMode writeMode = WriteMode.KeepBoth, string? resolver = null,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, IReadOnlyDictionary<string, string>? data = null)
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, Func<JobInfo, JobInfo>? with = null)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(destination);
@@ -374,7 +375,7 @@ public sealed class JobManager : IAsyncDisposable
         {
             throw new ArgumentException(problem, nameof(resolverSettings));
         }
-        return Prepare(taker, reference, destination, labels, limits, writeMode, settings, data);
+        return Prepare(taker, reference, destination, labels, limits, writeMode, settings, with);
     }
 
     /// <summary>
@@ -383,12 +384,12 @@ public sealed class JobManager : IAsyncDisposable
     /// <exception cref="ArgumentException">There's no way from the resolver's engine to <paramref name="destination"/>
     /// (<see cref="CanSaveTo"/>)</exception>
     public PreparedJob Prepare(JobResolver resolver, Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
-        WriteMode writeMode = WriteMode.KeepBoth, IReadOnlyDictionary<string, string>? settings = null, IReadOnlyDictionary<string, string>? data = null)
+        WriteMode writeMode = WriteMode.KeepBoth, IReadOnlyDictionary<string, string>? settings = null, Func<JobInfo, JobInfo>? with = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(reference);
         ThrowIfCannotSave(resolver.Engine, destination, nameof(destination));
-        return new PreparedJob(new JobInfo
+        var job = new JobInfo
         {
             Id = Guid.NewGuid().ToString("N"),
             Reference = reference,
@@ -398,9 +399,9 @@ public sealed class JobManager : IAsyncDisposable
             Limits = limits ?? JobLimits.None,
             WriteMode = writeMode,
             Settings = new Dictionary<string, string>(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal),
-            Labels = new HashSet<string>(labels ?? [], StringComparer.Ordinal),
-            Data = new Dictionary<string, string>(data ?? new Dictionary<string, string>(), StringComparer.Ordinal)
-        }, resolver.Engine);
+            Labels = new HashSet<string>(labels ?? [], StringComparer.Ordinal)
+        };
+        return new PreparedJob(with?.Invoke(job) ?? job, resolver.Engine);
     }
 
     /// <summary>
@@ -584,7 +585,7 @@ public sealed class JobManager : IAsyncDisposable
         }
         await TakeInPlaceAsync(job).ConfigureAwait(false);
         // Its files would stay, on the share that isn't there now, and nothing would know of them anymore
-        foreach (var place in deleteData && job.EngineJobId != null ? [job.Info.Destination, .. JobData.LocationsMovedTo(job.Info.Data).Select(name => StorageLocations.UriOf(name))] : Array.Empty<Uri>())
+        foreach (var place in deleteData && job.EngineJobId != null ? [job.Info.Destination, .. job.Info.MovedTo.Select(name => StorageLocations.UriOf(name))] : Array.Empty<Uri>())
         {
             if (await _locations.MissingAsync(place, fresh: true, _shutdown.Token).ConfigureAwait(false) is { } missing)
             {
@@ -767,15 +768,9 @@ public sealed class JobManager : IAsyncDisposable
         await _jobs.ChangeDataAsync(job, job.Info with { Labels = new HashSet<string>(labels, StringComparer.Ordinal) }).ConfigureAwait(false);
     }, cancellationToken);
 
-    /// <summary>
-    /// Keeps <paramref name="value"/> under <paramref name="key"/> in a job's data, or deletes it when it's <c>null</c>.
-    /// </summary>
-    /// <exception cref="KeyNotFoundException">There's no such job</exception>
-    public Task SetDataAsync(string jobId, string key, string? value, CancellationToken cancellationToken = default) => WithJobAsync(jobId, async job =>
-    {
-        ArgumentException.ThrowIfNullOrEmpty(key);
-        await _jobs.ChangeDataAsync(job, job.Info with { Data = JobData.With(job.Info.Data, [new(key, value)]) }).ConfigureAwait(false);
-    }, cancellationToken);
+    // Keeps something with a job that was learned since it was added
+    internal Task NoteAsync(string jobId, Func<JobInfo, JobInfo> note, CancellationToken cancellationToken) =>
+        WithJobAsync(jobId, job => _jobs.ChangeDataAsync(job, note(job.Info)), cancellationToken);
 
     /// <summary>
     /// Adds an engine while the manager runs, such as a plugin's. It's offered new jobs before the engines the manager
@@ -1044,7 +1039,7 @@ public sealed class JobManager : IAsyncDisposable
 
     private void TrackPlacement(ManagedJob job)
     {
-        if (job.Info.Data.ContainsKey(JobData.ByRules))
+        if (job.Info.ByRules)
         {
             _byRules[job.Info.Id] = job;
         }
@@ -1324,7 +1319,7 @@ public sealed class JobManager : IAsyncDisposable
 
     private void OnObserverFailed(IJobObserver observer, JobEvent jobEvent, Exception exception)
     {
-        PluginGuard.Report(observer, $"{nameof(IJobObserver.OnEventAsync)}, {jobEvent.Kind}", exception);
+        PluginGuard.Report(observer, $"{nameof(IJobObserver.OnEventAsync)}, {jobEvent.Kind} of transfer {jobEvent.Job.Id}", exception);
         try
         {
             ObserverFailed?.Invoke(observer, jobEvent, exception);
