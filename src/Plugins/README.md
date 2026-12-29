@@ -224,7 +224,7 @@ A plugin runs with all of Naqel's rights, so the catalog says who offers it:
 - **From nuget.org**, the owners are the accounts nuget.org says own the package, and *Verified* means nuget.org keeps the start of its id for them. What a package says of itself counts for nothing.
 - **From any other source** nobody checks who made what, so the source as a whole is who it's from.
 
-Before the first plugin from an owner or a source is installed, the app asks. It shows the home page and the licence in the catalog, too. A source that can't be reached is said, and the others are searched all the same.
+Before the first plugin from an owner or a source is installed, the app asks. It shows the home page and the licence in the catalog, too. A source that doesn't answer within ten seconds is said, and the others are searched all the same.
 
 ## Coming with Naqel
 

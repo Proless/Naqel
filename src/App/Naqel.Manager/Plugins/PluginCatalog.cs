@@ -119,6 +119,10 @@ public sealed class PluginCatalog
         }
     }
 
+    // The folders of plugins whose manifests can't be read, which are named by their ids
+    private IEnumerable<string> Unreadable =>
+        !Directory.Exists(_plugins) ? [] : Directory.GetDirectories(_plugins).Select(path => Path.GetFileName(path)).Where(id => !id.StartsWith('.')).Except(Installed.Select(manifest => manifest.Id), StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// The changes that take effect when Naqel starts next.
     /// </summary>
@@ -138,6 +142,24 @@ public sealed class PluginCatalog
         }
     }
 
+    // How long a source may take to answer, as NuGet tries one that can't be reached again for much longer
+    internal TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(10);
+
+    // What a source answers, if it does in time; a package itself may take longer to download
+    private async Task<T> InTimeAsync<T>(string source, Func<CancellationToken, Task<T>> ask, CancellationToken cancellationToken)
+    {
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        patience.CancelAfter(Patience);
+        try
+        {
+            return await ask(patience.Token).WaitAsync(patience.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"{source} didn't answer within {Patience.TotalSeconds:0} seconds");
+        }
+    }
+
     /// <summary>
     /// The plugins the sources offer that match <paramref name="query"/>, newest version each, the first source's when
     /// several have one; and the sources that couldn't be reached, which the others don't wait for or fail with.
@@ -149,7 +171,7 @@ public sealed class PluginCatalog
         {
             try
             {
-                return (Source: source, Found: await SearchAsync(source, query, cancellationToken).ConfigureAwait(false), Problem: (Exception?)null);
+                return (Source: source, Found: await InTimeAsync(source, token => SearchAsync(source, query, token), cancellationToken).ConfigureAwait(false), Problem: (Exception?)null);
             }
 #pragma warning disable CA1031 // A source can fail in any way; the others are searched all the same
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -215,12 +237,12 @@ public sealed class PluginCatalog
         {
             try
             {
-                var newest = await NewestFittingAsync(source, id, cancellationToken).ConfigureAwait(false);
+                var newest = await InTimeAsync(source, token => NewestFittingAsync(source, id, token), cancellationToken).ConfigureAwait(false);
                 if (newest == null)
                 {
                     continue;
                 }
-                var owner = await FindOwnerAsync(source, id, cancellationToken).ConfigureAwait(false);
+                var owner = await InTimeAsync(source, token => FindOwnerAsync(source, id, token), cancellationToken).ConfigureAwait(false);
                 if (!MayOffer(source, id, owner))
                 {
                     continue;
@@ -405,6 +427,8 @@ public sealed class PluginCatalog
         // One built for other contracts can't load, whatever its version: the one that comes with Naqel replaces it
         var unloadable = Installed.Where(manifest => !PluginContract.Supports(manifest.AbstractionsVersion))
             .Select(manifest => manifest.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Nor can one whose folder is there without a manifest that can be read
+        unloadable.UnionWith(Unreadable);
         var pending = Pending.Select(change => change.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var change in Pending)
         {
@@ -686,20 +710,8 @@ public sealed class PluginCatalog
             {
                 try
                 {
-                    var chosen = onlyFitting ? (await NewestFittingAsync(source, id, cancellationToken).ConfigureAwait(false))?.Identity.Version : wanted;
-                    var find = await Repository.Factory.GetCoreV3(source).GetResourceAsync<FindPackageByIdResource>(cancellationToken).ConfigureAwait(false);
-                    if (find == null || onlyFitting && chosen == null)
-                    {
-                        continue;
-                    }
-                    var versions = (await find.GetAllVersionsAsync(id, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false)).ToList();
-                    chosen = chosen == null ? versions.Max() : versions.Find(available => available == chosen);
-                    if (chosen == null)
-                    {
-                        continue;
-                    }
-                    var owner = await FindOwnerAsync(source, id, cancellationToken).ConfigureAwait(false);
-                    if (!MayOffer(source, id, owner))
+                    var (find, chosen, owner) = await InTimeAsync(source, token => ChooseAsync(source, id, wanted, onlyFitting, cache, token), cancellationToken).ConfigureAwait(false);
+                    if (find == null || chosen == null || !MayOffer(source, id, owner))
                     {
                         continue;
                     }
@@ -723,6 +735,20 @@ public sealed class PluginCatalog
             ExceptionDispatchInfo.Throw(problem);
         }
         throw new KeyNotFoundException(version == null ? $"No source has the plugin {id}" : $"No source has version {version} of the plugin {id}");
+    }
+
+    // The version of a plugin to take from a source, if it has one, and who owns it
+    private async Task<(FindPackageByIdResource? Find, NuGetVersion? Version, PackageOwner Owner)> ChooseAsync(string source, string id, NuGetVersion? wanted, bool onlyFitting, SourceCacheContext cache, CancellationToken cancellationToken)
+    {
+        var chosen = onlyFitting ? (await NewestFittingAsync(source, id, cancellationToken).ConfigureAwait(false))?.Identity.Version : wanted;
+        var find = await Repository.Factory.GetCoreV3(source).GetResourceAsync<FindPackageByIdResource>(cancellationToken).ConfigureAwait(false);
+        if (find == null || onlyFitting && chosen == null)
+        {
+            return (null, null, PackageOwner.Unknown);
+        }
+        var versions = (await find.GetAllVersionsAsync(id, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false)).ToList();
+        chosen = chosen == null ? versions.Max() : versions.Find(available => available == chosen);
+        return (find, chosen, chosen == null ? PackageOwner.Unknown : await FindOwnerAsync(source, id, cancellationToken).ConfigureAwait(false));
     }
 
     private static PluginManifest ReadManifest(PackageArchiveReader reader, string id)
