@@ -14,6 +14,9 @@ services:
       # The password it starts with, changed in the web UI later; without one anyone who reaches the server can use
       # it until one is set there
       NAQEL_PASSWORD: "change this to a long password"
+      # Without a password it answers only to an address, a name without a dot such as nas, or one of a home network such
+      # as nas.local, so that no website can reach it through a name of its own. For another name, name all it may have:
+      # NAQEL_ALLOWEDHOSTS: "naqel.example.com;localhost"
       # Behind a reverse proxy that gives it HTTPS:
       # ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
     volumes:

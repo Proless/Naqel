@@ -41,6 +41,9 @@ internal sealed class ServerFactory(NaqelAppOptions options) : WebApplicationFac
     /// <summary>The password in the server's configuration, as <c>--password</c> sets it, or <c>null</c>.</summary>
     public string? Password { get; init; }
 
+    /// <summary>The hosts it's taken as, as <c>NAQEL_ALLOWEDHOSTS</c> sets them, or <c>null</c>.</summary>
+    public string? AllowedHosts { get; init; }
+
     /// <summary>The folder the web UI is served from, instead of the server's own <c>wwwroot</c>, or <c>null</c>.</summary>
     public string? WebRoot { get; init; }
 
@@ -52,6 +55,10 @@ internal sealed class ServerFactory(NaqelAppOptions options) : WebApplicationFac
         if (Password != null)
         {
             builder.UseSetting("Password", Password);
+        }
+        if (AllowedHosts != null)
+        {
+            builder.UseSetting("AllowedHosts", AllowedHosts);
         }
         builder.ConfigureTestServices(services => services.AddSingleton(options));
     }

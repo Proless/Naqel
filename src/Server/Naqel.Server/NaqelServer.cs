@@ -165,6 +165,7 @@ internal static class NaqelServer
             .AddJsonProtocol(options => ServerJson.Apply(options.PayloadSerializerOptions));
 
         var app = builder.Build();
+        app.UseBrowserGuard();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
 
