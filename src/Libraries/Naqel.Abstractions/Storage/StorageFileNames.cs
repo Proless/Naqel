@@ -31,12 +31,7 @@ public static class StorageFileNames
     public static string CreatePartial(string path)
     {
         var (folder, name) = Split(path);
-        var id = new byte[IdLength / 2];
-        using (var random = RandomNumberGenerator.Create())
-        {
-            random.GetBytes(id);
-        }
-        return folder + StemOfPartial(name) + BitConverter.ToString(id).Replace("-", "").ToLowerInvariant() + PartialExtension;
+        return folder + StemOfPartial(name) + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(IdLength / 2)) + PartialExtension;
     }
 
     /// <summary>

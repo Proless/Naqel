@@ -239,7 +239,6 @@ public sealed class FileTarget : ICopyingTarget
             {
                 // Positional writes with no buffer of their own: every byte read from the content is in the file before
                 // the next read, which lets a failed part continue where it stopped, and parallel parts share no position
-#if NET8_0_OR_GREATER
                 using var file = File.OpenHandle(_partial, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous);
                 await _durable.WriteAsync(range.Start, async written =>
                 {
@@ -252,21 +251,6 @@ public sealed class FileTarget : ICopyingTarget
                         await written(read).ConfigureAwait(false);
                     }
                 }, token => Task.Run(() => RandomAccess.FlushToDisk(file), token).WaitAsync(token), cancellationToken).ConfigureAwait(false);
-#else
-                // Without RandomAccess, each part has its own unbuffered stream (a buffer size of 1 turns buffering
-                // off), so its position is its own and every write goes straight to the file
-                using var file = new FileStream(_partial, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1, useAsync: true);
-                file.Seek(range.Start, SeekOrigin.Begin);
-                await _durable.WriteAsync(range.Start, async written =>
-                {
-                    int read;
-                    while ((read = await content.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false)) > 0)
-                    {
-                        await file.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
-                        await written(read).ConfigureAwait(false);
-                    }
-                }, token => Task.Run(() => { file.Flush(flushToDisk: true); return true; }, token).WaitAsync(token), cancellationToken).ConfigureAwait(false);
-#endif
             }
             catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
             {

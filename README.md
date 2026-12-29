@@ -74,7 +74,7 @@ var result = await Transfer
     .RunAsync();
 ```
 
-A download, an upload or a copy between two servers is the same operation, with parallel parts, retries that continue, timeouts, speed limits, progress, checkpoints and checksums. They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything netstandard 2.0 and 2.1 cover. They're on NuGet as previews ([Naqel.Core](https://www.nuget.org/packages/Naqel.Core), [Naqel.Http](https://www.nuget.org/packages/Naqel.Http)), and [their readme](src/Libraries/README.md) shows how to use them.
+A download, an upload or a copy between two servers is the same operation, with parallel parts, retries that continue, timeouts, speed limits, progress, checkpoints and checksums. They run on .NET 10 and later. They're on NuGet as previews ([Naqel.Core](https://www.nuget.org/packages/Naqel.Core), [Naqel.Http](https://www.nuget.org/packages/Naqel.Http)), and [their readme](src/Libraries/README.md) shows how to use them.
 
 ## The repository
 

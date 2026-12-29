@@ -1,11 +1,9 @@
-extern alias sftp;
 extern alias smb;
-
 using Naqel.Files;
 using Naqel.Http;
+using Naqel.Sftp;
 using Naqel.Storage;
 using Naqel.WebDav;
-using sftp::Naqel.Sftp;
 using smb::Naqel.Smb;
 
 namespace Naqel.Core.Tests.Fakes;
@@ -173,12 +171,10 @@ public sealed class StorageUnderTest : IDisposable
     // A server's own user has to write into it too
     private static void Shared(string folder)
     {
-#if NET
         if (!OperatingSystem.IsWindows())
         {
             File.SetUnixFileMode(folder, (UnixFileMode)0b111_111_111);
         }
-#endif
     }
 
     private T Own<T>(T owned) where T : IDisposable

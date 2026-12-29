@@ -12,7 +12,6 @@ namespace Naqel.Files;
 /// </summary>
 internal sealed class LocalFile : IStorageFile
 {
-#if NET8_0_OR_GREATER
     private readonly Microsoft.Win32.SafeHandles.SafeFileHandle _file;
 
     public LocalFile(string path, bool write) =>
@@ -31,62 +30,6 @@ internal sealed class LocalFile : IStorageFile
         _file.Dispose();
         return default;
     }
-#else
-    // Without RandomAccess, reads and writes take turns with the one position the file has; with a buffer size of 1, .NET
-    // Framework keeps no more than the one byte of a write that has no other
-    private readonly FileStream _file;
-    private readonly SemaphoreSlim _turns = new(1, 1);
-
-    public LocalFile(string path, bool write) =>
-        _file = new FileStream(path, FileMode.Open, AccessOf(write), FileShare.ReadWrite | FileShare.Delete, bufferSize: 1, useAsync: true);
-
-    private Task<int> ReadSomeAsync(long position, Memory<byte> buffer, CancellationToken cancellationToken) => AtAsync(position, async () =>
-    {
-        var rented = ArrayPool<byte>.Shared.Rent(buffer.Length);
-        try
-        {
-            var read = await _file.ReadAsync(rented, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
-            rented.AsMemory(0, read).CopyTo(buffer);
-            return read;
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(rented);
-        }
-    }, cancellationToken);
-
-    private Task WriteAllAsync(long position, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) => AtAsync(position, async () =>
-    {
-        var bytes = content.ToArray();
-        await _file.WriteAsync(bytes, 0, bytes.Length, cancellationToken).ConfigureAwait(false);
-        // With the system, where others who have the file open see it
-        _file.Flush();
-        return bytes.Length;
-    }, cancellationToken);
-
-    private async Task<T> AtAsync<T>(long position, Func<Task<T>> action, CancellationToken cancellationToken)
-    {
-        await _turns.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            _file.Seek(position, SeekOrigin.Begin);
-            return await action().ConfigureAwait(false);
-        }
-        finally
-        {
-            _turns.Release();
-        }
-    }
-
-    private void Flush() => _file.Flush(flushToDisk: true);
-
-    public ValueTask DisposeAsync()
-    {
-        _file.Dispose();
-        _turns.Dispose();
-        return default;
-    }
-#endif
 
     private static FileAccess AccessOf(bool write) => write ? FileAccess.ReadWrite : FileAccess.Read;
 

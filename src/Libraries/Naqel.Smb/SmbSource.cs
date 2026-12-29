@@ -91,12 +91,7 @@ internal sealed class SmbSource(SmbStorage storage, string path, string name) : 
             return ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
         }
 
-#if NETSTANDARD2_0
-        // netstandard2.0's Stream has no Memory overloads; the array overloads call this one
-        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-#else
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-#endif
         {
             if (_piece.Length == 0 && _left > 0 && buffer.Length > 0)
             {

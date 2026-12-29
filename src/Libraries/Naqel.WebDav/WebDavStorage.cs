@@ -41,8 +41,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     private static readonly HttpMethod Move = new("MOVE");
     private static readonly HttpMethod Copy = new("COPY");
 
-    // 423, which .NET Framework has no name for, and how often it's asked again then: for about a second and a half
-    private const HttpStatusCode Locked = (HttpStatusCode)423;
+    // How often a locked item (423) is asked for again: for about a second and a half
     private const int MostTriesLocked = 11;
 
     // Only what an item needs, so servers don't compute properties no one reads, such as quotas
@@ -173,11 +172,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         {
             throw Failure(response, TransferSide.Target);
         }
-#if NET8_0_OR_GREATER
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-#else
-        var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-#endif
         XDocument document;
         try
         {
@@ -445,7 +440,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         {
             using var request = make();
             var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode != Locked || tries == MostTriesLocked)
+            if (response.StatusCode != HttpStatusCode.Locked || tries == MostTriesLocked)
             {
                 return response;
             }
@@ -493,7 +488,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     private static HttpTransferException Failure(HttpResponseMessage response, TransferSide side) => response.StatusCode switch
     {
         HttpStatusCode.Unauthorized => HttpTransferException.FromResponse(response, "The server refused the user name or password", TransferErrorKind.Unauthorized, isTransient: false, side),
-        Locked => HttpTransferException.FromResponse(response, "The server has it locked", TransferErrorKind.AccessDenied, isTransient: true, side),
+        HttpStatusCode.Locked => HttpTransferException.FromResponse(response, "The server has it locked", TransferErrorKind.AccessDenied, isTransient: true, side),
         _ => HttpTransferException.FromResponse(response, side)
     };
 
@@ -533,11 +528,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
                 ? HttpTransferException.FromResponse(response, $"The server responded with {(int)response.StatusCode} instead of a folder listing. Check that {Root} is a WebDAV folder", TransferErrorKind.Protocol, isTransient: false, side)
                 : Failure(response, side);
         }
-#if NET8_0_OR_GREATER
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-#else
-        var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-#endif
         return (response.StatusCode, body, redirected);
     }
 

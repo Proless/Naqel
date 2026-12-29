@@ -43,12 +43,7 @@ internal sealed class LeasedStream(Stream inner, long? length, SftpStorage.Lease
         return ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 
-#if NETSTANDARD2_0
-    // netstandard2.0's Stream has no Memory overloads; the array overloads call these
-    public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-#else
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-#endif
     {
         if (_left <= 0)
         {
@@ -67,11 +62,7 @@ internal sealed class LeasedStream(Stream inner, long? length, SftpStorage.Lease
         return WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 
-#if NETSTANDARD2_0
-    public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
-#else
     public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
-#endif
         => inner.WriteAsync(buffer, cancellationToken);
 
     public override void Flush() => inner.Flush();
