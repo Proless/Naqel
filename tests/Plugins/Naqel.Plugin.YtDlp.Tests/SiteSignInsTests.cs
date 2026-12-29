@@ -100,6 +100,24 @@ public sealed class SiteSignInsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_file_something_else_reads_as_its_run_ends_goes_once_thats_done()
+    {
+        await SignInAsync(Cookies("youtube.com", YouTubeCookies));
+        _ytDlp.Hold = new TaskCompletionSource();
+        var job = await _manager.AddAsync(Clip, Downloads, cancellationToken: Token);
+        await _ytDlp.Halfway.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        // As a virus scanner does; only on Windows does it keep the file from being deleted
+        using (File.Open(_ytDlp.SecretFiles[^1], FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            await _manager.PauseAsync(job.Id, Token);
+            await Wait.UntilAsync(() => _manager.Find(job.Id)!.State == JobState.Paused, () => "the job paused");
+            await _engine.InspectAsync(Clip, new Dictionary<string, string>(), Token);
+        }
+
+        await Wait.UntilAsync(() => Directory.GetFileSystemEntries(SignInFolder).Length == 0, () => "the files are gone");
+    }
+
+    [Fact]
     public async Task A_user_name_and_a_password_go_to_the_site_alone_as_yt_dlp_reads_them()
     {
         var account = await SignInAsync(Password("vimeo.com", " jane@example.test ", """p\a"ss #1"""));
