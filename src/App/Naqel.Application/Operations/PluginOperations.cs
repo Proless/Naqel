@@ -48,12 +48,12 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     {
         var search = await app.PluginSources.Catalog.SearchAsync(query, cancellationToken).ConfigureAwait(false);
         var known = await app.AppSettings.LoadPluginPublishersAsync(cancellationToken).ConfigureAwait(false);
-        return new PluginSearch([.. search.Entries.Select(entry => From(entry, known))]) { UnreachableSources = search.Unreachable };
+        var installed = (await ListAsync(cancellationToken).ConfigureAwait(false)).Select(plugin => plugin.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return new PluginSearch([.. search.Entries.Select(entry => From(entry, known, installed))]) { UnreachableSources = search.Unreachable };
     });
 
-    private static PluginPackage From(CatalogEntry entry, IReadOnlySet<string> known)
+    private PluginPackage From(CatalogEntry entry, IReadOnlySet<string> known, HashSet<string> installed)
     {
-        var official = entry.ComesWithNaqel || PluginCatalog.IsOwn(entry.Id);
         return new PluginPackage(entry.Id, entry.Version, entry.Title)
         {
             Description = entry.Description,
@@ -63,8 +63,9 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             Compatible = entry.Compatible,
             Owners = entry.Owners,
             Verified = entry.Verified,
-            Official = official,
-            NewPublisher = !official && !entry.Publishers.Any(known.Contains),
+            Official = entry.Origin.Official,
+            NewPublisher = !entry.Origin.Official && !entry.Publishers.Any(known.Contains),
+            ReplacesAnother = installed.Contains(entry.Id) && app.PluginSources.Catalog.OriginOf(entry.Id)?.IsSameAs(entry.Origin) != true,
             HomePage = entry.HomePage,
             License = entry.License,
             LicensePage = entry.LicensePage
@@ -84,7 +85,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             var newest = await app.PluginSources.Catalog.FindUpdateAsync(plugin.Id, plugin.PendingVersion ?? plugin.Version, cancellationToken).ConfigureAwait(false);
             if (newest != null)
             {
-                updates.Add(From(newest, known));
+                updates.Add(From(newest, known, []));
             }
         }
         return (IReadOnlyList<PluginPackage>)updates;
@@ -92,7 +93,52 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
 
     // An update replaces a loaded plugin's folder once it's unloaded, and loads the new version; a plugin that's
     // turned off stays off. Files still in use keep the change for the next start, with the plugin as it was meanwhile.
-    public Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    public Task InstallAsync(string pluginId, string? version = null, string? source = null, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    {
+        var loaded = CheckReplaceable(pluginId);
+        var installed = await app.PluginSources.Catalog.InstallAsync(pluginId, version, source, cancellationToken).ConfigureAwait(false);
+        var known = await app.AppSettings.LoadPluginPublishersAsync(cancellationToken).ConfigureAwait(false);
+        if (!installed.Publishers.All(known.Contains))
+        {
+            await app.AppSettings.SavePluginPublishersAsync(known.Concat(installed.Publishers).ToHashSet(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
+        }
+        await PutInPlaceAsync(installed.Manifest.Id, loaded, cancellationToken).ConfigureAwait(false);
+    }, cancellationToken);
+
+    public async Task<PluginInfo> InstallFileAsync(Stream content, CancellationToken cancellationToken = default)
+    {
+        // Received before anything waits for it, as that lasts as long as the user's connection takes
+        using var file = await Errors.Guard(async () =>
+        {
+            ArgumentNullException.ThrowIfNull(content);
+            try
+            {
+                return await app.PluginSources.Catalog.OpenAsync(content, cancellationToken).ConfigureAwait(false);
+            }
+            catch (InvalidDataException ex)
+            {
+                throw Errors.Invalid("plugins.fileRefused", ("reason", ex.Message));
+            }
+        }).ConfigureAwait(false);
+        var id = file.Manifest.Id;
+        await app.ChangeAsync(async () =>
+        {
+            var loaded = CheckReplaceable(id);
+            try
+            {
+                await app.PluginSources.Catalog.InstallAsync(file, cancellationToken).ConfigureAwait(false);
+            }
+            catch (InvalidDataException ex)
+            {
+                throw Errors.Invalid("plugins.fileRefused", ("reason", ex.Message));
+            }
+            await PutInPlaceAsync(id, loaded, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+        return (await ListAsync(cancellationToken).ConfigureAwait(false)).First(plugin => plugin.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // The loaded plugin another version is about to replace, or null; refused while it can't be
+    private LoadedPlugin? CheckReplaceable(string pluginId)
     {
         CheckNotBuiltIn(pluginId);
         var loaded = app.Host.Find(pluginId);
@@ -100,13 +146,12 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         {
             CheckNotInUse(loaded);
         }
-        var installed = await app.PluginSources.Catalog.InstallAsync(pluginId, version, cancellationToken).ConfigureAwait(false);
-        var id = installed.Manifest.Id;
-        var known = await app.AppSettings.LoadPluginPublishersAsync(cancellationToken).ConfigureAwait(false);
-        if (!installed.Publishers.All(known.Contains))
-        {
-            await app.AppSettings.SavePluginPublishersAsync(known.Concat(installed.Publishers).ToHashSet(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
-        }
+        return loaded;
+    }
+
+    // Unloads the version before, moves what's staged in its place, and loads it
+    private async Task PutInPlaceAsync(string id, LoadedPlugin? loaded, CancellationToken cancellationToken)
+    {
         var disabled = app.PluginSet.Disabled.Any(plugin => plugin.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
         if (loaded != null)
         {
@@ -123,7 +168,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             await app.Runtime.LoadAsync(id, cancellationToken).ConfigureAwait(false);
         }
         Changed();
-    }, cancellationToken);
+    }
 
     public Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
@@ -439,15 +484,20 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             })
             : null;
 
-    private static PluginInfo From(PluginManifest manifest) => new(manifest.Id, manifest.Name, manifest.Version)
+    private PluginInfo From(PluginManifest manifest)
     {
-        Description = manifest.Description,
-        Authors = manifest.Authors,
-        Category = manifest.Category,
-        Official = PluginCatalog.IsOwn(manifest.Id),
-        HomePage = HomePageOf(manifest.HomePage),
-        License = manifest.License
-    };
+        var origin = app.PluginSources.Catalog.OriginOf(manifest.Id);
+        return new PluginInfo(manifest.Id, manifest.Name, manifest.Version)
+        {
+            Description = manifest.Description,
+            Authors = manifest.Authors,
+            Category = manifest.Category,
+            Official = origin?.Official == true,
+            Local = origin?.Local == true,
+            HomePage = HomePageOf(manifest.HomePage),
+            License = manifest.License
+        };
+    }
 
     // Only a page on the web: whoever made the plugin wrote it, and the UIs open it
     private static Uri? HomePageOf(string? address) => Uri.TryCreate(address, UriKind.Absolute, out var page) && page.Scheme is "https" or "http" ? page : null;

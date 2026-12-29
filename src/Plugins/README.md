@@ -210,21 +210,37 @@ Letters beyond ASCII come escaped, such as `Gro\u00DFe` for `Große`, which any 
 }
 ```
 
-## Packing and installing
+## Installing your own
+
+Anyone can write a plugin and install it, whatever it's called. *Settings* › *Plugins* › *Add plugin* has *Install from file* and *Install from folder*, in the desktop app and in a server's web UI alike. They take:
+
+- the folder the plugin's project is built into, such as `bin/Debug/net10.0`, with nothing packed;
+- its NuGet package, such as one you downloaded, or that package extracted into a folder;
+- a ZIP file of either folder.
+
+It's copied into Naqel's plugins folder like any other plugin, and loads at once. Installing it again, also in the same version, replaces it, so trying a change is a build and an install. It's marked *Local*, and no source updates it, nor does a new version of Naqel replace it, unless it can no longer load.
+
+To pack one of the plugins here:
 
 ```bash
 dotnet pack src/Plugins/Naqel.Plugin.Http -c Release -p:PackPlugins=true -o feed
 ```
 
-Add the `feed` folder as a plugin source in the app's settings, and install the plugin from the catalog; it loads at once.
+A folder of packages, such as `feed`, can also be a plugin source in the app's settings, for the catalog to list.
 
-A plugin runs with all of Naqel's rights, so the catalog says who offers it:
+## How the catalog finds plugins
 
-- **Naqel's own** (*Official*), whose ids start with `Naqel.Plugin.`, install only from the folder that comes with Naqel or from Naqel's account on nuget.org. Under that name, anything else is left out, so to try a build of one of them see [development](../../docs/contributing/development.md#a-plugin).
+Every plugin package has the NuGet package type `NaqelPlugin`, which the build targets of `Naqel.Abstractions` give it. The catalog asks nuget.org, and any other feed that knows package types, for that type alone, so a plugin is found whatever its id. Tags say the rest, without downloading anything: `naqel-plugin`, which finds plugins in feeds that don't know package types, `naqel-abstractions-<version>` for the contracts it's built against, and `naqel-category-<category>`. To have yours found, push its package to nuget.org.
+
+## Who a plugin is from
+
+A plugin runs with all of Naqel's rights, and its name says nothing about who made it, so the catalog says who offers it:
+
+- ***Official*** are those that come with Naqel, or that Naqel's account on nuget.org owns.
 - **From nuget.org**, the owners are the accounts nuget.org says own the package, and *Verified* means nuget.org keeps the start of its id for them. What a package says of itself counts for nothing.
 - **From any other source** nobody checks who made what, so the source as a whole is who it's from.
 
-Before the first plugin from an owner or a source is installed, the app asks. It shows the home page and the licence in the catalog, too. A source that doesn't answer within ten seconds is said, and the others are searched all the same.
+Before the first plugin from an owner or a source is installed, the app asks. Naqel remembers who each installed plugin is from, and offers updates from them alone: another's plugin with the same id is no update, and the app asks before it takes the place of the one installed. The catalog shows the home page and the licence, too. A source that doesn't answer within ten seconds is said, and the others are searched all the same.
 
 ## Coming with Naqel
 

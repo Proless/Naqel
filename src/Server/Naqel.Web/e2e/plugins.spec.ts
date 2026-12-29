@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { itemIn, newOf, pasteLinks } from './new'
 import { feedOnly, screenshots, servers, settled } from './servers'
@@ -159,7 +161,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     // What nuget.org would answer, made up, as the tests have no internet
     const greeting = {
       id: 'Acme.Greeting', version: '1.2.0', title: 'Greeting', description: 'Says hello', authors: 'Someone', category: 'integration', source: 'https://api.nuget.org/v3/index.json',
-      compatible: true, official: false, owners: ['acme'], verified: true, newPublisher: true, homePage: 'https://example.test/greeting', license: 'MIT', licensePage: 'https://licenses.nuget.org/MIT',
+      compatible: true, official: false, owners: ['acme'], verified: true, newPublisher: true, replacesAnother: false, homePage: 'https://example.test/greeting', license: 'MIT', licensePage: 'https://licenses.nuget.org/MIT',
     }
     await page.route('**/api/v1/plugins/catalog*', (route) => route.fulfill({ json: { packages: [greeting], unreachableSources: ['https://feed.example.test/index.json'] } }))
     const asked: string[] = []
@@ -190,6 +192,35 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await question.getByRole('button', { name: 'Install' }).click()
     await expect(toast(page, 'installed')).toBeVisible()
     expect(asked).toHaveLength(1)
+  })
+
+  test("a plugin of the user's own is installed from its folder or its package", async ({ page, request }, info) => {
+    // Its assembly is none, so it's installed and says it didn't load: that the server unpacked the folder is what counts here
+    const folder = info.outputPath('net10.0')
+    await mkdir(join(folder, 'locales'), { recursive: true })
+    await writeFile(join(folder, 'plugin.json'), JSON.stringify({ id: 'My.Plugin', name: 'My plugin', version: '1.2.0', abstractionsVersion: '3.0.0', assembly: 'My.Plugin.dll' }))
+    await writeFile(join(folder, 'My.Plugin.dll'), 'none')
+    await writeFile(join(folder, 'locales', 'de.json'), '{}')
+    await page.goto('/settings/plugins')
+    await page.getByTestId('add-plugin').click()
+    const adding = page.getByRole('dialog', { name: 'Add a plugin' })
+    await expect(adding.getByTestId('catalog')).toBeVisible()
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/own-plugin.png` })
+
+    const refused = page.waitForEvent('filechooser')
+    await adding.getByTestId('install-file').click()
+    await (await refused).setFiles(join(folder, 'plugin.json'))
+    await expect(toast(page, "Couldn't install the plugin")).toBeVisible()
+    await expect(page.getByText("Can't install this plugin: it's neither a NuGet package nor a ZIP file").first()).toBeVisible()
+
+    const chosen = page.waitForEvent('filechooser')
+    await adding.getByTestId('install-folder').click()
+    await (await chosen).setFiles(folder)
+    await expect(toast(page, 'My plugin 1.2.0 is installed, but failed to load')).toBeVisible()
+    await adding.getByRole('button', { name: 'Done' }).click()
+    await expect(page.locator('[data-plugin="My.Plugin"]')).toContainText('Local')
+    expect((await request.delete('/api/v1/plugins/My.Plugin')).ok()).toBeTruthy()
   })
 
   test('a link nothing handles finds its plugin from New, which adds it once the plugin is installed', async ({ page, request }) => {

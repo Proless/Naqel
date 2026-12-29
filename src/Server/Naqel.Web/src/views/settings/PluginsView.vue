@@ -125,6 +125,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
               <template #badges>
                 <span v-if="versionOf(plugin)" class="version">{{ versionOf(plugin) }}</span>
                 <UBadge v-if="plugin.official" color="primary" variant="soft" class="rounded-full">{{ t('plugins.found.official') }}</UBadge>
+                <UBadge v-if="plugin.local" color="neutral" variant="soft" class="rounded-full">{{ t('plugins.own.badge') }}</UBadge>
                 <UBadge v-if="pluginBadge(plugin)" :color="pluginBadge(plugin)!.color" variant="soft" class="rounded-full">{{ pluginBadge(plugin)!.label }}</UBadge>
               </template>
               <span v-if="plugin.description">{{ translatePlugin(plugin.id, 'description', plugin.description) }}</span>
@@ -175,7 +176,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
     </div>
 
     <PluginPublisherDialog :asking="asking" @answer="answer" />
-    <PluginCatalogDialog v-model:open="adding" :title="t('plugins.addTitle')" />
+    <PluginCatalogDialog v-model:open="adding" :title="t('plugins.addTitle')" own />
 
     <ConfirmDialog
       v-model:open="removeOpen"

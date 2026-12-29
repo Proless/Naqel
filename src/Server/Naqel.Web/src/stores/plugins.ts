@@ -97,10 +97,23 @@ export const usePlugins = defineStore('plugins', () => {
       }
     },
     search,
-    /** Installs a version of a plugin; who it's from is known from then on, which the catalog's answer then says. */
-    async install(pluginId: string, version: string): Promise<void> {
-      await api.POST('/api/v1/plugins/{pluginId}/install', { params: { path: { pluginId }, query: { version } } })
-      if (found.value?.some((each) => each.newPublisher)) await search(searched).catch(() => undefined)
+    /** Installs a version of a plugin from a source; who it's from is known from then on, which the catalog's answer then says. */
+    async install(pluginId: string, version: string, source: string): Promise<void> {
+      await api.POST('/api/v1/plugins/{pluginId}/install', { params: { path: { pluginId }, query: { version, source } } })
+      if (found.value?.some((each) => each.newPublisher || each.replacesAnother)) await search(searched).catch(() => undefined)
+    },
+    /** Installs a plugin from its package, or a ZIP file of its folder, and gives it as it is then. */
+    async installFile(file: Blob): Promise<PluginInfo> {
+      const plugin = dataOf(
+        await api.POST('/api/v1/plugins/install', {
+          // The file as it is, which the description can only call a stream
+          body: file as never,
+          bodySerializer: (body) => body as unknown as Blob,
+          headers: { 'Content-Type': 'application/octet-stream' },
+        }),
+      )
+      if (found.value) await search(searched).catch(() => undefined)
+      return plugin
     },
     async remove(pluginId: string): Promise<void> {
       await api.DELETE('/api/v1/plugins/{pluginId}', path(pluginId))

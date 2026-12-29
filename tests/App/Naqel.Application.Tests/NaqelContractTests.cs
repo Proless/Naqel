@@ -2204,7 +2204,6 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     [Fact]
     public async Task An_installed_plugins_update_is_its_newest_version_built_for_this_naqel_until_it_is_installed()
     {
-        InstallTestPlugin();
         var feed = Path.Combine(_temp, "feed");
         PluginPackages.Write(feed, "Naqel.TestPlugin", "1.0.0");
         PluginPackages.Write(feed, "Naqel.TestPlugin", "2.0.0");
@@ -2212,11 +2211,12 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         PluginPackages.Write(feed, "Other.Plugin", "5.0.0");
         var naqel = await StartAsync();
         await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
+        await naqel.Plugins.InstallAsync("Naqel.TestPlugin", "1.0.0", feed, Token);
 
         var update = Assert.Single(await naqel.Plugins.GetUpdatesAsync(Token));
 
         Assert.Equal(("Naqel.TestPlugin", "2.0.0", true, feed), (update.Id, update.Version, update.Compatible, update.Source));
-        await naqel.Plugins.InstallAsync("Naqel.TestPlugin", "2.0.0", Token);
+        await naqel.Plugins.InstallAsync("Naqel.TestPlugin", "2.0.0", cancellationToken: Token);
         Assert.Empty(await naqel.Plugins.GetUpdatesAsync(Token));
     }
 
@@ -2244,6 +2244,44 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         var plugins = await naqel.Plugins.ListAsync(Token);
         Assert.True(plugins.Single(plugin => plugin.Id == "Naqel.Plugin.Test").Official);
         Assert.False(plugins.Single(plugin => plugin.Id == "Other.Plugin").Official);
+    }
+
+    [Fact]
+    public async Task A_plugin_of_the_users_own_is_installed_from_a_file_again_and_again_and_updated_by_no_source()
+    {
+        var feed = Path.Combine(_temp, "feed");
+        PluginPackages.Write(feed, "My.Plugin", "2.0.0");
+        var naqel = await StartAsync();
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
+        await using var events = new EventRecorder(naqel);
+
+        // As its project is built, in its folder; and once more after it was built anew in the same version
+        var installed = await naqel.Plugins.InstallFileAsync(PluginPackages.Zip("My.Plugin", folder: "net10.0/"), Token);
+        await events.WaitForAsync<PluginsChanged>(_ => true, "the plugins changed");
+        var again = await naqel.Plugins.InstallFileAsync(PluginPackages.Zip("My.Plugin", extraFiles: new Dictionary<string, byte[]> { ["readme.txt"] = [1] }), Token);
+
+        Assert.Equal(("My.Plugin", "1.0.0", PluginStatus.Loaded, true, false), (installed.Id, installed.Version, installed.Status, installed.Local, installed.Official));
+        Assert.Equal((PluginStatus.Loaded, null, true), (again.Status, again.PendingVersion, File.Exists(Path.Combine(Data, "plugins", "My.Plugin", "readme.txt"))));
+        Assert.Empty(await naqel.Plugins.GetUpdatesAsync(Token));
+        // The catalog says that another's would take its place, and does it when it's chosen
+        var found = Assert.Single((await naqel.Plugins.SearchAsync("", Token)).Packages);
+        Assert.True(found.ReplacesAnother);
+        await naqel.Plugins.InstallAsync(found.Id, found.Version, found.Source, Token);
+        Assert.False(Assert.Single((await naqel.Plugins.SearchAsync("", Token)).Packages).ReplacesAnother);
+        var replaced = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "My.Plugin");
+        Assert.Equal(("2.0.0", false), (replaced.Version, replaced.Local));
+    }
+
+    [Fact]
+    public async Task A_file_that_isnt_a_plugin_is_refused_with_why()
+    {
+        var naqel = await StartAsync();
+
+        var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.InstallFileAsync(new MemoryStream([1, 2, 3]), Token));
+        var builtIn = await CodeOfAsync(() => naqel.Plugins.InstallFileAsync(PluginPackages.Zip(NaqelApp.BuiltInId), Token));
+
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "Can't install this plugin: it's neither a NuGet package nor a ZIP file"), (refused.Code, refused.Message));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, builtIn);
     }
 
     [Fact]

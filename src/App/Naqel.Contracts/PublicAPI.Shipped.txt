@@ -62,7 +62,6 @@ Naqel.Contracts.INaqel.Settings.get -> Naqel.Contracts.ISettingsOperations!
 Naqel.Contracts.INaqel.SubscribeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Contracts.NaqelEvent!>!
 Naqel.Contracts.IPluginOperations
 Naqel.Contracts.IPluginOperations.GetSettingsAsync(string! pluginId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.SettingValue!>!>!
-Naqel.Contracts.IPluginOperations.InstallAsync(string! pluginId, string? version = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Naqel.Contracts.IPluginOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginInfo!>!>!
 Naqel.Contracts.IPluginOperations.RemoveAsync(string! pluginId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Naqel.Contracts.ISettingsOperations

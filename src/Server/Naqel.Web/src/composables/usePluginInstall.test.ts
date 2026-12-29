@@ -7,7 +7,7 @@ import { usePluginInstall } from './usePluginInstall'
 vi.mock('@nuxt/ui/composables', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 const found = (newPublisher: boolean, id = 'acme.greeting'): PluginPackage => ({
-  id, version: '1.0.0', title: 'Greeting', description: null, authors: null, owners: ['Acme'], verified: false, official: false, newPublisher,
+  id, version: '1.0.0', title: 'Greeting', description: null, authors: null, owners: ['Acme'], verified: false, official: false, newPublisher, replacesAnother: false,
   homePage: null, license: null, licensePage: null, category: null, source: 'https://api.nuget.org/v3/index.json', compatible: true,
 })
 
@@ -50,6 +50,17 @@ describe('installing a plugin', () => {
     expect(await install(found(false))).toBe(true)
     expect(asking.value).toBeNull()
     expect(installed).toEqual(['acme.greeting'])
+  })
+
+  it("asks before someone else's plugin takes the place of one with the same id", async () => {
+    const { install, asking, answer } = usePluginInstall()
+
+    const replacing = install({ ...found(false), replacesAnother: true })
+    expect(asking.value?.id).toBe('acme.greeting')
+    answer(false)
+
+    expect(await replacing).toBe(false)
+    expect(installed).toEqual([])
   })
 
   it('goes on with the one asked about last, as the one before was never agreed to', async () => {

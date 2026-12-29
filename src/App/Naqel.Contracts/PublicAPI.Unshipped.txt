@@ -868,3 +868,9 @@ Naqel.Contracts.PluginPackage.LicensePage.init -> void
 Naqel.Contracts.PluginPackage.LicensePage.get -> System.Uri?
 Naqel.Contracts.PluginPackage.License.get -> string?
 Naqel.Contracts.PluginPackage.HomePage.init -> void
+Naqel.Contracts.PluginPackage.ReplacesAnother.get -> bool
+Naqel.Contracts.PluginPackage.ReplacesAnother.init -> void
+Naqel.Contracts.PluginInfo.Local.get -> bool
+Naqel.Contracts.PluginInfo.Local.init -> void
+Naqel.Contracts.IPluginOperations.InstallAsync(string! pluginId, string? version = null, string? source = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IPluginOperations.InstallFileAsync(System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.PluginInfo!>!
