@@ -139,7 +139,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
   })
 
   test("a newer version the catalog has shows on its plugin's row, which updates to it", async ({ page }) => {
-    // The image has no newer version of a plugin, so the catalog's answer is made up, and the update it offers fails
+    // The server has no newer version of a plugin, so the catalog's answer is made up, and the update it offers fails
     await page.route('**/api/v1/plugins/updates', (route) =>
       route.fulfill({ json: [{ id: http, version: '9.0.0', title: 'HTTP', description: null, authors: 'Proless', source: '/app/plugins', compatible: true }] }),
     )

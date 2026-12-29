@@ -14,7 +14,7 @@ A contributor's change reaches `main` through a pull request; the maintainer mer
 1. **Branch** from `main`, named after the change, such as `web-ui-downloads` or `fix-resume-etag`. A change that builds on another open pull request branches from that one, and its pull request targets that branch.
 2. **Commit** one topic per commit, each building and passing the tests on its own. A message has a short summary in the imperative (`Add the web UI's frame`, `Keep the server's assembly name Naqel.Server`), and a body saying why, when that isn't obvious.
 3. **Open a pull request** against `main`, filling in the [template](.github/pull_request_template.md): what changes and why, how it was tested, and screenshots for UI changes.
-4. **CI must be green:** builds and tests on Linux and Windows, the web UI's checks, the Docker image's smoke and browser tests.
+4. **CI must be green:** builds and tests on Linux and Windows, and the web UI's checks.
 5. **Review:** the maintainer reviews it; answer with new commits on the branch. When `main` moves on, rebase onto it.
 6. **Merging** is the maintainer's, keeping the topic commits: rebase and merge, or a merge commit, not squash.
 

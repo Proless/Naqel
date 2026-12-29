@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 import { workers } from './e2e/servers'
 
-// Runs against servers that deploy/docker/e2e-web.sh starts from the image. The specs run at once, NAQEL_WORKERS of them,
+// Runs against the servers e2e/servers.ts names. The specs run at once, NAQEL_WORKERS of them,
 // and the tests of one after another, but for a spec that says its tests may run at once too
 export default defineConfig({
   testDir: 'e2e',

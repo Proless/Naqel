@@ -1,6 +1,6 @@
 # Security
 
-Please report a security problem privately, not in a public issue: use **Report a vulnerability** on the repository's [Security tab](https://github.com/Proless/Naqel/security). Say what's affected (the libraries, the desktop app, the server, the web UI or the Docker image), its version, and how to reproduce it.
+Please report a security problem privately, not in a public issue: use **Report a vulnerability** on the repository's [Security tab](https://github.com/Proless/Naqel/security). Say what's affected (the libraries, the desktop app, the server or the web UI), its version, and how to reproduce it.
 
 You'll get an answer within a week. A fix is released as a new version, and the advisory published with it, crediting you unless you'd rather not.
 

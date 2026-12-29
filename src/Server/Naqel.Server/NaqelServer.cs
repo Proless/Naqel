@@ -25,7 +25,7 @@ internal static class NaqelServer
     /// Naqel's options from the configuration: the data folder (<c>Data</c>), the plugin catalog's sources until the
     /// user changes them (<c>PluginSources</c>, such as <c>NAQEL_PLUGINSOURCES__0</c>), the folder of plugins that come
     /// with the server (<c>BundledPlugins</c>, <c>plugins</c> next to it unless set), a folder made the
-    /// <c>downloads</c> location on the first start (<c>DefaultLocation</c>, <c>/downloads</c> in the image), and the folder
+    /// <c>downloads</c> location on the first start (<c>DefaultLocation</c>), and the folder
     /// transfers work in, the most they may have there and what it's used for, until the user changes them (<c>WorkFolder</c>,
     /// <c>WorkFolderLimit</c>, <c>WorkFolderUse</c>). A server reaches files only through its storage locations.
     /// </summary>

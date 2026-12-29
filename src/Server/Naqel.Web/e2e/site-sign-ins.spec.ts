@@ -3,7 +3,7 @@ import { itemIn, itemsIn, pasteLinks } from './new'
 import { job } from './jobs'
 import { screenshots, servers, settled } from './servers'
 
-// Signing in to a site for yt-dlp, with the plugin's own prompt from the image: what it asks and refuses needs no
+// Signing in to a site for yt-dlp, with the plugin's own prompt: what it asks and refuses needs no
 // internet. What yt-dlp says of a link does, so that's answered here, as are the transfers
 test.use({ baseURL: servers.open })
 

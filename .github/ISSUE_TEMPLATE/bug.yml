@@ -23,7 +23,6 @@ body:
         - The desktop app
         - The server or its API
         - The web UI
-        - The Docker image
         - A plugin
         - Other
     validations:
@@ -37,7 +36,7 @@ body:
     id: platform
     attributes:
       label: Platform
-      description: Such as Windows 11, Ubuntu 24.04, Docker on a Synology NAS (arm64).
+      description: Such as Windows 11 or Ubuntu 24.04.
   - type: textarea
     id: logs
     attributes:

@@ -5,7 +5,7 @@ const ofWorker = (address: string, worker = process.env.TEST_PARALLEL_INDEX ?? '
 const open = process.env.NAQEL_OPEN ?? 'http://localhost:8080'
 const actions = process.env.NAQEL_ACTIONS ?? 'http://localhost:8083'
 
-/** The servers a test runs against, which deploy/docker/e2e-web.sh starts. Those that aren't a worker's own are one spec's. */
+/** The servers a test runs against, which the environment names. Those that aren't a worker's own are one spec's. */
 export const servers = {
   open: ofWorker(open),
   // Like open, for the tests that add, pause and remove downloads, so they don't change what the others see
@@ -64,7 +64,7 @@ export async function ensureLocations(request: import('@playwright/test').APIReq
   }
 }
 
-/** Leaves the catalog only the plugins that come with the image, its first source, so searching needs no internet. */
+/** Leaves the catalog only the plugins that come with Naqel, its first source, so searching needs no internet. */
 export async function feedOnly(request: import('@playwright/test').APIRequestContext): Promise<void> {
   const settings = (await (await request.get('/api/v1/settings')).json()) as Record<string, unknown>
   const saved = await request.put('/api/v1/settings', { data: { ...settings, pluginSources: [] } })

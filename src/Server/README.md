@@ -14,7 +14,7 @@ Naqel Server: the app as a self-hosted service, with a REST API, live events and
 dotnet run --project src/Server/Naqel.Server -- --data ./server-data --urls http://localhost:5080
 ```
 
-Open `http://localhost:5080`. For Docker, see [deploy/docker](../../deploy/docker/README.md). For developing the web UI with hot reload, `npm run dev` in `Naqel.Web` serves it at `http://localhost:5173`, with `/api` sent to this server.
+Open `http://localhost:5080`. For developing the web UI with hot reload, `npm run dev` in `Naqel.Web` serves it at `http://localhost:5173`, with `/api` sent to this server.
 
 ## The API
 
