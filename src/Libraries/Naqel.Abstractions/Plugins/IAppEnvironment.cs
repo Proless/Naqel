@@ -8,7 +8,7 @@ namespace Naqel.Plugins;
 public interface IAppEnvironment
 {
     /// <summary>
-    /// Naqel's version, such as <c>0.1.5-preview</c>.
+    /// Naqel's version, such as <c>0.4.0</c>.
     /// </summary>
     string Version { get; }
 

@@ -224,7 +224,7 @@ Add the `feed` folder as a plugin source in the app's settings, and install the 
 
 ## Versions
 
-Each plugin has its own version, in its project, raised when it changes; it's released on its own. It runs on any Naqel whose `Naqel.Abstractions` has the same major version as the one it's built against, and no older, so a plugin is rebuilt only when that major version changes.
+The plugins here have Naqel's version and are released with it. A plugin runs on any Naqel whose `Naqel.Abstractions` has the same major version as the one it's built against, and no older, so a plugin is rebuilt only when that major version changes.
 
 ## Writing a plugin
 

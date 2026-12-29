@@ -6,8 +6,6 @@
 		plugin catalog installs, with its own Naqel.WebDav, Naqel.Http and Naqel.Core.
 	-->
 	<PropertyGroup>
-		<!-- Its own version, raised when it changes; released on its own -->
-		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>WebDAV</Title>
 		<Description>Folders on WebDAV servers, such as Nextcloud, ownCloud and many NAS, as locations.</Description>
 		<NaqelPluginCategory>storage</NaqelPluginCategory>

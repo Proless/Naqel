@@ -20,7 +20,13 @@
 		<ProjectReference Include="@(BundledPlugin)" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
 	</ItemGroup>
 
-	<Target Name="PackBundledPlugins" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+	<!-- Not in the build around a host's several frameworks, which has no output folder of its own -->
+	<Target Name="PackBundledPlugins" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true'">
+		<!-- Not beside those of another version, which would be installed and published too -->
+		<ItemGroup>
+			<_OldBundledPackage Include="$(MSBuildProjectDirectory)/$(OutDir)plugins/*.nupkg" />
+		</ItemGroup>
+		<Delete Files="@(_OldBundledPackage)" />
 		<!-- Packed from what the build left, into the host's own folders, so two hosts built at once don't share files.
 		     Without the host's runtime and publishing, which would make it look for its build where there's none -->
 		<MSBuild Projects="@(BundledPlugin)" Targets="Pack" RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;TargetFramework;_IsPublishing"
