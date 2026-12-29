@@ -22,6 +22,7 @@
 
 	<ItemGroup>
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\CloudStorage.cs" Link="Fakes\CloudStorage.cs" />
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\EnglishTests.cs" Link="Fakes\EnglishTests.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\PluginTranslationAssert.cs" Link="Fakes\PluginTranslationAssert.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\RemoteStorage.cs" Link="Fakes\RemoteStorage.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\UploadLinks.cs" Link="Fakes\UploadLinks.cs" />
