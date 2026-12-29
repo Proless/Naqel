@@ -19,13 +19,16 @@ namespace Naqel.Application;
 /// <param name="data">Naqel's data folder</param>
 /// <param name="settings">The user's settings, and where it's kept which folders there were</param>
 /// <param name="mounts">Say whether what they're on is there</param>
-internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSettingsStore settings, FolderMounts mounts) : IDisposable
+internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSettingsStore settings, FolderMounts mounts) : IAsyncDisposable
 {
     /// <summary>The most bytes transfers have in the one in the data folder, unless told otherwise, as it's on the disk of Naqel's own data.</summary>
     public const long DefaultLimit = 10_000_000_000;
 
     // How long a folder has to answer, as a share whose server is off may never do
     private static readonly TimeSpan AnswersWithin = TimeSpan.FromSeconds(10);
+
+    // How long it may still take once Naqel stops
+    private static readonly TimeSpan StopsWithin = TimeSpan.FromSeconds(5);
 
     // Each folder as a storage, by its path, as the mounts know them again by that
     private readonly ConcurrentDictionary<string, FileStorage> _folders = new(StringComparer.Ordinal);
@@ -36,6 +39,8 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
     private volatile IReadOnlyList<string> _roots = [];
     // Held while they change, as transfers start while the user changes the settings
     private readonly SemaphoreSlim _keeping = new(1, 1);
+    // What's being tried in a folder, which goes on by itself once nobody waits for it anymore
+    private readonly ConcurrentDictionary<Task, bool> _trying = new();
 
     private string Default => Path.Combine(data, "work");
 
@@ -172,12 +177,15 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
         }
         try
         {
-            return await Task.Run(async () =>
+            var trying = Task.Run(async () =>
             {
                 Try(folder);
                 var details = await StorageOf(folder).GetDetailsAsync(CancellationToken.None).ConfigureAwait(false);
                 return new LocationDetails { Path = folder, Backend = details.Backend, BackendType = details.BackendType, Available = details.Available, Total = details.Total };
-            }, CancellationToken.None).WaitAsync(AnswersWithin, cancellationToken).ConfigureAwait(false);
+            }, CancellationToken.None);
+            _trying[trying] = true;
+            _ = trying.ContinueWith(done => _trying.TryRemove(done, out _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return await trying.WaitAsync(AnswersWithin, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -238,8 +246,22 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
 
     private string RootOf(string folder) => folder == Default ? folder : Path.Combine(folder, StorageLocations.WorkFolder, _instance);
 
-    /// <inheritdoc />
-    public void Dispose() => _keeping.Dispose();
+    /// <summary>
+    /// Waits for what's still being tried in a folder, so nothing is written there once Naqel stopped, but no longer than a
+    /// share that's there takes.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await Task.WhenAll(_trying.Keys).WaitAsync(StopsWithin).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            // A share that doesn't answer keeps Naqel from stopping no longer; why a folder can't be used was said already
+        }
+        _keeping.Dispose();
+    }
 
     // The folder the user named, or a location's, that one of Naqel's own is in, or null for the one in the data folder
     private string? NamedOf(string root) => root == Default ? null : Path.GetDirectoryName(Path.GetDirectoryName(root));

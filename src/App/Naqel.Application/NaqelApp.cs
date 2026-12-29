@@ -211,7 +211,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await Database.DisposeAsync().ConfigureAwait(false);
         _stopping.Dispose();
         _changes.Dispose();
-        WorkFolder.Dispose();
+        await WorkFolder.DisposeAsync().ConfigureAwait(false);
     }
 
     // What a location lacks, or null where it's there, or isn't a folder of this computer
