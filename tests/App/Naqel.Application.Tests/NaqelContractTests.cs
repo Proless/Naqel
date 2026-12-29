@@ -14,7 +14,7 @@ namespace Naqel.Application.Tests;
 /// prompts, accounts, plugins and settings, and what survives a restart. Each implementation of the contracts runs
 /// them: <see cref="NaqelAppTests"/> in-process, and <c>Naqel.Client</c> over a server's API in its own tests.
 /// </summary>
-public abstract class NaqelContractTests : IAsyncLifetime
+public abstract partial class NaqelContractTests : IAsyncLifetime
 {
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelContractTests", Guid.NewGuid().ToString("N"));
     private readonly List<INaqel> _running = [];

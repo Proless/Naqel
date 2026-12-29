@@ -933,7 +933,15 @@
       "notInTrash": "Das Element befindet sich nicht mehr im Papierkorb",
       "failed": "Der Vorgang ist fehlgeschlagen: {reason}",
       "inUse": "{name} wird von {count, plural, one {einer Übertragung} other {# Übertragungen}} verwendet, die noch nicht abgeschlossen sind ({transfers}). Warten Sie, bis sie fertig sind, oder entfernen Sie sie, und versuchen Sie es dann erneut.",
-      "shared": "{name} wird noch geteilt ({transfers}). Pausieren oder entfernen Sie zuerst die Übertragung und versuchen Sie es dann erneut."
+      "shared": "{name} wird noch geteilt ({transfers}). Pausieren oder entfernen Sie zuerst die Übertragung und versuchen Sie es dann erneut.",
+      "beingWritten": "{path} wird noch geschrieben. Versuchen Sie es erneut, sobald der Vorgang abgeschlossen ist.",
+      "contentChanged": "{path} wurde während des Downloads geändert oder gelöscht",
+      "uploadNotFound": "Der Upload {id} wurde nicht gefunden",
+      "uploadLength": "Ungültige Größe von {path}",
+      "uploadTooLong": "Der Inhalt von {path} überschreitet die angegebene Größe von {length} Byte",
+      "uploadOffset": "Der Upload von {path} muss bei Byte {offset} fortgesetzt werden",
+      "uploadIncomplete": "Der Upload von {path} ist unvollständig",
+      "uploadInterrupted": "Der Upload wurde unterbrochen"
     },
     "plugins": {
       "notLoaded": "Plugin {id} ist nicht geladen",

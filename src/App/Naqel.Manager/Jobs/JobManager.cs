@@ -1040,6 +1040,34 @@ public sealed class JobManager : IAsyncDisposable
         return _moves.MoveAsync(planned, deleting, move, cancellationToken);
     }
 
+    /// <summary>
+    /// Has something other than a job write a file, such as whoever uses Naqel's API, so no job writes it at the same time;
+    /// jobs that are to replace it wait until <c>Claim</c> is disposed of.
+    /// </summary>
+    /// <param name="destination">The file's link, as a job would have it</param>
+    /// <param name="target">Writes it</param>
+    /// <param name="about">What's known of the content</param>
+    /// <param name="cancellationToken">Stops looking for a free name</param>
+    /// <returns>The target to write with, which writes a file beside it where it's to keep both, and what to dispose of once
+    /// it's written, or <c>null</c> while something else writes the file</returns>
+    public async Task<(ITransferTarget Target, IDisposable? Claim)?> TryClaimFileAsync(Uri destination, ITransferTarget target, SourceInfo about, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(about);
+        // No job's id, as whoever this is for doesn't wait in the queue
+        var id = $"naqel.{Guid.NewGuid():N}";
+        try
+        {
+            return await _files.ClaimAsync(id, destination, target, about, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is FileInUseException or TransferException { Kind: TransferErrorKind.AlreadyExists })
+        {
+            _files.Forget(id);
+            return null;
+        }
+    }
+
     // Where a job's content goes, now its engine knows what it holds. An engine asks also while it adds the job, under the
     // manager's lock, so this takes none: where the job goes is kept at once, and the job says so with the next messages.
     private async Task<Uri> PlaceAsync(JobRequest request, JobContent content, CancellationToken cancellationToken)

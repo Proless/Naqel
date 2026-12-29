@@ -715,3 +715,71 @@ Naqel.Contracts.WorkFolderInfo.Use.init -> void
 Naqel.Contracts.NaqelSettings.WorkFolderUse.get -> Naqel.Contracts.WorkFolderUse?
 Naqel.Contracts.NaqelSettings.WorkFolderUse.init -> void
 Naqel.Contracts.IJobOperations.GetLinksAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.JobFileLinks!>!>!
+Naqel.Contracts.ContentRange
+override Naqel.Contracts.ContentRange.ToString() -> string!
+static Naqel.Contracts.ContentRange.operator !=(Naqel.Contracts.ContentRange? left, Naqel.Contracts.ContentRange? right) -> bool
+static Naqel.Contracts.ContentRange.operator ==(Naqel.Contracts.ContentRange? left, Naqel.Contracts.ContentRange? right) -> bool
+override Naqel.Contracts.ContentRange.GetHashCode() -> int
+override Naqel.Contracts.ContentRange.Equals(object? obj) -> bool
+Naqel.Contracts.ContentRange.Equals(Naqel.Contracts.ContentRange? other) -> bool
+Naqel.Contracts.ContentRange.<Clone>$() -> Naqel.Contracts.ContentRange!
+Naqel.Contracts.ContentRange.Deconstruct(out long Offset, out long Length) -> void
+Naqel.Contracts.ContentRange.Offset.get -> long
+Naqel.Contracts.ContentRange.Offset.init -> void
+Naqel.Contracts.ContentRange.Length.get -> long
+Naqel.Contracts.ContentRange.Length.init -> void
+Naqel.Contracts.CreateUploadRequest.Length.get -> long
+Naqel.Contracts.CreateUploadRequest.Length.init -> void
+Naqel.Contracts.CreateUploadRequest.Path.get -> string!
+Naqel.Contracts.LocationContent
+Naqel.Contracts.CreateUploadRequest.Path.init -> void
+Naqel.Contracts.CreateUploadRequest
+override Naqel.Contracts.CreateUploadRequest.ToString() -> string!
+Naqel.Contracts.LocationUpload.Path.get -> string!
+static Naqel.Contracts.CreateUploadRequest.operator !=(Naqel.Contracts.CreateUploadRequest? left, Naqel.Contracts.CreateUploadRequest? right) -> bool
+static Naqel.Contracts.CreateUploadRequest.operator ==(Naqel.Contracts.CreateUploadRequest? left, Naqel.Contracts.CreateUploadRequest? right) -> bool
+override Naqel.Contracts.CreateUploadRequest.GetHashCode() -> int
+override Naqel.Contracts.CreateUploadRequest.Equals(object? obj) -> bool
+Naqel.Contracts.LocationUpload
+Naqel.Contracts.LocationUpload.Length.get -> long
+Naqel.Contracts.CreateUploadRequest.Equals(Naqel.Contracts.CreateUploadRequest? other) -> bool
+Naqel.Contracts.CreateUploadRequest.<Clone>$() -> Naqel.Contracts.CreateUploadRequest!
+Naqel.Contracts.LocationUpload.Length.init -> void
+Naqel.Contracts.CreateUploadRequest.Deconstruct(out string! Path, out long Length) -> void
+Naqel.Contracts.LocationUpload.Path.init -> void
+Naqel.Contracts.LocationUpload.Id.get -> string!
+override Naqel.Contracts.LocationUpload.ToString() -> string!
+static Naqel.Contracts.LocationUpload.operator !=(Naqel.Contracts.LocationUpload? left, Naqel.Contracts.LocationUpload? right) -> bool
+static Naqel.Contracts.LocationUpload.operator ==(Naqel.Contracts.LocationUpload? left, Naqel.Contracts.LocationUpload? right) -> bool
+override Naqel.Contracts.LocationUpload.GetHashCode() -> int
+override Naqel.Contracts.LocationUpload.Equals(object? obj) -> bool
+Naqel.Contracts.LocationUpload.Equals(Naqel.Contracts.LocationUpload? other) -> bool
+Naqel.Contracts.LocationUpload.<Clone>$() -> Naqel.Contracts.LocationUpload!
+Naqel.Contracts.LocationUpload.Id.init -> void
+Naqel.Contracts.LocationUpload.Deconstruct(out string! Id, out string! Path, out long Length) -> void
+Naqel.Contracts.ILocationOperations.OpenReadAsync(string! name, string! path = "", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationContent!>!
+Naqel.Contracts.ILocationOperations.GetUploadAsync(string! name, string! uploadId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationUpload!>!
+Naqel.Contracts.ILocationOperations.WriteUploadAsync(string! name, string! uploadId, long offset, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationUpload!>!
+Naqel.Contracts.ILocationOperations.CompleteUploadAsync(string! name, string! uploadId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationItem!>!
+Naqel.Contracts.ILocationOperations.CancelUploadAsync(string! name, string! uploadId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.ILocationOperations.CreateUploadAsync(string! name, Naqel.Contracts.CreateUploadRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationUpload!>!
+Naqel.Contracts.LocationContent.LocationContent(string! name, string! contentType, System.IO.Stream! content) -> void
+Naqel.Contracts.LocationContent.ContentType.get -> string!
+Naqel.Contracts.LocationContent.Name.get -> string!
+Naqel.Contracts.LocationContent.Content.get -> System.IO.Stream!
+Naqel.Contracts.LocationContent.Length.get -> long?
+Naqel.Contracts.CreateUploadRequest.CreateUploadRequest(string! Path, long Length) -> void
+Naqel.Contracts.CreateUploadRequest.Mode.get -> Naqel.Storage.WriteMode
+Naqel.Contracts.LocationUpload.LocationUpload(string! Id, string! Path, long Length) -> void
+Naqel.Contracts.CreateUploadRequest.Mode.init -> void
+Naqel.Contracts.LocationContent.Version.get -> string?
+Naqel.Contracts.LocationContent.Modified.init -> void
+Naqel.Contracts.LocationContent.Modified.get -> System.DateTimeOffset?
+Naqel.Contracts.ContentRange.ContentRange(long Offset, long Length) -> void
+Naqel.Contracts.LocationUpload.Written.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.ContentRange!>!
+Naqel.Contracts.LocationContent.Length.init -> void
+Naqel.Contracts.LocationContent.Version.init -> void
+Naqel.Contracts.LocationUpload.Written.init -> void
+Naqel.Contracts.LocationUpload.AnyOrder.get -> bool
+Naqel.Contracts.LocationUpload.AnyOrder.init -> void
+Naqel.Contracts.LocationContent.DisposeAsync() -> System.Threading.Tasks.ValueTask

@@ -32,13 +32,16 @@
 	<!-- The app's contract tests, run here through Naqel.Client -->
 	<ItemGroup>
 		<Compile Include="..\..\App\Naqel.Application.Tests\NaqelContractTests.cs" Link="Contracts\NaqelContractTests.cs" />
+		<Compile Include="..\..\App\Naqel.Application.Tests\NaqelContractTests.Contents.cs" Link="Contracts\NaqelContractTests.Contents.cs" />
 		<Compile Include="..\..\App\Naqel.Application.Tests\EventRecorder.cs" Link="Contracts\EventRecorder.cs" />
 	</ItemGroup>
 
 	<!-- The manager tests' fakes, shared rather than copied -->
 	<ItemGroup>
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\CloudStorage.cs" Link="Fakes\CloudStorage.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\FakeAccountProvider.cs" Link="Fakes\FakeAccountProvider.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\FakeEngine.cs" Link="Fakes\FakeEngine.cs" />
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\LeavingTarget.cs" Link="Fakes\LeavingTarget.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\PluginPackages.cs" Link="Fakes\PluginPackages.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\ProtectedResolver.cs" Link="Fakes\ProtectedResolver.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\SlowSource.cs" Link="Fakes\SlowSource.cs" />

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using Naqel.Contracts;
 
 namespace Naqel.Server.Api;
@@ -80,5 +82,58 @@ internal static class LocationEndpoints
         locations.MapDelete("/{name}/trash", (string name, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Locations.EmptyTrashAsync(name, cancellationToken)))
             .WithName("EmptyLocationTrash").WithSummary("Deletes everything in a location's trash for good.");
+
+        locations.MapGet("/{name}/content", ReadAsync)
+            .Produces<Stream>(StatusCodes.Status200OK, "application/octet-stream", "application/zip")
+            .Produces<Stream>(StatusCodes.Status206PartialContent, "application/octet-stream", "application/zip")
+            .WithName("ReadLocationContent").WithSummary("The content of a file of a location, or of a folder as a ZIP file; all of the location unless a path is given. It can be read in ranges, and goes on after a break with If-Range and the ETag.");
+        locations.MapMethods("/{name}/content", [HttpMethods.Head], ReadAsync).ExcludeFromDescription();
+
+        locations.MapPost("/{name}/uploads", async Task<Created<LocationUpload>> (string name, CreateUploadRequest request, INaqel naqel, HttpContext context, CancellationToken cancellationToken) =>
+        {
+            var upload = await naqel.Locations.CreateUploadAsync(name, request, cancellationToken).ConfigureAwait(false);
+            return TypedResults.Created($"{context.Request.PathBase}/api/{NaqelServer.ApiVersion}/locations/{Uri.EscapeDataString(name)}/uploads/{upload.Id}", upload);
+        }).WithName("CreateLocationUpload").WithSummary("Begins writing a file in a location, whose folders are made for it. It gets its name once it's completed, and is canceled after a day nobody wrote to it.");
+
+        locations.MapGet("/{name}/uploads/{uploadId}", (string name, string uploadId, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.GetUploadAsync(name, uploadId, cancellationToken))
+            .WithName("GetLocationUpload").WithSummary("How far an upload is, such as to go on after a break with what's missing.");
+
+        locations.MapPut("/{name}/uploads/{uploadId}", async (string name, string uploadId, long offset, Stream content, INaqel naqel, HttpContext context, IHostApplicationLifetime lifetime, CancellationToken cancellationToken) =>
+        {
+            using var stopping = EndAsItStops(context, lifetime);
+            return await naqel.Locations.WriteUploadAsync(name, uploadId, offset, content, cancellationToken).ConfigureAwait(false);
+        })
+            // Whatever type a client says it is, such as curl, which always says one
+            .Accepts<Stream>("application/octet-stream", "*/*").WithMetadata(new DisableRequestSizeLimitAttribute())
+            .WithName("WriteLocationUpload").WithSummary("Writes a part of an upload's content, of any size. What arrived before it broke off is kept.");
+
+        locations.MapPost("/{name}/uploads/{uploadId}/complete", (string name, string uploadId, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.CompleteUploadAsync(name, uploadId, cancellationToken))
+            .WithName("CompleteLocationUpload").WithSummary("Gives an upload's file its name, once all of its content is written.");
+
+        locations.MapDelete("/{name}/uploads/{uploadId}", (string name, string uploadId, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Locations.CancelUploadAsync(name, uploadId, cancellationToken)))
+            .WithName("CancelLocationUpload").WithSummary("Cancels an upload and deletes what was written of it.");
+    }
+
+    // Content can take hours, which the server doesn't wait for as it stops: whoever reads or sends it goes on once it's
+    // back, as after any connection that broke
+    private static CancellationTokenRegistration EndAsItStops(HttpContext context, IHostApplicationLifetime lifetime) => lifetime.ApplicationStopping.Register(context.Abort);
+
+    private static async Task<FileStreamHttpResult> ReadAsync(string name, INaqel naqel, HttpContext context, IHostApplicationLifetime lifetime, CancellationToken cancellationToken, string path = "")
+    {
+        var content = await naqel.Locations.OpenReadAsync(name, path, cancellationToken).ConfigureAwait(false);
+        context.Response.RegisterForDisposeAsync(content);
+        context.Response.RegisterForDispose(EndAsItStops(context, lifetime));
+        // It's anyone's file, which a browser is only to save, and to ask about again each time
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.CacheControl = "private, no-cache";
+        if (!content.Content.CanSeek)
+        {
+            context.Response.ContentLength = content.Length;
+        }
+        return TypedResults.Stream(content.Content, content.ContentType, content.Name, content.Modified,
+            content.Version == null ? null : new EntityTagHeaderValue($"\"{content.Version}\""), enableRangeProcessing: content.Content.CanSeek);
     }
 }

@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Naqel.Contracts;
@@ -38,10 +39,27 @@ internal sealed class ServerApi(HttpClient http, Func<Task> beforeSending)
         using var response = await SendAsync(method, path, body, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
+    /// <summary>
+    /// Gets content without reading it yet, from <paramref name="from"/> on where that's given, unless it's no longer
+    /// <paramref name="version"/>: then all of it is what's answered.
+    /// </summary>
+    /// <returns>The response, whose content is read from its stream, to be disposed of</returns>
+    public Task<HttpResponseMessage> OpenAsync(string path, long? from, EntityTagHeaderValue? version, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Get, path, null, cancellationToken, HttpCompletionOption.ResponseHeadersRead, headers =>
+        {
+            if (from is { } start)
+            {
+                headers.Range = new RangeHeaderValue(start, null);
+                headers.IfRange = version == null ? null : new RangeConditionHeaderValue(version);
+            }
+        });
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, CancellationToken cancellationToken,
+        HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead, Action<HttpRequestHeaders>? setHeaders = null)
     {
         await beforeSending().ConfigureAwait(false);
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
+        setHeaders?.Invoke(request.Headers);
         if (body is Stream file)
         {
             request.Content = new StreamContent(file) { Headers = { ContentType = new("application/octet-stream") } };
@@ -53,7 +71,7 @@ internal sealed class ServerApi(HttpClient http, Func<Task> beforeSending)
         HttpResponseMessage response;
         try
         {
-            response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            response = await http.SendAsync(request, completion, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpRequestException ex)
         {

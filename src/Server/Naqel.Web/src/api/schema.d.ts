@@ -536,6 +536,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/locations/{name}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The content of a file of a location, or of a folder as a ZIP file; all of the location unless a path is given. It can be read in ranges, and goes on after a break with If-Range and the ETag. */
+        get: operations["ReadLocationContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{name}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Begins writing a file in a location, whose folders are made for it. It gets its name once it's completed, and is canceled after a day nobody wrote to it. */
+        post: operations["CreateLocationUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{name}/uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far an upload is, such as to go on after a break with what's missing. */
+        get: operations["GetLocationUpload"];
+        /** Writes a part of an upload's content, of any size. What arrived before it broke off is kept. */
+        put: operations["WriteLocationUpload"];
+        post?: never;
+        /** Cancels an upload and deletes what was written of it. */
+        delete: operations["CancelLocationUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{name}/uploads/{uploadId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gives an upload's file its name, once all of its content is written. */
+        post: operations["CompleteLocationUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/prompts": {
         parameters: {
             query?: never;
@@ -1333,6 +1403,19 @@ export interface components {
          * @enum {unknown}
          */
         ColorScheme: "System" | "Light" | "Dark";
+        /** @description A part of a file's content. */
+        ContentRange: {
+            /**
+             * Format: int64
+             * @description Where it begins
+             */
+            offset: number;
+            /**
+             * Format: int64
+             * @description How many bytes it has
+             */
+            length: number;
+        };
         /** @description A folder to make in a location. */
         CreateFolderRequest: {
             /** @description The folder, such as `films/2026` */
@@ -1342,6 +1425,18 @@ export interface components {
         CreateKeyRequest: {
             /** @description What it's for, such as the app that uses it */
             name: string;
+        };
+        /** @description A file to write in a location. */
+        CreateUploadRequest: {
+            /** @description The file, such as `photos/2026/beach.jpg`, whose folders are made for it */
+            path: string;
+            /**
+             * Format: int64
+             * @description Its length in bytes
+             */
+            length: number;
+            /** @description What happens when a file is there already. */
+            mode?: components["schemas"]["WriteMode"];
         };
         /**
          * @description Where jobs of some kind go: those from a site, holding files of a type, or with a label. A rule is for a job that has
@@ -1877,6 +1972,26 @@ export interface components {
         LocationTest: {
             /** @description Whether a file was written there and deleted again; not where its storage can't delete */
             written: boolean;
+        };
+        /** @description A file being written in a location. */
+        LocationUpload: {
+            /** @description What it's written, completed or canceled by */
+            id: string;
+            /** @description The file it becomes */
+            path: string;
+            /**
+             * Format: int64
+             * @description Its length in bytes
+             */
+            length: number;
+            /** @description What's written and kept of it, in order, with nothing between two that touch. */
+            written?: components["schemas"]["ContentRange"][];
+            /**
+             * @description Whether its parts can be written in any order, several at once, and go on after Naqel restarted; otherwise, as on a
+             *     WebDAV server, each part begins where the one before ended, and nothing's written any more once Naqel restarted, or
+             *     the server refused a part.
+             */
+            anyOrder?: boolean;
         };
         /** @description A file or folder to move or rename within its location. */
         MoveItemRequest: {
@@ -3788,6 +3903,164 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ReadLocationContent: {
+        parameters: {
+            query?: {
+                path?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["Stream"];
+                    "application/zip": components["schemas"]["Stream"];
+                };
+            };
+            /** @description Partial Content */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["Stream"];
+                    "application/zip": components["schemas"]["Stream"];
+                };
+            };
+        };
+    };
+    CreateLocationUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationUpload"];
+                };
+            };
+        };
+    };
+    GetLocationUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationUpload"];
+                };
+            };
+        };
+    };
+    WriteLocationUpload: {
+        parameters: {
+            query: {
+                offset: number;
+            };
+            header?: never;
+            path: {
+                name: string;
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": components["schemas"]["Stream"];
+                "*/*": components["schemas"]["Stream"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationUpload"];
+                };
+            };
+        };
+    };
+    CancelLocationUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CompleteLocationUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationItem"];
+                };
             };
         };
     };

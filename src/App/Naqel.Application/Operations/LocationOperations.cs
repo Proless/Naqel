@@ -392,6 +392,101 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         return true;
     });
 
+    public Task<LocationContent> OpenReadAsync(string name, string path = "", CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        path = PathOf(path);
+        var storage = (await ReadyAsync(name, cancellationToken).ConfigureAwait(false)).Storage;
+        var item = path.Length > 0 ? await FindAsync(storage, name, path, cancellationToken).ConfigureAwait(false) : null;
+        return await StoredAsync(path, () => item is { IsFolder: false }
+            ? app.Reader.OpenFileAsync(storage, item, cancellationToken)
+            : app.Reader.OpenFolderAsync(storage, item?.Path ?? "", item?.Name ?? TitleOf(name), cancellationToken)).ConfigureAwait(false);
+    });
+
+    public Task<LocationUpload> CreateUploadAsync(string name, CreateUploadRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(request);
+        var path = PathOf(request.Path, needed: true);
+        if (request.Length < 0)
+        {
+            throw Errors.Invalid("locations.uploadLength", ("path", path));
+        }
+        if (!Enum.IsDefined(request.Mode))
+        {
+            throw Errors.Invalid("settings.writeMode");
+        }
+        var location = await ReadyAsync(name, cancellationToken).ConfigureAwait(false);
+        return (await StoredAsync(path, () => app.Uploads.CreateAsync(location, path, request.Length, request.Mode, cancellationToken)).ConfigureAwait(false)).About;
+    });
+
+    public Task<LocationUpload> GetUploadAsync(string name, string uploadId, CancellationToken cancellationToken = default) => Errors.Guard(() =>
+        Task.FromResult(UploadOf(name, uploadId).About));
+
+    public Task<LocationUpload> WriteUploadAsync(string name, string uploadId, long offset, Stream content, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var upload = UploadOf(name, uploadId);
+        var storage = (await ReadyAsync(name, cancellationToken).ConfigureAwait(false)).Storage;
+        return await StoredAsync(upload.Path, async () =>
+        {
+            await upload.WriteAsync(storage, offset, content, cancellationToken).ConfigureAwait(false);
+            return upload.About;
+        }).ConfigureAwait(false);
+    });
+
+    public Task<LocationItem> CompleteUploadAsync(string name, string uploadId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        var upload = UploadOf(name, uploadId);
+        var storage = (await ReadyAsync(name, cancellationToken).ConfigureAwait(false)).Storage;
+        var item = await StoredAsync(upload.Path, () => app.Uploads.CompleteAsync(upload, storage, path => DescribeAsync(storage, path), cancellationToken)).ConfigureAwait(false);
+        app.Details.Forget(storage);
+        return item;
+
+        // The file has its name, whether the storage says more about it or not
+        async Task<LocationItem> DescribeAsync(IStorage storage, string path)
+        {
+            StorageItem? item = null;
+            try
+            {
+                item = await storage.GetAsync(path, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (TransferException)
+            {
+            }
+            return ToItem(name, item ?? new StorageItem(path, path[(path.LastIndexOf('/') + 1)..], IsFolder: false) { Size = upload.About.Length });
+        }
+    });
+
+    public Task CancelUploadAsync(string name, string uploadId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        var upload = UploadOf(name, uploadId);
+        var storage = (await ReadyAsync(name, cancellationToken).ConfigureAwait(false)).Storage;
+        await StoredAsync(upload.Path, async () =>
+        {
+            await app.Uploads.CancelAsync(upload, storage, cancellationToken).ConfigureAwait(false);
+            return true;
+        }).ConfigureAwait(false);
+        app.Details.Forget(storage);
+        return true;
+    });
+
+    private Upload UploadOf(string name, string id)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Registry.Find(name) == null ? throw Errors.NotFound("locations.notFound", ("name", name)) : app.Uploads.Get(name, id);
+    }
+
+    // Whether there's still such a location, and its storage while that's there
+    internal async Task<(bool Exists, IStorage? Storage)> FindStorageAsync(string name, CancellationToken cancellationToken)
+    {
+        if (Registry.Find(name) is not { } entry)
+        {
+            return (false, null);
+        }
+        return (true, Registry.StorageOf(entry) is { } location && await app.MissingAsync(location, fresh: true, cancellationToken).ConfigureAwait(false) == null ? location.Storage : null);
+    }
+
     // A path in a location as asked for, never one in its trash, which only the operations for it reach
     private static string PathOf(string? path, bool needed = false)
     {
@@ -417,6 +512,10 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     // by a browser that leaves: a server may move it all the same, and the jobs have to know
     private async Task<StorageItem> MoveAsync(string name, IStorageMove storage, StorageItem item, string to, bool deleting, CancellationToken cancellationToken)
     {
+        if (app.Uploads.IsWriting(name, item.Path))
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.beingWritten", ("path", item.Path));
+        }
         try
         {
             return await app.Manager.MoveFilesAsync(new ItemMove(name, item.Path, to), deleting, async () =>
