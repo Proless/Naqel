@@ -403,6 +403,30 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
             : app.Reader.OpenFolderAsync(storage, item?.Path ?? "", item?.Name ?? TitleOf(name), cancellationToken)).ConfigureAwait(false);
     });
 
+    public Task<LocationArchive> CreateArchiveAsync(string name, CreateArchiveRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(request);
+        if (Registry.Find(name) == null)
+        {
+            throw Errors.NotFound("locations.notFound", ("name", name));
+        }
+        if (request.Paths is not { Count: > 0 } paths)
+        {
+            throw Errors.Invalid("locations.nothingSelected");
+        }
+        var archive = await app.Archives.CreateAsync(name, [.. paths.Select(path => PathOf(path, needed: true))]).ConfigureAwait(false);
+        return new LocationArchive(archive.Id, archive.Paths);
+    });
+
+    public Task<LocationContent> OpenArchiveAsync(string name, string archiveId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var storage = (await ReadyAsync(name, cancellationToken).ConfigureAwait(false)).Storage;
+        var archive = await app.Archives.GetAsync(name, archiveId).ConfigureAwait(false);
+        return await StoredAsync(archive.Paths[0], () => app.Reader.OpenArchiveAsync(storage, archive.Paths, TitleOf(name), cancellationToken)).ConfigureAwait(false);
+    });
+
     public Task<LocationUpload> CreateUploadAsync(string name, CreateUploadRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);

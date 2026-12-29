@@ -166,4 +166,4 @@ Every setting can be a command-line option or an environment variable.
 | Trusting a proxy | — | `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` | off |
 | Logging | `--Logging:LogLevel:Default=…` | `Logging__LogLevel__Default` | Naqel's messages and ASP.NET Core's warnings |
 
-The data folder holds `naqel.db`, `plugins`, `plugin-data`, `uploads` with how far the files are that apps are sending, `keys`, `server-access.json` and `server-keys`, and `work` with what running transfers of videos have downloaded so far, unless the work folder is elsewhere.
+The data folder holds `naqel.db`, `plugins`, `plugin-data`, `uploads` with how far the files are that apps are sending, `archives` with which files are downloaded together, `keys`, `server-access.json` and `server-keys`, and `work` with what running transfers of videos have downloaded so far, unless the work folder is elsewhere.

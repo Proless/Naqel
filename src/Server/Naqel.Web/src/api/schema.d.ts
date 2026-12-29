@@ -553,6 +553,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/locations/{name}/archives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts several files and folders of a location together, to be read as one ZIP file, which is made as it's read. It's forgotten once nobody has read it for a week. */
+        post: operations["CreateLocationArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{name}/archives/{archiveId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The content of an archive, a ZIP file, which can be read as a folder's. */
+        get: operations["ReadLocationArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/locations/{name}/uploads": {
         parameters: {
             query?: never;
@@ -1416,6 +1450,11 @@ export interface components {
              */
             length: number;
         };
+        /** @description Files and folders of a location to read as one ZIP file. */
+        CreateArchiveRequest: {
+            /** @description Where they are, such as `photos/2026` and `photos/list.txt` */
+            paths: string[];
+        };
         /** @description A folder to make in a location. */
         CreateFolderRequest: {
             /** @description The folder, such as `films/2026` */
@@ -1881,6 +1920,13 @@ export interface components {
             names: string[];
             /** @description The name of the one a job for it goes to while none is chosen, or `null` when none takes it */
             automatic: null | string;
+        };
+        /** @description Files and folders of a location that are read as one ZIP file. */
+        LocationArchive: {
+            /** @description What it's read by */
+            id: string;
+            /** @description What's in it, in order, without what's in a folder that is itself */
+            paths: string[];
         };
         /**
          * @description Where a location really is and how much room it has, in the same terms for every kind of storage; nothing where its
@@ -3936,6 +3982,64 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": components["schemas"]["Stream"];
+                    "application/zip": components["schemas"]["Stream"];
+                };
+            };
+        };
+    };
+    CreateLocationArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateArchiveRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationArchive"];
+                };
+            };
+        };
+    };
+    ReadLocationArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                archiveId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": components["schemas"]["Stream"];
+                };
+            };
+            /** @description Partial Content */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/zip": components["schemas"]["Stream"];
                 };
             };

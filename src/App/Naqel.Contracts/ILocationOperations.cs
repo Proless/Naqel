@@ -155,6 +155,28 @@ public interface ILocationOperations
     Task<LocationContent> OpenReadAsync(string name, string path = "", CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Puts several files and folders of a storage location together, to be read as one ZIP file with
+    /// <see cref="OpenArchiveAsync"/>. Only which they are is kept, until nobody has read it for a week; the ZIP file is made
+    /// as it's read, of what they are then.
+    /// </summary>
+    /// <returns>The archive, the same whenever it's asked for with the same files and folders</returns>
+    /// <exception cref="NaqelException">There's no such location (<see cref="NaqelErrorCode.NotFound"/>), or there are no paths,
+    /// or one isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
+    Task<LocationArchive> CreateArchiveAsync(string name, CreateArchiveRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads an archive as a ZIP file, called what the folder is called that all of it is in, whose content is as
+    /// <see cref="OpenReadAsync"/> gives a folder's.
+    /// </summary>
+    /// <param name="name">The location's name</param>
+    /// <param name="archiveId">The archive</param>
+    /// <param name="cancellationToken">Stops opening it</param>
+    /// <returns>The content, to be disposed of</returns>
+    /// <exception cref="NaqelException">There's no such location or archive, or a file or folder of it is gone
+    /// (<see cref="NaqelErrorCode.NotFound"/>), and as <see cref="OpenReadAsync"/></exception>
+    Task<LocationContent> OpenArchiveAsync(string name, string archiveId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Begins writing a file in a storage location, whose content is sent with <see cref="WriteUploadAsync"/>, in as many
     /// parts as it takes, and which gets its name with <see cref="CompleteUploadAsync"/>, once it's whole. An upload nobody
     /// has written to for a day is canceled.
@@ -240,6 +262,19 @@ public sealed class LocationContent(string name, string contentType, Stream cont
     /// <inheritdoc />
     public ValueTask DisposeAsync() => Content.DisposeAsync();
 }
+
+/// <summary>
+/// Files and folders of a location to read as one ZIP file.
+/// </summary>
+/// <param name="Paths">Where they are, such as <c>photos/2026</c> and <c>photos/list.txt</c></param>
+public sealed record CreateArchiveRequest(IReadOnlyList<string> Paths);
+
+/// <summary>
+/// Files and folders of a location that are read as one ZIP file.
+/// </summary>
+/// <param name="Id">What it's read by</param>
+/// <param name="Paths">What's in it, in order, without what's in a folder that is itself</param>
+public sealed record LocationArchive(string Id, IReadOnlyList<string> Paths);
 
 /// <summary>
 /// A file to write in a location.

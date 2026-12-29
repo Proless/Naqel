@@ -783,3 +783,31 @@ Naqel.Contracts.LocationUpload.Written.init -> void
 Naqel.Contracts.LocationUpload.AnyOrder.get -> bool
 Naqel.Contracts.LocationUpload.AnyOrder.init -> void
 Naqel.Contracts.LocationContent.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Naqel.Contracts.CreateArchiveRequest.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.LocationArchive.Id.get -> string!
+Naqel.Contracts.LocationArchive.Id.init -> void
+Naqel.Contracts.LocationArchive.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.LocationArchive.Paths.init -> void
+Naqel.Contracts.CreateArchiveRequest.Paths.init -> void
+Naqel.Contracts.CreateArchiveRequest
+override Naqel.Contracts.CreateArchiveRequest.ToString() -> string!
+static Naqel.Contracts.CreateArchiveRequest.operator !=(Naqel.Contracts.CreateArchiveRequest? left, Naqel.Contracts.CreateArchiveRequest? right) -> bool
+static Naqel.Contracts.CreateArchiveRequest.operator ==(Naqel.Contracts.CreateArchiveRequest? left, Naqel.Contracts.CreateArchiveRequest? right) -> bool
+override Naqel.Contracts.CreateArchiveRequest.GetHashCode() -> int
+override Naqel.Contracts.CreateArchiveRequest.Equals(object? obj) -> bool
+Naqel.Contracts.CreateArchiveRequest.Equals(Naqel.Contracts.CreateArchiveRequest? other) -> bool
+Naqel.Contracts.CreateArchiveRequest.<Clone>$() -> Naqel.Contracts.CreateArchiveRequest!
+Naqel.Contracts.CreateArchiveRequest.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+Naqel.Contracts.LocationArchive
+override Naqel.Contracts.LocationArchive.ToString() -> string!
+static Naqel.Contracts.LocationArchive.operator !=(Naqel.Contracts.LocationArchive? left, Naqel.Contracts.LocationArchive? right) -> bool
+static Naqel.Contracts.LocationArchive.operator ==(Naqel.Contracts.LocationArchive? left, Naqel.Contracts.LocationArchive? right) -> bool
+override Naqel.Contracts.LocationArchive.GetHashCode() -> int
+override Naqel.Contracts.LocationArchive.Equals(object? obj) -> bool
+Naqel.Contracts.LocationArchive.Equals(Naqel.Contracts.LocationArchive? other) -> bool
+Naqel.Contracts.LocationArchive.<Clone>$() -> Naqel.Contracts.LocationArchive!
+Naqel.Contracts.LocationArchive.Deconstruct(out string! Id, out System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+Naqel.Contracts.ILocationOperations.OpenArchiveAsync(string! name, string! archiveId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationContent!>!
+Naqel.Contracts.ILocationOperations.CreateArchiveAsync(string! name, Naqel.Contracts.CreateArchiveRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationArchive!>!
+Naqel.Contracts.CreateArchiveRequest.CreateArchiveRequest(System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+Naqel.Contracts.LocationArchive.LocationArchive(string! Id, System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void

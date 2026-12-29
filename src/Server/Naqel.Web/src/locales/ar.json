@@ -937,6 +937,8 @@
       "shared": "لا تزال مشاركة {name} جارية ({transfers}). أوقف عملية النقل مؤقتًا أو أزلها أولًا، ثم أعد المحاولة.",
       "beingWritten": "لا تزال كتابة {path} جارية. أعد المحاولة بعد انتهائها.",
       "contentChanged": "تم تغيير {path} أو حذفه أثناء التنزيل",
+      "nothingSelected": "لم يتم تحديد أي ملفات أو مجلدات",
+      "archiveNotFound": "لم يتم العثور على الأرشيف {id}",
       "uploadNotFound": "لم يُعثر على عملية الرفع {id}",
       "uploadLength": "حجم {path} غير صالح",
       "uploadTooLong": "يتجاوز محتوى {path} حجمه البالغ {length} بايت",

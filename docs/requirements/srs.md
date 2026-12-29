@@ -238,7 +238,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-SRV-10 | The server must be available as a Docker image for linux/amd64 and linux/arm64. | Must | Done | `smoke-test.sh`; CI |
 | FR-SRV-12 | An app with an API key must get links that sign a browser in once, within a minute, so its key never reaches a page. | Must | Done | `AccessTests`, `DesktopServerTests` |
 | FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 14): designed with the first plugin that signs in this way | — |
-| FR-SRV-13 | A client must be able to read and write the files of a location over the API: read any part of a file, or of a folder as a ZIP file, and write a file in parts of any size, which continue after what arrived when a connection broke. A file must get its name only once all of it is there, and an upload nobody continues must be deleted. | Must | Done | `NaqelContractTests` (in-process and over the API), `LocationContentsTests`, `ServerTests` |
+| FR-SRV-13 | A client must be able to read and write the files of a location over the API: read any part of a file, or of a folder or several files and folders as a ZIP file, and write a file in parts of any size, which continue after what arrived when a connection broke. A file must get its name only once all of it is there, and an upload nobody continues must be deleted. | Must | Done | `NaqelContractTests` (in-process and over the API), `LocationContentsTests`, `ServerTests` |
 
 ### 3.9 Client
 

@@ -68,6 +68,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         StoredFiles = new StoredFiles(Path.Combine(data, "stored-files"), () => Manager, options.TimeProvider);
         Device = new DeviceFileOperations(Path.Combine(data, "device-files"), StorageLocations, () => Manager, options.TimeProvider, _stopping.Token);
         Uploads = new LocationUploads(Path.Combine(data, "uploads"), () => Manager, options.TimeProvider);
+        Archives = new LocationArchives(Path.Combine(data, "archives"), options.TimeProvider);
         Reader = new LocationReader(options.TimeProvider);
         Settings = new SettingsOperations(this);
         Destinations = new Destinations(StorageLocations, () => PluginSet, options.LocalFiles);
@@ -126,6 +127,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal DeviceFileOperations Device { get; }
 
     internal LocationUploads Uploads { get; }
+
+    internal LocationArchives Archives { get; }
 
     internal LocationReader Reader { get; }
 

@@ -135,6 +135,24 @@ public sealed class LocationContentsTests : IAsyncLifetime
         Assert.Empty(Directory.GetFiles(Path.Combine(_temp, "data", "uploads")));
     }
 
+    [Fact]
+    public async Task An_archive_nobody_has_read_for_a_week_is_forgotten()
+    {
+        await File.WriteAllTextAsync(Path.Combine(Directory.CreateDirectory(Media).FullName, "a.txt"), "a", Token);
+        Task<LocationArchive> ArchiveAsync(params string[] paths) => _naqel.Locations.CreateArchiveAsync("media", new CreateArchiveRequest(paths), Token);
+        var (read, unread) = (await ArchiveAsync("a.txt"), await ArchiveAsync("a.txt", "b.txt"));
+
+        _time.Advance(TimeSpan.FromDays(5));
+        await (await _naqel.Locations.OpenArchiveAsync("media", read.Id, Token)).DisposeAsync();
+        _time.Advance(TimeSpan.FromDays(5));
+        var other = await ArchiveAsync("c.txt");
+
+        Assert.Equal(new[] { read.Id, other.Id }.Order(), Directory.GetFiles(Path.Combine(_temp, "data", "archives")).Select(Path.GetFileNameWithoutExtension).Order());
+        await using var again = await _naqel.Locations.OpenArchiveAsync("media", read.Id, Token);
+        Assert.Equal("media.zip", again.Name);
+        Assert.NotEqual(read.Id, unread.Id);
+    }
+
     // Content of which nothing more comes, though its connection isn't closed
     private sealed class HangingStream(byte[] content) : MemoryStream(content)
     {

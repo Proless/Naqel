@@ -937,6 +937,8 @@
       "shared": "{name} wird noch geteilt ({transfers}). Pausieren oder entfernen Sie zuerst die Übertragung und versuchen Sie es dann erneut.",
       "beingWritten": "{path} wird noch geschrieben. Versuchen Sie es erneut, sobald der Vorgang abgeschlossen ist.",
       "contentChanged": "{path} wurde während des Downloads geändert oder gelöscht",
+      "nothingSelected": "Keine Dateien oder Ordner ausgewählt",
+      "archiveNotFound": "Archiv {id} nicht gefunden",
       "uploadNotFound": "Der Upload {id} wurde nicht gefunden",
       "uploadLength": "Ungültige Größe von {path}",
       "uploadTooLong": "Der Inhalt von {path} überschreitet die angegebene Größe von {length} Byte",

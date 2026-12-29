@@ -937,6 +937,8 @@
       "shared": "{name} is still being seeded ({transfers}). Pause or remove the transfer first, then try again.",
       "beingWritten": "{path} is still being written. Try again once it's complete.",
       "contentChanged": "{path} was changed or deleted during the download",
+      "nothingSelected": "No files or folders selected",
+      "archiveNotFound": "Archive {id} not found",
       "uploadNotFound": "Upload {id} not found",
       "uploadLength": "Invalid size of {path}",
       "uploadTooLong": "The content of {path} exceeds its size of {length} bytes",

@@ -145,6 +145,52 @@ public abstract partial class NaqelContractTests
     }
 
     [Fact]
+    public async Task Several_files_and_folders_are_read_as_one_zip_file_also_after_a_restart()
+    {
+        var naqel = await StartAsync(localFiles: false);
+        await naqel.Locations.AddAsync(new AddLocationRequest("media", NaqelApp.FolderKind) { Title = "Films", Settings = new Dictionary<string, string> { ["path"] = Path.Combine(_temp, "media") } }, Token);
+        WriteFile("media/photos/2026/beach.jpg", "beach");
+        WriteFile("media/photos/2026/more/sea.jpg", "sea");
+        WriteFile("media/photos/list.txt", "list");
+        WriteFile("media/photos/other.txt", "not in it");
+        WriteFile("media/top.txt", "top");
+        Task<LocationArchive> ArchiveAsync(params string[] paths) => naqel.Locations.CreateArchiveAsync("media", new CreateArchiveRequest(paths), Token);
+        async Task<(string Name, byte[] Zip)> OpenAsync(LocationArchive archive)
+        {
+            await using var content = await naqel.Locations.OpenArchiveAsync("media", archive.Id, Token);
+            return (content.Name, await ReadAsync(content));
+        }
+
+        // What's in a folder that's in it goes with that
+        var archive = await ArchiveAsync("photos/list.txt", "photos/2026", "photos/2026/more/sea.jpg");
+        Assert.Equal(["photos/2026", "photos/list.txt"], archive.Paths);
+        var (name, zip) = await OpenAsync(archive);
+        Assert.Equal("photos.zip", name);
+        Assert.Equal(["photos/", "photos/2026/", "photos/2026/beach.jpg", "photos/2026/more/", "photos/2026/more/sea.jpg", "photos/list.txt"], Unzip(zip).Keys);
+        // From all over the location, it's called what that is
+        (name, var all) = await OpenAsync(await ArchiveAsync("top.txt", "photos/2026/more"));
+        Assert.Equal("Films.zip", name);
+        Assert.Equal(["Films/", "Films/photos/2026/more/", "Films/photos/2026/more/sea.jpg", "Films/top.txt"], Unzip(all).Keys);
+
+        await StopAsync(naqel);
+        naqel = await StartAsync(localFiles: false);
+        await using (var later = await naqel.Locations.OpenArchiveAsync("media", archive.Id, Token))
+        {
+            Assert.Equal(zip[100..], await ReadAsync(later, from: 100));
+        }
+        Assert.Equal(archive.Id, (await ArchiveAsync("photos/2026", "photos/list.txt")).Id);
+
+        // Only the location's own, only what's there, and never what isn't to be read
+        await FolderAsync(naqel, "else", Path.Combine(_temp, "else"));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.OpenArchiveAsync("else", archive.Id, Token)));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.OpenArchiveAsync("media", "naqel", Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => ArchiveAsync()));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => ArchiveAsync("photos/list.txt", "../data")));
+        File.Delete(Path.Combine(_temp, "media", "photos", "list.txt"));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.OpenArchiveAsync("media", archive.Id, Token)));
+    }
+
+    [Fact]
     public async Task An_upload_goes_on_after_a_break_and_a_restart_and_the_file_is_the_same()
     {
         var naqel = await StartAsync(localFiles: false);

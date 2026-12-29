@@ -121,6 +121,12 @@ internal sealed class LocationOperations(ServerApi api) : ILocationOperations
     public Task<LocationContent> OpenReadAsync(string name, string path = "", CancellationToken cancellationToken = default) =>
         ServerContent.OpenAsync(api, $"locations/{Segment(name)}/content?path={Value(path)}", cancellationToken);
 
+    public Task<LocationArchive> CreateArchiveAsync(string name, CreateArchiveRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationArchive>(HttpMethod.Post, $"locations/{Segment(name)}/archives", request, cancellationToken);
+
+    public Task<LocationContent> OpenArchiveAsync(string name, string archiveId, CancellationToken cancellationToken = default) =>
+        ServerContent.OpenAsync(api, $"locations/{Segment(name)}/archives/{Segment(archiveId)}/content", cancellationToken);
+
     public Task<LocationUpload> CreateUploadAsync(string name, CreateUploadRequest request, CancellationToken cancellationToken = default) =>
         api.SendAsync<LocationUpload>(HttpMethod.Post, $"locations/{Segment(name)}/uploads", request, cancellationToken);
 

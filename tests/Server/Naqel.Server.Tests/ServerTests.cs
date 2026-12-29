@@ -103,6 +103,12 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal(("media.zip", "application/zip"), (folder.Content.Headers.ContentDisposition!.FileNameStar, folder.Content.Headers.ContentType!.MediaType));
         Assert.Equal(folder.Content.Headers.ContentLength, (await folder.Content.ReadAsByteArrayAsync(Token)).Length);
 
+        // Several, where their archive says, as their folder's ZIP file is
+        using var created = await api.PostAsync("locations/media/archives", new CreateArchiveRequest(["page ä.html"]));
+        using var archive = await api.GetAsync(created.Headers.Location, Token);
+        Assert.Equal((HttpStatusCode.Created, "media.zip", "bytes"), (created.StatusCode, archive.Content.Headers.ContentDisposition!.FileNameStar, string.Join(',', archive.Headers.AcceptRanges)));
+        Assert.Equal(await folder.Content.ReadAsByteArrayAsync(Token), await archive.Content.ReadAsByteArrayAsync(Token));
+
         // Changed, it's sent from its start
         File.WriteAllText(Path.Combine(media, "page ä.html"), "other");
         using var changed = await GetAsync("page ä.html", from: 20, ifRange: version);
@@ -436,7 +442,7 @@ public sealed class ServerTests : IAsyncLifetime
         [
             "GetInfo", "ListJobs", "GetSpeedHistory", "GetJob", "GetJobView", "GetJobLinks", "AddJob", "AddJobs", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "PauseJobs", "ResumeJobs", "RemoveJobs", "SetJobLimits", "SetJobLabels", "StoreFile", "SetJobResolver", "ListResolvers", "FindResolvers",
             "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationDetails", "UseLocationWithoutMount", "RemoveLocation", "BrowseLocation",
-            "ReadLocationContent", "CreateLocationUpload", "GetLocationUpload", "WriteLocationUpload", "CompleteLocationUpload", "CancelLocationUpload",
+            "ReadLocationContent", "CreateLocationArchive", "ReadLocationArchive", "CreateLocationUpload", "GetLocationUpload", "WriteLocationUpload", "CompleteLocationUpload", "CancelLocationUpload",
             "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListPrompts", "RespondToPrompt",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ShowPluginPage", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "GetWorkFolder", "TestWorkFolder", "UseWorkFolderWithoutMount", "ListEngines",

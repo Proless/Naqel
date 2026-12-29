@@ -61,6 +61,8 @@ internal static partial class ErrorMessages
         ["locations.shared"] = "{name} is still being seeded ({transfers}). Pause or remove the transfer first, then try again.",
         ["locations.beingWritten"] = "{path} is still being written. Try again once it's complete.",
         ["locations.contentChanged"] = "{path} was changed or deleted during the download",
+        ["locations.nothingSelected"] = "No files or folders selected",
+        ["locations.archiveNotFound"] = "Archive {id} not found",
         ["locations.uploadNotFound"] = "Upload {id} not found",
         ["locations.uploadLength"] = "Invalid size of {path}",
         ["locations.uploadTooLong"] = "The content of {path} exceeds its size of {length} bytes",

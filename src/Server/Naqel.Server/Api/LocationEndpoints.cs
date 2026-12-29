@@ -89,6 +89,18 @@ internal static class LocationEndpoints
             .WithName("ReadLocationContent").WithSummary("The content of a file of a location, or of a folder as a ZIP file; all of the location unless a path is given. It can be read in ranges, and goes on after a break with If-Range and the ETag.");
         locations.MapMethods("/{name}/content", [HttpMethods.Head], ReadAsync).ExcludeFromDescription();
 
+        locations.MapPost("/{name}/archives", async Task<Created<LocationArchive>> (string name, CreateArchiveRequest request, INaqel naqel, HttpContext context, CancellationToken cancellationToken) =>
+        {
+            var archive = await naqel.Locations.CreateArchiveAsync(name, request, cancellationToken).ConfigureAwait(false);
+            return TypedResults.Created($"{context.Request.PathBase}/api/{NaqelServer.ApiVersion}/locations/{Uri.EscapeDataString(name)}/archives/{archive.Id}/content", archive);
+        }).WithName("CreateLocationArchive").WithSummary("Puts several files and folders of a location together, to be read as one ZIP file, which is made as it's read. It's forgotten once nobody has read it for a week.");
+
+        locations.MapGet("/{name}/archives/{archiveId}/content", ReadArchiveAsync)
+            .Produces<Stream>(StatusCodes.Status200OK, "application/zip")
+            .Produces<Stream>(StatusCodes.Status206PartialContent, "application/zip")
+            .WithName("ReadLocationArchive").WithSummary("The content of an archive, a ZIP file, which can be read as a folder's.");
+        locations.MapMethods("/{name}/archives/{archiveId}/content", [HttpMethods.Head], ReadArchiveAsync).ExcludeFromDescription();
+
         locations.MapPost("/{name}/uploads", async Task<Created<LocationUpload>> (string name, CreateUploadRequest request, INaqel naqel, HttpContext context, CancellationToken cancellationToken) =>
         {
             var upload = await naqel.Locations.CreateUploadAsync(name, request, cancellationToken).ConfigureAwait(false);
@@ -121,9 +133,14 @@ internal static class LocationEndpoints
     // back, as after any connection that broke
     private static CancellationTokenRegistration EndAsItStops(HttpContext context, IHostApplicationLifetime lifetime) => lifetime.ApplicationStopping.Register(context.Abort);
 
-    private static async Task<FileStreamHttpResult> ReadAsync(string name, INaqel naqel, HttpContext context, IHostApplicationLifetime lifetime, CancellationToken cancellationToken, string path = "")
+    private static async Task<FileStreamHttpResult> ReadAsync(string name, INaqel naqel, HttpContext context, IHostApplicationLifetime lifetime, CancellationToken cancellationToken, string path = "") =>
+        Send(await naqel.Locations.OpenReadAsync(name, path, cancellationToken).ConfigureAwait(false), context, lifetime);
+
+    private static async Task<FileStreamHttpResult> ReadArchiveAsync(string name, string archiveId, INaqel naqel, HttpContext context, IHostApplicationLifetime lifetime, CancellationToken cancellationToken) =>
+        Send(await naqel.Locations.OpenArchiveAsync(name, archiveId, cancellationToken).ConfigureAwait(false), context, lifetime);
+
+    private static FileStreamHttpResult Send(LocationContent content, HttpContext context, IHostApplicationLifetime lifetime)
     {
-        var content = await naqel.Locations.OpenReadAsync(name, path, cancellationToken).ConfigureAwait(false);
         context.Response.RegisterForDisposeAsync(content);
         context.Response.RegisterForDispose(EndAsItStops(context, lifetime));
         // It's anyone's file, which a browser is only to save, and to ask about again each time

@@ -1228,6 +1228,96 @@
         }
       }
     },
+    "/api/v1/locations/{name}/archives": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Puts several files and folders of a location together, to be read as one ZIP file, which is made as it's read. It's forgotten once nobody has read it for a week.",
+        "operationId": "CreateLocationArchive",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateArchiveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationArchive"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/archives/{archiveId}/content": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "The content of an archive, a ZIP file, which can be read as a folder's.",
+        "operationId": "ReadLocationArchive",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "archiveId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Partial Content",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/locations/{name}/uploads": {
       "post": {
         "tags": [
@@ -3066,6 +3156,22 @@
         },
         "description": "A part of a file's content."
       },
+      "CreateArchiveRequest": {
+        "required": [
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where they are, such as `photos/2026` and `photos/list.txt`"
+          }
+        },
+        "description": "Files and folders of a location to read as one ZIP file."
+      },
       "CreateFolderRequest": {
         "required": [
           "path"
@@ -3945,6 +4051,27 @@
           }
         },
         "description": "The resolvers of one link."
+      },
+      "LocationArchive": {
+        "required": [
+          "id",
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What it's read by"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What's in it, in order, without what's in a folder that is itself"
+          }
+        },
+        "description": "Files and folders of a location that are read as one ZIP file."
       },
       "LocationDetails": {
         "type": "object",
