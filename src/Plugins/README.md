@@ -218,6 +218,14 @@ dotnet pack src/Plugins/Naqel.Plugin.Http -c Release -p:PackPlugins=true -o feed
 
 Add the `feed` folder as a plugin source in the app's settings, and install the plugin from the catalog; it loads at once.
 
+A plugin runs with all of Naqel's rights, so the catalog says who offers it:
+
+- **Naqel's own** (*Official*), whose ids start with `Naqel.Plugin.`, install only from the folder that comes with Naqel or from Naqel's account on nuget.org. Under that name, anything else is left out, so to try a build of one of them see [development](../../docs/contributing/development.md#a-plugin).
+- **From nuget.org**, the owners are the accounts nuget.org says own the package, and *Verified* means nuget.org keeps the start of its id for them. What a package says of itself counts for nothing.
+- **From any other source** nobody checks who made what, so the source as a whole is who it's from.
+
+Before the first plugin from an owner or a source is installed, the app asks. It shows the home page and the licence in the catalog, too. A source that can't be reached is said, and the others are searched all the same.
+
 ## Coming with Naqel
 
 `Bundled.targets` packs the plugins listed in it into `plugins` next to the desktop app and the server whenever they're built or published, and their first start installs them. A new plugin that should come with Naqel goes into its `BundledPlugin` items.

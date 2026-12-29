@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import ItemRow from '../common/ItemRow.vue'
 import ListGroup from '../common/ListGroup.vue'
+import PluginPublisherDialog from './PluginPublisherDialog.vue'
 import { usePluginInstall } from '../../composables/usePluginInstall'
 import { byCategory, packageAction, type PluginPackage } from '../../lib/plugins'
 import { messageOf } from '../../lib/errors'
@@ -14,7 +15,7 @@ const props = defineProps<{ query?: string }>()
 const emit = defineEmits<{ installed: [plugin: PluginPackage] }>()
 const plugins = usePlugins()
 const { t } = useI18n()
-const { installing, install: installPackage } = usePluginInstall()
+const { installing, install: installPackage, asking, answer } = usePluginInstall()
 
 const groups = computed(() => byCategory(plugins.found ?? []))
 
@@ -38,6 +39,10 @@ onMounted(() => {
   void plugins.loadSources().catch(() => undefined)
 })
 
+// Who nuget.org says owns it, where it does, rather than who the package says made it
+const madeBy = (found: PluginPackage) => found.owners.join(', ') || found.authors
+const licenceOf = (found: PluginPackage) => (found.license ? t('plugins.found.licenceOf', { licence: found.license }) : t('plugins.found.licence'))
+
 async function install(found: PluginPackage): Promise<void> {
   if (await installPackage(found)) emit('installed', found)
 }
@@ -49,6 +54,16 @@ async function install(found: PluginPackage): Promise<void> {
       <UInput v-model="query" dir="auto" icon="i-lucide-search" :placeholder="t('plugins.search.placeholder')" :aria-label="t('plugins.search.label')" class="flex-1" />
       <AppButton kind="secondary" type="submit" :loading="searching">{{ t('plugins.search.submit') }}</AppButton>
     </form>
+    <UAlert
+      v-if="!searchError && plugins.unreachable.length > 0"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-triangle-alert"
+      :title="t('plugins.search.unreachable', { sources: plugins.unreachable.map(plugins.sourceName).join(', ') })"
+      :description="t('plugins.search.unreachableDescription')"
+      class="m-4"
+      data-testid="unreachable"
+    />
     <UAlert v-if="searchError" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('plugins.search.failed')" :description="searchError" class="m-4" />
     <div v-else-if="plugins.found === null" class="catalog__loading" :aria-label="t('plugins.search.searching')" aria-busy="true">
       <USkeleton v-for="row in 2" :key="row" class="h-14 w-full" />
@@ -66,13 +81,20 @@ async function install(found: PluginPackage): Promise<void> {
         <ItemRow v-for="found in group.plugins" :key="`${found.source}/${found.id}`" :icon="group.icon" :title="found.title" :data-package="found.id">
           <template #badges>
             <span class="version">{{ found.version }}</span>
+            <UBadge v-if="found.official" color="primary" variant="soft" class="rounded-full">{{ t('plugins.found.official') }}</UBadge>
+            <UBadge v-if="found.verified && !found.official" color="success" variant="soft" class="rounded-full">{{ t('plugins.found.verified') }}</UBadge>
             <UBadge v-if="!found.compatible" color="neutral" variant="soft" class="rounded-full">{{ t('plugins.found.notForThisVersion') }}</UBadge>
           </template>
           <span v-if="found.description">{{ found.description }}</span>
           <span
-            >{{ found.authors ? t('plugins.found.idBy', { id: found.id, authors: found.authors }) : found.id }} · {{ t('plugins.found.from') }}
+            >{{ madeBy(found) ? t('plugins.found.idBy', { id: found.id, authors: madeBy(found) }) : found.id }} · {{ t('plugins.found.from') }}
             <span>{{ plugins.sourceName(found.source) }}</span></span
           >
+          <span v-if="found.homePage || found.licensePage || found.license" class="links">
+            <a v-if="found.homePage" :href="found.homePage" target="_blank" rel="noopener noreferrer" class="links__link">{{ t('plugins.found.homePage') }}</a>
+            <a v-if="found.licensePage" :href="found.licensePage" target="_blank" rel="noopener noreferrer" class="links__link">{{ licenceOf(found) }}</a>
+            <span v-else-if="found.license">{{ licenceOf(found) }}</span>
+          </span>
           <template #actions>
             <AppButton
               :kind="packageAction(found, plugins.all).enabled ? 'primary' : 'quiet'"
@@ -87,6 +109,7 @@ async function install(found: PluginPackage): Promise<void> {
         </ItemRow>
       </ListGroup>
     </ul>
+    <PluginPublisherDialog :asking="asking" @answer="answer" />
   </section>
 </template>
 
@@ -114,6 +137,17 @@ async function install(found: PluginPackage): Promise<void> {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+}
+.links__link {
+  color: var(--color-accent-strong);
+}
+.links__link:hover {
+  text-decoration: underline;
 }
 .version {
   color: var(--color-text-muted);

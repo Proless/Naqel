@@ -31,7 +31,7 @@ internal sealed class PluginSources(string pluginsDirectory, string? bundled, Ap
                 if (_catalog == null || !_searched.SequenceEqual(searched, StringComparer.Ordinal))
                 {
                     _searched = searched;
-                    _catalog = new PluginCatalog(pluginsDirectory, Bundled is { } own ? [own.Address, .. searched] : searched);
+                    _catalog = new PluginCatalog(pluginsDirectory, searched, Bundled?.Address);
                 }
                 return _catalog;
             }

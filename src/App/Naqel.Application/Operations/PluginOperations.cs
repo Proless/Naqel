@@ -44,22 +44,37 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     public Task<IReadOnlyList<PluginSource>> ListSourcesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<PluginSource>>(app.PluginSources.Bundled is { } bundled ? [bundled, .. app.AppSettings.Current.PluginSources] : app.AppSettings.Current.PluginSources);
 
-    public Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    public Task<PluginSearch> SearchAsync(string query = "", CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
-        var entries = await app.PluginSources.Catalog.SearchAsync(query, cancellationToken).ConfigureAwait(false);
-        return (IReadOnlyList<PluginPackage>)[.. entries.Select(entry => new PluginPackage(entry.Id, entry.Version, entry.Title)
+        var search = await app.PluginSources.Catalog.SearchAsync(query, cancellationToken).ConfigureAwait(false);
+        var known = await app.AppSettings.LoadPluginPublishersAsync(cancellationToken).ConfigureAwait(false);
+        return new PluginSearch([.. search.Entries.Select(entry => From(entry, known))]) { UnreachableSources = search.Unreachable };
+    });
+
+    private static PluginPackage From(CatalogEntry entry, IReadOnlySet<string> known)
+    {
+        var official = entry.ComesWithNaqel || PluginCatalog.IsOwn(entry.Id);
+        return new PluginPackage(entry.Id, entry.Version, entry.Title)
         {
             Description = entry.Description,
             Authors = entry.Authors,
             Category = entry.Category,
             Source = entry.Source,
-            Compatible = entry.Compatible
-        })];
-    });
+            Compatible = entry.Compatible,
+            Owners = entry.Owners,
+            Verified = entry.Verified,
+            Official = official,
+            NewPublisher = !official && !entry.Publishers.Any(known.Contains),
+            HomePage = entry.HomePage,
+            License = entry.License,
+            LicensePage = entry.LicensePage
+        };
+    }
 
     public Task<IReadOnlyList<PluginPackage>> GetUpdatesAsync(CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         var updates = new List<PluginPackage>();
+        var known = await app.AppSettings.LoadPluginPublishersAsync(cancellationToken).ConfigureAwait(false);
         foreach (var plugin in await ListAsync(cancellationToken).ConfigureAwait(false))
         {
             if (plugin.BuiltIn || plugin.PendingRemoval)
@@ -69,14 +84,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             var newest = await app.PluginSources.Catalog.FindUpdateAsync(plugin.Id, plugin.PendingVersion ?? plugin.Version, cancellationToken).ConfigureAwait(false);
             if (newest != null)
             {
-                updates.Add(new PluginPackage(newest.Id, newest.Version, newest.Title)
-                {
-                    Description = newest.Description,
-                    Authors = newest.Authors,
-                    Category = newest.Category,
-                    Source = newest.Source,
-                    Compatible = true
-                });
+                updates.Add(From(newest, known));
             }
         }
         return (IReadOnlyList<PluginPackage>)updates;
@@ -92,8 +100,13 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         {
             CheckNotInUse(loaded);
         }
-        var manifest = await app.PluginSources.Catalog.InstallAsync(pluginId, version, cancellationToken).ConfigureAwait(false);
-        var id = manifest.Id;
+        var installed = await app.PluginSources.Catalog.InstallAsync(pluginId, version, cancellationToken).ConfigureAwait(false);
+        var id = installed.Manifest.Id;
+        var known = await app.AppSettings.LoadPluginPublishersAsync(cancellationToken).ConfigureAwait(false);
+        if (!installed.Publishers.All(known.Contains))
+        {
+            await app.AppSettings.SavePluginPublishersAsync(known.Concat(installed.Publishers).ToHashSet(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
+        }
         var disabled = app.PluginSet.Disabled.Any(plugin => plugin.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
         if (loaded != null)
         {
@@ -431,6 +444,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         Description = manifest.Description,
         Authors = manifest.Authors,
         Category = manifest.Category,
+        Official = PluginCatalog.IsOwn(manifest.Id),
         HomePage = HomePageOf(manifest.HomePage),
         License = manifest.License
     };

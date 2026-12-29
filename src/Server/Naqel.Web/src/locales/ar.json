@@ -562,13 +562,26 @@
       "noneTitle": "لا توجد نتائج",
       "noneMatches": "لا توجد إضافات تطابق «{query}».",
       "noneAtAll": "لا توجد إضافات متاحة.",
-      "searching": "جارٍ البحث عن الإضافات"
+      "searching": "جارٍ البحث عن الإضافات",
+      "unreachable": "تعذّر الوصول إلى {sources}",
+      "unreachableDescription": "الإضافات من هناك غير مدرجة."
     },
     "found": {
       "notForThisVersion": "غير متوافقة",
       "action": "{action} {title}",
       "idBy": "{id} · من {authors}",
-      "from": "من"
+      "from": "من",
+      "official": "رسمية",
+      "verified": "موثّقة",
+      "homePage": "الصفحة الرئيسية",
+      "licence": "الترخيص",
+      "licenceOf": "الترخيص: {licence}"
+    },
+    "publisher": {
+      "title": "أتريد تثبيت {title}؟",
+      "owned": "لم تُثبّت إضافة من {owners} من قبل.",
+      "unknown": "لا يتحقق أحد ممن ينشر الإضافات في {source}.",
+      "access": "يمكن للإضافات قراءة ملفاتك واستخدام حساباتك. ثبّت الإضافات ممن تثق بهم فقط."
     },
     "install": {
       "didntLoad": "ثُبّتت {title} {version}، لكن فشل تحميلها",

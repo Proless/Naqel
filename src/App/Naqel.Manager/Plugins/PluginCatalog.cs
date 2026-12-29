@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Naqel.Plugins;
 using NuGet.Common;
@@ -51,19 +52,34 @@ public sealed class PluginCatalog
     private const string PluginFolder = "plugin/";
     private static readonly JsonSerializerOptions ManifestJson = new() { PropertyNameCaseInsensitive = true };
 
+    // Naqel's own plugins' ids start with it, and its account on nuget.org is the only one there that may offer them
+    private const string OwnPrefix = "Naqel.Plugin.";
+    private const string OwnAccount = "Proless";
+
     private readonly string _plugins;
+    private readonly string? _bundled;
 
     /// <summary>
-    /// A catalog over <paramref name="sources"/>, such as <c>https://api.nuget.org/v3/index.json</c> or a folder,
-    /// installing into <paramref name="pluginsDirectory"/>.
+    /// A catalog over the folder of plugins that come with Naqel, if any, and then <paramref name="sources"/>, such as
+    /// <c>https://api.nuget.org/v3/index.json</c> or a folder, installing into <paramref name="pluginsDirectory"/>.
     /// </summary>
-    public PluginCatalog(string pluginsDirectory, IEnumerable<string> sources)
+    public PluginCatalog(string pluginsDirectory, IEnumerable<string> sources, string? bundled = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(pluginsDirectory);
         ArgumentNullException.ThrowIfNull(sources);
         _plugins = Path.GetFullPath(pluginsDirectory);
-        Sources = [.. sources];
+        _bundled = bundled;
+        Sources = bundled == null ? [.. sources] : [bundled, .. sources];
     }
+
+    /// <summary>
+    /// Whether a plugin's id is one of Naqel's own, which the catalog takes only from the folder that comes with Naqel and from
+    /// Naqel's account on nuget.org: another source could offer anything under a name the user knows.
+    /// </summary>
+    public static bool IsOwn(string id) => id.StartsWith(OwnPrefix, StringComparison.OrdinalIgnoreCase);
+
+    // Who owns a package is known only where the source itself says it, not the package, as anyone can write one
+    internal Func<string, bool> IsNuGetOrg { get; init; } = source => Uri.TryCreate(source, UriKind.Absolute, out var address) && address is { Scheme: "https", Host: "api.nuget.org" };
 
     /// <summary>
     /// Whether <paramref name="id"/> can be a plugin's: a package's id, such as <c>Naqel.Plugin.Http</c>. A plugin's folders
@@ -124,58 +140,128 @@ public sealed class PluginCatalog
 
     /// <summary>
     /// The plugins the sources offer that match <paramref name="query"/>, newest version each, the first source's when
-    /// several have one.
+    /// several have one; and the sources that couldn't be reached, which the others don't wait for or fail with.
     /// </summary>
-    public async Task<IReadOnlyList<CatalogEntry>> SearchAsync(string query = "", CancellationToken cancellationToken = default)
+    /// <exception cref="Exception">No source could be reached, and why the first couldn't</exception>
+    public async Task<CatalogSearch> SearchAsync(string query = "", CancellationToken cancellationToken = default)
+    {
+        var searches = Sources.Select(async source =>
+        {
+            try
+            {
+                return (Source: source, Found: await SearchAsync(source, query, cancellationToken).ConfigureAwait(false), Problem: (Exception?)null);
+            }
+#pragma warning disable CA1031 // A source can fail in any way; the others are searched all the same
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+            {
+                return (Source: source, Found: [], Problem: ex);
+            }
+        });
+        var results = await Task.WhenAll(searches).ConfigureAwait(false);
+        ThrowIfAllFailed([.. results.Select(result => result.Problem).OfType<Exception>()]);
+        return new CatalogSearch(
+            [.. results.SelectMany(result => result.Found).DistinctBy(entry => entry.Id, StringComparer.OrdinalIgnoreCase)],
+            [.. results.Where(result => result.Problem != null).Select(result => result.Source)]);
+    }
+
+    private async Task<List<CatalogEntry>> SearchAsync(string source, string query, CancellationToken cancellationToken)
     {
         var entries = new List<CatalogEntry>();
-        foreach (var source in Sources)
+        var search = await Repository.Factory.GetCoreV3(source).GetResourceAsync<PackageSearchResource>(cancellationToken).ConfigureAwait(false);
+        if (search == null)
         {
-            var search = await Repository.Factory.GetCoreV3(source).GetResourceAsync<PackageSearchResource>(cancellationToken).ConfigureAwait(false);
-            if (search == null)
+            // A source that can't search, such as some private feeds, still installs by id
+            return entries;
+        }
+        var results = await search.SearchAsync(query, new SearchFilter(includePrerelease: true), 0, 100, NullLogger.Instance, cancellationToken).ConfigureAwait(false);
+        // A folder lists every version of each, in the disk's order, where a feed lists only the newest
+        foreach (var package in results.GroupBy(found => found.Identity.Id, StringComparer.OrdinalIgnoreCase).Select(versions => versions.MaxBy(found => found.Identity.Version)!))
+        {
+            var owner = OwnerOf(package, source);
+            if (!TagsOf(package.Tags).Contains(PackageTag, StringComparer.OrdinalIgnoreCase) || !MayOffer(source, package.Identity.Id, owner))
             {
-                // A source that can't search, such as some private feeds, still installs by id
                 continue;
             }
-            var results = await search.SearchAsync(query, new SearchFilter(includePrerelease: true), 0, 100, NullLogger.Instance, cancellationToken).ConfigureAwait(false);
-            // A folder lists every version of each, in the disk's order, where a feed lists only the newest
-            foreach (var package in results.GroupBy(found => found.Identity.Id, StringComparer.OrdinalIgnoreCase).Select(versions => versions.MaxBy(found => found.Identity.Version)!))
-            {
-                if (!TagsOf(package.Tags).Contains(PackageTag, StringComparer.OrdinalIgnoreCase) || entries.Any(entry => entry.Id.Equals(package.Identity.Id, StringComparison.OrdinalIgnoreCase)))
-                {
-                    continue;
-                }
-                // The newest version is built for newer contracts than Naqel's: an older one may still fit
-                var fitting = Fits(package) ? package : await NewestFittingAsync(source, package.Identity.Id, cancellationToken).ConfigureAwait(false) ?? package;
-                entries.Add(EntryOf(fitting, source));
-            }
+            // The newest version is built for newer contracts than Naqel's: an older one may still fit
+            var fitting = Fits(package) ? package : await NewestFittingAsync(source, package.Identity.Id, cancellationToken).ConfigureAwait(false) ?? package;
+            entries.Add(EntryOf(fitting, source, owner));
         }
         return entries;
     }
 
+    // Without any source, or with one that answered, there's something to say
+    private void ThrowIfAllFailed(List<Exception> problems)
+    {
+        if (problems.Count > 0 && problems.Count == Sources.Count)
+        {
+            ExceptionDispatchInfo.Throw(problems[0]);
+        }
+    }
+
     /// <summary>
     /// An update for a plugin: its newest version built for this Naqel, from the first source that has one, if that's
-    /// newer than <paramref name="current"/>; otherwise <c>null</c>.
+    /// newer than <paramref name="current"/>; otherwise <c>null</c>. A source that can't be reached has none.
     /// </summary>
     /// <param name="id">The plugin's package id</param>
     /// <param name="current">The version installed, or <c>null</c> when it isn't known</param>
     /// <param name="cancellationToken">Stops looking</param>
+    /// <exception cref="Exception">No source could be reached, and why the first couldn't</exception>
     public async Task<CatalogEntry?> FindUpdateAsync(string id, string? current, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
+        var problems = new List<Exception>();
         foreach (var source in Sources)
         {
-            var newest = await NewestFittingAsync(source, id, cancellationToken).ConfigureAwait(false);
-            if (newest != null)
+            try
             {
-                if (NuGetVersion.TryParse(current, out var installed) && newest.Identity.Version <= installed)
+                var newest = await NewestFittingAsync(source, id, cancellationToken).ConfigureAwait(false);
+                if (newest == null)
                 {
-                    return null;
+                    continue;
                 }
-                return EntryOf(newest, source);
+                var owner = await FindOwnerAsync(source, id, cancellationToken).ConfigureAwait(false);
+                if (!MayOffer(source, id, owner))
+                {
+                    continue;
+                }
+                return NuGetVersion.TryParse(current, out var installed) && newest.Identity.Version <= installed ? null : EntryOf(newest, source, owner);
+            }
+#pragma warning disable CA1031 // A source can fail in any way; the others are asked all the same
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+            {
+                problems.Add(ex);
             }
         }
+        ThrowIfAllFailed(problems);
         return null;
+    }
+
+    private bool MayOffer(string source, string id, PackageOwner owner) =>
+        !IsOwn(id) || source == _bundled || owner.Accounts.Contains(OwnAccount, StringComparer.OrdinalIgnoreCase);
+
+    // Only nuget.org's search says who owns a package, not what it has about its versions
+    private async Task<PackageOwner> FindOwnerAsync(string source, string id, CancellationToken cancellationToken)
+    {
+        if (!IsNuGetOrg(source))
+        {
+            return PackageOwner.Unknown;
+        }
+        var search = await Repository.Factory.GetCoreV3(source).GetResourceAsync<PackageSearchResource>(cancellationToken).ConfigureAwait(false);
+        // A folder, which stands in for nuget.org in the tests, doesn't know its search's words
+        var query = Uri.TryCreate(source, UriKind.Absolute, out var address) && !address.IsFile ? "packageid:" + id : id;
+        var found = search == null ? [] : await search.SearchAsync(query, new SearchFilter(includePrerelease: true), 0, 20, NullLogger.Instance, cancellationToken).ConfigureAwait(false);
+        return found.FirstOrDefault(package => package.Identity.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) is { } package ? OwnerOf(package, source) : PackageOwner.Unknown;
+    }
+
+    private PackageOwner OwnerOf(IPackageSearchMetadata package, string source) => IsNuGetOrg(source)
+        ? new PackageOwner([.. (package.Owners ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)], package.PrefixReserved)
+        : PackageOwner.Unknown;
+
+    private sealed record PackageOwner(IReadOnlyList<string> Accounts, bool Verified)
+    {
+        public static PackageOwner Unknown { get; } = new([], false);
     }
 
     /// <summary>
@@ -196,9 +282,21 @@ public sealed class PluginCatalog
 
     private static bool Fits(IPackageSearchMetadata package) => PluginContract.Supports(AbstractionsVersionOf(package.Tags));
 
-    private static CatalogEntry EntryOf(IPackageSearchMetadata package, string source) =>
+    private CatalogEntry EntryOf(IPackageSearchMetadata package, string source, PackageOwner owner) =>
         new(package.Identity.Id, package.Identity.Version.ToNormalizedString(), package.Title is { Length: > 0 } title ? title : package.Identity.Id,
-            package.Description, package.Authors, CategoryOf(package.Tags), source, Fits(package));
+            package.Description, package.Authors, CategoryOf(package.Tags), source, Fits(package))
+        {
+            Owners = owner.Accounts,
+            Verified = owner.Verified,
+            ComesWithNaqel = source == _bundled,
+            FromNuGetOrg = IsNuGetOrg(source),
+            HomePage = OnTheWeb(package.ProjectUrl),
+            License = package.LicenseMetadata is { Type: LicenseType.Expression } license ? license.License : null,
+            LicensePage = OnTheWeb(package.LicenseUrl)
+        };
+
+    // Whoever made the package wrote its addresses, and the UIs open them
+    private static Uri? OnTheWeb(Uri? address) => address is { IsAbsoluteUri: true, Scheme: "https" or "http" } ? address : null;
 
     // The newest version of a plugin in a source that this Naqel's contracts support
     private static async Task<IPackageSearchMetadata?> NewestFittingAsync(string source, string id, CancellationToken cancellationToken)
@@ -218,12 +316,12 @@ public sealed class PluginCatalog
     /// <see cref="ApplyPending(string, string)"/> once the plugin is unloaded, or when Naqel starts next.
     /// </summary>
     /// <param name="id">The plugin's package id</param>
-    /// <param name="version">The version, or <c>null</c> for the newest</param>
+    /// <param name="version">The version, or <c>null</c> for the newest built for this Naqel</param>
     /// <param name="cancellationToken">Stops installing</param>
-    /// <returns>The plugin's manifest</returns>
+    /// <returns>The plugin's manifest, and who it's from</returns>
     /// <exception cref="KeyNotFoundException">No source has the package, or that version of it</exception>
     /// <exception cref="InvalidDataException">The package isn't a plugin this Naqel can load</exception>
-    public async Task<PluginManifest> InstallAsync(string id, string? version = null, CancellationToken cancellationToken = default)
+    public async Task<InstalledPackage> InstallAsync(string id, string? version = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         if (!IsId(id))
@@ -232,7 +330,7 @@ public sealed class PluginCatalog
         }
         using var cache = new SourceCacheContext { NoCache = true };
         using var package = new MemoryStream();
-        await DownloadAsync(id, version, package, cache, cancellationToken).ConfigureAwait(false);
+        var publishers = await DownloadAsync(id, version, package, cache, cancellationToken).ConfigureAwait(false);
         package.Position = 0;
 
         using var reader = new PackageArchiveReader(package);
@@ -278,7 +376,7 @@ public sealed class PluginCatalog
             TryDeleteDirectory(staging);
             throw;
         }
-        return manifest;
+        return new InstalledPackage(manifest, publishers);
     }
 
     /// <summary>
@@ -302,7 +400,7 @@ public sealed class PluginCatalog
         {
             return now;
         }
-        var bundled = new PluginCatalog(_plugins, [folder]);
+        var bundled = new PluginCatalog(_plugins, [], folder);
         var installed = Installed.ToDictionary(manifest => manifest.Id, manifest => manifest.Version, StringComparer.OrdinalIgnoreCase);
         // One built for other contracts can't load, whatever its version: the one that comes with Naqel replaces it
         var unloadable = Installed.Where(manifest => !PluginContract.Supports(manifest.AbstractionsVersion))
@@ -320,7 +418,7 @@ public sealed class PluginCatalog
                 unloadable.Remove(change.Id);
             }
         }
-        foreach (var entry in await bundled.SearchAsync(cancellationToken: cancellationToken).ConfigureAwait(false))
+        foreach (var entry in (await bundled.SearchAsync(cancellationToken: cancellationToken).ConfigureAwait(false)).Entries)
         {
             if (!entry.Compatible)
             {
@@ -575,22 +673,54 @@ public sealed class PluginCatalog
         return false;
     }
 
-    private async Task DownloadAsync(string id, string? version, Stream destination, SourceCacheContext cache, CancellationToken cancellationToken)
+    // The package from the first source that has it, and who it's from
+    private async Task<IReadOnlyList<string>> DownloadAsync(string id, string? version, Stream destination, SourceCacheContext cache, CancellationToken cancellationToken)
     {
         var wanted = version == null ? null : NuGetVersion.Parse(version);
-        foreach (var source in Sources)
+        Exception? problem = null;
+        // Without a version, one for this Naqel is looked for everywhere before any other, which then says why it can't be used
+        bool[] fitting = wanted == null ? [true, false] : [false];
+        foreach (var onlyFitting in fitting)
         {
-            var find = await Repository.Factory.GetCoreV3(source).GetResourceAsync<FindPackageByIdResource>(cancellationToken).ConfigureAwait(false);
-            if (find == null)
+            foreach (var source in Sources)
             {
-                continue;
+                try
+                {
+                    var chosen = onlyFitting ? (await NewestFittingAsync(source, id, cancellationToken).ConfigureAwait(false))?.Identity.Version : wanted;
+                    var find = await Repository.Factory.GetCoreV3(source).GetResourceAsync<FindPackageByIdResource>(cancellationToken).ConfigureAwait(false);
+                    if (find == null || onlyFitting && chosen == null)
+                    {
+                        continue;
+                    }
+                    var versions = (await find.GetAllVersionsAsync(id, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false)).ToList();
+                    chosen = chosen == null ? versions.Max() : versions.Find(available => available == chosen);
+                    if (chosen == null)
+                    {
+                        continue;
+                    }
+                    var owner = await FindOwnerAsync(source, id, cancellationToken).ConfigureAwait(false);
+                    if (!MayOffer(source, id, owner))
+                    {
+                        continue;
+                    }
+                    destination.SetLength(0);
+                    if (await find.CopyNupkgToStreamAsync(id, chosen, destination, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false))
+                    {
+                        return CatalogEntry.PublishersOf(source, IsNuGetOrg(source), owner.Accounts);
+                    }
+                }
+#pragma warning disable CA1031 // A source can fail in any way; the plugin may be in another
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+                {
+                    problem ??= ex;
+                }
             }
-            var versions = (await find.GetAllVersionsAsync(id, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false)).ToList();
-            var chosen = wanted == null ? versions.Max() : versions.FirstOrDefault(available => available == wanted);
-            if (chosen != null && await find.CopyNupkgToStreamAsync(id, chosen, destination, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false))
-            {
-                return;
-            }
+        }
+        if (problem != null)
+        {
+            // It may be there
+            ExceptionDispatchInfo.Throw(problem);
         }
         throw new KeyNotFoundException(version == null ? $"No source has the plugin {id}" : $"No source has version {version} of the plugin {id}");
     }

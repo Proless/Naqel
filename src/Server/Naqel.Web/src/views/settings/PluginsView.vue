@@ -10,6 +10,7 @@ import ItemRow from '../../components/common/ItemRow.vue'
 import PageSheet from '../../components/common/PageSheet.vue'
 import PageHeader from '../../components/layout/PageHeader.vue'
 import PluginCatalogDialog from '../../components/plugins/PluginCatalogDialog.vue'
+import PluginPublisherDialog from '../../components/plugins/PluginPublisherDialog.vue'
 import { usePluginInstall } from '../../composables/usePluginInstall'
 import { byCategory, canSwitch, pluginBadge, versionOf, type PluginInfo } from '../../lib/plugins'
 import { usePlugins } from '../../stores/plugins'
@@ -54,7 +55,7 @@ onMounted(() => {
 
 // Adding one from the catalog, and updating one the catalog has a newer version of
 const adding = ref(false)
-const { installing, install } = usePluginInstall()
+const { installing, install, asking, answer } = usePluginInstall()
 
 // Turning a plugin off and on
 const switching = ref<string | null>(null)
@@ -74,6 +75,7 @@ const removing = ref<PluginInfo | null>(null)
 const removeOpen = ref(false)
 function menu(plugin: PluginInfo): DropdownMenuItem[] {
   return [
+    ...(plugin.homePage ? [{ label: t('plugins.found.homePage'), icon: 'i-lucide-external-link', to: plugin.homePage, target: '_blank' }] : []),
     {
       label: t('plugins.remove'),
       icon: 'i-lucide-trash-2',
@@ -122,6 +124,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
             >
               <template #badges>
                 <span v-if="versionOf(plugin)" class="version">{{ versionOf(plugin) }}</span>
+                <UBadge v-if="plugin.official" color="primary" variant="soft" class="rounded-full">{{ t('plugins.found.official') }}</UBadge>
                 <UBadge v-if="pluginBadge(plugin)" :color="pluginBadge(plugin)!.color" variant="soft" class="rounded-full">{{ pluginBadge(plugin)!.label }}</UBadge>
               </template>
               <span v-if="plugin.description">{{ translatePlugin(plugin.id, 'description', plugin.description) }}</span>
@@ -171,6 +174,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
       </ItemList>
     </div>
 
+    <PluginPublisherDialog :asking="asking" @answer="answer" />
     <PluginCatalogDialog v-model:open="adding" :title="t('plugins.addTitle')" />
 
     <ConfirmDialog
