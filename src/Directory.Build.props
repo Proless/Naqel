@@ -9,9 +9,9 @@
 	-->
 
 	<!--
-		Naqel's version, everything's but that of Naqel.Abstractions, the plugin contracts: the one worked towards, higher
-		than the last release. Without a suffix it's that release; CI builds what's on main as edge.<number>, and any other
-		build is dev. build/release.py checks it.
+		Naqel's version, that of the apps and the libraries; Naqel.Abstractions, the plugin contracts, and each plugin have
+		their own, in their projects. It's the one worked towards, higher than the last release. Without a suffix it's that
+		release; CI builds what's on main as edge.<number>, and any other build is dev. build/release.py checks them all.
 	-->
 	<PropertyGroup>
 		<VersionPrefix>0.4.0</VersionPrefix>

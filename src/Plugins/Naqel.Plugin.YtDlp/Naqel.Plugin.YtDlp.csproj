@@ -6,6 +6,8 @@
 		folder the host loads; its package, made with -p:PackPlugins=true, is what the plugin catalog installs.
 	-->
 	<PropertyGroup>
+		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->
+		<VersionPrefix>0.4.0</VersionPrefix>
 		<Title>yt-dlp</Title>
 		<Description>Downloads videos and audio from YouTube, Vimeo and more than 1,600 other sites with yt-dlp, which is installed and updated automatically.</Description>
 		<NaqelPluginCategory>media</NaqelPluginCategory>

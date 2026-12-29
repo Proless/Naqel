@@ -6,6 +6,8 @@
 		plugin catalog installs, with its own Naqel.Sftp, Naqel.Core and SSH.NET.
 	-->
 	<PropertyGroup>
+		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->
+		<VersionPrefix>0.4.0</VersionPrefix>
 		<Title>SFTP</Title>
 		<Description>Folders on SSH servers, such as a NAS, a VPS or any Linux machine, as locations, through SFTP.</Description>
 		<NaqelPluginCategory>storage</NaqelPluginCategory>

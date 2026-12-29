@@ -248,7 +248,11 @@ Before the first plugin from an owner or a source is installed, the app asks. Na
 
 ## Versions
 
-The plugins here have Naqel's version and are released with it. A plugin runs on any Naqel whose `Naqel.Abstractions` has the same major version as the one it's built against, and no older, so a plugin is rebuilt only when that major version changes.
+Each plugin has its own version, in its project, which has nothing to do with Naqel's and is raised only when the plugin changes ([releasing](../../docs/contributing/releasing.md#versions)).
+
+Whether a plugin works with a Naqel is decided by the plugin contracts, `Naqel.Abstractions`, alone. A plugin records the version of them it's built against, and runs on any Naqel whose contracts have the same major version and are no older. Built against 3.1, it runs with 3.1 and 3.4, but not with 3.0, which may lack something it uses, nor with 4.0. Naqel checks it in the catalog, before it installs a plugin and each time it loads one, and says so where one doesn't fit.
+
+The contracts are all a plugin shares with Naqel. Any library it uses, `Naqel.Core` too, it carries in its own folder and loads from there, so it runs with the very version it was built and tested with, and a change inside Naqel's can't break it.
 
 ## Writing a plugin
 
