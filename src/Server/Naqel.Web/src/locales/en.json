@@ -463,6 +463,11 @@
       "save": "Save",
       "saved": "{name} saved"
     },
+    "confirm": {
+      "title": "Confirm: {setting}",
+      "about": "The server identified itself with this. Compare it with what the server itself says before you go on. Naqel hasn't signed in yet.",
+      "go": "Confirm and continue"
+    },
     "testing": {
       "works": "Connection successful",
       "written": "Read and write access confirmed.",
@@ -627,6 +632,7 @@
     "find": "Find a plugin"
   },
   "settingField": {
+    "again": "Enter it again for the new server",
     "kept": "Saved. Type to replace.",
     "none": "None",
     "search": "Search"
@@ -932,6 +938,7 @@
     "locations": {
       "noKind": "{kind} storage isn't available. Install a plugin that provides it",
       "notAPath": "{path} isn't a valid path",
+      "confirmSetting": "Confirm the {title} first. The server has {value}",
       "storageFailed": "Couldn't set up the storage: {reason}",
       "notFound": "Location {name} doesn't exist",
       "noTitle": "Enter a name for the location",
@@ -985,6 +992,7 @@
     },
     "settings": {
       "needed": "{title} is required",
+      "secretAgain": "Enter the {title} again, as the server's address changed",
       "unknown": "Unknown setting {key}",
       "number": "{title} must be a number",
       "boolean": "{title} must be on or off",

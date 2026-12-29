@@ -30,3 +30,5 @@ Open `http://localhost:5080`. Its data is in `server-data` in the repository (`P
 Errors are problem details with the contract's error code as `code`. With a password, everything but `/api/info`, the description and signing in needs a sign-in cookie or an API key (`Authorization: Bearer naqel_…`).
 
 Another website's page can't use the server through its visitor's browser: a change it sends is refused, and so are the events. Without a password, the server answers only to addresses, names without a dot and those of a home network (`.local`, `.lan`, `.home`, `.internal`), unless `NAQEL_ALLOWEDHOSTS` names the ones it has. Programs that aren't a browser aren't affected.
+
+Behind a reverse proxy, name its address or network in `NAQEL_TRUSTEDPROXIES`, several separated by commas, such as `127.0.0.1` or `172.18.0.0/16`. The server then takes the proxy's word for who asks (`X-Forwarded-For`) and whether over HTTPS (`X-Forwarded-Proto`), which the proxy must send. Without it, everyone behind the proxy shares one limit on signing in, so someone guessing the password keeps the others out too. Name only proxies: what's named can say it's anyone.

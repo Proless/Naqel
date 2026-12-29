@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.SignalR;
 using Naqel.Application;
 using Naqel.Contracts;
@@ -161,10 +162,21 @@ internal static class NaqelServer
         });
         builder.Services.AddNaqelAccess(keepKeys, desktop);
         builder.Services.AddSignInLimit();
+        var proxies = TrustedProxies.Of(builder.Configuration["TrustedProxies"]);
+        // Only then, as options that name none trust everyone
+        if (proxies.Any)
+        {
+            builder.Services.Configure<ForwardedHeadersOptions>(proxies.Apply);
+        }
         builder.Services.AddSignalR(options => options.AddFilter<HubErrorFilter>())
             .AddJsonProtocol(options => ServerJson.Apply(options.PayloadSerializerOptions));
 
         var app = builder.Build();
+        // First, so everything after it knows who asks
+        if (proxies.Any)
+        {
+            app.UseForwardedHeaders();
+        }
         app.UseBrowserGuard();
         app.UseExceptionHandler();
         app.UseStatusCodePages();

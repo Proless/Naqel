@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
+using NuGet.Packaging.Signing;
 
 namespace Naqel.Manager.Tests;
 
@@ -437,6 +438,69 @@ public sealed class PluginCatalogTests : IDisposable
     private string NuGetOrg => Path.Combine(_temp, "nuget.org");
 
     private PluginCatalog WithNuGetOrg(string? bundled = null) => new(Plugins, [Feed, NuGetOrg], bundled) { IsNuGetOrg = source => source == NuGetOrg };
+
+    [Theory]
+    [InlineData("signed", null)]
+    [InlineData("unsigned", "it isn't signed")]
+    [InlineData("signed by another", "another signed it")]
+    [InlineData("changed since", "")]
+    public async Task A_source_that_signs_its_packages_is_taken_at_its_word_only_for_those_it_signed(string how, string? refusal)
+    {
+        using var its = Certificate();
+        using var anothers = Certificate();
+        var certificates = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { its.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256) };
+        var package = PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
+        if (how != "unsigned")
+        {
+            await SignAsync(package, how == "signed by another" ? anothers : its);
+        }
+        if (how == "changed since")
+        {
+            // One byte of the assembly, which its ZIP file doesn't notice as it's opened
+            var content = await File.ReadAllBytesAsync(package, Token);
+            content[content.Length / 3] ^= 1;
+            await File.WriteAllBytesAsync(package, content, Token);
+        }
+        var catalog = new PluginCatalog(Plugins, [Feed])
+        {
+            CertificatesOf = (_, _) => Task.FromResult<IReadOnlySet<string>?>(certificates)
+        };
+
+        if (refusal == null)
+        {
+            Assert.Equal("Acme.Greeting", (await catalog.InstallAsync("Acme.Greeting", cancellationToken: Token)).Manifest.Id);
+            return;
+        }
+        var refused = await Assert.ThrowsAsync<InvalidDataException>(() => catalog.InstallAsync("Acme.Greeting", cancellationToken: Token));
+        Assert.StartsWith($"The package Acme.Greeting isn't as {Feed} signed it: {refusal}", refused.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(Plugins, ".pending", "Acme.Greeting")));
+    }
+
+    [Fact]
+    public async Task A_folder_says_nothing_of_signing_so_its_packages_need_no_signature()
+    {
+        Assert.Null(await PackageSignature.CertificatesOfAsync(Feed, Token));
+    }
+
+    private static System.Security.Cryptography.X509Certificates.X509Certificate2 Certificate()
+    {
+        using var key = System.Security.Cryptography.RSA.Create(2048);
+        var request = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=A feed", key, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension([new System.Security.Cryptography.Oid("1.3.6.1.5.5.7.3.3")], critical: false));
+        return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+    }
+
+    // As a feed signs a package it was given
+    private static async Task SignAsync(string package, System.Security.Cryptography.X509Certificates.X509Certificate2 certificate)
+    {
+        var signed = package + ".signed";
+        using (var request = new RepositorySignPackageRequest(certificate, NuGet.Common.HashAlgorithmName.SHA256, NuGet.Common.HashAlgorithmName.SHA256, new Uri("https://feed.test/v3/index.json"), ["Acme"]))
+        using (var options = SigningOptions.CreateFromFilePaths(package, signed, overwrite: true, new X509SignatureProvider(timestampProvider: null), NuGet.Common.NullLogger.Instance))
+        {
+            await SigningUtility.SignAsync(options, request, Token);
+        }
+        File.Move(signed, package, overwrite: true);
+    }
 
     [Theory]
     [InlineData("https://api.nuget.org/v3/index.json", true)]

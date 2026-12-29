@@ -44,7 +44,8 @@ public sealed class SmbPlugin : INaqelPlugin
             new SettingDefinition(HostSetting, "Server", SettingKind.Text)
             {
                 Description = "The server's name or address, such as nas.local or 192.168.1.10.",
-                Required = true
+                Required = true,
+                IsAddress = true
             },
             new SettingDefinition(ShareSetting, "Share", SettingKind.Text)
             {
@@ -61,7 +62,7 @@ public sealed class SmbPlugin : INaqelPlugin
             {
                 Description = "The user's Windows domain. Leave empty for local users, such as on a NAS."
             },
-            new SettingDefinition(PortSetting, "Port", SettingKind.Number) { Default = "445" }
+            new SettingDefinition(PortSetting, "Port", SettingKind.Number) { Default = "445", IsAddress = true }
         ], Create));
     }
 

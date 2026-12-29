@@ -32,7 +32,8 @@ public sealed class WebDavPlugin : INaqelPlugin
             new SettingDefinition(UrlSetting, "URL", SettingKind.Text)
             {
                 Description = "The folder's URL, such as https://cloud.example.com/remote.php/dav/files/user/ for Nextcloud.",
-                Required = true
+                Required = true,
+                IsAddress = true
             },
             new SettingDefinition(UserSetting, "User name", SettingKind.Text),
             new SettingDefinition(PasswordSetting, "Password", SettingKind.Secret)

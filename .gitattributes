@@ -1,5 +1,6 @@
 # Every text file has LF line endings, in the repository and in every checkout, Windows' too
 * text=auto eol=lf
 
-# Test fixtures that are archives
+# Test fixtures that are archives or signatures
 *.xz binary
+*.sig binary

@@ -51,7 +51,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var kind = Registry.KindOf(known.Stored.Kind)
             ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", known.Stored.Title), ("problem", known.Problem));
         var title = request.Title is { } given ? CheckedTitle(given, of: name) : known.Stored.Title;
-        var stored = await StoredAsync(name, kind, request.Settings, kept: known.Stored.Secrets, cancellationToken).ConfigureAwait(false) with { Title = title };
+        var stored = await StoredAsync(name, kind, request.Settings, kept: new KeptSettings(known.Stored.Settings, known.Stored.Secrets), cancellationToken).ConfigureAwait(false) with { Title = title };
         var entry = await Registry.UpdateAsync(stored, kind, Create(kind, stored), cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new LocationsChanged { Time = app.Now });
         return ToInfo(entry);
@@ -77,17 +77,21 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     // A location as it's kept from what the user gave, checked, with the defaults, and made ready by its kind; a secret
     // not given keeps its value, and one given as empty, as any other value, is none
     private static async Task<StoredLocation> StoredAsync(string name, StorageKind kind, IReadOnlyDictionary<string, string> given,
-        IReadOnlyDictionary<string, string>? kept, CancellationToken cancellationToken, bool prepare = true)
+        KeptSettings? kept, CancellationToken cancellationToken)
     {
         var values = SettingRules.WithKeptSecrets(kind.Settings, given, kept);
         SettingRules.CheckAll(kind.Settings, values);
         IReadOnlyDictionary<string, string> settings = SettingValues.Resolve(kind.Settings, values);
-        if (prepare && kind.Prepare != null)
+        if (kind.Prepare != null)
         {
             try
             {
                 var prepared = await kind.Prepare(settings, cancellationToken).ConfigureAwait(false);
                 settings = prepared.Where(setting => kind.Settings.Any(definition => definition.Key == setting.Key)).ToDictionary(StringComparer.Ordinal);
+            }
+            catch (SettingConfirmationException ex) when (kind.Settings.FirstOrDefault(definition => definition.Key == ex.Key) is { } setting)
+            {
+                throw Errors.Invalid("locations.confirmSetting", ("title", setting.Title), ("setting", ex.Key), ("value", ex.Value));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -128,13 +132,14 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         ArgumentNullException.ThrowIfNull(request);
         var kind = Registry.KindOf(request.Kind)
             ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
-        IReadOnlyDictionary<string, string>? kept = null;
+        KeptSettings? kept = null;
         if (request.Name is { } name)
         {
-            kept = (Registry.Find(name) ?? throw Errors.NotFound("locations.notFound", ("name", name))).Stored.Secrets;
+            var stored = (Registry.Find(name) ?? throw Errors.NotFound("locations.notFound", ("name", name))).Stored;
+            kept = new KeptSettings(stored.Settings, stored.Secrets);
         }
-        // As it's typed, not made ready, which a storage that can be tried doesn't need
-        var storage = Create(kind, await StoredAsync(request.Name ?? "", kind, request.Settings, kept, cancellationToken, prepare: false).ConfigureAwait(false));
+        // Made ready as to be kept, so nothing is signed in to that the user hasn't confirmed
+        var storage = Create(kind, await StoredAsync(request.Name ?? "", kind, request.Settings, kept, cancellationToken).ConfigureAwait(false));
         try
         {
             return await TryAsync(storage, cancellationToken).ConfigureAwait(false);

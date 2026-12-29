@@ -46,7 +46,8 @@ public sealed class WebhookPlugin : INaqelPlugin
             new SettingDefinition(UrlSetting, "URL", SettingKind.Text)
             {
                 Description = "The http or https URL that receives the JSON POST request.",
-                Required = true
+                Required = true,
+                IsAddress = true
             },
             new SettingDefinition(AuthenticationSetting, "Authentication", SettingKind.Choice)
             {

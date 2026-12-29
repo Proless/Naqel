@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changesOf, choicesOf, draftOf, savedDraft, isChanged, isShown, resultOf, settingError, shownDrafts, typedValues, valuesOf, type SettingDefinition } from './settings'
+import { changesOf, choicesOf, draftOf, savedDraft, isChanged, isShown, resultOf, serverChanged, settingError, shownDrafts, typedValues, valuesOf, type SettingDefinition } from './settings'
 
 const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefinition> = {}): SettingDefinition => ({
   key: 'key',
@@ -16,6 +16,7 @@ const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefini
   multiline: false,
   group: null,
   advanced: false,
+  isAddress: false,
   ...more,
 })
 
@@ -129,6 +130,37 @@ describe('a plugin\'s settings being saved or tried', () => {
     typed[3]!.value = ''
     typed[2]!.value = 'new'
     expect(typedValues(typed)).toEqual({ url: 'https://ntfy.sh/a', ratio: '2', title: '', token: 'new' })
+  })
+})
+
+describe('the secrets of a server', () => {
+  const kept = (url: string, more: Partial<SettingDefinition> = {}) => {
+    const drafts = [
+      draftOf(definition('Text', { key: 'url', isAddress: true }), 'https://nas.test/dav', true),
+      draftOf(definition('Number', { key: 'port', isAddress: true, default: '22' })),
+      draftOf(definition('Secret', { key: 'password', ...more }), null, true),
+    ]
+    drafts[0]!.value = url
+    return drafts
+  }
+
+  it('are kept while it is the same server, whatever its folder', () => {
+    for (const same of ['https://nas.test/dav', ' https://NAS.test:443/other ']) {
+      expect(serverChanged(kept(same))).toBe(false)
+      expect(valuesOf(kept(same))).not.toHaveProperty('password')
+    }
+  })
+
+  it('are none for another server until they are typed again', () => {
+    for (const other of ['https://evil.test/dav', 'http://nas.test/dav', 'https://nas.test:8443/dav']) {
+      expect(serverChanged(kept(other))).toBe(true)
+      expect(valuesOf(kept(other))).toMatchObject({ password: '' })
+    }
+    const port = kept('https://nas.test/dav', { required: true })
+    port[1]!.value = '2222'
+    expect(settingError(port[2]!, serverChanged(port))).toBe('Enter a value.')
+    port[2]!.value = 'again'
+    expect(valuesOf(port)).toEqual({ url: 'https://nas.test/dav', port: '2222', password: 'again' })
   })
 })
 

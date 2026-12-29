@@ -6,7 +6,7 @@ import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
 import { entryActions, type EntryKind, type PluginAction, type PluginEntry, type PluginInfo } from '../../lib/plugins'
 import { wideFields } from '../../lib/field-layout'
-import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
+import { draftOf, serverChanged, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
 import { messageOf } from '../../lib/errors'
 import { usePlugins } from '../../stores/plugins'
 import { usePluginAction } from '../../composables/usePluginAction'
@@ -28,6 +28,7 @@ const drafts = ref<SettingDraft[]>([])
 const errors = ref<{ name?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
 const saving = ref(false)
 const shown = computed(() => shownDrafts(drafts.value))
+const otherServer = computed(() => serverChanged(drafts.value))
 // Which fields take the whole width, the name first among them
 const wide = computed(() => wideFields([{ kind: 'Text' }, ...shown.value.map((draft) => draft.definition)]))
 const pluginId = computed(() => props.plugin.id)
@@ -54,7 +55,7 @@ function checkName(): boolean {
   return !errors.value.name
 }
 function checkSetting(draft: SettingDraft): boolean {
-  errors.value.settings[draft.definition.key] = settingError(draft)
+  errors.value.settings[draft.definition.key] = settingError(draft, otherServer.value)
   return !errors.value.settings[draft.definition.key]
 }
 // An error goes as soon as what's typed is right, as in the other forms
@@ -109,6 +110,7 @@ async function run(action: PluginAction): Promise<void> {
             :key="draft.definition.key"
             v-model="draft.value"
             :draft="draft"
+            :other-server="otherServer"
             :error="errors.settings[draft.definition.key]"
             :class="{ 'field--half': !wide[index + 1] }"
             @blur="draft.value && checkSetting(draft)"

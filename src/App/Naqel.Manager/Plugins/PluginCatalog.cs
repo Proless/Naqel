@@ -81,6 +81,9 @@ public sealed class PluginCatalog
     // Who owns a package is known only where the source itself says it, not the package, as anyone can write one
     internal Func<string, bool> IsNuGetOrg { get; init; } = source => Uri.TryCreate(source, UriKind.Absolute, out var address) && address is { Scheme: "https", Host: "api.nuget.org" };
 
+    // A folder, which stands in for a feed that signs in the tests, has no certificates to name
+    internal Func<string, CancellationToken, Task<IReadOnlySet<string>?>> CertificatesOf { get; init; } = PackageSignature.CertificatesOfAsync;
+
     /// <summary>
     /// Whether <paramref name="id"/> can be a plugin's: a package's id, such as <c>Naqel.Plugin.Http</c>. A plugin's folders
     /// are named by its id, so nothing else is taken for one, neither a path nor Naqel's own folders beside the plugins'.
@@ -802,6 +805,7 @@ public sealed class PluginCatalog
                     destination.SetLength(0);
                     if (await find.CopyNupkgToStreamAsync(id, chosen, destination, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false))
                     {
+                        await PackageSignature.CheckAsync(destination, source, id, chosen, await CertificatesOf(source, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
                         return origin;
                     }
                 }

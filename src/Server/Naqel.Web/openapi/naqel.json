@@ -5605,6 +5605,10 @@
             "type": "boolean",
             "description": "Whether a SettingKind.Text or SettingKind.Secret value has several lines, such as a\nprivate key; the UIs give it a field of several lines."
           },
+          "isAddress": {
+            "type": "boolean",
+            "description": "Whether it says which server the others are for, such as its name, its port or a URL. Naqel never hands a secret it\nkeeps to another server than it was given for: once the address changes, the user types the secrets again. Of a URL,\nonly the server counts, not its path. Only for the settings of a kind of entry or of storage."
+          },
           "group": {
             "type": [
               "null",

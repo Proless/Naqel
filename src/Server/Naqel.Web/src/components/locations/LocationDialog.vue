@@ -2,12 +2,12 @@
 import FieldGroup from '../common/FieldGroup.vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
 import { NaqelError } from '../../api/client'
 import { locationTitleError, shortNameError, shortNameFor, type LocationInfo } from '../../lib/locations'
 import { wideFields } from '../../lib/field-layout'
-import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
+import { draftOf, serverChanged, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
 import { messageOf } from '../../lib/errors'
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
@@ -47,6 +47,7 @@ const shortName = computed({
 
 // The settings that apply with what's typed
 const shown = computed(() => shownDrafts(drafts.value))
+const otherServer = computed(() => serverChanged(drafts.value))
 const wide = computed(() => wideFields(shown.value.map((draft) => draft.definition)))
 
 const kindChoices = computed(() => locations.kinds.map((each) => ({ label: locations.titleOf(each.kind), value: each.kind })))
@@ -102,7 +103,7 @@ function checkShortName(): boolean {
   return !errors.value.shortName
 }
 function checkSetting(draft: SettingDraft): boolean {
-  errors.value.settings[draft.definition.key] = settingError(draft)
+  errors.value.settings[draft.definition.key] = settingError(draft, otherServer.value)
   return !errors.value.settings[draft.definition.key]
 }
 // A field that shows what's wrong is checked again as it's typed in, so its error goes as soon as it's right, not on
@@ -118,15 +119,41 @@ watch(
   () => drafts.value.forEach((draft) => errors.value.settings[draft.definition.key] && checkSetting(draft)),
 )
 
+// A value the user has to confirm before Naqel signs in there, such as an SSH server's host key, and what goes on then
+const confirming = ref<{ draft: SettingDraft; value: string; then: () => Promise<void> } | null>(null)
+const confirmation = useTemplateRef<HTMLElement>('confirmation')
+function askToConfirm(error: unknown, then: () => Promise<void>): boolean {
+  if (!(error instanceof NaqelError) || `server.${error.key}` !== 'server.locations.confirmSetting') return false
+  const draft = drafts.value.find((each) => each.definition.key === error.args.setting)
+  if (!draft) return false
+  confirming.value = { draft, value: error.args.value ?? '', then }
+  void nextTick(() => confirmation.value?.scrollIntoView({ block: 'nearest' }))
+  return true
+}
+async function confirm(): Promise<void> {
+  const asked = confirming.value
+  if (!asked) return
+  asked.draft.value = asked.value
+  confirming.value = null
+  await asked.then()
+}
+// It was another server's, once anything else is typed
+watch(
+  () => [open.value, kind.value, ...drafts.value.map((draft) => draft.value)],
+  () => (confirming.value = null),
+)
+
 // What's typed, tried before it's kept; a secret not typed again is the location's
 async function test(): Promise<void> {
   errors.value.form = null
+  confirming.value = null
   if (!shown.value.map(checkSetting).every(Boolean) || !kind.value) return
-  await testSettings(kind.value, valuesOf(drafts.value), props.location?.name ?? null)
+  await testSettings(kind.value, valuesOf(drafts.value), props.location?.name ?? null, (error) => askToConfirm(error, test))
 }
 
 async function save(): Promise<void> {
   errors.value.form = null
+  confirming.value = null
   const valid = [checkName(), checkShortName(), ...shown.value.map(checkSetting)].every(Boolean)
   if (!valid || !kind.value) return
   saving.value = true
@@ -142,6 +169,7 @@ async function save(): Promise<void> {
       emit('added', added)
     }
   } catch (error) {
+    if (askToConfirm(error, save)) return
     if (error instanceof NaqelError && error.code === 'AlreadyExists') {
       // Which of the two another has, or Naqel keeps for itself, as the server says it
       if (typedShortName.value && error.args.name === typedShortName.value) errors.value.shortName = t('locations.name.shortTaken')
@@ -178,6 +206,7 @@ async function save(): Promise<void> {
             :key="draft.definition.key"
             v-model="draft.value"
             :draft="draft"
+            :other-server="otherServer"
             :error="errors.settings[draft.definition.key]"
             :class="{ 'field--half': !wide[index] }"
             @blur="draft.value && checkSetting(draft)"
@@ -186,6 +215,20 @@ async function save(): Promise<void> {
               <AppButton kind="secondary" icon="i-lucide-folder-search" @click="browse(draft)">{{ t('locations.adding.chooseFolder') }}</AppButton>
             </template>
           </SettingField>
+          <div v-if="confirming" ref="confirmation" class="field" role="alert" data-testid="location-confirm">
+            <UAlert
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-shield-question"
+              :title="t('locations.confirm.title', { setting: confirming.draft.definition.title })"
+              :actions="[{ label: t('locations.confirm.go'), color: 'neutral', variant: 'outline', onClick: confirm }]"
+            >
+              <template #description>
+                <p class="form__value" dir="ltr">{{ confirming.value }}</p>
+                <p>{{ t('locations.confirm.about') }}</p>
+              </template>
+            </UAlert>
+          </div>
           <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
         </FieldGroup>
       </form>
@@ -212,6 +255,10 @@ async function save(): Promise<void> {
 }
 .form__error {
   color: var(--color-danger);
+}
+.form__value {
+  margin-block-end: var(--space-2);
+  overflow-wrap: anywhere;
 }
 .form__actions {
   display: flex;

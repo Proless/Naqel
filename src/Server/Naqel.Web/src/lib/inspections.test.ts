@@ -4,7 +4,7 @@ import type { PluginView } from './views'
 import type { SettingDefinition } from './settings'
 
 const setting = (key: string, kind: SettingDefinition['kind'], more: Partial<SettingDefinition> = {}): SettingDefinition => ({
-  key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: false, multiline: false, group: null, advanced: false, ...more,
+  key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: false, multiline: false, group: null, advanced: false, isAddress: false, ...more,
 })
 const quality = (choices: string[], value: string | null = 'best') => setting('quality', 'Choice', { choices, default: value })
 const subtitles = setting('subtitles', 'Choice', { choices: ['de', 'en'], multiple: true, visibleWhen: { key: 'quality', values: ['best'] } })

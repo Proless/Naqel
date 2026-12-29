@@ -32,7 +32,7 @@
         },
         "hostKey": {
           "title": "Hostschlüssel",
-          "description": "Fingerabdruck des Hostschlüssels des Servers, wie von ssh-keygen -l angezeigt, zum Beispiel SHA256:uNiVztk…. Leer lassen, um beim Speichern dem aktuellen Schlüssel des Servers zu vertrauen. Verbindungen zu einem Server mit einem anderen Schlüssel werden abgelehnt."
+          "description": "Fingerabdruck des Hostschlüssels des Servers, wie von ssh-keygen -l angezeigt, zum Beispiel SHA256:uNiVztk…. Leer lassen, um den Schlüssel des Servers beim Speichern zu sehen und zu bestätigen. Verbindungen zu einem Server mit einem anderen Schlüssel werden abgelehnt."
         }
       }
     }

@@ -12,7 +12,7 @@ namespace Naqel.Plugin.YtDlp;
 /// <summary>
 /// The programs the engine runs, in a folder of the plugin's own: yt-dlp, Deno, which yt-dlp needs for YouTube, and
 /// ffmpeg, which joins a video's picture and sound. Each comes from its project's own releases on GitHub, checked against
-/// the checksums published with them, the first time it's needed; yt-dlp is kept up to date, as sites change often.
+/// the checksums published with them, yt-dlp's also against its project's signature, the first time it's needed; yt-dlp is kept up to date, as sites change often.
 /// </summary>
 /// <remarks>
 /// Windows and Linux (with glibc), on x64 and Arm64. Installing and updating take turns, and a program is replaced only
@@ -184,7 +184,7 @@ public sealed class YtDlpTools : IDisposable
     private async Task<ToolState> UpdateYtDlpAsync(ToolState state, CancellationToken cancellationToken)
     {
         var asset = _platform.YtDlpAsset;
-        var expected = await ChecksumAsync(new Uri(_sources.YtDlp, "SHA2-256SUMS"), asset, cancellationToken).ConfigureAwait(false);
+        var expected = await SignedChecksumAsync(new Uri(_sources.YtDlp, "SHA2-256SUMS"), asset, _sources.YtDlpKey, cancellationToken).ConfigureAwait(false);
         if (File.Exists(YtDlp) && state.YtDlp == expected)
         {
             return state;
@@ -243,6 +243,19 @@ public sealed class YtDlpTools : IDisposable
     {
         var text = await GetAsync(list, response => response.Content.ReadAsStringAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
         return ChecksumIn(text, asset) ?? throw Broken($"{list} names no checksum for {asset}");
+    }
+
+    // The checksum from a list that has to be signed, as whoever could change a program where it comes from could change the
+    // list beside it too
+    private async Task<string> SignedChecksumAsync(Uri list, string asset, string key, CancellationToken cancellationToken)
+    {
+        var content = await GetAsync(list, response => response.Content.ReadAsByteArrayAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        var signature = await GetAsync(new Uri(list.AbsoluteUri + ".sig"), response => response.Content.ReadAsByteArrayAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (!ReleaseSignature.Verify(content, signature, key))
+        {
+            throw new TransferException($"{list} isn't signed by its project, so what it names isn't used", TransferErrorKind.Integrity, side: TransferSide.Source);
+        }
+        return ChecksumIn(System.Text.Encoding.UTF8.GetString(content), asset) ?? throw Broken($"{list} names no checksum for {asset}");
     }
 
     // A line for each file, its checksum before its name; or, as Deno's for Windows are, what PowerShell's Get-FileHash
@@ -430,11 +443,14 @@ public sealed record ToolPlatform(bool Windows, bool Arm64)
 /// <summary>
 /// Where the programs are downloaded from: each a folder of a release's files, with its checksums beside them.
 /// </summary>
-/// <param name="YtDlp">yt-dlp's latest release, with <c>SHA2-256SUMS</c></param>
+/// <param name="YtDlp">yt-dlp's latest release, with <c>SHA2-256SUMS</c> and its signature, <c>SHA2-256SUMS.sig</c></param>
 /// <param name="Deno">Deno's latest release, with a <c>.sha256sum</c> for each file</param>
 /// <param name="Ffmpeg">yt-dlp's latest builds of ffmpeg, with <c>checksums.sha256</c></param>
 public sealed record ToolSources(Uri YtDlp, Uri Deno, Uri Ffmpeg)
 {
+    /// <summary>The key yt-dlp's releases are signed with, an RSA public key as PEM.</summary>
+    public string YtDlpKey { get; init; } = ReleaseSignature.YtDlpKey;
+
     /// <summary>Their projects' releases on GitHub.</summary>
     public static ToolSources Releases { get; } = new(
         new Uri("https://github.com/yt-dlp/yt-dlp/releases/latest/download/"),

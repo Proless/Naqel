@@ -18,7 +18,7 @@ internal sealed class ServersPanel : UserControl
     private readonly TextBlock _heading = new() { FontSize = 18, FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _about = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.75 };
     private readonly TextBox _name = new();
-    private readonly TextBox _address = new() { PlaceholderText = "http://nas:8080" };
+    private readonly TextBox _address = new() { PlaceholderText = "nas:8080" };
     private readonly TextBox _password = new() { PasswordChar = '●' };
     private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _submit = new() { HorizontalAlignment = HorizontalAlignment.Left };

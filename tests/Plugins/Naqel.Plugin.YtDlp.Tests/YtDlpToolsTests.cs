@@ -50,7 +50,7 @@ public sealed class YtDlpToolsTests : IDisposable
         Assert.Equal(_ytDlp.Version, tools.Version);
         Assert.Equal(["--version"], Assert.Single(_ytDlp.Calls));
         Assert.Equal(
-            ["yt-dlp/SHA2-256SUMS", "yt-dlp/yt-dlp_linux", "deno/deno-x86_64-unknown-linux-gnu.zip.sha256sum", "deno/deno-x86_64-unknown-linux-gnu.zip",
+            ["yt-dlp/SHA2-256SUMS", "yt-dlp/SHA2-256SUMS.sig", "yt-dlp/yt-dlp_linux", "deno/deno-x86_64-unknown-linux-gnu.zip.sha256sum", "deno/deno-x86_64-unknown-linux-gnu.zip",
                 "ffmpeg/checksums.sha256", "ffmpeg/ffmpeg-master-latest-linux64-gpl.tar.xz"],
             releases.Requests.Select(request => request.AbsolutePath.TrimStart('/')));
     }
@@ -86,6 +86,58 @@ public sealed class YtDlpToolsTests : IDisposable
         Assert.Empty(Directory.GetFiles(_directory, "*.download"));
     }
 
+    [Theory]
+    [InlineData("other checksums")]
+    [InlineData("another key")]
+    [InlineData("no signature")]
+    public async Task A_yt_dlp_its_project_didnt_sign_is_refused_even_with_the_right_checksum(string how)
+    {
+        var releases = new FakeReleases(Linux);
+        // Whoever can put another program there can name its checksum too, but not sign that
+        var program = "a stranger's"u8.ToArray();
+        var sums = System.Text.Encoding.UTF8.GetBytes($"{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(program))}  {Linux.YtDlpAsset}\n");
+        using var stranger = System.Security.Cryptography.RSA.Create(2048);
+        releases.Replace(Linux.YtDlpAsset, program);
+        releases.Replace("SHA2-256SUMS", sums);
+        if (how != "other checksums")
+        {
+            releases.Replace("SHA2-256SUMS.sig", how == "another key" ? FakeReleases.Sign(sums, stranger) : []);
+        }
+        using var tools = Tools(releases);
+
+        var refused = await Assert.ThrowsAsync<TransferException>(() => tools.EnsureAsync(keepUpToDate: true, Token));
+
+        Assert.Equal(TransferErrorKind.Integrity, refused.Kind);
+        Assert.False(File.Exists(tools.YtDlp));
+        Assert.DoesNotContain(new Uri(FakeReleases.Sources.YtDlp, Linux.YtDlpAsset), releases.Requests);
+    }
+
+    [Fact]
+    public async Task A_real_release_of_yt_dlps_is_known_by_its_signature_and_a_changed_one_isnt()
+    {
+        // Those of 2026-12-13
+        var sums = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "yt-dlp-SHA2-256SUMS"), Token);
+        var signature = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "yt-dlp-SHA2-256SUMS.sig"), Token);
+
+        Assert.True(ReleaseSignature.Verify(sums, signature, ReleaseSignature.YtDlpKey));
+        Assert.False(ReleaseSignature.Verify([.. sums, (byte)'\n'], signature, ReleaseSignature.YtDlpKey));
+        Assert.False(ReleaseSignature.Verify(sums, signature, FakeReleases.Sources.YtDlpKey));
+        // Whatever is cut off or changed in it, it's no signature, and nothing fails
+        for (var at = 0; at < signature.Length; at++)
+        {
+            Assert.False(ReleaseSignature.Verify(sums, signature.AsSpan(0, at), ReleaseSignature.YtDlpKey));
+        }
+        for (var at = 0; at < 48; at++)
+        {
+            foreach (var other in new byte[] { 0, 1, 0x7f, 0xff })
+            {
+                var changed = signature.ToArray();
+                changed[at] ^= other;
+                _ = ReleaseSignature.Verify(sums, changed, ReleaseSignature.YtDlpKey);
+            }
+        }
+    }
+
     [Fact]
     public async Task Once_there_it_looks_for_a_new_yt_dlp_once_a_day_and_only_while_kept_up_to_date()
     {
@@ -105,7 +157,7 @@ public sealed class YtDlpToolsTests : IDisposable
         releases.Publish(ytDlp: "yt-dlp 2"u8.ToArray(), deno: "deno 2"u8.ToArray());
         _ytDlp.Version = "2027.01.01";
         await tools.EnsureAsync(keepUpToDate: true, Token);
-        Assert.Equal(["yt-dlp/SHA2-256SUMS", "yt-dlp/yt-dlp_linux"], releases.Requests.Skip(asked).Select(request => request.AbsolutePath.TrimStart('/')));
+        Assert.Equal(["yt-dlp/SHA2-256SUMS", "yt-dlp/SHA2-256SUMS.sig", "yt-dlp/yt-dlp_linux"], releases.Requests.Skip(asked).Select(request => request.AbsolutePath.TrimStart('/')));
         Assert.Equal("yt-dlp 2"u8.ToArray(), await File.ReadAllBytesAsync(tools.YtDlp, Token));
         Assert.Equal("deno 1"u8.ToArray(), await File.ReadAllBytesAsync(tools.Deno, Token));
         Assert.Equal("2027.01.01", tools.Version);
@@ -157,7 +209,7 @@ public sealed class YtDlpToolsTests : IDisposable
         // Nothing new: only the checksums are asked for
         var asked = releases.Requests.Count;
         Assert.Equal(_ytDlp.Version, await tools.UpdateAsync(Token));
-        Assert.Equal(["yt-dlp/SHA2-256SUMS", "deno/deno-x86_64-unknown-linux-gnu.zip.sha256sum", "ffmpeg/checksums.sha256"],
+        Assert.Equal(["yt-dlp/SHA2-256SUMS", "yt-dlp/SHA2-256SUMS.sig", "deno/deno-x86_64-unknown-linux-gnu.zip.sha256sum", "ffmpeg/checksums.sha256"],
             releases.Requests.Skip(asked).Select(request => request.AbsolutePath.TrimStart('/')));
 
         releases.Publish(ytDlp: "yt-dlp 2"u8.ToArray(), deno: "deno 2"u8.ToArray());

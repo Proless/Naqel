@@ -17,8 +17,8 @@ services:
       # Without a password it answers only to an address, a name without a dot such as nas, or one of a home network such
       # as nas.local, so that no website can reach it through a name of its own. For another name, name all it may have:
       # NAQEL_ALLOWEDHOSTS: "naqel.example.com;localhost"
-      # Behind a reverse proxy that gives it HTTPS:
-      # ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      # Behind a reverse proxy, its address or network, so that Naqel knows who asks, and whether over HTTPS:
+      # NAQEL_TRUSTEDPROXIES: "172.18.0.0/16"
     volumes:
       - naqel-data:/data
       # A folder to save to, writable by the server's user (id 1654)
