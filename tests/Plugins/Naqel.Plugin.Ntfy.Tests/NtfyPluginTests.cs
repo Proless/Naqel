@@ -34,6 +34,10 @@ public sealed class NtfyPluginTests : IDisposable
     private static string Topic(string name) => $"https://{name}.example.com/downloads";
 
     [Fact]
+    public async Task Its_secret_never_follows_a_redirect() =>
+        await FollowsNoRedirectAsync(await LoadAsync(Output, _temp), "/topic", ("token", "tk_secret"));
+
+    [Fact]
     public async Task It_loads_with_a_list_of_topics_and_an_observer_and_is_translated()
     {
         var plugin = await LoadAsync(Output, _temp);

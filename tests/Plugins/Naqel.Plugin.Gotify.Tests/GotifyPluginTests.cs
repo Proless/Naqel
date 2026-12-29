@@ -47,6 +47,10 @@ public sealed class GotifyPluginTests : IDisposable
     }
 
     [Fact]
+    public async Task Its_token_never_follows_a_redirect() =>
+        await FollowsNoRedirectAsync(await LoadAsync(Output, _temp), "/", ("token", "app-token"));
+
+    [Fact]
     public async Task A_test_notification_goes_with_a_servers_settings_typed()
     {
         var sent = await Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://gotify.example.com", ["token"] = "typed-token" }, Token);
