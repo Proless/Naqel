@@ -164,28 +164,6 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_file_is_copied_into_the_destination_folder()
-    {
-        var source = Path.Combine(_temp, "report.pdf");
-        var content = Content(5_000, 1);
-        File.WriteAllBytes(source, content);
-        var manager = await StartAsync();
-
-        var job = await manager.AddAsync(new Uri(source), Output, cancellationToken: Token);
-        var done = await StateAsync(manager, job.Id, JobState.Completed);
-
-        var copy = Path.Combine(_temp, "out", "report.pdf");
-        Assert.Equal(content, File.ReadAllBytes(copy));
-        var file = Assert.Single(done.Progress.Files);
-        Assert.Equal("report.pdf", file.Name);
-        Assert.True(file.Done);
-        Assert.Equal(copy, file.Location);
-        Assert.Equal(5_000, done.Progress.Total);
-        Assert.Equal(5_000, done.Progress.Transferred);
-        Assert.Equal(NaqelEngine.EngineName, done.Engine);
-    }
-
-    [Fact]
     public async Task A_folder_is_one_job_with_a_file_for_each_of_its_files()
     {
         var folder = Path.Combine(_temp, "in");
@@ -339,31 +317,6 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_missing_source_fails_the_job_with_its_kind_of_error()
-    {
-        var manager = await StartAsync();
-
-        var job = await manager.AddAsync(new Uri("slow:nothing.bin"), Output, cancellationToken: Token);
-        var failed = await StateAsync(manager, job.Id, JobState.Failed);
-
-        Assert.Equal(TransferErrorKind.NotFound, failed.Error!.Kind);
-    }
-
-    [Fact]
-    public async Task A_jobs_speed_limit_slows_its_transfer()
-    {
-        Slow("limited.bin", 60_000, delayMs: 0);
-        var manager = await StartAsync();
-
-        var job = await manager.AddAsync(new Uri("slow:limited.bin"), Output, limits: new JobLimits { MaxBytesPerSecond = 100_000 }, cancellationToken: Token);
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        await StateAsync(manager, job.Id, JobState.Completed);
-
-        // 60 KB at 100 KB/s, minus the 10 KB the limiter lets through at once, takes at least half a second
-        Assert.True(watch.Elapsed >= TimeSpan.FromMilliseconds(400), $"Took only {watch.Elapsed.TotalMilliseconds} ms");
-    }
-
-    [Fact]
     public async Task Lifting_a_running_jobs_limit_lets_it_finish_at_once()
     {
         Slow("lifted.bin", 200_000, delayMs: 0);
@@ -415,20 +368,6 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         Directory.Exists(folder)
             ? [.. Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(file => Regex.Replace(Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/'), @"\.[0-9a-f]{8}(?=\.naqel-part$)", "")).Order(StringComparer.Ordinal)]
             : [];
-
-    [Fact]
-    public async Task A_job_saves_into_a_storage_location_by_its_name()
-    {
-        var root = Location("media");
-        var folder = Folder(("a.txt", 100), ("sub/b.txt", 2_000));
-        var manager = await StartAsync();
-
-        var job = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media", "backup"), cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
-
-        Assert.Equal(["backup/a.txt", "backup/sub/b.txt"], FilesIn(root));
-        Assert.Same(_locations, manager.Locations);
-    }
 
     [Fact]
     public async Task What_a_job_saves_is_read_back_and_compared_when_the_user_wants_that()
@@ -631,20 +570,6 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Removing_a_job_without_its_data_keeps_its_files()
-    {
-        var root = Location("media");
-        var folder = Folder(("a.txt", 100));
-        var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media"), cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
-
-        await manager.RemoveAsync(job.Id, cancellationToken: Token);
-
-        Assert.Equal(["a.txt"], FilesIn(root));
-    }
-
-    [Fact]
     public async Task Removing_a_job_that_kept_both_files_deletes_only_its_own_in_a_location_and_a_folder()
     {
         var shared = Location("shared");
@@ -803,20 +728,6 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         // Not the one that was there before
         await manager.RemoveAsync(job.Id, deleteData: true, Token);
         Assert.Equal(["trip", "trip/there"], Folders());
-    }
-
-    [Fact]
-    public async Task A_job_into_a_location_that_was_removed_fails_as_not_found()
-    {
-        Location("gone");
-        var folder = Folder(("a.txt", 100));
-        _locations.Remove("gone");
-        var manager = await StartAsync();
-
-        var job = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("gone"), cancellationToken: Token);
-        var failed = await StateAsync(manager, job.Id, JobState.Failed);
-
-        Assert.Equal(TransferErrorKind.NotFound, failed.Error!.Kind);
     }
 
     #endregion

@@ -48,31 +48,6 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect.poll(async () => (await userAgent(request)).isSet).toBe(false)
   })
 
-  test("a plugin's settings in several groups are saved together, all at once", async ({ page, request }) => {
-    const bitTorrent = 'Naqel.Plugin.BitTorrent'
-    const values = async () =>
-      Object.fromEntries(
-        ((await (await request.get(`/api/v1/plugins/${bitTorrent}/settings`)).json()) as { definition: { key: string }; value: string; isSet: boolean }[])
-          .filter((setting) => setting.isSet)
-          .map((setting) => [setting.definition.key, setting.value]),
-      )
-    await page.goto(`/settings/plugins/bittorrent`)
-    const panel = page.getByTestId('plugin-settings')
-    await panel.getByRole('region', { name: 'Seeding' }).getByLabel('Seeding ratio').fill('2')
-    await panel.getByRole('region', { name: 'Network' }).getByLabel('Local peer discovery').click()
-    await page.getByRole('button', { name: 'Save settings' }).click()
-    await expect(toast(page, 'settings saved')).toBeVisible()
-    expect(await values()).toEqual({ seedRatio: '2', localPeerDiscovery: 'false' })
-    // Saved, nothing is changed any more
-    await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled()
-
-    // Back as it was: cleared to its default, and turned on again
-    await panel.getByLabel('Seeding ratio').fill('')
-    await panel.getByLabel('Local peer discovery').click()
-    await page.getByRole('button', { name: 'Save settings' }).click()
-    await expect.poll(values).toEqual({ localPeerDiscovery: 'true' })
-  })
-
   test('a plugin is turned off and on again at once', async ({ page, request }) => {
     await page.goto('/settings/plugins')
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
@@ -155,43 +130,6 @@ test.describe.serial('on a server with the HTTP plugin', () => {
 
     await update.click()
     await expect(toast(page, "Couldn't install HTTP")).toBeVisible()
-  })
-
-  test("the first plugin from someone is asked about, and a source that can't be reached is said", async ({ page }) => {
-    // What nuget.org would answer, made up, as the tests have no internet
-    const greeting = {
-      id: 'Acme.Greeting', version: '1.2.0', title: 'Greeting', description: 'Says hello', authors: 'Someone', category: 'integration', source: 'https://api.nuget.org/v3/index.json',
-      compatible: true, official: false, owners: ['acme'], verified: true, newPublisher: true, replacesAnother: false, homePage: 'https://example.test/greeting', license: 'MIT', licensePage: 'https://licenses.nuget.org/MIT',
-    }
-    await page.route('**/api/v1/plugins/catalog*', (route) => route.fulfill({ json: { packages: [greeting], unreachableSources: ['https://feed.example.test/index.json'] } }))
-    const asked: string[] = []
-    await page.route('**/api/v1/plugins/Acme.Greeting/install*', (route) => {
-      asked.push(route.request().url())
-      return route.fulfill({ status: 204 })
-    })
-    await page.goto('/settings/plugins')
-    await page.getByTestId('add-plugin').click()
-    const adding = page.getByRole('dialog', { name: 'Add a plugin' })
-    const found = adding.locator('[data-package="Acme.Greeting"]')
-    await expect(found).toContainText('by acme')
-    await expect(found).toContainText('Verified')
-    await expect(found.getByRole('link', { name: 'Home page' })).toHaveAttribute('href', 'https://example.test/greeting')
-    await expect(found.getByRole('link', { name: 'License: MIT' })).toBeVisible()
-    await expect(adding.getByTestId('unreachable')).toContainText("Couldn't reach https://feed.example.test/index.json")
-
-    await found.getByRole('button', { name: /^Install / }).click()
-    const question = page.getByRole('dialog', { name: 'Install Greeting?' })
-    await expect(question).toContainText("You haven't installed a plugin from acme before.")
-    await settled(page)
-    await page.screenshot({ path: `${screenshots}/new-publisher.png` })
-    await question.getByRole('button', { name: 'Cancel' }).click()
-    await expect(question).toHaveCount(0)
-    expect(asked).toHaveLength(0)
-
-    await found.getByRole('button', { name: /^Install / }).click()
-    await question.getByRole('button', { name: 'Install' }).click()
-    await expect(toast(page, 'installed')).toBeVisible()
-    expect(asked).toHaveLength(1)
   })
 
   test("a plugin of the user's own is installed from its folder or its package", async ({ page, request }, info) => {

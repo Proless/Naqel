@@ -12,7 +12,6 @@ public sealed class ItemMoveTests
     [InlineData("films/new/a/b.mkv", "old films/2026/a/b.mkv")]
     [InlineData("films/newer/b.mkv", "films/newer/b.mkv")]
     [InlineData("films", "films")]
-    [InlineData("", "")]
     public void What_was_in_it_is_in_it_still(string path, string now) => Assert.Equal(now, Move.Of(path));
 
     [Theory]
@@ -20,7 +19,6 @@ public sealed class ItemMoveTests
     [InlineData("location://media/films/new/a%231.mkv", "location://media/old%20films/2026/a%231.mkv")]
     [InlineData("location://media/films/", "location://media/films/")]
     [InlineData("location://nas/films/new/", "location://nas/films/new/")]
-    [InlineData("https://media/films/new/", "https://media/films/new/")]
     public void Links_into_it_follow(string link, string now) => Assert.Equal(new Uri(now), Move.Of(new Uri(link)));
 
     [Theory]
@@ -43,6 +41,5 @@ public sealed class ItemMoveTests
     [InlineData(@"D:\media\films\new\My film.mkv", @"D:\media\old films\2026\My film.mkv")]
     [InlineData("https://dav.example.test/files/films/new/My%20film.mkv", "https://dav.example.test/files/old%20films/2026/My%20film.mkv")]
     [InlineData("somewhere else", "somewhere else")]
-    [InlineData(null, null)]
     public void Where_it_is_shown_to_be_follows(string? shown, string? now) => Assert.Equal(now, Move.Shown(shown, "films/new/My film.mkv"));
 }

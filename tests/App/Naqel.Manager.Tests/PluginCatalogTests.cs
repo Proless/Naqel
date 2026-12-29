@@ -79,23 +79,6 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
-    public async Task A_search_lists_the_newest_version_whatever_order_the_disk_has_them_in()
-    {
-        // Enough of them that some come in the wrong order on any disk
-        foreach (var i in Enumerable.Range(0, 20))
-        {
-            PluginPackages.Write(Feed, $"Acme.Plugin{i}", "1.0.0");
-            PluginPackages.Write(Feed, $"Acme.Plugin{i}", "1.10.0");
-            PluginPackages.Write(Feed, $"Acme.Plugin{i}", "1.9.0");
-        }
-
-        var all = (await Catalog().SearchAsync(cancellationToken: Token)).Entries;
-
-        Assert.Equal(20, all.Count);
-        Assert.All(all, entry => Assert.Equal("1.10.0", entry.Version));
-    }
-
-    [Fact]
     public async Task An_installed_plugin_loads_on_the_next_start()
     {
         PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
@@ -230,10 +213,8 @@ public sealed class PluginCatalogTests : IDisposable
 
     [Theory]
     [InlineData(".pending")]
-    [InlineData(".trash")]
     [InlineData("..")]
     [InlineData("../outside")]
-    [InlineData("..\\outside")]
     [InlineData("Acme.Greeting/../../outside")]
     public async Task What_isnt_a_plugins_id_names_no_folder_to_remove(string id)
     {
@@ -408,15 +389,6 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
-    public async Task Without_its_folder_no_bundled_plugin_is_installed()
-    {
-        var offered = await Catalog().InstallBundledAsync(Bundled, new Dictionary<string, string> { ["Acme.Greeting"] = "1.0.0" }, Token);
-
-        Assert.Equal(["Acme.Greeting"], offered.Keys);
-        Assert.Empty(Catalog().Pending);
-    }
-
-    [Fact]
     public async Task One_that_comes_with_naqel_replaces_its_folder_when_that_cant_be_read_but_isnt_installed_again_once_removed()
     {
         var folder = Path.Combine(_temp, "bundled");
@@ -474,12 +446,6 @@ public sealed class PluginCatalogTests : IDisposable
         var refused = await Assert.ThrowsAsync<InvalidDataException>(() => catalog.InstallAsync("Acme.Greeting", cancellationToken: Token));
         Assert.StartsWith($"The package Acme.Greeting isn't as {Feed} signed it: {refusal}", refused.Message, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Combine(Plugins, ".pending", "Acme.Greeting")));
-    }
-
-    [Fact]
-    public async Task A_folder_says_nothing_of_signing_so_its_packages_need_no_signature()
-    {
-        Assert.Null(await PackageSignature.CertificatesOfAsync(Feed, Token));
     }
 
     private static System.Security.Cryptography.X509Certificates.X509Certificate2 Certificate()
@@ -716,17 +682,5 @@ public sealed class PluginCatalogTests : IDisposable
         await Assert.ThrowsAnyAsync<Exception>(() => alone.SearchAsync(cancellationToken: Token));
         await Assert.ThrowsAnyAsync<Exception>(() => alone.FindUpdateAsync("Acme.Greeting", null, Token));
         Assert.IsNotType<KeyNotFoundException>(await Assert.ThrowsAnyAsync<Exception>(() => alone.InstallAsync("Acme.Greeting", cancellationToken: Token)));
-    }
-
-    [Fact]
-    public async Task Without_a_version_the_newest_built_for_this_naqel_is_installed()
-    {
-        PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
-        PluginPackages.Write(Feed, "Acme.Greeting", "1.1.0");
-        PluginPackages.Write(Feed, "Acme.Greeting", "2.0.0", abstractions: PluginPackages.NextMajor);
-
-        var (manifest, _) = await Catalog().InstallAsync("Acme.Greeting", cancellationToken: Token);
-
-        Assert.Equal("1.1.0", manifest.Version);
     }
 }

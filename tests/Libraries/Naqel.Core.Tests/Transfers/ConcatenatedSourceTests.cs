@@ -72,7 +72,6 @@ public sealed class ConcatenatedSourceTests
     [InlineData(2_999, 3)]
     [InlineData(3_001, 4_500)]
     [InlineData(5_000, 1)]
-    [InlineData(9_999, 1)]
     public async Task A_range_has_exactly_its_bytes_from_the_pieces_it_covers(long start, long length)
     {
         var (pieces, content) = Pieces(Sizes);

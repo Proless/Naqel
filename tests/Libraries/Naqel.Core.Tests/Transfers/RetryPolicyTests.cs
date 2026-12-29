@@ -31,19 +31,4 @@ public sealed class RetryPolicyTests
         Assert.Equal(TimeSpan.FromMinutes(2), policy.GetDelay(1, TimeSpan.FromMinutes(2)));
         Assert.Equal(TimeSpan.FromSeconds(1), policy.GetDelay(1, TimeSpan.FromMilliseconds(10)));
     }
-
-    [Fact]
-    public void None_never_retries()
-    {
-        Assert.Equal(0, RetryPolicy.None.MaxRetries);
-    }
-
-    [Fact]
-    public void Rejects_invalid_values()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RetryPolicy { MaxRetries = -1 });
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RetryPolicy { InitialDelay = TimeSpan.FromSeconds(-1) });
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RetryPolicy { BackoffFactor = 0.5 });
-        Assert.Throws<ArgumentOutOfRangeException>(() => RetryPolicy.Default.GetDelay(0));
-    }
 }

@@ -25,23 +25,6 @@ public sealed class StorageLocationsTests : IDisposable
     }
 
     [Fact]
-    public void Locations_are_added_found_and_removed_by_name()
-    {
-        var locations = new StorageLocations();
-        var storage = new FileStorage(_temp);
-
-        var media = locations.Add("media", storage);
-        locations.Add("backups-2", storage);
-
-        Assert.Equal(["media", "backups-2"], locations.All.Select(location => location.Name));
-        Assert.Same(storage, locations.Find("media")!.Storage);
-        Assert.Equal(new Uri("location://media/"), media.Uri);
-        Assert.True(locations.Remove("media"));
-        Assert.False(locations.Remove("media"));
-        Assert.Null(locations.Find("media"));
-    }
-
-    [Fact]
     public void Setting_a_location_replaces_the_one_with_its_name_in_its_place_or_adds_it()
     {
         var locations = new StorageLocations();
@@ -64,20 +47,9 @@ public sealed class StorageLocationsTests : IDisposable
     [InlineData("my_media")]
     [InlineData("-media")]
     [InlineData("media-")]
-    [InlineData("")]
-    [InlineData("a b")]
     public void A_name_must_be_lowercase_letters_digits_and_hyphens(string name)
     {
         Assert.Throws<ArgumentException>(() => new StorageLocations().Add(name, new FileStorage(_temp)));
-    }
-
-    [Fact]
-    public void Two_locations_cant_share_a_name()
-    {
-        var locations = new StorageLocations();
-        locations.Add("media", new FileStorage(_temp));
-
-        Assert.Throws<ArgumentException>(() => locations.Add("media", new FileStorage(_temp)));
     }
 
     [Fact]

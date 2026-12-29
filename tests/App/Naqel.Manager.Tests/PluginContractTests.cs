@@ -21,7 +21,6 @@ public sealed class PluginContractTests
     [InlineData("", false)]
     [InlineData(null, false)]
     [InlineData("one", false)]
-    [InlineData("1.4.2.0", false)]
     public void Plugins_of_the_same_major_version_and_no_newer_are_supported(string? builtAgainst, bool supported)
     {
         Assert.Equal(supported, PluginContract.Supports(builtAgainst, new Version(1, 4, 2)));

@@ -1,6 +1,6 @@
 using Naqel.Contracts;
 
-namespace Naqel.Application.Tests;
+namespace Naqel.Server.Tests;
 
 /// <summary>
 /// Reads Naqel's events in the background from the moment it's made, so a test can wait for one.
@@ -57,28 +57,5 @@ internal sealed class EventRecorder : IAsyncDisposable
         await _stop.CancelAsync();
         await _reading;
         _stop.Dispose();
-    }
-}
-
-internal static class Eventually
-{
-    public static Task Async(Func<bool> condition, string because) => Async(condition, () => because, TimeSpan.FromSeconds(10));
-
-    public static async Task Async(Func<bool> condition, Func<string> because, TimeSpan limit)
-    {
-        var token = TestContext.Current.CancellationToken;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(limit);
-        while (!condition())
-        {
-            try
-            {
-                await Task.Delay(5, timeout.Token);
-            }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested)
-            {
-                Assert.Fail($"Timed out waiting until {because()}");
-            }
-        }
     }
 }

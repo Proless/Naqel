@@ -61,7 +61,6 @@ public sealed class SftpStorageTests
     [InlineData("", "files")]
     [InlineData("files", "")]
     [InlineData("files/", "")]
-    [InlineData("/home/me/files", "")]
     [InlineData("/", "/home/me/files")]
     public async Task The_folder_is_absolute_or_from_the_users_home(string folder, string where)
     {

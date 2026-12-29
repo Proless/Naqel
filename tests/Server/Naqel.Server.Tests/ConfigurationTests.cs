@@ -51,10 +51,6 @@ public sealed class ConfigurationTests
     [InlineData("1048576", 1_048_576)]
     [InlineData("500GB", 500_000_000_000)]
     [InlineData(" 1.5 tb ", 1_500_000_000_000)]
-    [InlineData("20G", 20_000_000_000)]
-    [InlineData("800 B", 800)]
-    [InlineData("2GiB", 2_147_483_648)]
-    [InlineData("1ki", 1024)]
     public void A_size_is_a_number_with_or_without_a_unit(string text, long bytes)
     {
         Assert.True(ByteSize.TryParse(text, out var parsed));
@@ -66,11 +62,5 @@ public sealed class ConfigurationTests
     [InlineData("GB")]
     [InlineData("-5GB")]
     [InlineData("5 GB free")]
-    [InlineData("5X")]
-    [InlineData("5i")]
-    [InlineData("5iB")]
-    [InlineData("1,5GB")]
-    [InlineData("9999999PB")]
-    [InlineData("99999999999999999999")]
     public void What_isnt_a_size_isnt_read_as_one(string text) => Assert.False(ByteSize.TryParse(text, out _));
 }

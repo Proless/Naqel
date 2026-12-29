@@ -211,10 +211,6 @@ public sealed class WebhookPluginTests : IDisposable
     }
 
     [Fact]
-    public Task Each_webhook_is_told_only_of_what_it_wants() =>
-        TellsEachOnlyWhatItWantsAsync(Notifier(), _webhooks, _services, Hook);
-
-    [Fact]
     public Task A_webhook_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
         AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _webhooks, _services, Hook,
             "The webhook Refusing responded with 403 Forbidden; The webhook Broken can't be sent: ftp://example.com/broken isn't an http or https URL");

@@ -7,7 +7,7 @@ namespace Naqel.Application.Tests;
 
 /// <summary>
 /// What the contract tests can't show of reading and writing what's in a location: ZIP files too large to make, parts of an
-/// upload whose connection hangs, and uploads nobody goes on with.
+/// upload whose connection hangs, uploads nobody goes on with, and a file that changes while it's read.
 /// </summary>
 public sealed class LocationContentsTests : IAsyncLifetime
 {
@@ -66,6 +66,21 @@ public sealed class LocationContentsTests : IAsyncLifetime
         Assert.Equal(modified.UtcDateTime, archive.Entries[1].LastWriteTime.DateTime);
         using var reader = new StreamReader(archive.GetEntry("all/small.txt")!.Open());
         Assert.Equal("small", await reader.ReadToEndAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_file_that_changes_while_its_read_is_read_no_further()
+    {
+        var source = FileSource("before");
+        await using var reader = new FileReader("before", source, await source.GetInfoAsync(Token), _time);
+        var buffer = new byte[3];
+        Assert.Equal(3, await reader.ReadAsync(0, buffer, Token));
+
+        await File.WriteAllTextAsync(Path.Combine(_temp, "before"), "after it changed", Token);
+
+        // From elsewhere, so it's opened again
+        var changed = await Assert.ThrowsAsync<NaqelException>(async () => await reader.ReadAsync(1, buffer, Token));
+        Assert.Equal((NaqelErrorCode.InvalidState, "locations.contentChanged"), (changed.Code, changed.Key));
     }
 
     private Naqel.Files.FileSource FileSource(string content)

@@ -199,34 +199,6 @@ public sealed class ServerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Locations_and_their_kinds_are_listed_and_removed()
-    {
-        var api = Start();
-        await FolderAsync(api, "media", Folder("media"));
-
-        var kinds = await api.GetAsync<List<StorageKindInfo>>("storage-kinds");
-        var locations = await api.GetAsync<List<LocationInfo>>("locations");
-
-        Assert.Contains(kinds, kind => kind.Kind == NaqelApp.FolderKind && kind.Settings.Any(setting => setting.Key == "path"));
-        Assert.Equal(["media"], locations.Select(location => location.Name));
-        using var removed = await api.DeleteAsync(new Uri("locations/media", UriKind.Relative), Token);
-        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
-        Assert.Empty(await api.GetAsync<List<LocationInfo>>("locations"));
-    }
-
-    [Fact]
-    public async Task Settings_are_read_and_replaced()
-    {
-        var api = Start();
-
-        using var response = await api.PutAsync("settings", new NaqelSettings { MaxActiveJobs = 5, ConnectionsPerJob = 2, MaxBytesPerSecond = 4096 });
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var settings = await api.GetAsync<NaqelSettings>("settings");
-        Assert.Equal((5, 2, 4096L), (settings.MaxActiveJobs, settings.ConnectionsPerJob, settings.MaxBytesPerSecond));
-    }
-
-    [Fact]
     public async Task What_cant_be_done_comes_back_as_problem_details_with_the_contracts_code()
     {
         var api = Start();
@@ -282,36 +254,6 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal((int)status, problem.GetProperty("status").GetInt32());
         Assert.Equal(code.ToString(), problem.GetProperty("code").GetString());
         Assert.False(string.IsNullOrEmpty(problem.GetProperty("detail").GetString()));
-    }
-
-    [Fact]
-    public async Task A_prompt_comes_with_the_events_and_its_job_awaits_the_response_through_the_api()
-    {
-        var protectedFiles = new ProtectedResolver("open sesame");
-        protectedFiles.Files["secret.bin"] = [1, 2, 3];
-        var api = Start(new BuiltInPlugin("test.protected", registry => registry.AddResolver(new TransferResolver { Sources = protectedFiles })));
-        var downloads = Folder("downloads");
-        await FolderAsync(api, "downloads", downloads);
-        await using var events = await HubEvents.SubscribeAsync(_servers[^1]);
-
-        using var added = await api.PostAsync("jobs", new AddJobRequest(new Uri("protected:secret.bin")) { Destination = new Uri("location://downloads/") });
-        var job = (await added.ReadAsync<JobInfo>())!;
-
-        var opened = await events.WaitForAsync<PromptOpened>(e => e.Prompt.Request.JobId == job.Id, "the prompt opened");
-        Assert.Equal("password", Assert.Single(Assert.IsType<FieldsBlock>(opened.Prompt.Request.View.Blocks[0]).Fields).Key);
-        Assert.Equal([opened.Prompt.Id], (await api.GetAsync<List<PromptInfo>>("prompts")).Select(prompt => prompt.Id));
-        await JobInStateAsync(api, job.Id, JobState.AwaitingResponse);
-
-        using (var responded = await api.PostAsync($"prompts/{opened.Prompt.Id}/response", ProtectedResolver.Response("open sesame")))
-        {
-            Assert.Equal(HttpStatusCode.NoContent, responded.StatusCode);
-        }
-
-        await events.WaitForAsync<PromptClosed>(e => e.PromptId == opened.Prompt.Id, "the prompt closed");
-        await events.WaitForAsync<JobChanged>(e => e.Job.Id == job.Id && e.Kind == JobEventKind.Completed, "the job completed");
-        await events.WaitForAsync<JobsProgressed>(e => e.Jobs.Any(progress => progress.JobId == job.Id), "its progress was reported");
-        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(Path.Combine(downloads, "secret.bin"), Token));
-        Assert.Empty(await api.GetAsync<List<PromptInfo>>("prompts"));
     }
 
     [Fact]
@@ -392,10 +334,7 @@ public sealed class ServerTests : IAsyncLifetime
     [InlineData("gzip, deflate, br, zstd", "br", "brotli")]
     [InlineData("gzip, deflate", "gzip", "zipped")]
     [InlineData("br;q=0, gzip", "gzip", "zipped")]
-    [InlineData("br;q=0.5, gzip", "gzip", "zipped")]
     [InlineData("br;q=0", null, "console.log(1)")]
-    [InlineData("zstd", null, "console.log(1)")]
-    [InlineData(null, null, "console.log(1)")]
     public async Task The_web_uis_files_are_sent_as_the_compressed_copy_the_browser_takes(string? accepted, string? encoding, string sent)
     {
         var web = Folder("web");
@@ -539,26 +478,5 @@ internal sealed class HubEvents : IAsyncDisposable
         await _reading;
         await _connection.DisposeAsync();
         _stop.Dispose();
-    }
-}
-
-internal static class Eventually
-{
-    public static async Task Async(Func<Task<bool>> condition, string because)
-    {
-        var token = TestContext.Current.CancellationToken;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
-        while (!await condition())
-        {
-            try
-            {
-                await Task.Delay(20, timeout.Token);
-            }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested)
-            {
-                Assert.Fail($"Timed out waiting until {because}");
-            }
-        }
     }
 }

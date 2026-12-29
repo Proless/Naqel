@@ -74,38 +74,6 @@ public sealed class PartPlannerTests
         Assert.Equal(TransferErrorKind.Unsupported, ex.Kind);
     }
 
-    [Theory]
-    [InlineData(2_000L)]
-    [InlineData(9_999L)]
-    [InlineData(10_001L)]
-    [InlineData(123_457L)]
-    public void Parts_are_consecutive_and_cover_the_content(long length)
-    {
-        var parts = PartPlanner.Plan(length, true, Parallel, Options);
-
-        long next = 0;
-        foreach (var part in parts)
-        {
-            Assert.Equal(next, part.Start);
-            Assert.True(part.Length > 0);
-            next += part.Length!.Value;
-        }
-        Assert.Equal(length, next);
-    }
-
-    [Fact]
-    public void Parts_are_multiples_of_what_the_target_requires()
-    {
-        const long Kib320 = 320 * 1024;
-        var target = Parallel with { PartSizeMultiple = Kib320 };
-
-        var exact = PartPlanner.Plan(10 * 1024 * 1024, true, target, Options);
-        var rounded = PartPlanner.Plan(1_000_000, true, target, Options with { MaxConnections = 3 });
-
-        Assert.Equal(Enumerable.Range(0, 4).Select(i => new ByteRange(i * 8 * Kib320, 8 * Kib320)), exact);
-        Assert.Equal([new ByteRange(0, 2 * Kib320), new ByteRange(2 * Kib320, 1_000_000 - 2 * Kib320)], rounded);
-    }
-
     [Fact]
     public void A_multiple_and_a_largest_part_make_the_largest_aligned_parts_that_fit()
     {

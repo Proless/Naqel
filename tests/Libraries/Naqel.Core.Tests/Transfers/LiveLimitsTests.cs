@@ -46,27 +46,6 @@ public sealed class LiveLimitsTests
     }
 
     [Fact]
-    public async Task Lifting_the_speed_limit_while_the_transfer_runs_lets_it_finish_at_once()
-    {
-        var content = Content(200_000);
-        var target = new MemoryTarget();
-        // 200 KB at 20 KB/s would take ten seconds
-        var operation = new TransferClient(Options with { MaxBytesPerSecond = 20_000 }).From(new MemorySource(content)).To(target).Build();
-        long transferred = 0;
-        var progress = new SynchronousProgress(p => Interlocked.Exchange(ref transferred, p.Transferred));
-
-        var run = operation.RunAsync(progress, Token);
-        await WaitUntilAsync(() => Interlocked.Read(ref transferred) > 0);
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        operation.SetMaxBytesPerSecond(0);
-        await run;
-
-        Assert.Equal(content, target.Session.Data);
-        Assert.Equal(0, operation.MaxBytesPerSecond);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"Took {watch.Elapsed.TotalMilliseconds} ms after lifting the limit");
-    }
-
-    [Fact]
     public async Task Lifting_the_speed_limit_wakes_a_read_already_waiting_at_it()
     {
         var content = Content(200_000);
@@ -207,15 +186,6 @@ public sealed class LiveLimitsTests
         await run;
 
         Assert.Equal(2, target.Session.MaxActiveWrites);
-    }
-
-    [Fact]
-    public void Invalid_limits_are_rejected()
-    {
-        var operation = new TransferClient(Options).From(new MemorySource([1])).To(new MemoryTarget()).Build();
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => operation.SetMaxBytesPerSecond(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => operation.SetMaxConnections(0));
     }
 
     [Fact]

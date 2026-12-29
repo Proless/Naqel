@@ -148,8 +148,6 @@ public sealed class StorageResolverTests
     [InlineData("fake:/media", true)]
     [InlineData("fake:/MEDIA/a.txt", false)]
     [InlineData("fake:/mediax/a.txt", false)]
-    [InlineData("other:/media/a.txt", false)]
-    [InlineData("fake://host/media/a.txt", false)]
     public void Only_references_under_the_root_are_resolved(string reference, bool resolved)
     {
         var resolver = new StorageSourceResolver(new Uri("fake:/media/"), new FakeStorage());

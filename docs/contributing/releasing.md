@@ -25,7 +25,7 @@ The version of the app and the libraries, by build; a plugin's has the suffix on
 
 ## Edge
 
-Every push to `main` that passes all of CI replaces the last edge build: the pre-release [edge](https://github.com/Proless/Naqel/releases/tag/edge) with the packages, and the image `ghcr.io/proless/naqel:edge`. The libraries' and plugins' packages aren't published from there, as nothing can be deleted from nuget.org; they're among the run's artifacts.
+Every push to `main` that passes all of CI replaces the last edge build: the pre-release [edge](https://github.com/Proless/Naqel/releases/tag/edge) with the packages, and the image `ghcr.io/proless/naqel:edge`. The libraries' and plugins' packages aren't published from there, as nothing can be deleted from nuget.org; they're among the run's artifacts. Its packages were installed by CI only where [what makes them changed](testing.md#what-ci-runs); a release's always are.
 
 ## A release
 

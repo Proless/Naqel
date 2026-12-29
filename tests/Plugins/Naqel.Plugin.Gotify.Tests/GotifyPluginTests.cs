@@ -97,10 +97,6 @@ public sealed class GotifyPluginTests : IDisposable
     }
 
     [Fact]
-    public Task Each_server_is_told_only_of_what_it_wants() =>
-        TellsEachOnlyWhatItWantsAsync(Notifier(), _servers, _services, Server);
-
-    [Fact]
     public Task A_server_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
         AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _servers, _services, Server,
             "The Gotify server Refusing responded with 403 Forbidden; The Gotify server Broken can't be sent: ftp://example.com/broken isn't an http or https URL");

@@ -10,7 +10,7 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="Naqel.Application.Tests" />
-		<!-- Runs the app's contract tests through Naqel.Client, and checks inside the server's app as they do in-process -->
+		<!-- Runs the app's contract tests through Naqel.Client, and checks inside the server's app -->
 		<InternalsVisibleTo Include="Naqel.Server.Tests" />
 	</ItemGroup>
 

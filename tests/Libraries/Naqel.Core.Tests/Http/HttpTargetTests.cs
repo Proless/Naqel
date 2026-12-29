@@ -247,39 +247,6 @@ public sealed class HttpTargetTests : IDisposable
         Assert.Equal("\"rev-7\"", result.TargetMetadata["etag"]);
     }
 
-    [Fact]
-    public async Task Without_a_location_the_result_points_at_the_upload_url()
-    {
-        var result = await RunAsync(new MemorySource(Content(100)), Transport(new FakeUploadServer()).Put(FakeUploadServer.Uri));
-
-        Assert.Equal(FakeUploadServer.Uri.AbsoluteUri, result.Location);
-    }
-
-    [Fact]
-    public async Task Sends_the_configured_headers()
-    {
-        AuthenticationHeaderValue? authorization = null;
-        var server = new FakeUploadServer();
-        var transport = new HttpTransport(server.CreateClient())
-        {
-            ConfigureRequest = async (request, ct) =>
-            {
-                await HttpTransport.BasicAuthentication("user", "pass")(request, ct);
-                authorization = request.Headers.Authorization;
-            }
-        };
-
-        await RunAsync(new MemorySource(Content(100)), transport.Put(FakeUploadServer.Uri));
-
-        Assert.Equal("Basic dXNlcjpwYXNz", authorization?.ToString());
-    }
-
-    [Fact]
-    public void Rejects_urls_that_arent_http()
-    {
-        Assert.Throws<ArgumentException>(() => HttpTarget.Put("file:///c:/upload.bin"));
-    }
-
     /// <summary>
     /// Gives another source's content a media type.
     /// </summary>

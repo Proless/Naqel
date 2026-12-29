@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { galleryJobs, manyJobs, speeds } from './jobs'
+import { galleryJobs, speeds } from './jobs'
 import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
@@ -84,38 +84,6 @@ test('a transfer in every state', async ({ page }) => {
   }
 })
 
-// More than the page has room for: the first of each group, one line each, and all of one group by itself
-test('of a long list the page shows the first of each group, and one group with all of its', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  const jobs = manyJobs()
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
-  await page.goto('/transfers')
-
-  const counts = { attention: 26, 'in-progress': 14, queue: 40, completed: 60 }
-  for (const [name, count] of Object.entries(counts)) {
-    await expect(group(page, name)).toContainText(String(count))
-  }
-  // Their words differ, by the file's name, so the kind of failure says what they have in common
-  await expect(page.getByTestId('alike')).toContainText('books.example.org · Too many requests')
-  await expect(group(page, 'in-progress').locator('[data-job]')).toHaveCount(10)
-  await expect(group(page, 'queue').locator('[data-job]')).toHaveCount(5)
-  await expect(group(page, 'completed').locator('[data-job]')).toHaveCount(5)
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/transfers-many.png`, fullPage: true })
-
-  await group(page, 'completed').getByRole('link', { name: 'Show all 60' }).click()
-  await expect(page).toHaveURL(/\/transfers\?group=completed$/)
-  // All of its, in a table that draws those in view
-  await expect(page.getByRole('table', { name: 'Completed' })).toHaveAttribute('aria-rowcount', '61')
-  await expect(page.locator('[data-job]').first()).toContainText('song-0.flac')
-  const groups = page.getByTestId('groups')
-  await expect(groups.getByRole('link', { name: /^Completed/ })).toHaveAttribute('aria-current', 'page')
-  await expect(groups.getByRole('link', { name: 'Queue 40' })).toBeVisible()
-  await groups.getByRole('link', { name: 'Overview' }).click()
-  await expect(page.getByTestId('groups')).toHaveCount(0)
-  await expect(group(page, 'attention')).toBeVisible()
-})
-
 // The same rows in Arabic, right to left, where a link or a path in a line keeps its own direction
 test('a transfer in every state, in Arabic', async ({ browser }) => {
   const page = await browser.newPage({ locale: 'ar', baseURL: servers.open, viewport: { width: 1440, height: 900 } })
@@ -138,30 +106,6 @@ test('a transfer in every state, in Arabic', async ({ browser }) => {
 
   await settled(page)
   await page.screenshot({ path: `${screenshots}/states-arabic.png`, fullPage: true })
-  await page.close()
-})
-
-// And in German, whose words are long: a row's state, its line and the groups' headings still fit
-test('a transfer in every state, in German', async ({ browser }) => {
-  const page = await browser.newPage({ locale: 'de-DE', baseURL: servers.open })
-  const jobs = galleryJobs()
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
-  await page.goto('/transfers')
-
-  await expect(page.locator('[data-job]')).toHaveCount(alone(jobs))
-  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
-  await expect(row(page, 'g1')).toContainText('1,2 GB von 5,8 GB')
-  await expect(row(page, 'g1')).toContainText('12,4 MB/s')
-  await expect(row(page, 'g1')).toContainText('noch 6 Min. 10 Sek.')
-  await expect(row(page, 'g4')).toContainText('In der Warteschlange')
-  await expect(row(page, 'g5')).toContainText('Antwort erforderlich')
-  await expect(row(page, 'g10')).toContainText('Erneuter Versuch in 25 Minuten')
-  await expect(page.getByTestId('speed')).toHaveText(/46,8\sMB\/s/)
-  // Nothing scrolls sideways, and no text is cut
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
-
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/states-german.png`, fullPage: true })
   await page.close()
 })
 

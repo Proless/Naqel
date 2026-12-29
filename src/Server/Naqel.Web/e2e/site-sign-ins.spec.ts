@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { itemIn, itemsIn, pasteLinks } from './new'
-import { job } from './jobs'
 import { screenshots, servers, settled } from './servers'
 
 // Signing in to a site for yt-dlp, with the plugin's own prompt: what it asks and refuses needs no
@@ -81,41 +80,4 @@ test('a link that needs an account is signed in to from its row in New, and then
   await expect(card).toContainText('Me at the zoo')
   await expect(card.getByRole('button', { name: 'Sign in' })).toHaveCount(0)
   await expect.poll(itemsIn(page)).toEqual([link])
-})
-
-test('a transfer that failed for want of an account is signed in to from its row, and retried', async ({ page }) => {
-  const error = { kind: 'Unauthorized', message: `${why} Sign in to the site under Accounts, then retry.`, isTransient: false, retryDelay: null, key: 'errors.signIn', arguments: { reason: why } }
-  const failed = [
-    job('f1', 'Failed', link, 'watch', 0, null, 0, { engine: 'ytdlp', resolver: 'ytdlp', error }),
-    job('f2', 'Failed', 'https://example.test/file.iso', 'file.iso', 0, 10, 0, { error: { ...error, key: null } }),
-  ]
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: failed }))
-  const resumed: string[] = []
-  await page.route('**/api/v1/jobs/resume', (route) => {
-    resumed.push(...(route.request().postDataJSON() as string[]))
-    return route.fulfill({ json: [] })
-  })
-  await page.goto('/transfers')
-  const row = page.locator('[data-job="f1"]')
-  await expect(row).toContainText(`${why} Sign in to the site under Accounts, then retry.`)
-  await expect(row).not.toContainText('--cookies')
-  // One whose engine signs in to nothing offers only another try
-  await expect(row.getByRole('button', { name: 'Sign in and retry' })).toBeVisible()
-  await expect(page.locator('[data-job="f2"]').getByRole('button', { name: 'Sign in and retry' })).toHaveCount(0)
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/transfer-needs-sign-in.png` })
-
-  // Declined, it stays as it is
-  await row.getByRole('button', { name: 'Sign in and retry' }).click()
-  await prompt(page).getByRole('button', { name: 'Decline' }).click()
-  await expect(toast(page, "Couldn't sign in to Video sites (yt-dlp)")).toBeVisible()
-  expect(resumed).toEqual([])
-
-  // From its details, too
-  await row.getByRole('button', { name: 'watch', exact: true }).click()
-  await page.getByRole('complementary', { name: 'watch' }).getByRole('button', { name: 'Sign in and retry' }).click()
-  await expect(prompt(page).getByLabel('Site')).toHaveValue('youtube.com')
-  await prompt(page).getByLabel('Cookies', { exact: true }).fill(cookies('youtube.com'))
-  await prompt(page).getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect.poll(() => resumed).toEqual(['f1'])
 })

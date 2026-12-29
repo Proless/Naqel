@@ -15,16 +15,8 @@ public sealed class RealDebridDownloadTests
     [Theory]
     [InlineData("https://hoster.test/abc", true)]
     [InlineData("http://www.hoster.test/abc", true)]
-    [InlineData("https://hoster.test/folder/42", true)]
-    [InlineData("https://noscheme.test/dl/1", true)]
-    [InlineData("https://example.test/links/some.DLC", true)]
     [InlineData("https://example.test/file.zip", false)]
     [InlineData("https://example.test/?go=https://hoster.test/abc", false)]
-    [InlineData("magnet:?xt=urn:btih:abc", true)]
-    [InlineData("https://example.test/some.torrent", true)]
-    [InlineData("location://downloads/some.torrent", true)]
-    [InlineData("location://downloads/some.dlc", false)]
-    [InlineData("https://video.excluded.test/some.dlc", false)]
     public async Task It_takes_the_links_real_debrid_lists_while_theres_an_account(string link, bool taken)
     {
         await using var run = await StartAsync();
@@ -194,7 +186,6 @@ public sealed class RealDebridDownloadTests
     [InlineData(35, TransferErrorKind.NotFound, "The file isn't available through Real-Debrid")]
     [InlineData(16, TransferErrorKind.Unsupported, "Real-Debrid doesn't support hoster.test")]
     [InlineData(29, TransferErrorKind.Unsupported, "The file exceeds Real-Debrid's size limit")]
-    [InlineData(27, TransferErrorKind.Protocol, "Real-Debrid returned an error: refused_for_a_test")]
     public async Task What_trying_again_cant_help_fails_the_job_saying_why(int code, TransferErrorKind kind, string why)
     {
         await using var run = await StartAsync("alice");

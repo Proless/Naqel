@@ -1,0 +1,185 @@
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Naqel.Application;
+using Naqel.Client;
+using Naqel.Contracts;
+using Naqel.Files;
+using Naqel.Manager.Tests.Fakes;
+using Naqel.Plugins;
+using Naqel.Storage;
+
+namespace Naqel.Server.Tests;
+
+// The contracts: the settings, errors and what survives a restart
+public sealed partial class NaqelContractTests
+{
+    [Fact]
+    public async Task A_scheme_is_one_there_is()
+    {
+        var naqel = await StartAsync();
+
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { Scheme = (ColorScheme)7 }, Token)));
+        Assert.Equal(ColorScheme.Light, (await naqel.Settings.SetAsync(new NaqelSettings { Scheme = ColorScheme.Light }, Token)).Scheme);
+        Assert.Equal(ColorScheme.Light, (await naqel.Settings.GetAsync(Token)).Scheme);
+    }
+
+    [Fact]
+    public async Task An_error_names_its_message_and_what_it_says_so_a_ui_can_word_it()
+    {
+        var naqel = await StartAsync();
+
+        var missing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.RemoveAsync("nowhere", Token));
+        var invalid = await Assert.ThrowsAsync<NaqelException>(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 0 }, Token));
+
+        Assert.Equal("settings.negativeLimit", await KeyOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobsPerHost = -1 }, Token)));
+
+        // The same in-process and through the server's API, with the English for anyone without the catalog
+        Assert.Equal((NaqelErrorCode.NotFound, "locations.notFound", "nowhere"), (missing.Code, missing.Key, missing.Arguments["name"]));
+        Assert.Equal("Location nowhere doesn't exist", missing.Message);
+        Assert.Equal(("settings.maxActiveJobs", 0), (invalid.Key, invalid.Arguments.Count));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("e")]
+    [InlineData("EN")]
+    [InlineData("english")]
+    public async Task A_language_is_a_language_tag_or_none(string language)
+    {
+        var naqel = await StartAsync();
+
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { Language = language }, Token)));
+        Assert.Equal("de-AT", (await naqel.Settings.SetAsync(new NaqelSettings { Language = "de-AT" }, Token)).Language);
+        Assert.Null((await naqel.Settings.SetAsync(new NaqelSettings { Language = null }, Token)).Language);
+    }
+
+    [Fact]
+    public async Task Jobs_locations_and_settings_survive_a_restart()
+    {
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        // Files another engine takes continue with it unless the user says otherwise
+        Assert.True((await naqel.Settings.GetAsync(Token)).StartFollowUps);
+        // Reading what's saved back takes its time, so only a user who wants it has it
+        Assert.False((await naqel.Settings.GetAsync(Token)).CheckSavedFiles);
+        // The UI's look is the same wherever it's shown: as the system is, until it's chosen
+        var defaults = await naqel.Settings.GetAsync(Token);
+        Assert.Equal((ColorScheme.System, (string?)null), (defaults.Scheme, defaults.Language));
+        // A file that's there is kept, the new one beside it, until the user says otherwise
+        Assert.Equal(WriteMode.KeepBoth, defaults.WriteMode);
+        var settings = new NaqelSettings
+        {
+            MaxActiveJobs = 5,
+            MaxActiveJobsPerHost = 2,
+            MaxBytesPerSecond = 1_000_000,
+            DefaultDestination = ToDownloads,
+            PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],
+            StartFollowUps = false,
+            CheckSavedFiles = true,
+            WriteMode = WriteMode.Overwrite,
+            Scheme = ColorScheme.Dark,
+            Language = "ar",
+        };
+        await naqel.Settings.SetAsync(settings, Token);
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "hello"))) { Labels = ["kept"] }, Token);
+        await CompletedAsync(naqel, job.Id);
+        await StopAsync(naqel);
+
+        var again = await StartAsync();
+
+        var kept = Assert.Single(await again.Jobs.ListAsync(Token));
+        Assert.Equal(job.Id, kept.Id);
+        Assert.Equal(JobState.Completed, kept.State);
+        Assert.Equal(["kept"], kept.Labels);
+        Assert.Equal(WriteMode.Overwrite, kept.WriteMode);
+        var location = Assert.Single(await again.Locations.ListAsync(Token));
+        Assert.True(location.Available);
+        Assert.Equal(Downloads, location.Settings["path"]);
+        var back = await again.Settings.GetAsync(Token);
+        Assert.Equal(settings with { PluginSources = back.PluginSources, Rules = back.Rules, ResolverOrder = back.ResolverOrder }, back);
+        Assert.Equal(settings.PluginSources, back.PluginSources);
+        Assert.True(File.Exists(Path.Combine(Data, "naqel.db")));
+    }
+
+    // The database refuses a setting of this key, as when its disk is full halfway
+    private async Task RefuseAsync(string key)
+    {
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(Data, "naqel.db")};Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            CREATE TRIGGER RefuseNew BEFORE INSERT ON Settings WHEN NEW.Key = '{key}' BEGIN SELECT RAISE(ABORT, 'refused'); END;
+            CREATE TRIGGER RefuseOld BEFORE UPDATE ON Settings WHEN NEW.Key = '{key}' BEGIN SELECT RAISE(ABORT, 'refused'); END;
+            """;
+        await command.ExecuteNonQueryAsync(Token);
+    }
+
+    [Fact]
+    public async Task Settings_that_cant_be_saved_change_nothing()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1, WriteMode = WriteMode.Fail }, Token);
+        var before = await naqel.Settings.GetAsync(Token);
+        await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:one")) { Destination = ToDownloads }, Token);
+        var waiting = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:two")) { Destination = ToDownloads }, Token);
+        // The last of them
+        await RefuseAsync("scheme");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Settings.SetAsync(before with { MaxActiveJobs = 5, WriteMode = WriteMode.Overwrite, Scheme = ColorScheme.Dark }, Token));
+
+        var after = await naqel.Settings.GetAsync(Token);
+        Assert.Equal((1, WriteMode.Fail), (after.MaxActiveJobs, after.WriteMode));
+        // Nor does Naqel do as the new ones say
+        await Task.Delay(100, Token);
+        Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(waiting.Id, Token)).State);
+        // Or has any of them when it starts next
+        await StopAsync(naqel);
+        after = await (await StartAsync()).Settings.GetAsync(Token);
+        Assert.Equal((1, WriteMode.Fail, ColorScheme.System), (after.MaxActiveJobs, after.WriteMode, after.Scheme));
+    }
+
+    [Fact]
+    public async Task The_first_start_makes_a_downloads_location_the_default_once()
+    {
+        var folder = Path.Combine(_temp, "my downloads");
+        var naqel = await StartAsync(defaultLocation: folder);
+
+        var location = Assert.Single(await naqel.Locations.ListAsync(Token));
+        var settings = await naqel.Settings.GetAsync(Token);
+        await naqel.Locations.RemoveAsync("downloads", Token);
+        await StopAsync(naqel);
+        naqel = await StartAsync(defaultLocation: folder);
+
+        Assert.Equal(("downloads", NaqelApp.FolderKind, true), (location.Name, location.Kind, location.Available));
+        Assert.Equal(Path.GetFullPath(folder), location.Settings["path"]);
+        Assert.True(Directory.Exists(folder));
+        Assert.Equal(ToDownloads, settings.DefaultDestination);
+        Assert.Empty(await naqel.Locations.ListAsync(Token));
+    }
+
+    [Fact]
+    public async Task Settings_are_checked_take_effect_and_are_announced()
+    {
+        var naqel = await StartAsync();
+        await using var events = new EventRecorder(naqel);
+
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 0 }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxBytesPerSecond = -1 }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Empty", " ")] }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource(" ", "/srv/feed")] }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Naqel", "/srv/feed") { BuiltIn = true }] }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("One", "/srv/feed"), new PluginSource("Two", "/srv/feed ")] }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = new Uri("location://nowhere/") }, Token)));
+
+        var set = await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1, CheckSavedFiles = true }, Token);
+
+        Assert.Equal((1, true), (set.MaxActiveJobs, set.CheckSavedFiles));
+        Assert.Equal((1, true), (AppOf(naqel).Manager.MaxActiveJobs, AppOf(naqel).Manager.CheckSavedFiles));
+        Assert.Equal(1, (await events.WaitForAsync<SettingsChanged>(_ => true, "the settings changed")).Settings.MaxActiveJobs);
+        var info = await naqel.GetInfoAsync(Token);
+        Assert.Equal(("1.2.3-test", true), (info.Version, info.LocalFiles));
+        Assert.Equal([NaqelContract.Version], info.ContractVersions);
+    }
+}

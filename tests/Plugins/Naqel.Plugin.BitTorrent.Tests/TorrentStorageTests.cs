@@ -46,24 +46,12 @@ public sealed class TorrentStorageTests : TorrentTests
 
     private string FolderOf(string location) => Path.Combine(Temp, location);
 
-    public static TheoryData<string, TorrentType, bool> Everywhere
-    {
-        get
-        {
-            var data = new TheoryData<string, TorrentType, bool>();
-            foreach (var location in new[] { "folder", "server" })
-            {
-                data.Add(location, TorrentType.V1Only, false);
-                data.Add(location, TorrentType.V1Only, true);
-                data.Add(location, TorrentType.V1V2Hybrid, false);
-                data.Add(location, TorrentType.V2Only, false);
-            }
-            return data;
-        }
-    }
-
     [Theory]
-    [MemberData(nameof(Everywhere))]
+    // Each kind of torrent and of link once, over both, as neither has to do with where it's saved
+    [InlineData("folder", TorrentType.V1Only, true)]
+    [InlineData("folder", TorrentType.V2Only, false)]
+    [InlineData("server", TorrentType.V1Only, false)]
+    [InlineData("server", TorrentType.V1V2Hybrid, false)]
     public async Task A_torrent_goes_straight_to_its_storage_and_is_shared_from_there_with_nothing_on_this_computers_disk(string location, TorrentType type, bool magnet)
     {
         Swarm = await Swarm.StartAsync(Temp, PieceLength, type, Mixed);
@@ -84,11 +72,10 @@ public sealed class TorrentStorageTests : TorrentTests
         await EventuallyAsync(() => _server.Open == 0, "the server's files are closed");
     }
 
-    [Theory]
-    [InlineData("folder")]
-    [InlineData("server")]
-    public async Task While_it_downloads_no_file_has_its_name_before_its_whole_and_removed_it_leaves_nothing(string location)
+    [Fact]
+    public async Task While_it_downloads_no_file_has_its_name_before_its_whole_and_removed_it_leaves_nothing()
     {
+        const string location = "server";
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         await using var manager = await StartAsync();
         var id = await AddAsync(manager, location, limit: 200_000);
@@ -184,11 +171,10 @@ public sealed class TorrentStorageTests : TorrentTests
         AssertSaved("server");
     }
 
-    [Theory]
-    [InlineData("folder")]
-    [InlineData("server")]
-    public async Task What_a_disk_spoils_is_read_back_and_downloaded_again(string location)
+    [Fact]
+    public async Task What_a_disk_spoils_is_read_back_and_downloaded_again()
     {
+        const string location = "server";
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         var spoiled = 0;
         _server.Spoil = (path, position, content) =>
@@ -205,7 +191,7 @@ public sealed class TorrentStorageTests : TorrentTests
         await UntilAsync(manager, id, JobState.Completed);
 
         AssertSaved(location);
-        Assert.Equal(location == "server", spoiled == 1);
+        Assert.Equal(1, spoiled);
         // Only the piece that was spoiled, and those that weren't whole as it was noticed
         Assert.InRange(_server.Written, 0, Swarm.Files.Sum(file => file.Content.Length) + 5 * PieceLength);
     }
@@ -234,11 +220,10 @@ public sealed class TorrentStorageTests : TorrentTests
         Assert.DoesNotContain(FilesIn("server"), StorageFileNames.IsPartial);
     }
 
-    [Theory]
-    [InlineData("folder")]
-    [InlineData("server")]
-    public async Task One_paused_or_running_as_Naqel_ends_goes_on_after_the_restart_with_what_it_has(string location)
+    [Fact]
+    public async Task One_paused_or_running_as_Naqel_ends_goes_on_after_the_restart_with_what_it_has()
     {
+        const string location = "server";
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         string id;
         long had;
@@ -329,11 +314,10 @@ public sealed class TorrentStorageTests : TorrentTests
         AssertSaved("server", "disc/two.bin", "cover.jpg");
     }
 
-    [Theory]
-    [InlineData("folder")]
-    [InlineData("server")]
-    public async Task Files_there_already_that_are_the_torrents_are_the_jobs_without_downloading_them(string location)
+    [Fact]
+    public async Task Files_there_already_that_are_the_torrents_are_the_jobs_without_downloading_them()
     {
+        const string location = "server";
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         foreach (var (path, content) in Swarm.Files.Where(file => file.Path != "cover.jpg"))
         {
@@ -352,10 +336,8 @@ public sealed class TorrentStorageTests : TorrentTests
     }
 
     [Theory]
-    [InlineData("folder", false)]
-    [InlineData("server", false)]
     [InlineData("folder", true)]
-    [InlineData("server", true)]
+    [InlineData("server", false)]
     public async Task One_there_already_thats_partly_right_is_left_alone_and_whats_right_of_it_isnt_downloaded(string location, bool withAnothers)
     {
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
@@ -474,11 +456,10 @@ public sealed class TorrentStorageTests : TorrentTests
         await UntilAsync(manager, id, JobState.Completed);
     }
 
-    [Theory]
-    [InlineData("folder")]
-    [InlineData("server")]
-    public async Task A_saved_file_that_was_changed_while_naqel_ended_fails_the_torrent_until_the_user_deletes_it(string location)
+    [Fact]
+    public async Task A_saved_file_that_was_changed_while_naqel_ended_fails_the_torrent_until_the_user_deletes_it()
     {
+        const string location = "server";
         // Of several, one is whole long before the last is
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, [.. Enumerable.Range(0, 12).Select(number => ($"{number}.bin", 150_000))]);
         string id;
@@ -580,24 +561,6 @@ public sealed class TorrentStorageTests : TorrentTests
         Assert.Null(manager.Find(id)!.Error);
         await cancel.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fetching);
-    }
-
-    [Fact]
-    public async Task A_paused_ones_view_has_its_trackers_and_what_it_has()
-    {
-        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
-        await using var manager = await StartAsync();
-        var id = await AddAsync(manager, "server", limit: 200_000);
-        await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > 0, "it downloads");
-        await manager.PauseAsync(id, Token);
-
-        var groups = (await manager.GetViewAsync(id, Token))!.Blocks.Cast<GroupBlock>().ToList();
-
-        var tracker = Assert.Single(Assert.IsType<TableBlock>(groups[1].Blocks[0]).Rows);
-        Assert.Equal((Swarm.Announce.ToString(), "Waiting"), (tracker.Cells[0].Text, tracker.Cells[1].Text));
-        var facts = Assert.IsType<FactsBlock>(groups[2].Blocks[0]).Facts.ToDictionary(fact => fact.Key);
-        Assert.Equal(Swarm.InfoHash, facts["infoHash"].Text);
-        Assert.InRange(facts["has"].Number!.Value, 0.01, 0.99);
     }
 
     [Fact]

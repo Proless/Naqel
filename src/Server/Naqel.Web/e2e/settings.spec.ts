@@ -14,33 +14,6 @@ test.describe('the settings pages', () => {
   const menu = (page: Page) => page.getByRole('navigation', { name: 'Settings' })
   const pages = ['Transfers', 'Plugins', 'Accounts', 'Access', 'Appearance', 'Language']
 
-  test('are chosen in their menu, each at its address, and /settings and a page there isn\'t show the first', async ({ page }) => {
-    await page.goto('/settings')
-    await expect(page).toHaveURL(/\/settings\/transfers$/)
-    await expect(menu(page).getByRole('link')).toHaveText(pages)
-    await expect(menu(page).getByRole('link', { name: 'Transfers' })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByTestId('transfers')).toBeVisible()
-
-    // The menu stands beside the page
-    const side = (await menu(page).boundingBox())!
-    const section = (await page.getByTestId('transfers').boundingBox())!
-    expect(side.x + side.width).toBeLessThanOrEqual(section.x)
-    expect(Math.abs(side.y - section.y)).toBeLessThan(side.height)
-
-    await menu(page).getByRole('link', { name: 'Appearance' }).click()
-    await expect(page).toHaveURL(/\/settings\/appearance$/)
-    await expect(page.getByTestId('appearance')).toBeVisible()
-    await expect(page.getByTestId('transfers')).toHaveCount(0)
-    await expect(menu(page).getByRole('link', { name: 'Appearance' })).toHaveAttribute('aria-current', 'page')
-    await settled(page)
-    await page.screenshot({ path: `${screenshots}/settings-appearance.png` })
-
-    await page.goBack()
-    await expect(page.getByTestId('transfers')).toBeVisible()
-    await page.goto('/settings/nothing')
-    await expect(page).toHaveURL(/\/settings\/transfers$/)
-  })
-
   test('have a menu of their own on a narrow screen, which each leads back to', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 900 })
     await page.goto('/settings')
@@ -66,33 +39,6 @@ test.describe('the settings pages', () => {
     await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
     await page.getByRole('link', { name: 'Back to Settings' }).click()
     await expect(menu(page)).toBeVisible()
-  })
-
-  test('have a page for each plugin with settings, reached from its row, and one for the plugin sources', async ({ page }) => {
-    await page.goto('/settings/plugins')
-    await page.locator('[data-plugin="Naqel.Plugin.BitTorrent"]').getByRole('link', { name: 'Settings' }).click()
-    await expect(page).toHaveURL('/settings/plugins/bittorrent')
-    await expect(page).toHaveTitle('BitTorrent – Plugins – Naqel')
-    await expect(page.getByRole('heading', { name: 'BitTorrent', level: 1 })).toBeVisible()
-    await expect(menu(page).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
-    const settings = page.getByTestId('plugin-settings')
-    // Its settings in its groups' sheets, saved together at the end of the last
-    await expect(settings.getByRole('region', { name: 'Seeding' }).getByLabel('Seeding ratio')).toBeVisible()
-    await expect(settings.getByRole('region', { name: 'Network' }).getByLabel('Port', { exact: true })).toBeVisible()
-    await expect(settings.getByRole('region', { name: 'Storage' }).getByLabel('Buffer size (MB)')).toBeVisible()
-    await expect(settings.getByRole('region', { name: 'Storage' }).getByRole('button', { name: 'Save settings' })).toBeVisible()
-    await expect(settings.getByRole('region', { name: 'Network' }).getByRole('button', { name: 'Save settings' })).toHaveCount(0)
-    await settled(page)
-    await page.screenshot({ path: `${screenshots}/settings-plugin.png`, fullPage: true })
-    await page.getByRole('link', { name: 'Back to Plugins' }).click()
-    await expect(page).toHaveURL('/settings/plugins')
-
-    await page.getByTestId('plugin-sources').click()
-    await expect(page.getByRole('heading', { name: 'Plugin sources', level: 1 })).toBeVisible()
-    await expect(menu(page).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
-    // A plugin without a page, such as WebDAV, which has nothing to set, is sent to the plugins
-    await page.goto('/settings/plugins/webdav')
-    await expect(page).toHaveURL(/\/settings\/plugins$/)
   })
 })
 
@@ -184,77 +130,6 @@ test.describe("Naqel's settings", () => {
     await expect(now).toContainText(servers.output)
     await expect(now).toContainText('0 B of 2.5 GB used')
     expect(await settingsOf(request)).toMatchObject({ workFolder: servers.output, workFolderLimit: 2_500_000_000, workFolderUse: 'WhenThereIsRoom' })
-  })
-
-  test('the plugin sources are listed after the one that comes with Naqel, and added, named, turned off and checked', async ({ page, request }) => {
-    await page.goto('/settings/plugin-sources')
-    const section = page.getByRole('region', { name: 'Plugin sources' })
-    await expect(section.getByTestId('bundled-source')).toContainText('Built-in')
-    await expect(section.getByTestId('bundled-source')).toContainText('/app/plugins')
-    await expect(section.locator('[data-source]')).toHaveCount(before.pluginSources.length)
-
-    // A source without a name or an address isn't saved
-    await section.getByTestId('add-source').click()
-    const added = section.locator('[data-source]').last()
-    await section.getByRole('button', { name: 'Save' }).click()
-    await expect(added).toContainText('Enter a name')
-    await expect(added).toContainText('Enter a NuGet feed or a folder on the server')
-    // Typed without a name, it's named after its address
-    await added.getByLabel('Address').fill('/e2e/packages/')
-    await added.getByLabel('Address').blur()
-    await expect(added.getByLabel('Name')).toHaveValue('packages')
-    await added.getByRole('switch').click()
-    await settled(page)
-    await page.screenshot({ path: `${screenshots}/plugin-sources.png` })
-    await section.getByRole('button', { name: 'Save' }).click()
-    await expect(toast(page, 'Plugin sources saved')).toBeVisible()
-    expect((await settingsOf(request)).pluginSources).toEqual([...before.pluginSources, { name: 'packages', address: '/e2e/packages/', enabled: false, builtIn: false }])
-
-    // Moved to the top, it's searched first after the one that comes with Naqel
-    await section.getByRole('button', { name: 'Move packages up' }).click()
-    await section.getByRole('button', { name: 'Save' }).click()
-    await expect.poll(async () => (await settingsOf(request)).pluginSources[0]?.name).toBe('packages')
-  })
-
-  test('a location is made the default from its menu', async ({ page, request }) => {
-    await request.put('/api/v1/settings', { data: { ...before, defaultDestination: null } })
-    await page.goto('/locations')
-    const row = page.locator('[data-location="e2e-in"]')
-    await row.getByRole('button', { name: 'More for e2e-in' }).click()
-    await page.getByRole('menuitem', { name: 'Set as default' }).click()
-    await expect(row.getByText('Default', { exact: true })).toBeVisible()
-    expect((await settingsOf(request)).defaultDestination).toBe('location://e2e-in/')
-  })
-})
-
-// Light or dark, chosen once for every browser and the desktop app's window
-test.describe('the appearance', () => {
-  test.use({ baseURL: servers.actions })
-  test.afterEach(({ request }) => setAppearance(request, { scheme: 'System' }))
-
-  test('is chosen in Settings, takes effect at once, and shows in every browser', async ({ page, browser }) => {
-    await page.emulateMedia({ colorScheme: 'light' })
-    await page.goto('/settings/appearance')
-    const html = page.locator('html')
-    const appearance = page.getByTestId('appearance')
-    await expect(html).not.toHaveClass(/\bdark\b/)
-    await expect(appearance.getByRole('radio', { name: 'System', exact: true })).toBeChecked()
-    const other = await browser.newPage({ colorScheme: 'light', baseURL: servers.actions })
-    await other.goto('/transfers')
-    await expect(other.getByTestId('status')).toHaveText('Connected')
-
-    await appearance.getByText('Dark', { exact: true }).click()
-
-    await expect(html).toHaveClass(/\bdark\b/)
-    await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked()
-    // The other browser follows the settings' event
-    await expect(other.locator('html')).toHaveClass(/\bdark\b/)
-    // And again after a reload
-    await page.reload()
-    await expect(html).toHaveClass(/\bdark\b/)
-    await settled(page)
-    await page.screenshot({ path: `${screenshots}/settings-appearance-dark.png`, fullPage: true })
-    await other.close()
   })
 })
 

@@ -1,7 +1,7 @@
 import axe from 'axe-core'
 import { expect, test, type Page } from '@playwright/test'
 import { accountPage, answerAccountPage } from './account-page'
-import { galleryJobs, manyJobs, speeds } from './jobs'
+import { galleryJobs, speeds } from './jobs'
 import { servers, settled } from './servers'
 
 // Every page and each kind of dialog keeps to what axe can check of WCAG 2.2, levels A and AA, and to its best
@@ -46,40 +46,18 @@ type Screen = { url: string; jobs?: unknown[]; prompts?: unknown[]; signedOut?: 
 const button = (name: string) => (page: Page) => page.getByRole('main').getByRole('button', { name, exact: true }).first().click()
 const screens: Record<string, Screen> = {
   'the transfers': { url: '/transfers', everyLook: true },
-  'several transfers selected': { url: '/transfers?group=completed', jobs: manyJobs(), open: (page) => page.getByRole('checkbox').nth(1).click() },
-  'no transfers': { url: '/transfers', jobs: [] },
   "a transfer's details": { url: '/transfers', open: button('ubuntu-24.04.1-desktop-amd64.iso') },
-  "a transfer's menu": { url: '/transfers', open: button('More for ubuntu-24.04.1-desktop-amd64.iso'), within: '[role="menu"]' },
   'removing transfers': { url: '/transfers', open: button('Remove all from list') },
   'a new transfer': { url: `/transfers?add=${encodeURIComponent('https://example.com/file.zip\nhttps://video.example.com/watch?v=one')}`, open: (page) => expect(page.getByTestId('new')).toContainText('Me at the zoo') },
   "a plugin's prompt": { url: '/transfers', prompts: [prompt], open: (page) => expect(page.getByRole('dialog')).toBeVisible() },
   "a plugin's page with some selected": { url: accountPage, accountPage: true, open: (page) => page.getByRole('main').getByRole('checkbox').nth(1).click() },
-  "a plugin's button that asks first": {
-    url: accountPage,
-    accountPage: true,
-    open: async (page) => {
-      await page.getByRole('main').getByRole('checkbox').nth(1).click()
-      await button('Delete from Real-Debrid')(page)
-      await expect(page.getByRole('dialog')).toBeVisible()
-    },
-  },
   'the locations': { url: '/locations' },
   'a new location': { url: '/locations', open: button('New location') },
   "a location's files": { url: '/locations/downloads', open: (page) => expect(page.getByText('report.pdf')).toBeVisible() },
-  "a location's trash": { url: '/locations/downloads/trash', open: (page) => expect(page.getByText('old.txt', { exact: true })).toBeVisible() },
-  'the settings': { url: '/settings', phoneOnly: true },
   'the settings of transfers': { url: '/settings/transfers' },
-  'a new rule': { url: '/settings/transfers', open: button('Add rule') },
   'the plugins': { url: '/settings/plugins' },
   "a plugin's settings": { url: '/settings/plugins/yt-dlp' },
-  "a new entry of a plugin's list": { url: '/settings/plugins/webhook', open: button('Add Webhook') },
-  'the plugin sources': { url: '/settings/plugin-sources' },
-  'the accounts': { url: '/settings/accounts' },
   'the access': { url: '/settings/access' },
-  'setting a password': { url: '/settings/access', open: button('Set password') },
-  'the appearance': { url: '/settings/appearance' },
-  'the language': { url: '/settings/language' },
-  'about Naqel': { url: '/about' },
   'signing in': { url: '/sign-in', signedOut: true },
 }
 

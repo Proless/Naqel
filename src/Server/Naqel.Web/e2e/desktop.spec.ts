@@ -71,26 +71,16 @@ async function fakeApp(page: Page, refuse = false): Promise<void> {
 const sent = (page: Page) => page.evaluate(() => (window as unknown as { hostMessages: { call: string }[] }).hostMessages)
 const handOver = (page: Page, links: string[]) => page.evaluate((list) => window.naqelHost?.links(list), links)
 
-test('links the app hands over open in New, joining those there', async ({ page }) => {
+test("what's chosen in New stays as files of the computer and links handed over join it, and goes once it's closed", async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
   await page.goto('/settings')
   await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('ready')
-
+  const adding = newOf(page)
+  // Links the app hands over open New, whatever page is open
   await handOver(page, ['https://example.test/a.iso'])
   await expect(page).toHaveURL(/\/transfers/)
   await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso'])
-  await handOver(page, ['magnet:?xt=urn:btih:abc'])
-  await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso', 'magnet:?xt=urn:btih:abc'])
-})
-
-test("what's chosen in New stays as files of the computer and links handed over join it, and goes once it's closed", async ({ page }) => {
-  await desktop(page, true)
-  await fakeApp(page)
-  await page.goto('/transfers')
-  await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('ready')
-  const adding = newOf(page)
-  await pasteLinks(page, 'https://example.test/a.iso')
   await adding.getByTestId('write-mode').click()
   await page.getByRole('option', { name: 'Replace' }).click()
   await sendTo(page, 'Upload link…')
@@ -113,28 +103,7 @@ test("what's chosen in New stays as files of the computer and links handed over 
   await expect(adding.getByRole('combobox', { name: 'To', exact: true })).toContainText('downloads')
 })
 
-test('a folder picked on the computer, or dropped on the window, goes with all in it into one of its name', async ({ page }) => {
-  await desktop(page, true)
-  await fakeApp(page)
-  const added = await takeAdded<{ reference: string; folder?: string }>(page)
-  await page.goto('/transfers')
-  await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('ready')
-  await page.getByRole('button', { name: 'Choose files' }).click()
-  await page.getByRole('menuitem', { name: 'Folder from this computer…' }).click()
-  await expect.poll(itemsIn(page)).toEqual(['file:///home/sam/Downloads/'])
-  // The app hands over what's dropped, as the page can't tell where it is
-  await handOver(page, ['file:///home/sam/My%20trip/', 'file:///home/sam/report.pdf'])
-  await sendTo(page, /downloads/)
-  await newOf(page).getByRole('button', { name: 'Add 3 transfers' }).click()
-  await expect(newOf(page)).toHaveCount(0)
-  expect(added.map(({ reference, folder }) => [reference, folder ?? ''])).toEqual([
-    ['file:///home/sam/Downloads/', 'Downloads'],
-    ['file:///home/sam/My%20trip/', 'My trip'],
-    ['file:///home/sam/report.pdf', ''],
-  ])
-})
-
-test('New saves links to a folder picked on the computer', async ({ page }) => {
+test("New saves links to a folder picked on the computer, and a folder location's path is picked there too", async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
   const added = await takeAdded(page)
@@ -146,11 +115,7 @@ test('New saves links to a folder picked on the computer', async ({ page }) => {
   await expect(newOf(page)).toHaveCount(0)
   expect(added).toEqual([{ reference: 'https://example.test/a.iso', destination: 'file:///home/sam/Downloads/', writeMode: 'KeepBoth' }])
   expect((await sent(page)).filter((message) => message.call === 'pickFolder')).toHaveLength(1)
-})
 
-test("a folder location's path is picked on the computer", async ({ page }) => {
-  await desktop(page, true)
-  await fakeApp(page)
   await page.goto('/locations')
   await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
   const dialog = page.getByRole('dialog', { name: 'New location' })
@@ -158,7 +123,7 @@ test("a folder location's path is picked on the computer", async ({ page }) => {
   await expect(dialog.getByLabel('Folder')).toHaveValue('/home/sam/Downloads')
 })
 
-test("this computer's options are switched in Settings, and what the system refuses says why", async ({ page }) => {
+test("this computer's options are switched in Settings", async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
   await page.goto('/settings/desktop')
@@ -173,31 +138,6 @@ test("this computer's options are switched in Settings, and what the system refu
     { id: expect.any(Number), call: 'setDesktopOption', option: 'startsWithSystem', value: true },
     { id: expect.any(Number), call: 'setDesktopOption', option: 'opensTorrents', value: true },
   ])
-})
-
-test('what the system refuses says why, and the switch stays as the system has it', async ({ page }) => {
-  await desktop(page, true)
-  await fakeApp(page, true)
-  await page.goto('/settings/desktop')
-  const start = page.getByTestId('desktop').getByRole('switch', { name: 'Start with the system' })
-  await start.click()
-  await expect(page.getByText('Access to the registry key is denied.')).toBeVisible()
-  await expect(start).not.toBeChecked()
-})
-
-test('a browser on a server has no app to ask', async ({ page }) => {
-  // Nor a page for this computer's options, even by its address
-  await page.goto('/settings/desktop')
-  await expect(page).toHaveURL(/\/settings\/transfers$/)
-  await expect(page.getByTestId('transfers')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Access', 'Appearance', 'Language'])
-  await page.goto('/transfers')
-  // The server's own default location is chosen, and there's no folder of this computer to pick
-  const to = page.getByRole('combobox', { name: 'To', exact: true })
-  await expect(to).toContainText('downloads')
-  await to.click()
-  await expect(page.getByRole('option', { name: /downloads/ })).toBeVisible()
-  await expect(page.getByRole('option', { name: /folder on this computer/i })).toHaveCount(0)
 })
 
 test("links in a server's address, as the desktop app hands them over, fill in New once", async ({ page }) => {

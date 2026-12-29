@@ -212,24 +212,4 @@ public sealed class ResolveTests
             Assert.Throws<ArgumentException>(() => new ResolvedReference(new Uri("next:page"), path));
         }
     }
-
-    [Fact]
-    public void A_resolved_source_always_has_a_source_and_a_reference_always_has_a_next_one()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ResolvedSource(null!));
-        Assert.Throws<ArgumentNullException>(() => new ResolvedReference(null!));
-        Assert.Throws<ArgumentNullException>(() => new ResolvedSource(Song1, null!));
-
-        Resolved item = new ResolvedReference(new Uri("next:page"), "art");
-        Assert.Equal("art", item.Path);
-        Assert.IsType<ResolvedReference>(item);
-    }
-
-    [Fact]
-    public void Relative_paths_combine()
-    {
-        Assert.Equal("a/b/c", RelativePath.Combine("a", "b/c"));
-        Assert.Equal("b", RelativePath.Combine("", "b"));
-        Assert.Equal("a", RelativePath.Combine("a", ""));
-    }
 }

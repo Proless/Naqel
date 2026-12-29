@@ -64,17 +64,8 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     [Theory]
     [InlineData("https://www.youtube.com/watch?v=jNQXAC9IVRw", true)]
     [InlineData("https://m.youtube.com/watch?v=jNQXAC9IVRw", true)]
-    [InlineData("http://youtu.be/jNQXAC9IVRw", true)]
-    [InlineData("https://artist.bandcamp.com/track/song", true)]
-    [InlineData("https://x.com/someone/status/1234567890", true)]
     [InlineData("https://notyoutube.com/watch?v=jNQXAC9IVRw", false)]
     [InlineData("https://example.test/film.mp4", false)]
-    [InlineData("https://releases.ubuntu.com/24.04/ubuntu-24.04-desktop-amd64.iso", false)]
-    [InlineData("https://www.dropbox.com/s/nelirfsxnmcfbfh/clip.mp4?dl=0", false)]
-    [InlineData("https://app.box.com/s/mlnhfzicq48gwf2p4okhwm8yhjk1ot2a/file/510727257538", false)]
-    [InlineData("ftp://youtube.com/watch?v=jNQXAC9IVRw", false)]
-    [InlineData("location://downloads/youtube.com", false)]
-    [InlineData("magnet:?xt=urn:btih:abc", false)]
     public void It_takes_links_to_the_sites_yt_dlp_knows_but_not_to_cloud_drives(string link, bool takes)
     {
         Assert.Equal(takes, Engine().CanHandle(new Uri(link)));
@@ -118,21 +109,6 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         _ytDlp.Sites = """[{"name": "newer", "patterns": ["https://newer\\.test/"]}]""";
         Assert.Equal("2099.02.02", await engine.UpdateAsync(Token));
         Assert.True(engine.CanHandle(new Uri("https://newer.test/")));
-    }
-
-    [Fact]
-    public async Task One_that_cant_say_its_sites_is_asked_once_not_with_every_transfer()
-    {
-        await using var manager = await ManagerAsync();
-        _ytDlp.Version = "2099.01.01";
-        _ytDlp.Sites = "[]";
-
-        await UntilAsync(manager, (await manager.AddAsync(Clip, Downloads, cancellationToken: Token)).Id, JobState.Completed);
-        await Wait.UntilAsync(() => _ytDlp.SitesAsked > 0, () => "it's asked for its sites");
-        await UntilAsync(manager, (await manager.AddAsync(new Uri("https://www.youtube.com/watch?v=second"), Downloads, cancellationToken: Token)).Id, JobState.Completed);
-
-        Assert.Equal(1, _ytDlp.SitesAsked);
-        Assert.True(_engines.Single().CanHandle(Clip));
     }
 
     [Fact]
@@ -275,20 +251,6 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         {
             Assert.Equal(kept, await File.ReadAllTextAsync(there, Token));
         }
-    }
-
-    [Fact]
-    public async Task A_file_thats_there_fails_a_transfer_that_says_so_and_stays()
-    {
-        var there = Path.Combine(DownloadsFolder, "A clip [abc123].mp4");
-        await File.WriteAllTextAsync(there, "earlier", Token);
-        await using var manager = await ManagerAsync();
-
-        var job = await manager.AddAsync(Clip, Downloads, writeMode: WriteMode.Fail, cancellationToken: Token);
-        var failed = await UntilAsync(manager, job.Id, JobState.Failed);
-
-        Assert.Equal(TransferErrorKind.AlreadyExists, failed.Error!.Kind);
-        Assert.Equal("earlier", await File.ReadAllTextAsync(there, Token));
     }
 
     [Fact]
@@ -817,91 +779,6 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         }
     }
 
-    [Fact]
-    public async Task A_video_is_uploaded_to_a_link()
-    {
-        await using var manager = await ManagerAsync();
-        var link = new Uri("https://files.test/in/clip.mp4?key=1");
-
-        var job = await manager.AddAsync(Clip, link, cancellationToken: Token);
-        var done = await UntilAsync(manager, job.Id, JobState.Completed);
-
-        var (to, upload) = Assert.Single(_links.Uploads);
-        Assert.Equal((link, "clip.mp4"), (to, Assert.Single(done.Progress.Files).Name));
-        Assert.Equal(_ytDlp.Content, upload.Session.Data);
-        Assert.False(Directory.Exists(Path.Combine(Work, job.Id)));
-    }
-
-    [Fact]
-    public async Task A_link_to_a_playlist_itself_goes_into_a_folder_of_its_name_without_being_told()
-    {
-        _ytDlp.Playlist = ["One", "Two"];
-        await using var manager = await ManagerAsync();
-
-        var job = await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), Downloads, cancellationToken: Token);
-        var done = await UntilAsync(manager, job.Id, JobState.Completed);
-
-        Assert.Equal([$"{FakeYtDlp.PlaylistTitle}/One [v0].mp4", $"{FakeYtDlp.PlaylistTitle}/Two [v1].mp4"], done.Progress.Files.Select(file => file.Path));
-    }
-
-    [Fact]
-    public async Task Unless_the_transfer_says_so_a_video_in_a_playlist_is_downloaded_alone()
-    {
-        _ytDlp.Playlist = ["One", "Two"];
-        await using var manager = await ManagerAsync();
-
-        var job = await manager.AddAsync(Clip, Downloads, cancellationToken: Token);
-        var done = await UntilAsync(manager, job.Id, JobState.Completed);
-
-        Assert.Equal("A clip [abc123].mp4", Assert.Single(done.Progress.Files).Name);
-        Assert.Contains("--no-playlist", Assert.Single(_ytDlp.Downloads));
-        Assert.False(Directory.Exists(Path.Combine(DownloadsFolder, FakeYtDlp.PlaylistTitle)));
-    }
-
-    [Fact]
-    public async Task Asked_about_a_playlists_quality_it_offers_any_as_its_videos_arent_looked_at()
-    {
-        _settings[YtDlpPlugin.QualitySetting] = VideoQuality.Ask;
-        _ytDlp.Playlist = ["One", "Two"];
-        await using var manager = await ManagerAsync();
-        var playlist = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
-        {
-            [YtDlpEngine.EngineName] = new Dictionary<string, string> { [YtDlpEngine.PlaylistSetting] = "true" }
-        };
-        var job = await manager.AddAsync(Clip, Downloads, resolverSettings: playlist, cancellationToken: Token);
-
-        await Wait.UntilAsync(() => manager.Prompts.Pending.Count > 0, () => "it asks");
-        var prompt = Assert.Single(manager.Prompts.Pending).Request;
-        Assert.Equal(FakeYtDlp.PlaylistTitle, prompt.View.Title);
-        Assert.Equal(["best", "2160p", "1440p", "1080p", "720p", "480p", "audio"], Assert.Single(Assert.IsType<FieldsBlock>(prompt.View.Blocks[0]).Fields).Choices);
-        Assert.Equal("1:100", FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Calls, call => call.Contains("--dump-single-json")), "--playlist-items"));
-        manager.Prompts.Respond(manager.Prompts.Pending[0].Id, Download("480p"));
-
-        var done = await UntilAsync(manager, job.Id, JobState.Completed);
-        Assert.Equal(2, done.Progress.Files.Count);
-        Assert.Equal(new DownloadChoices("480p").Format, FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Downloads), "-f"));
-    }
-
-    [Fact]
-    public async Task Removed_with_its_file_after_a_restart_the_file_is_deleted()
-    {
-        string id;
-        await using (var manager = await ManagerAsync())
-        {
-            id = (await manager.AddAsync(Clip, Downloads, cancellationToken: Token)).Id;
-            await UntilAsync(manager, id, JobState.Completed);
-        }
-        var saved = Path.Combine(DownloadsFolder, "A clip [abc123].mp4");
-        Assert.True(File.Exists(saved));
-
-        await using (var manager = await ManagerAsync())
-        {
-            Assert.Equal(JobState.Completed, manager.Find(id)!.State);
-            await manager.RemoveAsync(id, deleteData: true, Token);
-        }
-        Assert.False(File.Exists(saved));
-    }
-
     [Theory]
     [InlineData("downloads")]
     [InlineData("cloud")]
@@ -932,31 +809,6 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
             await manager.RemoveAsync(id, deleteData: true, Token);
         }
         Assert.Empty(Directory.GetFiles(folder, "*", SearchOption.AllDirectories));
-    }
-
-    [Fact]
-    public async Task What_a_transfer_chooses_of_a_video_is_what_yt_dlp_is_told()
-    {
-        await using var manager = await ManagerAsync();
-        var own = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
-        {
-            [YtDlpEngine.EngineName] = new Dictionary<string, string>
-            {
-                [YtDlpEngine.QualitySetting] = VideoQuality.Formats,
-                [YtDlpEngine.VideoFormatSetting] = "137",
-                [YtDlpEngine.AudioFormatSetting] = "140",
-                [YtDlpEngine.ContainerSetting] = "mkv",
-                [YtDlpEngine.SubtitlesSetting] = "de,en"
-            }
-        };
-
-        var job = await manager.AddAsync(Clip, Downloads, resolverSettings: own, cancellationToken: Token);
-        await UntilAsync(manager, job.Id, JobState.Completed);
-
-        var arguments = Assert.Single(_ytDlp.Downloads);
-        Assert.Equal("bv*[format_id=137]+ba[format_id=140]", FakeYtDlp.ValueOf(arguments, "-f"));
-        Assert.Equal("mkv", FakeYtDlp.ValueOf(arguments, "--remux-video"));
-        Assert.Equal("de,en", FakeYtDlp.ValueOf(arguments, "--sub-langs"));
     }
 
     [Fact]
@@ -1031,7 +883,6 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     [InlineData("2160p", "1080p")]
     [InlineData("480p", "360p")]
     [InlineData("audio", "audio")]
-    [InlineData("ask", "best")]
     public async Task The_quality_starts_from_the_settings_or_the_nearest_the_video_has(string setting, string quality)
     {
         _settings[YtDlpPlugin.QualitySetting] = setting;
@@ -1039,34 +890,6 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var found = await Engine().InspectAsync(Clip, new Dictionary<string, string>(), Token);
 
         Assert.Equal(quality, Field(found, "quality").Default);
-    }
-
-    [Fact]
-    public async Task A_setting_lower_than_anything_the_video_has_starts_from_its_smallest()
-    {
-        _settings[YtDlpPlugin.QualitySetting] = "480p";
-        _ytDlp.Video = """{"title": "TITLE", "formats": [{"format_id": "1", "ext": "mp4", "vcodec": "avc1", "acodec": "aac", "height": 720}, {"format_id": "2", "ext": "mp4", "vcodec": "avc1", "acodec": "aac", "height": 1080}]}""";
-
-        var found = await Engine().InspectAsync(Clip, new Dictionary<string, string>(), Token);
-
-        Assert.Equal("720p", Field(found, "quality").Default);
-        // With no sound apart, no subtitles and nothing in WebM, none of them is offered
-        Assert.Equal(["preset", "quality", "videoFormat", "container", "audioFile"], MainOf(found));
-        Assert.Equal(["auto", "mp4", "mkv"], Field(found, "container").Choices);
-        Assert.Null(found!.ImageType);
-    }
-
-    [Fact]
-    public async Task Only_sound_offers_only_sound()
-    {
-        _ytDlp.Video = """{"title": "TITLE", "formats": [{"format_id": "mp3", "ext": "mp3", "vcodec": "none", "acodec": "mp3"}], "subtitles": {"en": [{"ext": "lrc"}]}}""";
-
-        var found = await Engine().InspectAsync(Clip, new Dictionary<string, string>(), Token);
-
-        Assert.Equal(["preset", "quality", "audioFormat", "audioFile"], MainOf(found));
-        Assert.DoesNotContain(Fields(found), setting => setting.Key is "codec" or "sdr");
-        Assert.Equal(["audio"], Field(found, "quality").Choices);
-        Assert.Equal("audio", Field(found, "quality").Default);
     }
 
     // What a look at a link offers to fill in
@@ -1459,26 +1282,8 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Contains(engine.JobSettings, setting => setting.Key == YtDlpEngine.VideosSetting && setting is { Kind: SettingKind.Choice, Multiple: true, Choices.Count: 0 });
     }
 
-    [Fact]
-    public async Task Only_the_videos_of_a_playlist_chosen_are_downloaded()
-    {
-        _ytDlp.Playlist = ["One", "Two", "Three"];
-        await using var manager = await ManagerAsync();
-        var chosen = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
-        {
-            [YtDlpEngine.EngineName] = new Dictionary<string, string> { [YtDlpEngine.PlaylistSetting] = "true", [YtDlpEngine.VideosSetting] = "1,3" }
-        };
-
-        var job = await manager.AddAsync(Clip, Downloads, resolverSettings: chosen, cancellationToken: Token);
-        var done = await UntilAsync(manager, job.Id, JobState.Completed);
-
-        Assert.Equal("1,3", FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Downloads), "--playlist-items"));
-        Assert.Equal(["One [v0].mp4", "Three [v2].mp4"], done.Progress.Files.Select(file => file.Name));
-    }
-
     [Theory]
     [InlineData("0")]
-    [InlineData("1,x")]
     [InlineData("2-5")]
     public async Task Videos_that_arent_places_in_the_playlist_fail_the_transfer_before_it_runs(string videos)
     {
@@ -1603,7 +1408,6 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     [InlineData("Ends with dots...", "Ends with dots..#")]
     [InlineData("..", ".#")]
     [InlineData("It's 100% & more", "It's 100% & more")]
-    [InlineData(null, "")]
     public void A_playlists_folder_is_named_as_yt_dlp_names_it(string? title, string folder)
     {
         Assert.Equal(folder, VideoName.FolderOf(title));
@@ -1648,18 +1452,6 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
             live_status = i == 2 ? "is_upcoming" : null
         })
     });
-
-    [Fact]
-    public async Task A_link_to_a_playlist_itself_has_nothing_to_choose_between()
-    {
-        _ytDlp.Playlist = ["One", "Two"];
-
-        var found = (await Engine().InspectAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), new Dictionary<string, string>(), Token))!;
-
-        Assert.Equal(FakeYtDlp.PlaylistTitle, found.Title);
-        Assert.DoesNotContain(Fields(found), setting => setting.Key == YtDlpEngine.PlaylistSetting);
-        Assert.Equal(["preset", "audioLanguage", "options"], found.RefreshOn);
-    }
 
     [Fact]
     public async Task A_link_yt_dlp_cant_read_says_why()

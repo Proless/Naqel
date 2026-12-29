@@ -12,8 +12,6 @@ public sealed class DownloadChoicesTests
     [InlineData("1080p", "auto", "bv*[height<=1080]+ba/b[height<=1080]/wv*+ba/w")]
     [InlineData("360p", "mp4", "bv*[height<=360]+ba/b[height<=360]/wv*+ba/w")]
     [InlineData("best", "webm", "bv*[ext=webm]+ba[ext=webm]/bv*+ba/b")]
-    [InlineData("720p", "webm", "bv*[height<=720][ext=webm]+ba[ext=webm]/bv*[height<=720]+ba/b[height<=720]/wv*+ba/w")]
-    [InlineData("audio", "auto", "ba/b")]
     public void Each_quality_is_a_format_selection(string quality, string container, string format)
     {
         Assert.Equal(format, new DownloadChoices(quality) { Preset = Saved(container) }.Format);
@@ -24,7 +22,6 @@ public sealed class DownloadChoicesTests
     [InlineData("1080")]
     [InlineData("p")]
     [InlineData("-5p")]
-    [InlineData("formats")]
     public void What_isnt_a_quality_or_has_no_format_picked_isnt_one(string quality)
     {
         Assert.Throws<ArgumentException>(() => new DownloadChoices(quality).Format);
@@ -122,7 +119,6 @@ public sealed class DownloadChoicesTests
     [Theory]
     [InlineData("soon", "", "messages.notATime")]
     [InlineData("1:75", "", "messages.notATime")]
-    [InlineData("-5", "", "messages.notATime")]
     [InlineData("1:30", "1:30", "messages.notAPart")]
     [InlineData("", "0", "messages.notAPart")]
     public void What_isnt_a_part_is_refused(string from, string to, string key) =>

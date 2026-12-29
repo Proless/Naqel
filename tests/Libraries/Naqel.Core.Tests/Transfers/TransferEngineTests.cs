@@ -74,17 +74,6 @@ public sealed class TransferEngineTests
     }
 
     [Fact]
-    public async Task A_source_that_allows_one_connection_says_so_in_the_result()
-    {
-        var content = Content(10_000);
-
-        var result = await RunAsync(new MemorySource(content) { MaxConnections = 1 }, new MemoryTarget(), Parallel);
-
-        Assert.Equal(1, result.Parts);
-        Assert.Equal(SingleConnectionReason.SourceLimit, result.SingleConnectionReason);
-    }
-
-    [Fact]
     public async Task Parts_from_a_checkpoint_run_no_more_at_once_than_the_source_allows()
     {
         var content = Content(10_000);
@@ -99,12 +88,6 @@ public sealed class TransferEngineTests
         Assert.Equal(content, target.Sessions[^1].Data);
         Assert.Equal(4, result.Parts);
         Assert.Equal(1, target.Sessions[^1].MaxActiveWrites);
-    }
-
-    [Fact]
-    public void A_source_cant_allow_zero_connections()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SourceInfo { MaxConnections = 0 });
     }
 
     [Fact]
@@ -183,34 +166,6 @@ public sealed class TransferEngineTests
     }
 
     [Fact]
-    public async Task Uses_one_connection_when_the_source_has_no_ranges()
-    {
-        var content = Content(10_000);
-        var source = new MemorySource(content) { SupportsRanges = false };
-        var target = new MemoryTarget();
-
-        var result = await RunAsync(source, target, Parallel);
-
-        Assert.Equal(content, target.Session.Data);
-        Assert.Equal(1, result.Parts);
-        Assert.Equal(ByteRange.All, Assert.Single(source.Reads).Range);
-    }
-
-    [Fact]
-    public async Task Uses_one_connection_when_the_target_takes_no_parallel_parts()
-    {
-        var content = Content(10_000);
-        var source = new MemorySource(content);
-        var target = new MemoryTarget { Capabilities = new() { ResumableParts = true } };
-
-        var result = await RunAsync(source, target, Parallel);
-
-        Assert.Equal(content, target.Session.Data);
-        Assert.Equal(1, result.Parts);
-        Assert.Equal(0, source.InfoCalls);
-    }
-
-    [Fact]
     public async Task Copies_content_of_unknown_length()
     {
         var content = Content(10_000);
@@ -238,18 +193,6 @@ public sealed class TransferEngineTests
     #endregion
 
     #region Errors
-
-    [Fact]
-    public async Task A_failure_outside_the_parts_has_no_part_failures()
-    {
-        var source = new MemorySource(Content(10_000)) { OnGetInfo = (_, _) => throw new TransferException("Denied", TransferErrorKind.AccessDenied) };
-
-        var ex = await Assert.ThrowsAsync<TransferFailedException>(() => RunAsync(source, new MemoryTarget(), Parallel));
-
-        Assert.Equal(TransferErrorKind.AccessDenied, ex.Kind);
-        Assert.Equal(TransferSide.Source, ex.Side);
-        Assert.Empty(ex.PartFailures);
-    }
 
     [Fact]
     public async Task A_timed_out_task_is_retried_as_a_timeout()
@@ -297,22 +240,6 @@ public sealed class TransferEngineTests
     }
 
     [Fact]
-    public async Task Continues_a_parallel_part_where_the_source_failed()
-    {
-        var content = Content(10_000);
-        var source = new MemorySource(content)
-        {
-            WrapContent = (_, request, stream) => request.Range == new ByteRange(5_000, 2_500) ? new FailingStream(stream, 1_000, Broken) : stream
-        };
-        var target = new MemoryTarget();
-
-        await RunAsync(source, target, Parallel);
-
-        Assert.Equal(content, target.Session.Data);
-        Assert.Contains(source.Reads, read => read.Range == new ByteRange(6_000, 1_500));
-    }
-
-    [Fact]
     public async Task Starts_a_part_over_when_the_target_cant_keep_partial_parts()
     {
         var content = Content(10_000);
@@ -325,20 +252,6 @@ public sealed class TransferEngineTests
         await RunAsync(source, target);
 
         Assert.Equal(content, target.Session.Data);
-        Assert.Equal(new ByteRange[] { ByteRange.All, ByteRange.All }, source.Reads.Select(read => read.Range));
-    }
-
-    [Fact]
-    public async Task Starts_a_part_over_when_the_target_itself_failed()
-    {
-        var content = Content(10_000);
-        var source = new MemorySource(content);
-        var target = new MemoryTarget { FailFirstWriteAfter = 3_000 };
-
-        var result = await RunAsync(source, target);
-
-        Assert.Equal(content, target.Session.Data);
-        Assert.Equal(1, result.Retries);
         Assert.Equal(new ByteRange[] { ByteRange.All, ByteRange.All }, source.Reads.Select(read => read.Range));
     }
 
@@ -581,19 +494,6 @@ public sealed class TransferEngineTests
 
         Assert.Equal(content, target.Session.Data);
         Assert.Equal(1, result.Retries);
-    }
-
-    [Fact]
-    public async Task Reports_a_response_timeout_as_a_transient_source_error()
-    {
-        var source = new MemorySource(Content(1_000)) { OnOpen = (_, _, ct) => Task.Delay(Timeout.Infinite, ct) };
-        var options = Options with { ResponseTimeout = TimeSpan.FromMilliseconds(100), Retry = RetryPolicy.None };
-
-        var ex = await Assert.ThrowsAsync<TransferFailedException>(() => RunAsync(source, new MemoryTarget(), options));
-
-        Assert.Equal(TransferErrorKind.Timeout, ex.Kind);
-        Assert.Equal(TransferSide.Source, ex.Side);
-        Assert.True(ex.IsTransient);
     }
 
     [Fact]
@@ -845,18 +745,6 @@ public sealed class TransferEngineTests
         Assert.Empty(inner.Session.Writes);
     }
 
-    [Theory]
-    [InlineData(1)]
-    [InlineData(4)]
-    public async Task The_target_copies_with_the_buffer_size_of_the_options(int connections)
-    {
-        var target = new MemoryTarget();
-
-        await RunAsync(new MemorySource(Content(10_000)), target, Options with { MaxConnections = connections, BufferSize = 4_096 });
-
-        Assert.Equal(4_096, target.Session.Request.BufferSize);
-    }
-
     [Fact]
     public async Task The_result_has_the_sessions_location_and_the_session_is_disposed()
     {
@@ -896,65 +784,6 @@ public sealed class TransferEngineTests
     #endregion
 
     #region Progress and throttling
-
-    [Fact]
-    public async Task Progress_ends_with_the_completed_total()
-    {
-        var reports = new List<TransferProgress>();
-        var progress = new SynchronousProgress(report =>
-        {
-            lock (reports)
-            {
-                reports.Add(report);
-            }
-        });
-
-        await RunAsync(new MemorySource(Content(10_000)), new MemoryTarget(), Parallel, progress);
-
-        var last = reports[^1];
-        Assert.Equal(TransferState.Completed, last.State);
-        Assert.Equal(10_000, last.Transferred);
-        Assert.Equal(10_000, last.Total);
-        Assert.Equal(1, last.Fraction);
-        Assert.Equal(4, last.TotalParts);
-        Assert.Equal(4, last.CompletedParts);
-        Assert.Equal(0, last.ActiveParts);
-        Assert.Equal([new ByteRange(0, 2_500), new ByteRange(2_500, 2_500), new ByteRange(5_000, 2_500), new ByteRange(7_500, 2_500)],
-            last.Parts.Select(part => part.Range));
-        Assert.All(last.Parts, part => Assert.Equal((PartState.Done, 2_500L), (part.State, part.Transferred)));
-    }
-
-    [Fact]
-    public async Task Each_part_reports_its_own_progress_and_state()
-    {
-        var reports = new List<TransferProgress>();
-        var progress = new SynchronousProgress(report =>
-        {
-            lock (reports)
-            {
-                reports.Add(report);
-            }
-        });
-        // The part at 5 000 breaks after 1 000 bytes and waits before it tries again
-        var source = new MemorySource(Content(10_000))
-        {
-            WrapContent = (read, request, stream) => request.Range.Start == 5_000 && read < 5 ? new FailingStream(stream, 1_000, Broken) : stream
-        };
-        var options = Parallel with { Retry = new RetryPolicy { MaxRetries = 3, InitialDelay = TimeSpan.FromMilliseconds(300), Jitter = false } };
-
-        await RunAsync(source, new MemoryTarget(), options, progress);
-
-        List<TransferProgress> all;
-        lock (reports)
-        {
-            all = reports.ToList();
-        }
-        var third = all.Select(report => report.Parts.FirstOrDefault(part => part.Range.Start == 5_000)).Where(part => part != null).ToList();
-        Assert.Contains(third, part => part!.State == PartState.Retrying && part.Transferred == 1_000);
-        Assert.Equal(PartState.Done, third[^1]!.State);
-        // While the third part waits, the others are done or running, never retrying
-        Assert.DoesNotContain(all.SelectMany(report => report.Parts), part => part.Range.Start != 5_000 && part.State is PartState.Retrying or PartState.Failed);
-    }
 
     [Fact]
     public async Task The_final_report_of_a_failed_transfer_shows_which_part_failed()

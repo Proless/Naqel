@@ -79,14 +79,6 @@ export const galleryJobs = (now = Date.now()) => [
 export const speeds = (now = Date.now()) =>
   Array.from({ length: 90 }, (_, i) => ({ time: new Date(now - (90 - i) * 2_000).toISOString(), bytesPerSecond: i > 30 && i < 36 ? 6e6 : 24e6 + i * 2.6e5 + (i % 7) * 9e5 }))
 
-/** Far more transfers than the page shows of each group: the first of them, and how many there are. */
-export const manyJobs = (now = Date.now()) => [
-  ...Array.from({ length: 14 }, (_, i) => job(`r${i}`, 'Transferring', `https://releases.example.org/image-${i}.iso`, `image-${i}.iso`, (i + 1) * 60e6, 1e9, 3e6 + i * 1e5)),
-  ...Array.from({ length: 40 }, (_, i) => job(`q${i}`, 'Queued', `https://data.example.org/part-${i}.parquet`, `part-${i}.parquet`, 0, 250e6)),
-  ...Array.from({ length: 26 }, (_, i) => job(`f${i}`, 'Failed', `https://books.example.org/book-${i}.epub`, `book-${i}.epub`, 0, 4e6, 0, failure('RateLimited', `The server refused book-${i}.epub (429).`))),
-  ...Array.from({ length: 60 }, (_, i) => job(`c${i}`, 'Completed', `https://media.example.org/song-${i}.flac`, `song-${i}.flac`, 30e6, 30e6, 0, { completed: new Date(now - i * 60_000).toISOString() })),
-]
-
 /** As many transfers in the queue as asked for, for a list of thousands. */
 export const queuedJobs = (count: number) =>
   Array.from({ length: count }, (_, i) => job(`q${i}`, i % 50 === 7 ? 'Paused' : 'Queued', `https://data.example.org/part-${i}.parquet`, `part-${i}.parquet`, i % 50 === 7 ? 105e6 : 0, 250e6))
