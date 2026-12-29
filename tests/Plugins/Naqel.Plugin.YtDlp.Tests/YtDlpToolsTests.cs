@@ -117,6 +117,37 @@ public sealed class YtDlpToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task While_a_new_yt_dlp_cant_be_got_it_goes_on_with_the_one_there_and_looks_again_after_an_hour()
+    {
+        var releases = new FakeReleases(Linux);
+        using var tools = Tools(releases);
+        await tools.EnsureAsync(keepUpToDate: true, Token);
+        releases.Publish(ytDlp: "yt-dlp 2"u8.ToArray(), deno: "deno 1"u8.ToArray());
+
+        // GitHub can't be reached
+        _time.Now += TimeSpan.FromDays(1);
+        releases.Failure = new HttpRequestException("No such host is known");
+        await tools.EnsureAsync(keepUpToDate: true, Token);
+        Assert.Equal("yt-dlp 1"u8.ToArray(), await File.ReadAllBytesAsync(tools.YtDlp, Token));
+        Assert.Equal(_ytDlp.Version, tools.Version);
+
+        // It isn't asked again for each transfer, but after an hour, and what it answers then may be broken
+        var asked = releases.Requests.Count;
+        await tools.EnsureAsync(keepUpToDate: true, Token);
+        Assert.Equal(asked, releases.Requests.Count);
+        (releases.Failure, releases.Tampered) = (null, "something else"u8.ToArray());
+        _time.Now += TimeSpan.FromHours(1);
+        await tools.EnsureAsync(keepUpToDate: true, Token);
+        Assert.True(releases.Requests.Count > asked);
+        Assert.Equal("yt-dlp 1"u8.ToArray(), await File.ReadAllBytesAsync(tools.YtDlp, Token));
+
+        releases.Tampered = null;
+        _time.Now += TimeSpan.FromHours(1);
+        await tools.EnsureAsync(keepUpToDate: true, Token);
+        Assert.Equal("yt-dlp 2"u8.ToArray(), await File.ReadAllBytesAsync(tools.YtDlp, Token));
+    }
+
+    [Fact]
     public async Task Updating_gets_each_program_whose_release_changed_and_says_yt_dlps_version()
     {
         var releases = new FakeReleases(Linux);

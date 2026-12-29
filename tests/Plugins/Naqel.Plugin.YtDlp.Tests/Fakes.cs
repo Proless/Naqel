@@ -474,6 +474,9 @@ internal sealed class FakeReleases : HttpMessageHandler
 
     public byte[] Deno { get; private set; } = [];
 
+    /// <summary>What every request fails with, such as while the internet is gone, or <c>null</c>.</summary>
+    public Exception? Failure { get; set; }
+
     /// <summary>A file served instead of yt-dlp, which its checksum doesn't name.</summary>
     public byte[]? Tampered { get; set; }
 
@@ -512,6 +515,10 @@ internal sealed class FakeReleases : HttpMessageHandler
         lock (_lock)
         {
             _requests.Add(request.RequestUri!);
+            if (Failure != null)
+            {
+                return Task.FromException<HttpResponseMessage>(Failure);
+            }
             if (!_files.TryGetValue(request.RequestUri!, out var content))
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));

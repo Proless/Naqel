@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Formats.Tar;
 using System.Globalization;
 using System.IO.Compression;
@@ -21,6 +22,9 @@ public sealed class YtDlpTools : IDisposable
 {
     /// <summary>How long yt-dlp goes without looking for a new version, while it's kept up to date.</summary>
     public static readonly TimeSpan UpdateInterval = TimeSpan.FromDays(1);
+
+    /// <summary>How long it goes on with the yt-dlp it has before it looks again, after looking failed.</summary>
+    public static readonly TimeSpan RetryInterval = TimeSpan.FromHours(1);
 
     private const string StateFile = "installed.json";
     private static readonly JsonSerializerOptions StateJson = new() { WriteIndented = true };
@@ -75,9 +79,9 @@ public sealed class YtDlpTools : IDisposable
 
     /// <summary>
     /// Gets the programs that aren't there yet, and with <paramref name="keepUpToDate"/>, a new version of yt-dlp when
-    /// there's one and it wasn't looked for within <see cref="UpdateInterval"/>.
+    /// there's one and it wasn't looked for within <see cref="UpdateInterval"/>. Where that fails, the one there is used.
     /// </summary>
-    /// <exception cref="TransferException">A program couldn't be downloaded, or wasn't what its checksum says</exception>
+    /// <exception cref="TransferException">A program that isn't there couldn't be downloaded, or wasn't what its checksum says</exception>
     public async Task EnsureAsync(bool keepUpToDate, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -92,8 +96,18 @@ public sealed class YtDlpTools : IDisposable
             }
             else if (keepUpToDate && _time.GetUtcNow() - state.Checked >= UpdateInterval)
             {
-                state = await UpdateYtDlpAsync(state, cancellationToken).ConfigureAwait(false);
-                state = state with { Checked = _time.GetUtcNow() };
+                try
+                {
+                    state = await UpdateYtDlpAsync(state, cancellationToken).ConfigureAwait(false);
+                    state = state with { Checked = _time.GetUtcNow() };
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+                    && ex is TransferException or HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
+                {
+                    // The one there still works, such as while GitHub can't be reached, or Windows won't replace it as it runs
+                    Trace.TraceWarning($"yt-dlp couldn't be updated, so Naqel goes on with the one it has: {ex.Message}");
+                    state = state with { Checked = _time.GetUtcNow() - UpdateInterval + RetryInterval };
+                }
             }
             await WriteStateAsync(state, cancellationToken).ConfigureAwait(false);
             if (_version == null || installing)
