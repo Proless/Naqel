@@ -104,6 +104,22 @@ public sealed class FollowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_server_whose_key_couldnt_be_read_is_followed_the_next_time()
+    {
+        var server = new ServerConnection("1", "NAS", new Uri("http://nas:8080/"));
+        var locked = true;
+        await using var followed = new FollowedNaqels(new DesktopEvents(new FlakyNaqel(), Tell),
+            _ => locked ? throw new ConnectionException(ConnectionProblem.KeysUnavailable, "The keyring is locked") : Task.FromResult(new NaqelClient(new Uri("http://127.0.0.1:1/"))), Tell);
+        await Assert.ThrowsAsync<ConnectionException>(() => followed.FollowAsync(server));
+        Assert.Same(followed.Local, followed.Shown);
+
+        locked = false;
+        await followed.FollowAsync(server);
+
+        Assert.NotSame(followed.Local, followed.Shown);
+    }
+
+    [Fact]
     public async Task A_lost_connection_to_a_server_is_tried_again()
     {
         var naqel = new FlakyNaqel();

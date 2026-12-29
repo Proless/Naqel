@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using Naqel.Client;
 using Naqel.Desktop.Localization;
 using Naqel.Storage;
-using Tmds.DBus.Protocol;
 
 namespace Naqel.Desktop.Connections;
 
@@ -90,7 +89,7 @@ internal sealed class ServerFiles(Task<ServerConnector> connector) : ISourceReso
             }
             return client;
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or DBusExceptionBase)
+        catch (ConnectionException ex)
         {
             throw new TransferException(ex.Message, TransferErrorKind.Unauthorized, side: TransferSide.Source, innerException: ex);
         }

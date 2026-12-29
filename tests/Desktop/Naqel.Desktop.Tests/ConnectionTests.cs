@@ -157,6 +157,57 @@ public sealed class ConnectionTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => withOldKey.Jobs.ListAsync(Token))).Code);
     }
 
+    // A keyring whose prompt the user dismisses while it's locked
+    private sealed class LockedKeyring(IKeyStore inner) : IKeyStore
+    {
+        public bool Locked { get; set; }
+
+        public string Where => inner.Where;
+
+        public Task<string?> GetAsync(string connectionId, CancellationToken cancellationToken = default) => Unlocked().GetAsync(connectionId, cancellationToken);
+
+        public Task SetAsync(string connectionId, string label, string key, CancellationToken cancellationToken = default) => Unlocked().SetAsync(connectionId, label, key, cancellationToken);
+
+        public Task RemoveAsync(string connectionId, CancellationToken cancellationToken = default) => Unlocked().RemoveAsync(connectionId, cancellationToken);
+
+        private IKeyStore Unlocked() => Locked ? throw new InvalidOperationException("The keyring is locked") : inner;
+    }
+
+    private static List<string?> JsonIds(string keys) =>
+        [.. System.Text.Json.JsonDocument.Parse(keys).RootElement.EnumerateArray().Select(key => key.GetProperty("id").GetString())];
+
+    private static async Task SaysItsLockedAsync(Func<Task> action)
+    {
+        var problem = await Assert.ThrowsAsync<ConnectionException>(action);
+        Assert.Equal((ConnectionProblem.KeysUnavailable, "The keyring is locked"), (problem.Problem, problem.Message));
+    }
+
+    [Fact]
+    public async Task A_keyring_that_stays_locked_is_a_problem_told_and_leaves_no_key_on_the_server()
+    {
+        var server = Server(Password);
+        var keyring = new LockedKeyring(new FileKeyStore(Data));
+        var connector = Connector(server, keyring);
+        var address = server.Server.BaseAddress.AbsoluteUri;
+        var added = await connector.AddAsync("NAS", address, Password, Token);
+        using var http = server.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", await new FileKeyStore(Data).GetAsync(added.Id, Token));
+        Task<string> KeysAsync() => http.GetStringAsync(new Uri("api/v1/auth/keys", UriKind.Relative), Token);
+        Assert.Contains(added.KeyId!, await KeysAsync(), StringComparison.Ordinal);
+        var before = JsonIds(await KeysAsync());
+
+        keyring.Locked = true;
+        await SaysItsLockedAsync(() => connector.OpenAsync(added, Token));
+        await SaysItsLockedAsync(() => connector.AddAsync("Again", address, Password, Token));
+        await SaysItsLockedAsync(() => connector.RenewKeyAsync(added, Password, Token));
+
+        Assert.Equal(before, JsonIds(await KeysAsync()));
+        Assert.Equal([added], connector.Connections);
+        // It can be forgotten all the same
+        await connector.RemoveAsync(added, Token);
+        Assert.Empty(connector.Connections);
+    }
+
     [Fact]
     public async Task A_key_that_was_lost_or_removed_on_the_server_says_so_when_opening()
     {

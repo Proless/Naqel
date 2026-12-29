@@ -210,7 +210,7 @@ internal sealed partial class App : Avalonia.Application
         {
             await _followed.FollowAsync(switcher.Current).ConfigureAwait(true);
         }
-        catch (Exception ex) when (ex is ConnectionException or IOException or InvalidOperationException or Tmds.DBus.Protocol.DBusExceptionBase)
+        catch (ConnectionException)
         {
             // Its key can't be read: the window says so when it opens the server
         }

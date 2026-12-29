@@ -1,6 +1,8 @@
+using System.Security.Cryptography;
 using Naqel.Client;
 using Naqel.Contracts;
 using Naqel.Desktop.Localization;
+using Tmds.DBus.Protocol;
 
 namespace Naqel.Desktop.Connections;
 
@@ -17,7 +19,10 @@ internal enum ConnectionProblem
     Unauthorized,
 
     /// <summary>The server's Naqel is too old or too new for this app.</summary>
-    Incompatible
+    Incompatible,
+
+    /// <summary>The server's key can't be read or kept, such as while the keyring stays locked.</summary>
+    KeysUnavailable
 }
 
 /// <summary>A server the app couldn't add or open, and why.</summary>
@@ -63,7 +68,7 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
             var key = await Guard(() => NaqelClient.CreateApiKeyAsync(server, password, $"Naqel Desktop on {Environment.MachineName}",
                 new NaqelClientOptions { CreateHandler = createHandler }, cancellationToken), server).ConfigureAwait(false);
             connection = connection with { KeyId = key.Id };
-            await keys.SetAsync(connection.Id, $"Naqel: {connection.Name}", key.Key, cancellationToken).ConfigureAwait(false);
+            await KeepKeyAsync(connection, key.Key, cancellationToken).ConfigureAwait(false);
         }
         store.Save(connection);
         return connection;
@@ -83,7 +88,7 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
         var key = await Guard(() => NaqelClient.CreateApiKeyAsync(connection.Address, password, $"Naqel Desktop on {Environment.MachineName}",
             new NaqelClientOptions { CreateHandler = createHandler }, cancellationToken), connection.Address).ConfigureAwait(false);
         var renewed = connection with { KeyId = key.Id };
-        await keys.SetAsync(renewed.Id, $"Naqel: {renewed.Name}", key.Key, cancellationToken).ConfigureAwait(false);
+        await KeepKeyAsync(renewed, key.Key, cancellationToken).ConfigureAwait(false);
         store.Save(renewed);
         return renewed;
     }
@@ -111,10 +116,11 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
     }
 
     /// <summary>A client for a server, with its key, for the app's own use, such as its notifications.</summary>
+    /// <exception cref="ConnectionException">Its key can't be read</exception>
     public async Task<NaqelClient> ClientAsync(ServerConnection connection, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        var key = connection.KeyId == null ? null : await keys.GetAsync(connection.Id, cancellationToken).ConfigureAwait(false);
+        var key = connection.KeyId == null ? null : await KeysAsync(() => keys.GetAsync(connection.Id, cancellationToken)).ConfigureAwait(false);
         return Client(connection.Address, key);
     }
 
@@ -131,11 +137,22 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
                 await using var client = await ClientAsync(connection, cancellationToken).ConfigureAwait(false);
                 await client.RemoveApiKeyAsync(keyId, cancellationToken).ConfigureAwait(false);
             }
-            catch (NaqelException)
+            catch (Exception ex) when (ex is NaqelException or ConnectionException)
             {
-                // The server can't be reached, or forgot the key already: it's forgotten here anyway
+                // The server can't be reached, forgot the key already, or the key can't be read: it's forgotten here anyway
             }
-            await keys.RemoveAsync(connection.Id, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await KeysAsync(async () =>
+                {
+                    await keys.RemoveAsync(connection.Id, cancellationToken).ConfigureAwait(false);
+                    return true;
+                }).ConfigureAwait(false);
+            }
+            catch (ConnectionException)
+            {
+                // What's left of it in the keyring is the user's to delete there
+            }
         }
         store.Remove(connection.Id);
     }
@@ -180,6 +197,45 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
         if (VersionProblem(info) is { } problem)
         {
             throw new ConnectionException(ConnectionProblem.Incompatible, problem);
+        }
+    }
+
+    // Keeps a key just made on the server, or takes it back there, so none is left that nobody has
+    private async Task KeepKeyAsync(ServerConnection connection, string key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await KeysAsync(async () =>
+            {
+                await keys.SetAsync(connection.Id, $"Naqel: {connection.Name}", key, cancellationToken).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
+        }
+        catch
+        {
+            try
+            {
+                await using var client = Client(connection.Address, key);
+                await client.RemoveApiKeyAsync(connection.KeyId!, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (NaqelException)
+            {
+                // Why it couldn't be kept is what matters
+            }
+            throw;
+        }
+    }
+
+    // What goes wrong where the keys are kept, such as a keyring the user didn't unlock, as the user is told it
+    private static async Task<T> KeysAsync<T>(Func<Task<T>> call)
+    {
+        try
+        {
+            return await call().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or CryptographicException or DBusExceptionBase)
+        {
+            throw new ConnectionException(ConnectionProblem.KeysUnavailable, ex.Message, ex);
         }
     }
 
