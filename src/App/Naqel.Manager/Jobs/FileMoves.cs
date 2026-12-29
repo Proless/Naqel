@@ -15,8 +15,8 @@ internal sealed class FileMoves(JobTable jobs, SavedFiles saved, Action released
 #pragma warning restore CA1001
 {
     // How long a job's move waits for one that was completed before to be so again, as a torrent is a moment after a restart
-    private static readonly TimeSpan s_longestCompleting = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan s_betweenLooks = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan LongestCompleting = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan BetweenLooks = TimeSpan.FromSeconds(1);
 
     // One after another, but the storage's part, which may take a while, holds up nothing else
     private readonly SemaphoreSlim _turns = new(1, 1);
@@ -57,7 +57,7 @@ internal sealed class FileMoves(JobTable jobs, SavedFiles saved, Action released
     /// <exception cref="FilesInUseException">Another job that isn't completed reads or saves it; none was stopped</exception>
     public async Task<Hold> HoldAsync(string jobId, ItemMove planned, CancellationToken cancellationToken)
     {
-        for (var waited = TimeSpan.Zero; ; waited += s_betweenLooks)
+        for (var waited = TimeSpan.Zero; ; waited += BetweenLooks)
         {
             await _turns.WaitAsync(cancellationToken).ConfigureAwait(false);
             var held = new List<ManagedJob>();
@@ -66,7 +66,7 @@ internal sealed class FileMoves(JobTable jobs, SavedFiles saved, Action released
                 var affected = await jobs.WhileRunningAsync(() => HoldUsersAsync(planned, deleting: false, held, jobId), cancellationToken).ConfigureAwait(false);
                 return new Hold(this, planned, affected, held);
             }
-            catch (FilesInUseException ex) when (ex.Jobs.All(job => job.Completed != null) && waited < s_longestCompleting)
+            catch (FilesInUseException ex) when (ex.Jobs.All(job => job.Completed != null) && waited < LongestCompleting)
             {
                 // A completed one that's about to share again
             }
@@ -79,7 +79,7 @@ internal sealed class FileMoves(JobTable jobs, SavedFiles saved, Action released
             {
                 _turns.Release();
             }
-            await Task.Delay(s_betweenLooks, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(BetweenLooks, cancellationToken).ConfigureAwait(false);
         }
     }
 

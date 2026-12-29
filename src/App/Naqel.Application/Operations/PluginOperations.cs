@@ -23,7 +23,8 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         plugins.AddRange(set.Disabled.Select(manifest => From(manifest) with { Status = PluginStatus.Disabled }));
         plugins.AddRange(set.Failures.Select(failure =>
             (failure.Manifest is { } manifest ? From(manifest) : new PluginInfo(Path.GetFileName(failure.Directory), Path.GetFileName(failure.Directory), ""))
-            with { Status = PluginStatus.Failed, Problem = failure.Reason, ProblemKey = OtherContract(failure)?.Key, ProblemArguments = OtherContract(failure)?.Arguments }));
+            with
+            { Status = PluginStatus.Failed, Problem = failure.Reason, ProblemKey = OtherContract(failure)?.Key, ProblemArguments = OtherContract(failure)?.Arguments }));
         foreach (var change in app.PluginSources.Catalog.Pending)
         {
             var index = plugins.FindIndex(plugin => plugin.Id.Equals(change.Id, StringComparison.OrdinalIgnoreCase));

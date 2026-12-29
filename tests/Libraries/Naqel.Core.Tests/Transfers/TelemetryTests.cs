@@ -1,6 +1,6 @@
-using Naqel.Core.Tests.Fakes;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using Naqel.Core.Tests.Fakes;
 
 namespace Naqel.Core.Tests.Transfers;
 

@@ -1,6 +1,6 @@
 using System.Text;
-using Tmds.DBus.Protocol;
 using Naqel.Desktop.Localization;
+using Tmds.DBus.Protocol;
 
 namespace Naqel.Desktop.Connections;
 

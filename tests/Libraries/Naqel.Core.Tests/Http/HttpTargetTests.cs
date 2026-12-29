@@ -1,9 +1,9 @@
+using System.Net;
+using System.Net.Http.Headers;
+using Naqel.Core.Tests.Fakes;
 using Naqel.Files;
 using Naqel.Http;
 using Naqel.Streams;
-using Naqel.Core.Tests.Fakes;
-using System.Net;
-using System.Net.Http.Headers;
 
 namespace Naqel.Core.Tests.Http;
 

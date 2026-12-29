@@ -22,11 +22,11 @@ namespace Naqel.Application;
 internal sealed class FolderMounts(ISettingsStore store, string scope, string data, TimeProvider time, Action<FileStorage> changed)
 {
     // How long an answer counts, as every job that may start asks
-    private static readonly TimeSpan s_keptFor = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan KeptFor = TimeSpan.FromSeconds(1);
 
     // How long the system has to answer; a share whose server is off may never do. Jobs wait meanwhile, but only once, as
     // what hasn't answered isn't waited for again
-    private static readonly TimeSpan s_answersWithin = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan AnswersWithin = TimeSpan.FromSeconds(3);
 
     private readonly ConcurrentDictionary<string, HeldBy> _was = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Look> _looks = new(StringComparer.Ordinal);
@@ -56,14 +56,14 @@ internal sealed class FolderMounts(ISettingsStore store, string scope, string da
         {
             var known = _looks.GetValueOrDefault(name);
             // One that's still looking isn't asked beside, as each may hold a thread for good
-            var goesOn = known != null && known.Folder == folder && (known.Seen is { IsCompleted: false } || !fresh && time.GetUtcNow() - known.At < s_keptFor);
+            var goesOn = known != null && known.Folder == folder && (known.Seen is { IsCompleted: false } || !fresh && time.GetUtcNow() - known.At < KeptFor);
             _looks[name] = look = goesOn ? known! : new Look(folder, time.GetUtcNow(), SeeAsync(folder)) { Missing = known?.Missing };
         }
         StorageDetails? now = null;
         StorageDetails system = new();
         try
         {
-            (now, system) = await (look.Silent ? look.Seen.WaitAsync(TimeSpan.Zero, cancellationToken) : look.Seen.WaitAsync(s_answersWithin, cancellationToken)).ConfigureAwait(false);
+            (now, system) = await (look.Silent ? look.Seen.WaitAsync(TimeSpan.Zero, cancellationToken) : look.Seen.WaitAsync(AnswersWithin, cancellationToken)).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {

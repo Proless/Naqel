@@ -15,7 +15,7 @@ namespace Naqel.Manager;
 internal sealed class JobFolders(StorageLocations locations, bool localFiles)
 {
     // How long it may take, as the jobs wait meanwhile, such as in a location that's offline
-    private static readonly TimeSpan s_longest = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Longest = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Deletes the folder of a job that's being removed, if it's empty and none of the <paramref name="others"/> may still
@@ -28,7 +28,7 @@ internal sealed class JobFolders(StorageLocations locations, bool localFiles)
             return;
         }
         using var limited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limited.CancelAfter(s_longest);
+        limited.CancelAfter(Longest);
         try
         {
             if (Find(job.Destination, folder) is var (storage, path, within))

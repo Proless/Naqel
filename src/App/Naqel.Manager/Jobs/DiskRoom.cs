@@ -19,11 +19,11 @@ internal sealed class DiskRoom(JobTable jobs, StorageRoutes routes, WorkFolders 
     private const long Some = 1_000_000;
 
     // How long a disk has to answer, as a share whose server is off may never do
-    private static readonly TimeSpan s_answersWithin = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan AnswersWithin = TimeSpan.FromSeconds(3);
 
     // The file systems where a file only takes what's written in it, whatever length it was given. On any other all of it is
     // taken once it's made, so what a job has left there says nothing
-    private static readonly HashSet<string> s_sparse = new(StringComparer.Ordinal) { "ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "f2fs", "bcachefs", "tmpfs", "overlay", "nfs", "nfs4" };
+    private static readonly HashSet<string> Sparse = new(StringComparer.Ordinal) { "ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "f2fs", "bcachefs", "tmpfs", "overlay", "nfs", "nfs4" };
 
     /// <summary>What disks said in one look at the queue, by the folder.</summary>
     public sealed class Looks : Dictionary<string, StorageDetails?>
@@ -93,7 +93,7 @@ internal sealed class DiskRoom(JobTable jobs, StorageRoutes routes, WorkFolders 
     private static long LeftOf(ManagedJob job, StorageDetails disk, bool begun)
     {
         var progress = job.Info.Progress;
-        return !s_sparse.Contains(disk.BackendType ?? "") && (begun || progress.Transferred > 0) ? 0 : Math.Max(0, (progress.Total ?? 0) - progress.Transferred);
+        return !Sparse.Contains(disk.BackendType ?? "") && (begun || progress.Transferred > 0) ? 0 : Math.Max(0, (progress.Total ?? 0) - progress.Transferred);
     }
 
     private async Task<StorageDetails?> LookAsync(string folder, Looks looks)
@@ -104,7 +104,7 @@ internal sealed class DiskRoom(JobTable jobs, StorageRoutes routes, WorkFolders 
         }
         try
         {
-            return looks[folder] = await detailsOf(folder).WaitAsync(s_answersWithin).ConfigureAwait(false);
+            return looks[folder] = await detailsOf(folder).WaitAsync(AnswersWithin).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {

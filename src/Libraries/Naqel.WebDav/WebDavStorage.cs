@@ -358,9 +358,9 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     }
 
     // How often the server is asked how far a copy is, less and less often, and how long it may say nothing
-    private static readonly TimeSpan s_firstLook = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan s_mostBetweenLooks = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan s_longestSilence = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan FirstLook = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MostBetweenLooks = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LongestSilence = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// Has the server copy a file of <paramref name="from"/>, on the same server, to <paramref name="to"/> here, where nothing is.
@@ -413,12 +413,12 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     private async Task WatchAsync(Task copying, string to, IProgress<long> copied, CancellationToken cancellationToken)
     {
         var silent = Stopwatch.StartNew();
-        for (var wait = s_firstLook; await Task.WhenAny(copying, Task.Delay(wait, cancellationToken)).ConfigureAwait(false) != copying;)
+        for (var wait = FirstLook; await Task.WhenAny(copying, Task.Delay(wait, cancellationToken)).ConfigureAwait(false) != copying;)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            wait = TimeSpan.FromTicks(Math.Min(wait.Ticks * 2, s_mostBetweenLooks.Ticks));
+            wait = TimeSpan.FromTicks(Math.Min(wait.Ticks * 2, MostBetweenLooks.Ticks));
             using var limited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            limited.CancelAfter(s_longestSilence - silent.Elapsed is { Ticks: > 0 } left ? left : TimeSpan.Zero);
+            limited.CancelAfter(LongestSilence - silent.Elapsed is { Ticks: > 0 } left ? left : TimeSpan.Zero);
             try
             {
                 if (await GetAsync(to, limited.Token).ConfigureAwait(false) is { Size: long there })
@@ -429,7 +429,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested && ex is TransferException or OperationCanceledException)
             {
-                if (silent.Elapsed >= s_longestSilence)
+                if (silent.Elapsed >= LongestSilence)
                 {
                     throw new TransferException("The server stopped answering while it copied a file", TransferErrorKind.Timeout, isTransient: true, side: TransferSide.Target, innerException: ex);
                 }

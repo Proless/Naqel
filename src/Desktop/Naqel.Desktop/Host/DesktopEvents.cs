@@ -1,6 +1,6 @@
 using Naqel.Contracts;
-using Naqel.Plugins;
 using Naqel.Desktop.Localization;
+using Naqel.Plugins;
 
 namespace Naqel.Desktop.Host;
 

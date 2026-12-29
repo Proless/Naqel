@@ -473,7 +473,7 @@ internal sealed class JobFiles : IJobFiles
     private sealed class RangeFile(ITransferSource source, SourceInfo info) : IStorageFile
     {
         // As long as a transfer waits for a server
-        private static readonly TimeSpan s_longestWait = TimeSpan.FromSeconds(30);
+        private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(30);
 
         public static Task<RangeFile> OpenAsync(IStorage storage, string path, CancellationToken cancellationToken) => InTimeAsync(async (_, token) =>
         {
@@ -510,7 +510,7 @@ internal sealed class JobFiles : IJobFiles
         private static async Task<T> InTimeAsync<T>(Func<Action, CancellationToken, Task<T>> ask, CancellationToken cancellationToken)
         {
             using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            void Moved() => waiting.CancelAfter(s_longestWait);
+            void Moved() => waiting.CancelAfter(LongestWait);
             Moved();
             try
             {
@@ -518,7 +518,7 @@ internal sealed class JobFiles : IJobFiles
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
             {
-                throw new TransferException($"No data moved for {s_longestWait.TotalSeconds:0} seconds", TransferErrorKind.Timeout, isTransient: true, TransferSide.Source, innerException: ex);
+                throw new TransferException($"No data moved for {LongestWait.TotalSeconds:0} seconds", TransferErrorKind.Timeout, isTransient: true, TransferSide.Source, innerException: ex);
             }
             catch (Exception ex) when (ex is IOException or HttpRequestException)
             {

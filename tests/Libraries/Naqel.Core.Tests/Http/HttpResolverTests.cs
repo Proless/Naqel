@@ -1,6 +1,6 @@
+using Naqel.Core.Tests.Fakes;
 using Naqel.Files;
 using Naqel.Http;
-using Naqel.Core.Tests.Fakes;
 
 namespace Naqel.Core.Tests.Http;
 

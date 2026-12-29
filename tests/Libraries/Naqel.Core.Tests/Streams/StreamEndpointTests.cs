@@ -1,5 +1,5 @@
-using Naqel.Streams;
 using Naqel.Core.Tests.Fakes;
+using Naqel.Streams;
 
 namespace Naqel.Core.Tests.Streams;
 

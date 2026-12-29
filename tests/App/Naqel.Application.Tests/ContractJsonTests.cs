@@ -203,7 +203,8 @@ public sealed class ContractJsonTests
         {
             JobId = "job-1",
             Arguments = new Dictionary<string, string> { ["site"] = "example.com" }
-        }, time) { PluginId = "Example.Plugin" };
+        }, time)
+        { PluginId = "Example.Plugin" };
         NaqelEvent[] events =
         [
             new JobChanged { Time = time, Kind = JobEventKind.StateChanged, Job = Job, PreviousState = JobState.Transferring },
@@ -273,8 +274,15 @@ public sealed class ContractJsonTests
     {
         var add = RoundTrip(new AddJobRequest(new Uri("https://example.test/a.bin")) { Labels = ["x"], Limits = new JobLimits { MaxBytesPerSecond = 10 } });
         var declined = RoundTrip(PromptResponse.Declined);
-        var plugin = RoundTrip(new PluginInfo("p", "P", "1.0") { Category = PluginCategories.Media, Status = PluginStatus.Failed, Problem = "broken", PendingRemoval = true,
-            ProblemKey = "plugins.otherContract", ProblemArguments = new Dictionary<string, string> { ["built"] = "1" } });
+        var plugin = RoundTrip(new PluginInfo("p", "P", "1.0")
+        {
+            Category = PluginCategories.Media,
+            Status = PluginStatus.Failed,
+            Problem = "broken",
+            PendingRemoval = true,
+            ProblemKey = "plugins.otherContract",
+            ProblemArguments = new Dictionary<string, string> { ["built"] = "1" }
+        });
 
         Assert.Equal(["x"], add.Labels);
         Assert.Equal(10, add.Limits!.MaxBytesPerSecond);

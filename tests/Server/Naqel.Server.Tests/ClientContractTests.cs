@@ -1,7 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
 using Naqel.Application;
 using Naqel.Application.Tests;
 using Naqel.Client;
-using Microsoft.Extensions.DependencyInjection;
 using Naqel.Contracts;
 using Naqel.Server.Access;
 

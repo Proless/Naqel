@@ -198,15 +198,30 @@ public sealed class FakeRealDebrid : HttpMessageHandler
                 var saysLinks = int.Parse(form["limit"], CultureInfo.InvariantCulture) <= 100;
                 return Json(PageOf(Torrents.Where(torrent => torrent.Value.User == user && torrent.Value.State != "").OrderByDescending(torrent => torrent.Value.Added).Select(torrent => new
                 {
-                    id = torrent.Key, filename = torrent.Value.Name, hash = torrent.Value.Hash, bytes = torrent.Value.Files.Where((_, i) => torrent.Value.Selected.Contains(i + 1)).Sum(file => file.Content.Length),
-                    host = "real-debrid.com", split = 2000, progress = torrent.Value.Progress, status = torrent.Value.State, added = TimeOf(torrent.Value.Added),
+                    id = torrent.Key,
+                    filename = torrent.Value.Name,
+                    hash = torrent.Value.Hash,
+                    bytes = torrent.Value.Files.Where((_, i) => torrent.Value.Selected.Contains(i + 1)).Sum(file => file.Content.Length),
+                    host = "real-debrid.com",
+                    split = 2000,
+                    progress = torrent.Value.Progress,
+                    status = torrent.Value.State,
+                    added = TimeOf(torrent.Value.Added),
                     links = saysLinks ? torrent.Value.Links : []
                 }), form));
             case "downloads":
                 var downloads = PageOf(Downloads.Values.Where(download => download.User == user).OrderByDescending(download => download.Added).Select(download => new
                 {
-                    id = download.Id, filename = download.Name, mimeType = "application/octet-stream", filesize = download.Length, link = download.Link, host = new Uri(download.Link).Host,
-                    chunks = Chunks, download = $"https://s0.download.test/d?of={Uri.EscapeDataString(download.Link)}", streamable = 0, generated = TimeOf(download.Added)
+                    id = download.Id,
+                    filename = download.Name,
+                    mimeType = "application/octet-stream",
+                    filesize = download.Length,
+                    link = download.Link,
+                    host = new Uri(download.Link).Host,
+                    chunks = Chunks,
+                    download = $"https://s0.download.test/d?of={Uri.EscapeDataString(download.Link)}",
+                    streamable = 0,
+                    generated = TimeOf(download.Added)
                 }), form);
                 // It says nothing at all past the last page of these
                 return downloads.Length > 0 ? Json(downloads) : new HttpResponseMessage(HttpStatusCode.NoContent);
@@ -238,8 +253,16 @@ public sealed class FakeRealDebrid : HttpMessageHandler
                 }
                 return Json(new
                 {
-                    id = HandOut(user, link), filename = file.Name, mimeType = "application/octet-stream", filesize = file.Content.Length, link, host = "hoster.test", chunks = Chunks, crc = 1,
-                    download = $"https://s{Interlocked.Increment(ref _handedOut)}.download.test/d?of={Uri.EscapeDataString(link)}", streamable = 0
+                    id = HandOut(user, link),
+                    filename = file.Name,
+                    mimeType = "application/octet-stream",
+                    filesize = file.Content.Length,
+                    link,
+                    host = "hoster.test",
+                    chunks = Chunks,
+                    crc = 1,
+                    download = $"https://s{Interlocked.Increment(ref _handedOut)}.download.test/d?of={Uri.EscapeDataString(link)}",
+                    streamable = 0
                 });
             default:
                 return Error(404, 3, "unknown_ressource");
@@ -332,8 +355,17 @@ public sealed class FakeRealDebrid : HttpMessageHandler
                 var known = torrent.State is not ("magnet_conversion" or "magnet_error");
                 return Json(new
                 {
-                    id, filename = torrent.Name, original_filename = torrent.Name, hash = torrent.Hash, bytes = 0, original_bytes = 0, host = "real-debrid.com", split = 2000, progress = torrent.Progress,
-                    status = torrent.State, added = TimeOf(torrent.Added),
+                    id,
+                    filename = torrent.Name,
+                    original_filename = torrent.Name,
+                    hash = torrent.Hash,
+                    bytes = 0,
+                    original_bytes = 0,
+                    host = "real-debrid.com",
+                    split = 2000,
+                    progress = torrent.Progress,
+                    status = torrent.State,
+                    added = TimeOf(torrent.Added),
                     files = known ? torrent.Files.Select((file, i) => new { id = i + 1, path = file.Path, bytes = file.Content.Length, selected = torrent.Selected.Contains(i + 1) ? 1 : 0 }).ToArray() : [],
                     links = torrent.Links
                 });

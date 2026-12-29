@@ -350,7 +350,14 @@ public sealed class StorageTests
         Assert.Equal(TransferErrorKind.AlreadyExists, over);
         Assert.Equal(new Dictionary<string, byte[]>
         {
-            ["a.bin"] = Big, ["none.bin"] = [], ["b.txt"] = [2], ["b (1).txt"] = Big, ["copies/a.bin"] = Big, ["elsewhere/a.bin"] = Big, ["elsewhere/none.bin"] = [], ["elsewhere/there.txt"] = [3]
+            ["a.bin"] = Big,
+            ["none.bin"] = [],
+            ["b.txt"] = [2],
+            ["b (1).txt"] = Big,
+            ["copies/a.bin"] = Big,
+            ["elsewhere/a.bin"] = Big,
+            ["elsewhere/none.bin"] = [],
+            ["elsewhere/there.txt"] = [3]
         }, under.Files());
     }
 

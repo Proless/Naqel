@@ -104,7 +104,7 @@ internal static class Polyfills
     extension(Random)
     {
         /// <summary>A random number generator for the current thread, since <see cref="Random"/> isn't thread-safe.</summary>
-        public static Random Shared => s_random ??= new Random();
+        public static Random Shared => _random ??= new Random();
     }
 
     extension(OperatingSystem)
@@ -337,7 +337,7 @@ internal static class Polyfills
 #endif
 
     [ThreadStatic]
-    private static Random? s_random;
+    private static Random? _random;
 
     private static bool IsSeparator(char c) => c == '\\' || c == '/';
 

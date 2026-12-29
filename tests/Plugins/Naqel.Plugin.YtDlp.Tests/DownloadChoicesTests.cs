@@ -56,7 +56,14 @@ public sealed class DownloadChoicesTests
     {
         var preset = new Preset("own", "Mine")
         {
-            Codec = "h264", StandardRange = true, Container = "mkv", AudioFile = "m4a", Subtitles = ["en", "pt"], Cover = true, Details = true, Chapters = true
+            Codec = "h264",
+            StandardRange = true,
+            Container = "mkv",
+            AudioFile = "m4a",
+            Subtitles = ["en", "pt"],
+            Cover = true,
+            Details = true,
+            Chapters = true
         };
 
         Assert.Equal(["-f", "bv*+ba/b", "-S", "vcodec:h264,hdr:sdr,acodec:aac", "--merge-output-format", "mkv", "--remux-video", "mkv",

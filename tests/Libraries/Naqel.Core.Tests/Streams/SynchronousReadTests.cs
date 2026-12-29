@@ -1,6 +1,6 @@
-using Naqel.Streams;
-using Naqel.Core.Tests.Fakes;
 using System.Security.Cryptography;
+using Naqel.Core.Tests.Fakes;
+using Naqel.Streams;
 
 namespace Naqel.Core.Tests.Streams;
 

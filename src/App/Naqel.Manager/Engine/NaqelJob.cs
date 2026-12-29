@@ -21,14 +21,14 @@ internal sealed class NaqelJob : IEngineJob
     private const string CollectingKey = "collecting:";
 
     // How long removing a job may take to delete what's left of its unfinished files, such as in a location that's offline
-    private static readonly TimeSpan s_longestDiscard = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LongestDiscard = TimeSpan.FromSeconds(5);
 
     private readonly NaqelEngine _engine;
     private readonly Lock _lock = new();
     private readonly ConcurrentDictionary<string, bool> _used = new(StringComparer.OrdinalIgnoreCase);
     private JobRequest _request;
     private CancellationTokenSource? _run;
-    private static readonly TimeSpan s_keepLinksEvery = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan KeepLinksEvery = TimeSpan.FromSeconds(10);
     private Task? _running;
     private TransferOperation? _current;
     private volatile JobSnapshot _snapshot = JobSnapshot.Empty with { State = JobState.Paused };
@@ -152,7 +152,7 @@ internal sealed class NaqelJob : IEngineJob
             // Nothing else would find what's left of an unfinished file, but nobody asked for its files to be deleted either,
             // so where that can't be reached now, the job goes all the same
             using var limited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            limited.CancelAfter(s_longestDiscard);
+            limited.CancelAfter(LongestDiscard);
             try
             {
                 await DiscardUnfinishedAsync(deleteData, limited.Token).ConfigureAwait(false);
@@ -552,7 +552,7 @@ internal sealed class NaqelJob : IEngineJob
                     collected!.Delete(item.Path);
                 }
                 // One that's done isn't asked for its link again, but keeping all of them for each of many files takes long
-                if (Stopwatch.GetElapsedTime(_linksKept) > s_keepLinksEvery)
+                if (Stopwatch.GetElapsedTime(_linksKept) > KeepLinksEvery)
                 {
                     await KeepLinksAsync().ConfigureAwait(false);
                 }
@@ -656,8 +656,11 @@ internal sealed class NaqelJob : IEngineJob
     }
 
     // Whether a file that couldn't be moved says nothing about the others: it stays with its folders, and they go on
-    private static bool KeepsOnlyItself(TransferException error) => error is { IsTransient: false, RetryDelay: null, Kind: TransferErrorKind.NotFound or TransferErrorKind.Unsupported or
-        TransferErrorKind.AccessDenied or TransferErrorKind.AlreadyExists or TransferErrorKind.Integrity or TransferErrorKind.SourceChanged };
+    private static bool KeepsOnlyItself(TransferException error) => error is
+    {
+        IsTransient: false, RetryDelay: null, Kind: TransferErrorKind.NotFound or TransferErrorKind.Unsupported or
+        TransferErrorKind.AccessDenied or TransferErrorKind.AlreadyExists or TransferErrorKind.Integrity or TransferErrorKind.SourceChanged
+    };
 
     private static SavedFile MovedTo(JobFiles files, string path, string storagePath, long? length) => new(path, storagePath, files.ShownAt(storagePath), length);
 
