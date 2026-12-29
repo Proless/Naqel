@@ -1,0 +1,25 @@
+# Naqel Server with Docker Compose. Copy this file where you keep your server's setup, change the password and the
+# folders, run docker compose up -d, and open http://<host>:8080.
+services:
+  naqel:
+    # What's on main and passed every test. A release has its version as the tag, and the last stable one latest
+    image: ghcr.io/proless/naqel:edge
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      # BitTorrent's peers, over TCP and UDP; the same port as the BitTorrent plugin's Port setting
+      - "6881:6881"
+      - "6881:6881/udp"
+    environment:
+      # The password it starts with, changed in the web UI later; without one anyone who reaches the server can use
+      # it until one is set there
+      NAQEL_PASSWORD: "change this to a long password"
+      # Behind a reverse proxy that gives it HTTPS:
+      # ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      - naqel-data:/data
+      # A folder to save to, writable by the server's user (id 1654)
+      - /srv/downloads:/downloads
+
+volumes:
+  naqel-data:

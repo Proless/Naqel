@@ -57,7 +57,15 @@ build/test-storage-servers.sh
 
 ### In a browser
 
-The Playwright tests in `src/Server/Naqel.Web/e2e` need servers that nothing starts at the moment. They run again once the Docker image is made anew ([roadmap](../../ROADMAP.md)).
+The Playwright tests in `src/Server/Naqel.Web/e2e` run against the server's Docker image, in containers a script starts and removes. It needs Docker and a Linux shell:
+
+```bash
+docker build -f deploy/docker/Dockerfile -t naqel:dev .
+deploy/docker/e2e-web.sh naqel:dev                    # all of them
+deploy/docker/e2e-web.sh naqel:dev files.spec.ts      # or one file
+```
+
+Screenshots, and what failed, are in `src/Server/Naqel.Web/test-results`.
 
 ### Faults that show only on Linux, or only sometimes
 
@@ -84,7 +92,11 @@ Some things no test here can see. After a change that touches them, try them on 
 
 [ci.yml](../../.github/workflows/ci.yml) runs on each push and pull request, and so does [codeql.yml](../../.github/workflows/codeql.yml):
 
-- **build**, on Linux and Windows: builds everything, runs every .NET test, and on Linux checks the versions, the generated files and the links, tests and builds the web UI, and packs the packages.
+- **version**: checks the versions, and names the one the others build.
+- **build**, on Linux and Windows: builds everything, runs every .NET test, and on Linux checks the generated files and the links, tests and builds the web UI, and packs the packages.
 - **format**: checks that the C# code is written as `.editorconfig` says.
 - **storages**: the tests against real storage servers.
+- **packages**: makes what people install, on Linux and Windows, and installs and starts it.
+- **image**: builds the server's Docker image, runs it as a user would, and runs the browser tests against it.
+- **publish-…**: after all of these, publishes [edge builds and releases](releasing.md).
 - **CodeQL**: looks for security problems, weekly too.

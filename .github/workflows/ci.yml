@@ -1,20 +1,53 @@
 # Builds and tests every push and pull request on Linux and Windows, for every target framework, checks, tests and
-# builds the web UI, and packs the NuGet packages and the plugins. Each part is released on its own by its tag
-# (build/release.py): libraries/v<version>, abstractions/v<version> and plugins/<name>/v<version> publish that part's
-# packages to nuget.org, through trusted publishing with no stored key.
+# builds the web UI, and makes and tries out what people install: the desktop app's and the server's packages, the
+# server's image, and the libraries' and plugins' NuGet packages.
+#
+# Once all of it passed, what's on main replaces the edge build: the pre-release "edge" on GitHub, and the image's tag
+# edge. A tag v<version> (build/release.py) publishes a release: on GitHub, as an image and to nuget.org.
 name: CI
 
 on:
   push:
     branches: [main]
-    tags: ['libraries/v*', 'abstractions/v*', 'plugins/*/v*']
+    tags: ['v*']
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
+  # The versions, checked first: every other job builds with the suffix this one says
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      suffix: ${{ steps.version.outputs.suffix }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Every commit and tag, to compare with the last release
+          fetch-depth: 0
+
+      # A release's own commit has its tag already, so there's nothing it could have to be newer than
+      - name: Check that what changed since the last release has a newer version
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        run: python3 build/release.py check
+
+      - id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            suffix="$(python3 build/release.py suffix "$GITHUB_REF_NAME")"
+          else
+            suffix="edge.$GITHUB_RUN_NUMBER"
+          fi
+          version="$(python3 build/release.py version)${suffix:+-$suffix}"
+          echo "Naqel $version"
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
     strategy:
       fail-fast: false
       matrix:
@@ -23,21 +56,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Every commit and tag, for the versions' check
-          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
-      # A part that changed since its release needs a newer version, so a release publishes only what's new
-      - name: Check the parts' versions
-        if: matrix.os == 'ubuntu-latest'
-        run: python3 build/release.py check
-
       - name: Build
-        run: dotnet build Naqel.slnx --configuration Release
+        run: dotnet build Naqel.slnx --configuration Release "-p:VersionSuffix=${{ needs.version.outputs.suffix }}"
 
       - name: Check the links in the Markdown files
         if: matrix.os == 'ubuntu-latest'
@@ -85,35 +110,13 @@ jobs:
       # The libraries and the plugins, which the solution packs only when asked
       - name: Pack
         if: matrix.os == 'ubuntu-latest'
-        run: dotnet pack Naqel.slnx --configuration Release --no-build --output artifacts -p:PackPlugins=true
+        run: dotnet pack Naqel.slnx --configuration Release --no-build --output artifacts -p:PackPlugins=true "-p:VersionSuffix=${{ needs.version.outputs.suffix }}"
 
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:
-          name: packages
+          name: nuget
           path: artifacts/*
-
-      # A tag publishes its part's packages only: they're checked against it and set apart, with their symbols
-      - name: Pick the tag's packages
-        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: |
-          mkdir release
-          for package in $(python3 build/release.py packages "$GITHUB_REF_NAME"); do
-            if [ ! -f "artifacts/$package" ]; then
-              echo "::error::The tag $GITHUB_REF_NAME publishes $package, but artifacts/ has: $(ls artifacts)"
-              exit 1
-            fi
-            cp "artifacts/$package" release/
-            symbols="artifacts/${package%.nupkg}.snupkg"
-            if [ -f "$symbols" ]; then cp "$symbols" release/; fi
-          done
-
-      - uses: actions/upload-artifact@v4
-        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/')
-        with:
-          name: release
-          path: release/*
 
   # The C# code is written as .editorconfig says; without --verify-no-changes, the same commands put it right
   format:
@@ -144,10 +147,155 @@ jobs:
       - name: Test the storages on OpenSSH, Samba, Apache and rclone
         run: build/test-storage-servers.sh
 
-  # A part's tag publishes its packages to nuget.org
-  publish:
+  # What people install, made and then installed as they would
+  packages:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      SUFFIX: ${{ needs.version.outputs.suffix }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: src/Server/Naqel.Web/.nvmrc
+          cache: npm
+          cache-dependency-path: src/Server/Naqel.Web/package-lock.json
+
+      - name: Build the web UI
+        working-directory: src/Server/Naqel.Web
+        shell: bash
+        run: npm ci && npm run build
+
+      - name: Package for Linux
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          python3 build/package.py desktop linux-x64 --all --suffix "$SUFFIX"
+          python3 build/package.py server linux-x64 --all --suffix "$SUFFIX"
+          python3 build/package.py server linux-arm64 --all --suffix "$SUFFIX"
+
+      - name: Install the Linux packages
+        if: matrix.os == 'ubuntu-latest'
+        run: build/test-packages.sh
+
+      # Not every version of the runner has it
+      - name: Get Inno Setup
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+
+      - name: Package for Windows
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          python build/package.py desktop win-x64 --all "--suffix=$env:SUFFIX"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python build/package.py server win-x64 --all "--suffix=$env:SUFFIX"
+
+      - name: Install the Windows packages
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: build/Test-Packages.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.os }}
+          path: artifacts/naqel-*
+          # They're compressed already
+          compression-level: 0
+
+  # The server's image, run as a user would, and the web UI's browser tests against it
+  image:
+    needs: version
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the server's image
+        run: docker build -f deploy/docker/Dockerfile --build-arg "VERSION_SUFFIX=${{ needs.version.outputs.suffix }}" --tag naqel:ci .
+
+      - name: Run it and check it works
+        run: deploy/docker/smoke-test.sh naqel:ci
+
+      - name: Run the web UI's browser tests against it
+        run: deploy/docker/e2e-web.sh naqel:ci
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-ui-test-results
+          path: src/Server/Naqel.Web/test-results
+          if-no-files-found: ignore
+
+  # The image for linux/amd64 and linux/arm64, in GitHub's container registry: edge from main, and a release's as its
+  # version, a stable one as latest too
+  publish-image:
+    if: github.event_name == 'push'
+    needs: [version, build, format, storages, packages, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: publish-image-${{ github.ref }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # A run that took longer than a later push's must not replace what that published
+      - name: See whether main has moved on
+        id: newest
+        run: echo "newest=$([ "$GITHUB_REF_TYPE" = tag ] || [ "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/naqel
+          flavor: latest=false
+          tags: |
+            type=raw,value=edge,enable=${{ github.ref_type == 'branch' }}
+            type=raw,value=${{ needs.version.outputs.version }},enable=${{ github.ref_type == 'tag' }}
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' && needs.version.outputs.suffix == '' }}
+          labels: |
+            org.opencontainers.image.title=Naqel Server
+            org.opencontainers.image.description=Naqel, the download and upload manager, as a self-hosted service with a REST API
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+
+      # The SDK builds on the runner's platform for each image's, so neither needs emulation
+      - uses: docker/build-push-action@v6
+        if: steps.newest.outputs.newest == 'true'
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          build-args: VERSION_SUFFIX=${{ needs.version.outputs.suffix }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # The libraries and plugins of a release, to nuget.org. Edge builds don't go there, where nothing can be deleted
+  publish-nuget:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: [version, build, format, storages, packages, image]
     runs-on: ubuntu-latest
     environment: nuget
     # nuget.org's trusted publishing: GitHub's token for this job is traded for a key that lasts an hour, which only
@@ -159,7 +307,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: release
+          name: nuget
           path: release
 
       - uses: actions/setup-dotnet@v4
@@ -173,7 +321,50 @@ jobs:
         with:
           user: Proless
 
-      # Pushing a .nupkg also pushes the .snupkg next to it to the symbol server. A version nuget.org has already fails,
-      # rather than leaving the release out unseen
+      # Pushing a .nupkg also pushes the .snupkg next to it to the symbol server. The plugin contracts keep their version
+      # where they didn't change (build/release.py check), so nuget.org may have that one already
       - name: Publish to nuget.org
-        run: dotnet nuget push "release/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+        run: dotnet nuget push "release/*.nupkg" --skip-duplicate --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+
+  # The packages people install, on GitHub's releases page: the pre-release "edge" from main, and a tag's own release
+  publish-release:
+    # publish-nuget is skipped on main, which would skip this too
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.publish-image.result == 'success'
+      && (needs.publish-nuget.result == 'success' || github.ref_type == 'branch')
+    needs: [version, publish-image, publish-nuget]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-release-${{ github.ref }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+      SUFFIX: ${{ needs.version.outputs.suffix }}
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: packages
+
+      - name: Write their checksums
+        working-directory: packages
+        run: sha256sum naqel-* | tee ../SHA256SUMS && mv ../SHA256SUMS .
+
+      - name: Replace the edge build
+        if: github.ref_type == 'branch'
+        run: |
+          if [ "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "main has moved on, so its own run publishes"
+            exit 0
+          fi
+          gh release delete edge --cleanup-tag --yes || true
+          gh release create edge packages/* --prerelease --target "$GITHUB_SHA" --title "Edge: $VERSION" --notes "What's on \`main\` at $GITHUB_SHA, for trying it out: it passed every test, but it's no release, and the next build replaces it. The server's image is \`ghcr.io/proless/naqel:edge\`."
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        run: gh release create "$GITHUB_REF_NAME" packages/* --verify-tag --title "Naqel $VERSION" --generate-notes ${SUFFIX:+--prerelease}

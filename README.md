@@ -4,7 +4,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server or a NAS. The desktop app works on its own, and can also manage a Naqel Server. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent. Later, an Android app will manage a server. macOS and iOS aren't supported.
 
-> **Status:** in development, with previews for trying it out; the latest is 0.1.4-preview. The [roadmap](ROADMAP.md) says what comes before the first stable release.
+> **Status:** in development, with *edge* builds for trying it out. The [roadmap](ROADMAP.md) says what comes before the first stable release.
 >
 > - **The libraries** Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own.
 > - **The desktop app** runs on its own on Windows and Linux: transfers, storage locations, plugins from a catalog, accounts and settings, with a tray icon, notifications, starting with the system, and link handling. It can also switch to a Naqel Server and manage it.
@@ -33,7 +33,18 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 
 ### The apps
 
-There are no installers yet, so both run from source. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [Node.js](https://nodejs.org/en/download) 24 or later:
+The [edge build](https://github.com/Proless/Naqel/releases/tag/edge) is what's on `main` and passed every test. It's for trying Naqel out, and may not open an older one's data:
+
+- **Windows:** `naqel-desktop-windows-x64-setup.exe`, or the `.zip` to unpack anywhere. They aren't signed yet, so Windows warns about them.
+- **Linux:** `naqel-desktop-linux-x64.deb` for Debian and Ubuntu, or the `.tar.gz`.
+- **A server on Linux:** `naqel-server-linux-x64.tar.gz` or `-arm64`; `sudo ./install-server.sh` in it installs a systemd service on port 8080.
+- **A server in Docker:** [an example for Docker Compose](deploy/docker/compose.yaml), or
+
+  ```bash
+  docker run -d -p 8080:8080 -v naqel-data:/data -e NAQEL_PASSWORD='a long password' ghcr.io/proless/naqel:edge
+  ```
+
+To run both from source, you need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [Node.js](https://nodejs.org/en/download) 24 or later:
 
 ```bash
 git clone https://github.com/Proless/Naqel.git
@@ -72,7 +83,8 @@ A download, an upload or a copy between two servers is the same operation, with 
 | [src](src/README.md) | Everything that ships: [Libraries](src/Libraries/README.md), the app's core ([App](src/App/README.md)), [Desktop](src/Desktop/README.md), [Server](src/Server/README.md) with the web UI, and [Plugins](src/Plugins/README.md) |
 | [tests](tests/README.md) | The tests, in the same groups |
 | [build](build/README.md) | Build tooling, including building without the .NET SDK |
-| [docs](docs/contributing/development.md) | The guides for contributing: development, [coding](docs/contributing/coding.md), [UI design](docs/contributing/ui-design.md) and [testing](docs/contributing/testing.md) |
+| [deploy](deploy/README.md) | The server's Docker image and service, and the desktop app's installer |
+| [docs](docs/contributing/development.md) | The guides for contributing: development, [coding](docs/contributing/coding.md), [UI design](docs/contributing/ui-design.md), [testing](docs/contributing/testing.md) and [releasing](docs/contributing/releasing.md) |
 
 ## Contributing
 

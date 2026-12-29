@@ -9,13 +9,13 @@
 	-->
 
 	<!--
-		The app's version: the desktop app's, the server's and their core's in src/App. The libraries, Naqel.Abstractions
-		(the plugin contracts) and each plugin have their own, set where they are; the suffix, for all, marks a
-		prerelease, which CI can override.
+		Naqel's version, everything's but that of Naqel.Abstractions, the plugin contracts: the one worked towards, higher
+		than the last release. Without a suffix it's that release; CI builds what's on main as edge.<number>, and any other
+		build is dev. build/release.py checks it.
 	-->
 	<PropertyGroup>
-		<VersionPrefix>0.1.5</VersionPrefix>
-		<VersionSuffix>preview</VersionSuffix>
+		<VersionPrefix>0.4.0</VersionPrefix>
+		<VersionSuffix>dev</VersionSuffix>
 		<Authors>Proless</Authors>
 		<PackageProjectUrl>https://github.com/Proless/Naqel</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/Proless/Naqel</RepositoryUrl>

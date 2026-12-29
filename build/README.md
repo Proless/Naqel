@@ -7,6 +7,9 @@
 | `Sync-PublicApi.ps1` | Brings each project's `PublicAPI.Unshipped.txt` in line with its code |
 | `test-storage-servers.sh` | Runs what every storage guarantees against real servers in containers, OpenSSH, Samba, Apache and rclone, and whole torrents on them while they're killed and come back; their images are in `storage-servers/`; CI runs it |
 | `update-ytdlp-sites.py` | Renews what the yt-dlp plugin knows of yt-dlp, the sites and the options, from the newest yt-dlp, which it downloads and checks; before a release of the plugin |
+| `release.py` | Naqel's version, and whether it's high enough for what changed; CI runs it |
+| `package.py` | Makes the packages people install, into `artifacts` ([which](../docs/contributing/releasing.md#the-packages)) |
+| `test-packages.sh`, `Test-Packages.ps1` | Install those for Linux, in containers, and for Windows, and check they work; CI runs them |
 | `check-links.py` | Checks that every relative link in the Markdown files resolves, anchors included; CI runs it |
 
 ```bash

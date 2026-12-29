@@ -30,8 +30,8 @@ On Linux, take .NET from [Microsoft's page for your distribution](https://learn.
 | Tool | Needed for |
 |---|---|
 | [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) | updating the public API lists (`build/Sync-PublicApi.ps1`) |
-| [Python 3](https://www.python.org/downloads/) | checking the versions and the links in the Markdown files, as CI does |
-| [Docker](https://docs.docker.com/get-started/get-docker/) | the tests against real storage servers, and building [without the .NET SDK](#without-the-net-sdk) |
+| [Python 3](https://www.python.org/downloads/) | [making the packages](releasing.md#the-packages), and checking the versions and the links in the Markdown files, as CI does |
+| [Docker](https://docs.docker.com/get-started/get-docker/) | the tests against real storage servers and in a browser, the server's image, and building [without the .NET SDK](#without-the-net-sdk) |
 
 Any editor works. Visual Studio 2026, Rider and Visual Studio Code with the C# Dev Kit all open `Naqel.slnx` and follow `.editorconfig`.
 

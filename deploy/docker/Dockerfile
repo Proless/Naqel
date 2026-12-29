@@ -1,0 +1,49 @@
+# Naqel Server: Naqel as a service, with its web UI, REST API and events, for Linux.
+#
+#   docker build -f deploy/docker/Dockerfile -t naqel .
+#   docker run -d -p 8080:8080 -p 6881:6881 -p 6881:6881/udp -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD=... naqel
+#
+# Its data (the database, plugins, keys and access) is in the /data volume. Transfers save only to the locations set up
+# on the server: /downloads is one from the first start, the default, so mount a folder there, which the image's user
+# (1654) can write to. BitTorrent's peers reach it on 6881, over TCP and UDP (its Port setting).
+
+# The web UI, built where the image is built; it's the same files on every platform
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web
+WORKDIR /src/src/Server/Naqel.Web
+COPY src/Server/Naqel.Web/package.json src/Server/Naqel.Web/package-lock.json ./
+RUN npm ci
+COPY src/Server/Naqel.Web/ ./
+RUN npm run build
+
+# The SDK runs on the machine's own platform and builds for the image's: linux/amd64 or linux/arm64
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
+# The version's suffix, such as edge.12; empty for a release
+ARG VERSION_SUFFIX=dev
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/ src/
+COPY --from=web /src/src/Server/Naqel.Server/wwwroot/ src/Server/Naqel.Server/wwwroot/
+# For the image's platform only, so it brings only that platform's native SQLite; publishing packs the plugins that come
+# with Naqel into /app/plugins
+RUN --mount=type=cache,target=/root/.nuget/packages \
+    dotnet publish src/Server/Naqel.Server --configuration Release --framework net10.0 \
+        --runtime "linux-$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)" --self-contained false \
+        --output /app "-p:VersionSuffix=$VERSION_SUFFIX" \
+    && mkdir /data /downloads
+
+# Nothing runs in this stage, so an image for another platform builds without emulating it
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /app ./
+# A named volume takes the folder's owner, so the server, which doesn't run as root, can write to it
+COPY --from=build --chown=$APP_UID /data /data
+COPY --from=build --chown=$APP_UID /downloads /downloads
+VOLUME /data
+
+ENV NAQEL_DATA=/data \
+    NAQEL_DEFAULTLOCATION=/downloads \
+    ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080 6881 6881/udp
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Naqel.Server.dll"]
