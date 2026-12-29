@@ -8,7 +8,8 @@ import { useServer } from '../stores/server'
 
 /**
  * Installs or updates a plugin from the catalog, and says how it went: installed, waiting for the next start, or
- * installed but not loaded. The catalog and an installed plugin's update both install through it.
+ * installed but not loaded. The first plugin from someone is asked about before (`asking`, which `PluginPublisherDialog`
+ * shows and answers). The catalog and an installed plugin's update both install through it.
  */
 export function usePluginInstall() {
   const plugins = usePlugins()
@@ -17,8 +18,23 @@ export function usePluginInstall() {
   /** The id of the plugin being installed, or null */
   const installing = ref<string | null>(null)
 
-  /** Installs a package; true when it's installed and loaded. */
+  /** The package the user is asked about, or null */
+  const asking = ref<PluginPackage | null>(null)
+  let answered: (install: boolean) => void = () => undefined
+
+  function answer(yes: boolean): void {
+    asking.value = null
+    answered(yes)
+  }
+
+  /** Installs a package, once the user agrees where they have nothing from who offers it; true when it's installed and loaded. */
   async function install(found: PluginPackage): Promise<boolean> {
+    if (found.newPublisher) {
+      answered(false)
+      const agreed = new Promise<boolean>((resolve) => (answered = resolve))
+      asking.value = found
+      if (!(await agreed)) return false
+    }
     installing.value = found.id
     try {
       await plugins.install(found.id, found.version)
@@ -42,5 +58,5 @@ export function usePluginInstall() {
     }
   }
 
-  return { installing, install }
+  return { installing, install, asking, answer }
 }

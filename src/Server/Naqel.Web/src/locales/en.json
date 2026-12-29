@@ -562,13 +562,26 @@
       "noneTitle": "No results",
       "noneMatches": "No plugins match “{query}”.",
       "noneAtAll": "No plugins available.",
-      "searching": "Searching for plugins"
+      "searching": "Searching for plugins",
+      "unreachable": "Couldn't reach {sources}",
+      "unreachableDescription": "Plugins from there aren't listed."
     },
     "found": {
       "notForThisVersion": "Incompatible",
       "action": "{action} {title}",
       "idBy": "{id} · by {authors}",
-      "from": "from"
+      "from": "from",
+      "official": "Official",
+      "verified": "Verified",
+      "homePage": "Home page",
+      "licence": "License",
+      "licenceOf": "License: {licence}"
+    },
+    "publisher": {
+      "title": "Install {title}?",
+      "owned": "You haven't installed a plugin from {owners} before.",
+      "unknown": "Nobody checks who publishes plugins in {source}.",
+      "access": "Plugins can read your files and use your accounts. Install only those from people you trust."
     },
     "install": {
       "didntLoad": "{title} {version} is installed, but failed to load",

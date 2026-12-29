@@ -21,9 +21,10 @@ public interface IPluginOperations
     Task<IReadOnlyList<PluginSource>> ListSourcesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Searches the catalog's sources that are turned on for plugins.
+    /// Searches the catalog's sources that are turned on for plugins. One that can't be reached doesn't fail the search, unless
+    /// none can.
     /// </summary>
-    Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default);
+    Task<PluginSearch> SearchAsync(string query = "", CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The updates the catalog's sources have for the plugins installed: for each, its newest version built for this
@@ -172,6 +173,9 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// <summary>Whether it's part of Naqel, rather than installed.</summary>
     public bool BuiltIn { get; init; }
 
+    /// <summary>Whether it's one of Naqel's own plugins.</summary>
+    public bool Official { get; init; }
+
     /// <summary>Whether it's loaded.</summary>
     public PluginStatus Status { get; init; }
 
@@ -272,6 +276,42 @@ public sealed record PluginPackage(string Id, string Version, string Title)
 
     /// <summary>Whether it's built for this Naqel, so it can be installed.</summary>
     public bool Compatible { get; init; }
+
+    /// <summary>Whether it comes with Naqel, or is another of Naqel's own plugins, from Naqel's account on nuget.org.</summary>
+    public bool Official { get; init; }
+
+    /// <summary>
+    /// The accounts on nuget.org that own it; none from another source, where nobody checks who made what.
+    /// </summary>
+    public IReadOnlyList<string> Owners { get; init; } = [];
+
+    /// <summary>Whether nuget.org keeps the start of its id for its owners alone, so it's from who it says.</summary>
+    public bool Verified { get; init; }
+
+    /// <summary>
+    /// Whether nothing was installed yet from who offers it, its owners on nuget.org or another source as a whole, so the
+    /// UIs warn before it's installed: a plugin can do whatever Naqel can.
+    /// </summary>
+    public bool NewPublisher { get; init; }
+
+    /// <summary>Its home page, where it names one on the web, or <c>null</c>.</summary>
+    public Uri? HomePage { get; init; }
+
+    /// <summary>The licence it's under, such as <c>MIT</c>, or <c>null</c> where the source doesn't say.</summary>
+    public string? License { get; init; }
+
+    /// <summary>Where its licence can be read, or <c>null</c>.</summary>
+    public Uri? LicensePage { get; init; }
+}
+
+/// <summary>
+/// What a search of the catalog found.
+/// </summary>
+/// <param name="Packages">The plugins, those of the first source first</param>
+public sealed record PluginSearch(IReadOnlyList<PluginPackage> Packages)
+{
+    /// <summary>The addresses of the sources that couldn't be searched, so there may be more.</summary>
+    public IReadOnlyList<string> UnreachableSources { get; init; } = [];
 }
 
 /// <summary>

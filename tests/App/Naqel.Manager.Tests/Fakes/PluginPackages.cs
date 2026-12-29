@@ -27,7 +27,7 @@ public static class PluginPackages
 
     public static string Write(string feed, string id, string version, string? abstractions = null, bool tagged = true,
         bool manifest = true, string? manifestId = null, string assembly = "Naqel.TestPlugin.dll",
-        IReadOnlyDictionary<string, byte[]>? extraFiles = null, bool includeAssembly = true, string? category = null)
+        IReadOnlyDictionary<string, byte[]>? extraFiles = null, bool includeAssembly = true, string? category = null, string? owners = null, string? homePage = null, string? license = null)
     {
         Directory.CreateDirectory(feed);
         var path = Path.Combine(feed, $"{id}.{version}.nupkg");
@@ -49,6 +49,9 @@ public static class PluginPackages
                 <version>{version}</version>
                 <title>{id} plugin</title>
                 <authors>Tests</authors>
+                {(owners == null ? "" : $"<owners>{owners}</owners>")}
+                {(homePage == null ? "" : $"<projectUrl>{homePage}</projectUrl>")}
+                {(license == null ? "" : $"<license type=\"expression\">{license}</license>")}
                 <description>A plugin for tests</description>
                 <tags>{tags}</tags>
               </metadata>

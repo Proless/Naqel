@@ -1778,10 +1778,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PluginPackage"
-                  }
+                  "$ref": "#/components/schemas/PluginSearch"
                 }
               }
             }
@@ -4910,6 +4907,10 @@
             "type": "boolean",
             "description": "Whether it's part of Naqel, rather than installed."
           },
+          "official": {
+            "type": "boolean",
+            "description": "Whether it's one of Naqel's own plugins."
+          },
           "status": {
             "description": "Whether it's loaded.",
             "$ref": "#/components/schemas/PluginStatus"
@@ -5043,6 +5044,48 @@
           "compatible": {
             "type": "boolean",
             "description": "Whether it's built for this Naqel, so it can be installed."
+          },
+          "official": {
+            "type": "boolean",
+            "description": "Whether it comes with Naqel, or is another of Naqel's own plugins, from Naqel's account on nuget.org."
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The accounts on nuget.org that own it; none from another source, where nobody checks who made what."
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "Whether nuget.org keeps the start of its id for its owners alone, so it's from who it says."
+          },
+          "newPublisher": {
+            "type": "boolean",
+            "description": "Whether nothing was installed yet from who offers it, its owners on nuget.org or another source as a whole, so the\nUIs warn before it's installed: a plugin can do whatever Naqel can."
+          },
+          "homePage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its home page, where it names one on the web, or `null`.",
+            "format": "uri"
+          },
+          "license": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The licence it's under, such as `MIT`, or `null` where the source doesn't say."
+          },
+          "licensePage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where its licence can be read, or `null`.",
+            "format": "uri"
           }
         },
         "description": "A plugin package in the catalog."
@@ -5087,6 +5130,29 @@
           }
         },
         "description": "A page of a plugin's own, which the UIs list with their sections, such as a search: it shows a\nPluginView of the plugin's, and its fields and buttons go back to the plugin, which responds with the\nview as it is then, or with links for the user to add. Its title and description are English: the plugin's catalogs\nword them as `pages.&lt;key&gt;.title` and `.description`, and its view's fields and buttons as\n`pages.&lt;key&gt;.fields.&lt;field&gt;.…` and `pages.&lt;key&gt;.actions.&lt;action&gt;.title`."
+      },
+      "PluginSearch": {
+        "required": [
+          "packages"
+        ],
+        "type": "object",
+        "properties": {
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginPackage"
+            },
+            "description": "The plugins, those of the first source first"
+          },
+          "unreachableSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The addresses of the sources that couldn't be searched, so there may be more."
+          }
+        },
+        "description": "What a search of the catalog found."
       },
       "PluginSource": {
         "required": [

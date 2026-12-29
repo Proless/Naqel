@@ -17,6 +17,7 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
     private const string Scope = "naqel";
     private const string DisabledPlugins = "disabledPlugins";
     private const string BundledPlugins = "bundledPlugins";
+    private const string PluginPublishers = "pluginPublishers";
     private const string DefaultLocationMade = "defaultLocationMade";
     private const string Instance = "instance";
     private const string WorkFolders = "workFolders";
@@ -89,6 +90,12 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
         await ReadAsync<Dictionary<string, string>>(BundledPlugins, cancellationToken).ConfigureAwait(false) ?? [];
 
     public Task SaveBundledPluginsAsync(IReadOnlyDictionary<string, string> offered, CancellationToken cancellationToken) => WriteAsync(BundledPlugins, offered, cancellationToken);
+
+    /// <summary>Who the user has installed plugins from, as the catalog names them.</summary>
+    public async Task<IReadOnlySet<string>> LoadPluginPublishersAsync(CancellationToken cancellationToken) =>
+        await ReadAsync<HashSet<string>>(PluginPublishers, cancellationToken).ConfigureAwait(false) ?? [];
+
+    public Task SavePluginPublishersAsync(IReadOnlySet<string> publishers, CancellationToken cancellationToken) => WriteAsync(PluginPublishers, publishers, cancellationToken);
 
     /// <summary>Whether Naqel has made its first location, which it does only once.</summary>
     public Task<bool> IsDefaultLocationMadeAsync(CancellationToken cancellationToken) => ReadAsync<bool>(DefaultLocationMade, cancellationToken);

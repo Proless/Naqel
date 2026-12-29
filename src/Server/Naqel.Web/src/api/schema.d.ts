@@ -2363,6 +2363,8 @@ export interface components {
             category?: null | string;
             /** @description Whether it's part of Naqel, rather than installed. */
             builtIn?: boolean;
+            /** @description Whether it's one of Naqel's own plugins. */
+            official?: boolean;
             /** @description Whether it's loaded. */
             status?: components["schemas"]["PluginStatus"];
             /** @description Why it didn't load, or `null`. */
@@ -2416,6 +2418,29 @@ export interface components {
             source?: string;
             /** @description Whether it's built for this Naqel, so it can be installed. */
             compatible?: boolean;
+            /** @description Whether it comes with Naqel, or is another of Naqel's own plugins, from Naqel's account on nuget.org. */
+            official?: boolean;
+            /** @description The accounts on nuget.org that own it; none from another source, where nobody checks who made what. */
+            owners?: string[];
+            /** @description Whether nuget.org keeps the start of its id for its owners alone, so it's from who it says. */
+            verified?: boolean;
+            /**
+             * @description Whether nothing was installed yet from who offers it, its owners on nuget.org or another source as a whole, so the
+             *     UIs warn before it's installed: a plugin can do whatever Naqel can.
+             */
+            newPublisher?: boolean;
+            /**
+             * Format: uri
+             * @description Its home page, where it names one on the web, or `null`.
+             */
+            homePage?: null | string;
+            /** @description The licence it's under, such as `MIT`, or `null` where the source doesn't say. */
+            license?: null | string;
+            /**
+             * Format: uri
+             * @description Where its licence can be read, or `null`.
+             */
+            licensePage?: null | string;
         };
         /**
          * @description A page of a plugin's own, which the UIs list with their sections, such as a search: it shows a
@@ -2443,6 +2468,13 @@ export interface components {
              *     `null`: the UIs list it only while the user is signed in to one.
              */
             service?: null | string;
+        };
+        /** @description What a search of the catalog found. */
+        PluginSearch: {
+            /** @description The plugins, those of the first source first */
+            packages: components["schemas"]["PluginPackage"][];
+            /** @description The addresses of the sources that couldn't be searched, so there may be more. */
+            unreachableSources?: string[];
         };
         /** @description A place the catalog finds plugins: a NuGet feed or a folder of packages. */
         PluginSource: {
@@ -4398,7 +4430,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PluginPackage"][];
+                    "application/json": components["schemas"]["PluginSearch"];
                 };
             };
         };

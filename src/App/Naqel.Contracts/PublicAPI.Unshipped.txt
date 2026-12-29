@@ -837,3 +837,34 @@ Naqel.Contracts.PluginInfo.HomePage.get -> System.Uri?
 Naqel.Contracts.PluginInfo.HomePage.init -> void
 Naqel.Contracts.PluginInfo.License.init -> void
 Naqel.Contracts.PluginInfo.License.get -> string?
+Naqel.Contracts.PluginSearch.Packages.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginPackage!>!
+Naqel.Contracts.PluginSearch.Packages.init -> void
+Naqel.Contracts.PluginSearch.PluginSearch(System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginPackage!>! Packages) -> void
+Naqel.Contracts.IPluginOperations.SearchAsync(string! query = "", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.PluginSearch!>!
+Naqel.Contracts.PluginSearch.UnreachableSources.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.PluginSearch.UnreachableSources.init -> void
+Naqel.Contracts.PluginInfo.Official.get -> bool
+Naqel.Contracts.PluginInfo.Official.init -> void
+Naqel.Contracts.PluginSearch
+override Naqel.Contracts.PluginSearch.ToString() -> string!
+static Naqel.Contracts.PluginSearch.operator !=(Naqel.Contracts.PluginSearch? left, Naqel.Contracts.PluginSearch? right) -> bool
+static Naqel.Contracts.PluginSearch.operator ==(Naqel.Contracts.PluginSearch? left, Naqel.Contracts.PluginSearch? right) -> bool
+override Naqel.Contracts.PluginSearch.GetHashCode() -> int
+override Naqel.Contracts.PluginSearch.Equals(object? obj) -> bool
+Naqel.Contracts.PluginSearch.Equals(Naqel.Contracts.PluginSearch? other) -> bool
+Naqel.Contracts.PluginSearch.<Clone>$() -> Naqel.Contracts.PluginSearch!
+Naqel.Contracts.PluginSearch.Deconstruct(out System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginPackage!>! Packages) -> void
+Naqel.Contracts.PluginPackage.Owners.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.PluginPackage.Owners.init -> void
+Naqel.Contracts.PluginPackage.Official.init -> void
+Naqel.Contracts.PluginPackage.Official.get -> bool
+Naqel.Contracts.PluginPackage.Verified.get -> bool
+Naqel.Contracts.PluginPackage.Verified.init -> void
+Naqel.Contracts.PluginPackage.NewPublisher.get -> bool
+Naqel.Contracts.PluginPackage.NewPublisher.init -> void
+Naqel.Contracts.PluginPackage.HomePage.get -> System.Uri?
+Naqel.Contracts.PluginPackage.License.init -> void
+Naqel.Contracts.PluginPackage.LicensePage.init -> void
+Naqel.Contracts.PluginPackage.LicensePage.get -> System.Uri?
+Naqel.Contracts.PluginPackage.License.get -> string?
+Naqel.Contracts.PluginPackage.HomePage.init -> void

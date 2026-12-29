@@ -19,6 +19,9 @@ export const usePlugins = defineStore('plugins', () => {
   const loaded = ref(false)
   /** What the last search found, or null before searching. */
   const found = ref<PluginPackage[] | null>(null)
+  /** The addresses of the sources the last search couldn't reach. */
+  const unreachable = ref<string[]>([])
+  let searched = ''
   /** The newer versions the catalog has for those installed, once asked for; none where the sources can't be read. */
   const updates = ref<PluginPackage[]>([])
   let updatesWanted = false
@@ -45,6 +48,13 @@ export const usePlugins = defineStore('plugins', () => {
     }
   }
 
+  async function search(query: string): Promise<void> {
+    const answer = dataOf(await api.GET('/api/v1/plugins/catalog', { params: { query: { query } } }))
+    searched = query
+    found.value = answer.packages
+    unreachable.value = answer.unreachableSources
+  }
+
   return {
     all,
     /** Those installed, not those built into Naqel, as the desktop shows them. */
@@ -60,6 +70,7 @@ export const usePlugins = defineStore('plugins', () => {
     pages: computed(() => pagesOf(all.value, currentLocale())),
     loaded,
     found,
+    unreachable,
     updates,
     sources,
     async loadSources(): Promise<void> {
@@ -85,11 +96,11 @@ export const usePlugins = defineStore('plugins', () => {
         if (updatesWanted && event?.type !== 'accounts') void checkUpdates()
       }
     },
-    async search(query: string): Promise<void> {
-      found.value = dataOf(await api.GET('/api/v1/plugins/catalog', { params: { query: { query } } }))
-    },
+    search,
+    /** Installs a version of a plugin; who it's from is known from then on, which the catalog's answer then says. */
     async install(pluginId: string, version: string): Promise<void> {
       await api.POST('/api/v1/plugins/{pluginId}/install', { params: { path: { pluginId }, query: { version } } })
+      if (found.value?.some((each) => each.newPublisher)) await search(searched).catch(() => undefined)
     },
     async remove(pluginId: string): Promise<void> {
       await api.DELETE('/api/v1/plugins/{pluginId}', path(pluginId))
