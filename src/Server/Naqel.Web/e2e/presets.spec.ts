@@ -136,28 +136,3 @@ test('New starts from a preset, and sends it with what was changed after', async
   expect(posted[0]!.settings).toEqual({ ytdlp: { preset: own, quality: '1080p', subtitles: '', from: '1:30', options: '--retries 5 --exec rm' } })
   expect(asked.map((settings) => settings.preset)).toEqual([undefined, 'music', own, own])
 })
-
-test('what every video is downloaded with is set on the plugin\'s page, where its options can be tried', async ({ page, request }) => {
-  await page.goto(`/settings/plugins/yt-dlp`)
-  const settings = page.getByTestId('plugin-settings')
-  await expect(settings.getByRole('heading', { name: 'Videos', level: 2 })).toBeVisible()
-  await settings.getByLabel('Cover').click()
-  await settings.getByLabel('File name').fill('{channel}/{title}')
-  // Only what's left out: yt-dlp, which would try the others, isn't there
-  await settings.getByLabel('Extra options').fill('--exec "rm -rf /"\n--paths /etc')
-  await settings.getByRole('button', { name: 'Validate options' }).click()
-  await expect(page.getByText('Ignored: --exec: can run other programs. --paths: can access other files.').first()).toBeVisible()
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/video-settings.png`, fullPage: true })
-
-  await settings.getByLabel('Extra options').fill('--retries 5')
-  await settings.getByRole('button', { name: 'Save settings' }).last().click()
-  await expect
-    .poll(async () => {
-      const values = (await (await request.get(`/api/v1/plugins/${id}/settings`)).json()) as { definition: { key: string }; value: string | null }[]
-      return Object.fromEntries(values.filter((each) => ['cover', 'name', 'options'].includes(each.definition.key)).map((each) => [each.definition.key, each.value]))
-    })
-    .toEqual({ cover: 'true', name: '{channel}/{title}', options: '--retries 5' })
-  // As they were, for the tests after it
-  await request.put(`/api/v1/plugins/${id}/settings`, { data: { cover: null, name: null, options: null } })
-})

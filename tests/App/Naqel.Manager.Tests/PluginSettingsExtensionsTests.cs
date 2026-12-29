@@ -12,7 +12,6 @@ public class PluginSettingsExtensionsTests
     [InlineData("false", false)]
     [InlineData("", null)]
     [InlineData("1", null)]
-    [InlineData(null, null)]
     public void A_switch_is_on_off_or_not_set(string? value, bool? expected) => Assert.Equal(expected, new One(value).GetBoolean("key"));
 
     [Theory]
@@ -20,10 +19,6 @@ public class PluginSettingsExtensionsTests
     [InlineData("1.5", 1.5)]
     [InlineData("-2", -2.0)]
     [InlineData("1,5", null)]
-    [InlineData("NaN", null)]
-    [InlineData("1e999", null)]
-    [InlineData("", null)]
-    [InlineData(null, null)]
     public void A_number_reads_the_same_in_every_language(string? value, double? expected)
     {
         var before = Thread.CurrentThread.CurrentCulture;

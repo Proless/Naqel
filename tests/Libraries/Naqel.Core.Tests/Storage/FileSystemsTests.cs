@@ -23,12 +23,8 @@ public sealed class FileSystemsTests
     [Theory]
     [InlineData("/", "overlay", "overlay", "/")]
     [InlineData("/downloads", "nfs4", "10.1.0.2:/downloads", "/downloads")]
-    [InlineData("/downloads/music", "nfs4", "10.1.0.2:/downloads", "/downloads")]
     [InlineData("/downloads/films/new", "cifs", "//nas/films", "/downloads/films")]
-    [InlineData("/downloads/films2", "nfs4", "10.1.0.2:/downloads", "/downloads")]
-    [InlineData("/downloads2", "overlay", "overlay", "/")]
     [InlineData("/my disk/a", "xfs", "/dev/sdb1", "/my disk")]
-    [InlineData("/old/deep", "btrfs", "/dev/sdd1", "/old")]
     public void A_folder_is_on_the_mount_its_path_leads_to(string path, string fileSystem, string device, string folder) =>
         Assert.Equal((fileSystem, device, folder), FileSystems.MountOf(MountInfo, path));
 

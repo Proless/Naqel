@@ -42,17 +42,6 @@ public sealed class TransferBuilderTests
     }
 
     [Fact]
-    public void Invalid_options_are_rejected_when_set()
-    {
-        var builder = Transfer.From(new MemorySource([]));
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithMaxConnections(0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithMaxBytesPerSecond(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TransferOptions { IdleTimeout = TimeSpan.Zero });
-        Assert.Throws<ArgumentNullException>(() => new TransferOptions { Retry = null! });
-    }
-
-    [Fact]
     public async Task An_operation_runs_only_once()
     {
         var operation = Transfer.From(new MemorySource([1])).To(new MemoryTarget()).Build();

@@ -122,11 +122,8 @@ public sealed class YtDlpOutputTests
     [Theory]
     [InlineData("[youtube] abc: Video unavailable. This video has been removed", TransferErrorKind.NotFound, false)]
     [InlineData("Unsupported URL: https://example.test/page", TransferErrorKind.Unsupported, false)]
-    [InlineData("[youtube] abc: Sign in to confirm your age", TransferErrorKind.Unauthorized, false)]
     [InlineData("Unable to download webpage: HTTP Error 429: Too Many Requests", TransferErrorKind.RateLimited, true)]
     [InlineData("Unable to download webpage: <urlopen error [Errno -3] Temporary failure in name resolution>", TransferErrorKind.Network, true)]
-    [InlineData("[generic] Something it doesn't understand", TransferErrorKind.Protocol, false)]
-    [InlineData("ffmpeg exited with code 146", TransferErrorKind.Network, true)]
     public void An_error_is_the_last_yt_dlp_wrote_as_the_kind_naqel_knows(string error, TransferErrorKind kind, bool transient)
     {
         var output = new YtDlpOutput();

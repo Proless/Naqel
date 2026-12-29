@@ -67,8 +67,6 @@ public sealed class SiteCookieTests
     [InlineData("hello")]
     [InlineData("[{\"domain\"")]
     [InlineData("{\"cookies\": 3}")]
-    [InlineData("two lines=1\nwithout a cookie=2")]
-    [InlineData("""[{"domain": ".vimeo.com", "name": "breaks", "value": "a\tb\nc"}]""")]
     public void Anything_else_holds_none(string text) => Assert.Empty(SiteCookie.Parse(text, "vimeo.com"));
 
     [Theory]

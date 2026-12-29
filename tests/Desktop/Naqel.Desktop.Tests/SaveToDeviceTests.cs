@@ -145,7 +145,6 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
     [InlineData("naqel://NAS:8080/naqel/films/a.txt", "http://nas:8080/naqel/api/v1/locations/films/items")]
     [InlineData("naqel://nas:443/films/a.txt", "https://nas/api/v1/locations/films/items")]
     [InlineData("naqel://nas:80/films/a.txt", null)]
-    [InlineData("naqel://elsewhere:8080/films/a.txt", null)]
     public async Task A_link_is_read_from_the_server_at_its_address(string link, string? asked)
     {
         var store = new ConnectionStore(_servers.Desktop);

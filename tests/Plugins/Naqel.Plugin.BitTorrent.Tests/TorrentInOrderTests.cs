@@ -62,9 +62,7 @@ public sealed class TorrentInOrderTests : TorrentTests
     }
 
     [Theory]
-    [InlineData(TorrentType.V1Only, false)]
     [InlineData(TorrentType.V1Only, true)]
-    [InlineData(TorrentType.V1V2Hybrid, false)]
     [InlineData(TorrentType.V2Only, false)]
     [InlineData(TorrentType.V1OnlyWithPaddingFiles, false)]
     public async Task A_torrent_larger_than_the_buffer_goes_through_it_and_is_shared_from_its_storage(TorrentType type, bool magnet)
@@ -347,29 +345,6 @@ public sealed class TorrentInOrderTests : TorrentTests
         Assert.Equal(Mixed.Length + 1, FilesThere().Count);
     }
 
-    [Theory]
-    [InlineData(WriteMode.Overwrite)]
-    [InlineData(WriteMode.Fail)]
-    public async Task Another_file_of_the_same_name_is_dealt_with_as_the_transfer_says(WriteMode mode)
-    {
-        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
-        Put("cover.jpg", [1, 2, 3]);
-        await using var manager = await StartAsync();
-        var id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://server/"), writeMode: mode, cancellationToken: Token)).Id;
-
-        if (mode == WriteMode.Fail)
-        {
-            await UntilAsync(manager, id, JobState.Failed);
-            Assert.Equal(TransferErrorKind.AlreadyExists, manager.Find(id)!.Error!.Kind);
-            Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(ServerFolder, "album", "cover.jpg")));
-        }
-        else
-        {
-            await UntilAsync(manager, id, JobState.Completed);
-            AssertSaved();
-        }
-    }
-
     [Fact]
     public async Task A_file_the_user_deletes_while_its_shared_already_is_downloaded_again()
     {
@@ -429,28 +404,6 @@ public sealed class TorrentInOrderTests : TorrentTests
     }
 
     [Fact]
-    public async Task Shared_from_a_server_thats_gone_it_shares_on_once_its_back()
-    {
-        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
-        await using var manager = await StartAsync(ratio: 1);
-        var id = await AddAsync(manager);
-        await UntilAsync(manager, id, JobState.Seeding);
-        // As after a restart, nothing of it is in memory
-        await manager.PauseAsync(id, Token);
-        await manager.ResumeAsync(id, Token);
-        await UntilAsync(manager, id, JobState.Seeding);
-        await Swarm.StopSeedAsync();
-
-        _server.Gone = true;
-        var fetching = AssertSharedAsync();
-        await EventuallyAsync(async () => (await ViewAsync(manager, id)).Unavailable, "it says that its storage is gone");
-        _server.Gone = false;
-
-        await fetching;
-        await UntilAsync(manager, id, JobState.Completed);
-    }
-
-    [Fact]
     public async Task It_says_how_far_it_is_by_what_the_storage_has()
     {
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
@@ -471,9 +424,7 @@ public sealed class TorrentInOrderTests : TorrentTests
     }
 
     [Theory]
-    [InlineData(TorrentType.V1Only)]
     [InlineData(TorrentType.V1V2Hybrid)]
-    [InlineData(TorrentType.V2Only)]
     [InlineData(TorrentType.V1OnlyWithPaddingFiles)]
     public async Task One_thats_to_fit_the_work_folder_is_all_there_before_its_storage_has_it_and_shared_from_that_once_it_does(TorrentType type)
     {

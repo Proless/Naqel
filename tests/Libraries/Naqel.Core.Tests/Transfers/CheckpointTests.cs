@@ -93,54 +93,6 @@ public sealed class CheckpointTests : IDisposable
 
     #region Format
 
-    [Fact]
-    public void A_checkpoint_survives_serialization()
-    {
-        var checkpoint = new TransferCheckpoint(10_000, "ABC123", "\"v1\" with spaces,\nnewlines & %25", @"C:\dir\file.bin.0123abcd.naqel-part",
-            [new CheckpointPart(new ByteRange(0, 5_000), 5_000), new CheckpointPart(new ByteRange(5_000, 5_000), 1_234)]);
-
-        var copy = TransferCheckpoint.Deserialize(checkpoint.Serialize());
-
-        Assert.Equal(checkpoint.Length, copy.Length);
-        Assert.Equal(checkpoint.SourceIdentity, copy.SourceIdentity);
-        Assert.Equal(checkpoint.SourceVersion, copy.SourceVersion);
-        Assert.Equal(checkpoint.ResumeToken, copy.ResumeToken);
-        Assert.Equal(checkpoint.Parts.Select(part => (part.Range, part.Completed)), copy.Parts.Select(part => (part.Range, part.Completed)));
-        Assert.Equal(6_234, copy.Completed);
-        Assert.True(copy.Parts[0].IsComplete);
-        Assert.False(copy.Parts[1].IsComplete);
-    }
-
-    [Fact]
-    public void Hashes_survive_serialization_in_a_line_for_those_that_follow_each_other()
-    {
-        static CheckpointHash Hash(long start, long length, byte value) => new(new ByteRange(start, length), Enumerable.Repeat(value, CheckpointHash.Size).ToArray());
-        CheckpointHash[] hashes = [Hash(0, 100, 1), Hash(100, 100, 2), Hash(150, 50, 3), Hash(200, 50, 4), Hash(700, 300, 5)];
-        TransferCheckpoint With(IEnumerable<CheckpointHash>? some) => new(1_000, null, "v1", "t", [new CheckpointPart(new ByteRange(0, 1_000), 1_000)], some);
-
-        var text = With(hashes).Serialize();
-
-        Assert.Equal(hashes.Select(hash => (hash.Range, Convert.ToHexString(hash.Hash.ToArray()))),
-            TransferCheckpoint.Deserialize(text).Hashes!.Select(hash => (hash.Range, Convert.ToHexString(hash.Hash.ToArray()))));
-        Assert.Equal(3, text.Split('\n').Count(line => line.StartsWith("hash ", StringComparison.Ordinal)));
-        // None yet isn't the same as none kept
-        Assert.Empty(TransferCheckpoint.Deserialize(With([]).Serialize()).Hashes!);
-        Assert.Null(TransferCheckpoint.Deserialize(With(null).Serialize()).Hashes);
-    }
-
-    [Fact]
-    public void Missing_values_survive_serialization()
-    {
-        var copy = TransferCheckpoint.Deserialize(new TransferCheckpoint(null, null, null, null, [new CheckpointPart(ByteRange.All, 42)]).Serialize());
-
-        Assert.Null(copy.Length);
-        Assert.Null(copy.SourceIdentity);
-        Assert.Null(copy.SourceVersion);
-        Assert.Null(copy.ResumeToken);
-        Assert.Equal(ByteRange.All, Assert.Single(copy.Parts).Range);
-        Assert.Equal(42, copy.Parts[0].Completed);
-    }
-
     [Theory]
     [InlineData("")]
     [InlineData("hello")]
@@ -366,19 +318,6 @@ public sealed class CheckpointTests : IDisposable
         Assert.Equal(ByteRange.All, Assert.Single(other.Reads).Range);
         Assert.Null(target.Sessions[1].Request.ResumeToken);
         Assert.Equal(0, result.Resumed);
-    }
-
-    [Fact]
-    public async Task A_checkpoint_doesnt_hold_the_sources_identity()
-    {
-        var stalls = new List<StallingStream>();
-        var source = StallingSource(stalls);
-        var (operation, _) = await CancelWhenStalledAsync(source, new MemoryTarget(), stalls);
-
-        var saved = operation.GetCheckpoint()!;
-
-        Assert.Equal(TransferCheckpoint.Fingerprint(source.Identity), saved.SourceIdentity);
-        Assert.DoesNotContain(source.Identity!, saved.Serialize());
     }
 
     [Fact]

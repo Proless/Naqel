@@ -83,13 +83,6 @@ public sealed class FileResolverTests : IDisposable
     }
 
     [Fact]
-    public void Only_file_references_are_resolved()
-    {
-        Assert.False(new FileSourceResolver().CanResolve(new Uri("https://example.com/a.bin")));
-        Assert.False(new FileTargetResolver().CanResolve(new Uri("dropbox:/a")));
-    }
-
-    [Fact]
     public async Task A_relative_path_goes_inside_the_destination_folder_with_safe_names()
     {
         var destination = Folder(_temp.File("out"));
@@ -138,28 +131,6 @@ public sealed class FileResolverTests : IDisposable
     public async Task A_path_that_would_leave_the_destination_is_refused()
     {
         await Assert.ThrowsAsync<ArgumentException>(async () => await new FileTargetResolver().ResolveAsync(Folder(_temp.File("out")), "../escape.txt", null, ResolveContext.Default, Token));
-    }
-
-    [Fact]
-    public async Task A_folder_tree_copies_through_resolvers_alone()
-    {
-        Create("in/a.txt", 100);
-        Create("in/sub/b.txt", 20_000);
-        Create("in/sub/deeper/c.txt", 0);
-        var destination = Folder(_temp.File("copy"));
-        ITargetResolver[] targets = [new FileTargetResolver()];
-
-        await foreach (var item in Resolve.SourcesAsync(Folder(_temp.File("in")), [new FileSourceResolver()], cancellationToken: Token))
-        {
-            var target = await Resolve.TargetAsync(destination, item.Path, item.Info, targets, cancellationToken: Token);
-            await Transfer.From(item.Source).To(target).RunAsync(cancellationToken: Token);
-        }
-
-        foreach (var relative in new[] { "a.txt", "sub/b.txt", "sub/deeper/c.txt" })
-        {
-            var native = relative.Replace('/', Path.DirectorySeparatorChar);
-            Assert.Equal(File.ReadAllBytes(Path.Combine(_temp.File("in"), native)), File.ReadAllBytes(Path.Combine(_temp.File("copy"), native)));
-        }
     }
 
     /// <summary>

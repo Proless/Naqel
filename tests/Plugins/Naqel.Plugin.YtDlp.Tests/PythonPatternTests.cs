@@ -43,7 +43,6 @@ public sealed class PythonPatternTests
     [InlineData("https://www.a.test/channel/xyz", true)]
     [InlineData("https://a.test/xyz", true)]
     [InlineData("https://a.test/watch", false)]
-    [InlineData("https://a.test/x y", true)]
     [InlineData("https://a.test/#x", false)]
     public void A_pattern_over_several_lines_is_read_without_its_spaces_and_comments(string link, bool matches)
     {

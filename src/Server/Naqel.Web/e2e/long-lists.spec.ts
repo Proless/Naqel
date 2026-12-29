@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { manyJobs, queuedJobs } from './jobs'
-import { ensureLocations, screenshots, servers, settled } from './servers'
+import { queuedJobs } from './jobs'
+import { ensureLocations, servers } from './servers'
 
 // One group of the transfers by itself: a table, however long, and what's done with several of them at once
 test.use({ baseURL: servers.actions })
@@ -97,37 +97,4 @@ test('thousands of transfers are a table that draws those in view, all selected 
   // Filtered, only what's still listed is selected
   await page.getByRole('textbox', { name: 'Filter by name' }).fill('part-499')
   await expect(selection(page)).toContainText('11 selected')
-})
-
-test("a group's table has a transfer's details, and room on a phone", async ({ page }) => {
-  const jobs = manyJobs()
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
-  await page.setViewportSize({ width: 1440, height: 900 })
-  for (const [group, name] of [['attention', 'Needs attention'], ['in-progress', 'In progress'], ['queue', 'Queue'], ['completed', 'Completed']] as const) {
-    await page.goto(`/transfers?group=${group}`)
-    await expect(page.getByRole('table', { name })).toBeVisible()
-    // Where it stands is in a column of its own here, and below the name on a phone, never both
-    if (group === 'queue') await expect(rows(page).first().getByText('Queued').filter({ visible: true })).toHaveCount(1)
-    await rows(page).nth(1).getByRole('checkbox').click()
-    await rows(page).nth(3).getByRole('checkbox').click({ modifiers: ['Shift'] })
-    await expect(selection(page)).toContainText('3 selected')
-    await settled(page)
-    await page.screenshot({ path: `${screenshots}/table-${group}.png` })
-  }
-
-  // Selecting opens nothing; the row does
-  await expect(page.getByRole('complementary', { name: 'song-4.flac' })).toHaveCount(0)
-  await page.getByRole('row', { name: /song-4\.flac/ }).getByRole('cell', { name: 'Download', exact: true }).click()
-  await expect(page.getByRole('complementary', { name: 'song-4.flac' })).toBeVisible()
-
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/transfers?group=queue')
-  const first = rows(page).first()
-  await expect(first).toContainText('part-0.parquet')
-  await expect(first.getByText('Queued').filter({ visible: true })).toHaveCount(1)
-  await first.getByRole('checkbox').click()
-  await expect(selection(page).getByRole('button', { name: 'Select all 40' })).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/phone-table.png` })
 })

@@ -10,7 +10,6 @@
 	<ItemGroup>
 		<!-- xunit.v3 4.x runs on Microsoft.Testing.Platform, so Microsoft.NET.Test.Sdk and xunit.runner.visualstudio are not needed -->
 		<PackageReference Include="xunit.v3" />
-		<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
 		<!-- Property-based tests: generates inputs and fault schedules, and shrinks a failure to a small case -->
 		<PackageReference Include="CsCheck" />
 	</ItemGroup>

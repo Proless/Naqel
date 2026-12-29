@@ -2,6 +2,9 @@
 # the web UI, and makes and tries out what people install: the desktop app's and the server's packages, the
 # server's image, and the libraries' and plugins' NuGet packages.
 #
+# Two slow checks run only where what they check changed (build/slow-checks.sh), and always for a release and weekly: the
+# storages on real servers, and installing the packages.
+#
 # Once all of it passed, what's on main replaces the edge build: the pre-release "edge" on GitHub, and the image's tag
 # edge. A tag v<version> (build/release.py) publishes a release: on GitHub, as an image and to nuget.org.
 name: CI
@@ -11,6 +14,9 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  # Everything, the slow checks too; it publishes nothing
+  schedule:
+    - cron: '41 3 * * 1'
 
 permissions:
   contents: read
@@ -22,6 +28,8 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       suffix: ${{ steps.version.outputs.suffix }}
+      storages: ${{ steps.slow.outputs.storages }}
+      packages: ${{ steps.slow.outputs.packages }}
 
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +53,18 @@ jobs:
           echo "Naqel $version"
           echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # On main since the last edge build rather than the last push, whose checks may have failed; in a pull request since
+      # what it's merged into
+      - name: See which slow checks are needed
+        id: slow
+        run: |
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE" in
+            pull_request:*) since=HEAD^1 ;;
+            push:branch) since=refs/tags/edge ;;
+            *) since= ;;
+          esac
+          build/slow-checks.sh "$since" | tee -a "$GITHUB_OUTPUT"
 
   build:
     needs: version
@@ -133,6 +153,8 @@ jobs:
 
   # What every storage guarantees, against real servers, which the tests' own in memory only stand in for
   storages:
+    needs: version
+    if: needs.version.outputs.storages == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -141,7 +163,7 @@ jobs:
       - name: Test the storages on OpenSSH, Samba, Apache and rclone
         run: build/test-storage-servers.sh
 
-  # What people install, made and then installed as they would
+  # What people install, made and, where what makes or installs it changed, installed as they would
   packages:
     needs: version
     strategy:
@@ -178,7 +200,7 @@ jobs:
           python3 build/package.py server linux-arm64 --all --suffix "$SUFFIX"
 
       - name: Install the Linux packages
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && needs.version.outputs.packages == 'true'
         run: build/test-packages.sh
 
       # Not every version of the runner has it
@@ -197,7 +219,7 @@ jobs:
           python build/package.py server win-x64 --all "--suffix=$env:SUFFIX"
 
       - name: Install the Windows packages
-        if: matrix.os == 'windows-latest'
+        if: matrix.os == 'windows-latest' && needs.version.outputs.packages == 'true'
         shell: pwsh
         run: build/Test-Packages.ps1
 
@@ -225,10 +247,12 @@ jobs:
       - name: Run the web UI's browser tests against it
         run: deploy/docker/e2e-web.sh naqel:ci
 
+      # In a pull request, as nothing is published from there: publish-image builds both platforms itself
       - uses: docker/setup-buildx-action@v3
+        if: github.event_name == 'pull_request'
 
-      # As publish-image does, so what only fails with both platforms fails before anything is published
       - name: Build it for both platforms
+        if: github.event_name == 'pull_request'
         run: docker buildx build -f deploy/docker/Dockerfile --platform linux/amd64,linux/arm64 --output type=cacheonly .
 
       - uses: actions/upload-artifact@v4
@@ -241,7 +265,8 @@ jobs:
   # The image for linux/amd64 and linux/arm64, in GitHub's container registry: edge from main, and a release's as its
   # version, a stable one as latest too
   publish-image:
-    if: github.event_name == 'push'
+    # storages may be skipped, which would skip this too
+    if: ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     needs: [version, build, format, storages, packages, image]
     runs-on: ubuntu-latest
     permissions:
@@ -294,7 +319,7 @@ jobs:
 
   # The libraries and plugins of a release, to nuget.org. Edge builds don't go there, where nothing can be deleted
   publish-nuget:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     needs: [version, build, format, storages, packages, image]
     runs-on: ubuntu-latest
     environment: nuget

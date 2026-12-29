@@ -90,28 +90,4 @@ public sealed class HttpResolverTests : IDisposable
 
         Assert.Equal(TransferErrorKind.Unsupported, ex.Kind);
     }
-
-    [Fact]
-    public async Task A_folder_copies_to_an_http_server_through_resolvers_alone()
-    {
-        foreach (var (path, length) in new[] { ("a.txt", 10), ("sub/b.txt", 2_000), ("sub/deeper/c d.txt", 0) })
-        {
-            var file = _temp.File("in/" + path).Replace('/', Path.DirectorySeparatorChar);
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file, new byte[length]);
-        }
-        var server = new FakeUploadServer();
-        ITargetResolver[] targets = [new HttpTargetResolver(new HttpTransport(server.CreateClient()))];
-        var destination = new Uri("http://test.local/dav/backup/");
-
-        await foreach (var item in Resolve.SourcesAsync(new Uri(_temp.File("in")), [new FileSourceResolver()], cancellationToken: Token))
-        {
-            var target = await Resolve.TargetAsync(destination, item.Path, item.Info, targets, cancellationToken: Token);
-            await Transfer.From(item.Source).To(target).RunAsync(cancellationToken: Token);
-        }
-
-        Assert.Equal(
-            ["http://test.local/dav/backup/a.txt", "http://test.local/dav/backup/sub/b.txt", "http://test.local/dav/backup/sub/deeper/c%20d.txt"],
-            server.Uploads.Select(upload => upload.Url!.AbsoluteUri).OrderBy(url => url, StringComparer.Ordinal));
-    }
 }

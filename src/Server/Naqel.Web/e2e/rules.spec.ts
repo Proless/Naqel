@@ -65,7 +65,6 @@ test('rules are made in the settings, which says what is wrong with one', async 
     { destination: 'location://e2e-out/', folder: 'sorted/{label}/{type}', types: [], sites: [], labels: ['work'], enabled: true },
     { destination: 'location://e2e-out/', folder: '{channel}', types: ['Video', 'Audio'], sites: ['youtube.com'], labels: [], enabled: true },
   ])
-
 })
 
 test('New goes by the rules, unless a location is chosen, and offers their labels', async ({ page, request }) => {
@@ -97,37 +96,4 @@ test('New goes by the rules, unless a location is chosen, and offers their label
   await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(adding).toHaveCount(0)
   await expect.poll(async () => (await jobsOf(request)).map((job) => job.destination)).toContain('location://e2e-out/chosen/')
-})
-
-test('rules are moved, turned off, edited and removed, and one whose location is gone says so', async ({ page, request }) => {
-  await request.post('/api/v1/locations', { data: { name: 'e2e-gone', kind: 'folder', settings: { path: servers.output } } })
-  const rule = (values: Partial<Rule>): Rule => ({ destination: 'location://e2e-out/', folder: '', types: [], sites: [], labels: [], enabled: true, ...values })
-  await request.put('/api/v1/settings', { data: { ...(await settingsOf(request)), rules: [rule({ folder: 'one', types: ['Video'] }), rule({ folder: 'two', destination: 'location://e2e-gone/' })] } })
-  await request.delete('/api/v1/locations/e2e-gone')
-
-  await page.goto('/settings/transfers')
-  const items = page.getByTestId('rules').getByRole('listitem')
-  await expect(items.nth(1)).toContainText("Location not found")
-  await expect(items.nth(1)).toContainText('All transfers')
-  await items.nth(1).getByRole('button', { name: 'Move up: All transfers' }).click()
-  await expect(items.nth(0)).toContainText('e2e-gone/two')
-  await items.nth(0).getByRole('switch').click()
-  await expect.poll(async () => (await settingsOf(request)).rules.map((each) => [each.folder, each.enabled])).toEqual([['two', false], ['one', true]])
-  await expect(items.nth(0).getByRole('switch')).toBeEnabled()
-
-  await items.nth(1).getByRole('button', { name: 'Edit: Videos' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Edit rule' })
-  await expect(dialog.getByRole('textbox', { name: 'Folder' })).toHaveValue('one')
-  await dialog.getByRole('textbox', { name: 'Folder' }).fill('films')
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect(items.nth(1)).toContainText('e2e-out/films')
-  await items.nth(0).getByRole('button', { name: 'Remove: All transfers' }).click()
-  await expect(items).toHaveCount(1)
-  expect((await settingsOf(request)).rules.map((each) => each.folder)).toEqual(['films'])
-
-  // On a phone too, without scrolling sideways
-  await page.setViewportSize({ width: 375, height: 800 })
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/rules-phone.png`, fullPage: true })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 })

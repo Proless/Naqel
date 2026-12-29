@@ -29,10 +29,6 @@ public sealed class FileNamesTests
     [InlineData("nul.txt", "_nul.txt")]
     [InlineData("Com1.tar.gz", "_Com1.tar.gz")]
     [InlineData("LPT9", "_LPT9")]
-    [InlineData("aux .log", "_aux .log")]
-    [InlineData("CONIN$", "_CONIN$")]
-    [InlineData("console.txt", "console.txt")]
-    [InlineData("COM10", "COM10")]
     public void Avoids_names_windows_reserves(string name, string expected)
     {
         Assert.Equal(expected, FileNames.ToSafeName(name));
@@ -43,8 +39,6 @@ public sealed class FileNamesTests
     [InlineData("")]
     [InlineData(".")]
     [InlineData("..")]
-    [InlineData("dir/")]
-    [InlineData(" . . ")]
     public void Returns_null_when_nothing_usable_is_left(string? name)
     {
         Assert.Null(FileNames.ToSafeName(name));

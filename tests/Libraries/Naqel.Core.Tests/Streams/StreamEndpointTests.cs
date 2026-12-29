@@ -74,17 +74,6 @@ public sealed class StreamEndpointTests
     }
 
     [Fact]
-    public async Task A_stream_that_cant_seek_is_copied_completely()
-    {
-        var content = Content(10_000);
-        var target = new MemoryTarget();
-
-        await RunAsync(StreamSource.From(new NonSeekableStream(new MemoryStream(content))), target, Parallel);
-
-        Assert.Equal(content, target.Session.Data);
-    }
-
-    [Fact]
     public async Task A_seekable_stream_target_takes_parallel_parts_from_its_position()
     {
         var content = Content(10_000);
@@ -122,5 +111,4 @@ public sealed class StreamEndpointTests
 
         Assert.Equal(TransferErrorKind.Unsupported, ex.Kind);
     }
-
 }

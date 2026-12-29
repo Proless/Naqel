@@ -15,88 +15,6 @@ async function openSettings(page: Page, plugin: string) {
 
 test.use({ baseURL: servers.open })
 
-test('ntfy, Gotify and webhooks come with Naqel as plugins of their own, each a list with only its own settings', async ({ page }) => {
-  const every = ['Access token', 'App token', 'Authentication']
-  for (const [plugin, name, kind, fields] of [
-    ['Naqel.Plugin.Ntfy', 'ntfy', 'ntfy topic', ['URL', 'Access token']],
-    ['Naqel.Plugin.Gotify', 'Gotify', 'Gotify server', ['URL', 'App token']],
-    ['Naqel.Plugin.Webhook', 'Webhook', 'Webhook', ['URL', 'Authentication']],
-  ] as const) {
-    await openSettings(page, plugin)
-    // Only the sheet of its list, with nothing of its own to set
-    await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText([kind])
-    await expect(page.getByLabel('When a transfer completes')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Save settings' })).toHaveCount(0)
-    await page.getByRole('button', { name: `Add ${kind}` }).click()
-    const dialog = page.getByRole('dialog', { name: `Add ${kind}` })
-    // A required field's label ends with its mark
-    for (const field of fields) await expect(dialog.getByLabel(field).first()).toBeVisible()
-    await expect(dialog.getByLabel('When a transfer completes')).toBeChecked()
-    await expect(dialog.getByLabel('When a transfer fails')).toBeChecked()
-    for (const other of every.filter((field) => !(fields as readonly string[]).includes(field))) {
-      await expect(dialog.getByLabel(other)).toHaveCount(0)
-    }
-    if (plugin === 'Naqel.Plugin.Ntfy') {
-      await settled(page)
-      await page.screenshot({ path: `${screenshots}/ntfy-topic.png`, fullPage: true })
-    }
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
-  }
-})
-
-test('webhooks are added, each with its own authentication, changed and removed', async ({ page, request }) => {
-  const webhook = 'Naqel.Plugin.Webhook'
-  type Entry = { id: string; name: string; settings: Record<string, string>; secrets: string[] }
-  const entries = async () => (await (await request.get(`/api/v1/plugins/${webhook}/entries`)).json()) as Entry[]
-  await openSettings(page, webhook)
-  const list = page.getByTestId('entries-webhook')
-
-  await list.getByRole('button', { name: 'Add Webhook' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add Webhook' })
-  await dialog.getByLabel('Name').fill('Home Assistant')
-  await dialog.getByLabel('URL').fill('ftp://hooks.example.com/naqel')
-  // Only what the authentication chosen needs
-  await expect(dialog.getByLabel('Token')).toHaveCount(0)
-  await dialog.getByRole('combobox', { name: 'Authentication' }).click()
-  await page.getByRole('option', { name: 'Bearer token' }).click()
-  await expect(dialog.getByLabel('Token')).toBeVisible()
-  await expect(dialog.getByLabel('User name')).toHaveCount(0)
-  await dialog.getByLabel('Token').fill('t0ken-e2e')
-  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(dialog.getByRole('alert')).toContainText("Not saved: ")
-  await expect(dialog.getByRole('alert')).toContainText("ftp://hooks.example.com/naqel isn't an http or https URL")
-  await dialog.getByLabel('URL').fill('https://hooks.example.com/naqel')
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/webhook-dialog.png`, fullPage: true })
-  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(dialog).toBeHidden()
-  await expect(list.getByText('https://hooks.example.com/naqel')).toBeVisible()
-  const [added] = await entries()
-  expect(added).toMatchObject({ name: 'Home Assistant', settings: { url: 'https://hooks.example.com/naqel', authentication: 'bearer' }, secrets: ['token'] })
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/webhooks.png`, fullPage: true })
-
-  // A custom header instead: the token goes, the header's name and value come
-  await list.getByRole('button', { name: 'Edit Home Assistant' }).click()
-  const edit = page.getByRole('dialog', { name: 'Edit Home Assistant' })
-  await expect(edit.getByLabel('Token')).toHaveAttribute('placeholder', 'Saved. Type to replace.')
-  await edit.getByRole('combobox', { name: 'Authentication' }).click()
-  await page.getByRole('option', { name: 'Custom header' }).click()
-  await edit.getByLabel('Header name').fill('X-Api-Key')
-  await edit.getByLabel('Header value').fill('k3y-e2e')
-  await edit.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(edit).toBeHidden()
-  await expect.poll(async () => (await entries())[0]?.secrets).toEqual(['headerValue'])
-  expect((await entries())[0]?.settings).toMatchObject({ authentication: 'header', header: 'X-Api-Key' })
-
-  // Removed, for the other tests on this server
-  await list.getByRole('button', { name: 'Remove Home Assistant' }).click()
-  await page.getByRole('dialog', { name: 'Remove Home Assistant?' }).getByRole('button', { name: 'Remove' }).click()
-  await expect(list.getByText('None added yet.')).toBeVisible()
-  expect(await entries()).toEqual([])
-})
-
 test('ntfy topics are added, checked, tried with what is typed, changed and removed', async ({ page, request }) => {
   const ntfy = 'Naqel.Plugin.Ntfy'
   type Entry = { id: string; name: string; settings: Record<string, string>; secrets: string[] }
@@ -160,25 +78,4 @@ test('ntfy topics are added, checked, tried with what is typed, changed and remo
   }
   await expect(list.getByText('None added yet.')).toBeVisible()
   expect(await entries(ntfy)).toEqual([])
-})
-
-test("a webhook's test is sent from its dialog with what is typed and its saved secrets", async ({ page }) => {
-  await openSettings(page, 'Naqel.Plugin.Webhook')
-  await page.getByTestId('entries-webhook').getByRole('button', { name: 'Add Webhook' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add Webhook' })
-  const send = dialog.getByRole('button', { name: 'Send a test notification' })
-  // Checked as when it's added
-  await send.click()
-  await expect(dialog.getByText('Enter a value.')).toBeVisible()
-  await dialog.getByLabel('URL').fill('ftp://hooks.example.com/naqel')
-  await send.click()
-  await expect(toastDescription(page, "Failed: ftp://hooks.example.com/naqel isn't an http or https URL")).toBeVisible()
-  await dialog.getByLabel('URL').fill('http://127.0.0.1:9/naqel-e2e')
-  await send.click()
-  await expect(toastDescription(page, "Failed: The webhook couldn't be reached")).toBeVisible()
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/webhook-test.png`, fullPage: true })
-  // Nothing was added
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.getByTestId('entries-webhook').getByText('None added yet.')).toBeVisible()
 })

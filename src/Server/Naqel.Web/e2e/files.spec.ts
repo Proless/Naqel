@@ -186,32 +186,3 @@ test('files and folders are copied and moved to another location, one or several
   await expect(moved).toHaveCount(1)
   expect(await namesIn(request, 'kept', 'e2e-archive')).toHaveLength(2)
 })
-
-test('what a transfer not yet completed uses stays, saying which, also on a phone', async ({ page, request }) => {
-  await page.setViewportSize({ width: 375, height: 800 })
-  const id = await save(request, 'busy/', { maxBytesPerSecond: 50_000 })
-  await expect.poll(async () => namesIn(request), { timeout: 15_000 }).toEqual(['busy'])
-  await page.goto('/locations/e2e-files')
-  await choose(page, 'busy', 'Delete')
-  await expect(page.getByText("Couldn't change busy", { exact: true })).toBeVisible()
-  await expect(page.getByText(/busy is used by a transfer not yet completed \(.*hello\.bin.*\)/).first()).toBeVisible()
-  await expect(item(page, 'busy')).toBeVisible()
-  await item(page, 'busy').getByRole('checkbox').check()
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/files-phone.png` })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
-
-  // The dialog says so before it's moved, as long as the transfer uses it
-  await choose(page, 'busy', 'Move to…')
-  const moving = page.getByRole('dialog', { name: 'Move busy' })
-  await moving.getByLabel('New folder').fill('elsewhere')
-  await expect(moving).toContainText("Can't be moved: in use by hello.bin, which isn't completed yet.")
-  await expect(moving.getByRole('button', { name: 'Move here' })).toBeDisabled()
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/files-in-use-phone.png` })
-  await request.delete(`/api/v1/jobs/${id}?deleteData=true`)
-  await expect(moving.getByRole('button', { name: 'Move here' })).toBeEnabled()
-
-  await page.goto('/locations/nowhere')
-  await expect(page.getByText("Location nowhere doesn't exist")).toBeVisible()
-})

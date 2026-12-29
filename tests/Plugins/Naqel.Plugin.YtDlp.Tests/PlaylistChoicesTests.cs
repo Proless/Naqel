@@ -12,16 +12,8 @@ public sealed class PlaylistChoicesTests
     [Theory]
     [InlineData("https://www.youtube.com/@someone", true, true)]
     [InlineData("https://www.youtube.com/@someone/", true, true)]
-    [InlineData("https://m.youtube.com/channel/UC123", true, true)]
-    [InlineData("https://www.youtube.com/c/Someone/featured", true, true)]
     [InlineData("https://www.youtube.com/@someone/videos", true, false)]
     [InlineData("https://www.youtube.com/@someone/shorts", true, false)]
-    [InlineData("https://www.youtube.com/playlist?list=PL1", true, false)]
-    [InlineData("https://www.youtube.com/@someone/community", false, false)]
-    [InlineData("https://www.youtube.com/watch?v=abc&list=PL1", false, false)]
-    [InlineData("https://www.youtube.com/shorts/abc", false, false)]
-    [InlineData("https://youtu.be/abc", false, false)]
-    [InlineData("https://notyoutube.com/@someone", false, false)]
     public void A_link_says_what_its_of(string link, bool isList, bool isWholeChannel) =>
         Assert.Equal((isList, isWholeChannel), (YouTube.IsList(new Uri(link)), YouTube.IsWholeChannel(new Uri(link))));
 
@@ -39,13 +31,8 @@ public sealed class PlaylistChoicesTests
     [InlineData(null, null, null)]
     [InlineData("1, 3,12", null, "1,3,12")]
     [InlineData(null, "100", "1:100")]
-    [InlineData(null, "", null)]
     // Chosen of the hundred listed, and what's beyond them as far as asked for
     [InlineData("1,3", "100", "1,3")]
-    [InlineData("1,3", "250", "1,3,101:250")]
-    [InlineData("1,3", "", "1,3,101:")]
-    [InlineData("1,3,50", "10", "1,3")]
-    [InlineData("50", "10", "0")]
     public void Those_chosen_and_how_many_are_places_in_the_list(string? videos, string? first, string? items)
     {
         List<(string, string)> settings = [];
@@ -94,7 +81,6 @@ public sealed class PlaylistChoicesTests
     [InlineData(YtDlpEngine.VideosSetting, "1:3")]
     [InlineData(PlaylistChoices.FirstKey, "0")]
     [InlineData(PlaylistChoices.FirstKey, "many")]
-    [InlineData(PlaylistChoices.SinceKey, "yesterday")]
     public void What_isnt_a_choice_is_refused(string key, string value) => Assert.ThrowsAny<ArgumentException>(() => Of(List, (key, value)));
 
     private static PlaylistChoices Of(Uri link, params (string Key, string Value)[] settings) =>

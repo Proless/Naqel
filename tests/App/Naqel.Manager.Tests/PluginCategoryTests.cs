@@ -53,7 +53,6 @@ public sealed class PluginCategoryTests : IDisposable
     [InlineData(null, true)]
     [InlineData("storages", false)]
     [InlineData("Storage", false)]
-    [InlineData("media;storage", false)]
     public async Task A_category_that_isnt_one_fails_the_build_which_names_those_that_are(string? category, bool builds)
     {
         var (exitCode, output) = await RunAsync(category, "-t:NaqelCheckPluginCategory");

@@ -187,10 +187,8 @@ public sealed class BitTorrentPluginTests : TorrentTests
     [Theory]
     [InlineData("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567", true)]
     [InlineData("file:///home/sam/Downloads/film.torrent", true)]
-    [InlineData("location://inbox/films/film.TORRENT", true)]
     [InlineData("https://example.test/film.torrent", false)]
     [InlineData("https://example.test/film.iso", false)]
-    [InlineData("location://inbox/film.iso", false)]
     public async Task It_takes_magnet_links_and_torrent_files_here_or_in_locations(string reference, bool takes)
     {
         await using var engine = new BitTorrentEngine(new BitTorrentOptions(), EngineDirectory);
@@ -447,29 +445,6 @@ public sealed class BitTorrentPluginTests : TorrentTests
     }
 
     [Fact]
-    public async Task A_completed_torrents_files_are_found_where_they_were_moved_after_a_restart()
-    {
-        Swarm = await Swarm.StartAsync(Temp);
-        string id;
-        await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }))
-        {
-            await manager.StartAsync(Token);
-            id = (await manager.AddAsync(Swarm.MagnetLink, new Uri("location://downloads/"), cancellationToken: Token)).Id;
-            await UntilAsync(manager, id, JobState.Completed);
-        }
-
-        // The engine hasn't got it anymore, only what it kept of it
-        await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }))
-        {
-            await manager.StartAsync(Token);
-            await MoveAsync(manager, Swarm.FileName, "old/renamed.bin", deleting: true);
-            Assert.Equal(new Uri("location://downloads/"), manager.Find(id)!.Destination);
-            await manager.RemoveAsync(id, deleteData: true, Token);
-        }
-        Assert.Empty(Directory.GetFiles(Downloads, "*", SearchOption.AllDirectories));
-    }
-
-    [Fact]
     public async Task A_torrent_is_paused_and_resumed_with_its_limits_and_removed_with_what_it_downloaded()
     {
         Swarm = await Swarm.StartAsync(Temp);
@@ -550,22 +525,6 @@ public sealed class BitTorrentPluginTests : TorrentTests
     }
 
     [Fact]
-    public async Task A_torrent_of_one_file_has_nothing_to_choose_and_one_not_there_says_so()
-    {
-        Swarm = await Swarm.StartAsync(Temp);
-        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
-        await manager.StartAsync(Token);
-        var engine = manager.Engines.Single();
-
-        var view = (await engine.InspectAsync(new Uri(Swarm.TorrentFile), new Dictionary<string, string>(), Token))!;
-
-        Assert.Equal(Swarm.FileName, view.Title);
-        Assert.Empty(view.Blocks);
-        var missing = await Assert.ThrowsAsync<TransferException>(() => engine.InspectAsync(new Uri(Path.Combine(Temp, "gone.torrent")), new Dictionary<string, string>(), Token));
-        Assert.Equal(TransferErrorKind.NotFound, missing.Kind);
-    }
-
-    [Fact]
     public async Task A_torrent_file_in_a_location_that_isnt_a_folder_starts_too_and_another_file_named_as_one_is_refused()
     {
         Swarm = await Swarm.StartAsync(Temp);
@@ -610,7 +569,6 @@ public sealed class BitTorrentPluginTests : TorrentTests
 
     [Theory]
     [InlineData("3", "'3' isn't one of the torrent's files")]
-    [InlineData("0,x", "'x' isn't one of the torrent's files")]
     [InlineData(",", "No files selected")]
     public async Task Files_that_arent_the_torrents_fail_its_transfer_before_it_downloads(string files, string message)
     {

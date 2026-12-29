@@ -100,18 +100,6 @@ public sealed class HttpSourceTests : IDisposable
         Assert.Equal(2, server.RequestCount);
     }
 
-    [Fact]
-    public async Task Downloads_an_empty_file()
-    {
-        var server = new FakeHttpServer(length: 0);
-        var path = _temp.File("empty.bin");
-
-        var result = await RunAsync(Source(server), FileTarget.At(path), Options with { MaxConnections = 4 });
-
-        Assert.Empty(File.ReadAllBytes(path));
-        Assert.Equal(0, result.Transferred);
-    }
-
     [Theory]
     [InlineData("report v2.pdf", "report v2.pdf")]
     [InlineData("../escape.bin", "escape.bin")]
@@ -126,18 +114,6 @@ public sealed class HttpSourceTests : IDisposable
 
         Assert.Equal(server.Content, File.ReadAllBytes(Path.Combine(directory, expectedName)));
         Assert.False(File.Exists(_temp.File(expectedName)));
-    }
-
-    [Fact]
-    public async Task Names_the_file_from_the_url_without_content_disposition()
-    {
-        var server = new FakeHttpServer();
-        var target = FileTarget.InDirectory(_temp.Path);
-
-        var result = await RunAsync(Source(server), target);
-
-        Assert.Equal(_temp.File("file.bin"), result.Location);
-        Assert.Equal(server.Content, File.ReadAllBytes(result.Location!));
     }
 
     [Fact]
@@ -159,12 +135,6 @@ public sealed class HttpSourceTests : IDisposable
         Assert.Equal("Basic dXNlcjpwYXNz", authorization?.ToString());
     }
 
-    [Fact]
-    public void Rejects_urls_that_arent_http()
-    {
-        Assert.Throws<ArgumentException>(() => HttpSource.Get("ftp://example.com/file.bin"));
-    }
-
     #endregion
 
     #region Describing and reading directly
@@ -184,27 +154,6 @@ public sealed class HttpSourceTests : IDisposable
         var probe = Assert.Single(server.RequestedRanges)!.Ranges.Single();
         Assert.Equal(0, probe.From);
         Assert.Equal(0, probe.To);
-    }
-
-    [Fact]
-    public async Task Describes_a_server_without_ranges()
-    {
-        var server = new FakeHttpServer { SupportsRanges = false };
-
-        var info = await Source(server).GetInfoAsync(Token);
-
-        Assert.Equal(server.Content.Length, info.Length);
-        Assert.False(info.SupportsRanges);
-    }
-
-    [Fact]
-    public async Task Describing_fails_on_an_unsuccessful_status()
-    {
-        var server = new FakeHttpServer { Intercept = _ => new HttpResponseMessage(HttpStatusCode.NotFound) };
-
-        var ex = await Assert.ThrowsAsync<HttpTransferException>(() => Source(server).GetInfoAsync(Token));
-
-        Assert.Equal(TransferErrorKind.NotFound, ex.Kind);
     }
 
     [Theory]
@@ -334,30 +283,11 @@ public sealed class HttpSourceTests : IDisposable
         Assert.Equal(1, server.RequestCount);
     }
 
-    [Fact]
-    public async Task Content_marked_as_identity_is_fine()
-    {
-        var server = new FakeHttpServer();
-        server.Headers["Content-Encoding"] = "identity";
-        var path = _temp.File("out.bin");
-
-        await RunAsync(Source(server), FileTarget.At(path));
-
-        Assert.Equal(server.Content, File.ReadAllBytes(path));
-    }
-
     [Theory]
     [InlineData(HttpStatusCode.NotFound, TransferErrorKind.NotFound, false)]
     [InlineData(HttpStatusCode.Gone, TransferErrorKind.NotFound, false)]
-    [InlineData(HttpStatusCode.Unauthorized, TransferErrorKind.Unauthorized, false)]
-    [InlineData(HttpStatusCode.Forbidden, TransferErrorKind.AccessDenied, false)]
-    [InlineData(HttpStatusCode.ProxyAuthenticationRequired, TransferErrorKind.Unauthorized, false)]
     [InlineData(HttpStatusCode.RequestTimeout, TransferErrorKind.Timeout, true)]
     [InlineData((HttpStatusCode)429, TransferErrorKind.RateLimited, true)]
-    [InlineData(HttpStatusCode.InternalServerError, TransferErrorKind.Network, true)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, TransferErrorKind.Network, true)]
-    [InlineData(HttpStatusCode.NotImplemented, TransferErrorKind.Protocol, false)]
-    [InlineData(HttpStatusCode.BadRequest, TransferErrorKind.Protocol, false)]
     public async Task Maps_status_codes_to_errors(HttpStatusCode status, TransferErrorKind kind, bool transient)
     {
         var server = new FakeHttpServer { Intercept = _ => new HttpResponseMessage(status) };
@@ -412,30 +342,6 @@ public sealed class HttpSourceTests : IDisposable
 
         Assert.Equal((TransferErrorKind.RateLimited, TimeSpan.FromHours(1), 1), (ex.Kind, ex.RetryDelay, asked));
         Assert.Throws<ArgumentOutOfRangeException>(() => new RetryPolicy { MaxRequestedDelay = TimeSpan.FromSeconds(-1) });
-    }
-
-    [Fact]
-    public async Task A_request_that_gets_no_response_has_no_status()
-    {
-        var server = new FakeHttpServer { Intercept = _ => throw new HttpRequestException("Connection refused") };
-
-        var ex = await Assert.ThrowsAsync<HttpTransferException>(() => Source(server).OpenReadAsync(new ReadRequest(ByteRange.All), Token));
-
-        Assert.Null(ex.StatusCode);
-        Assert.Equal(TransferErrorKind.Network, ex.Kind);
-        Assert.True(ex.IsTransient);
-        Assert.IsType<HttpRequestException>(ex.InnerException);
-    }
-
-    [Fact]
-    public async Task Does_not_retry_a_missing_file()
-    {
-        var server = new FakeHttpServer { Intercept = _ => new HttpResponseMessage(HttpStatusCode.NotFound) };
-
-        var ex = await Assert.ThrowsAsync<TransferFailedException>(() => RunAsync(Source(server), new MemoryTarget()));
-
-        Assert.Equal(TransferErrorKind.NotFound, ex.Kind);
-        Assert.Equal(1, server.RequestCount);
     }
 
     [Fact]

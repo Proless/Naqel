@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the web UI's browser tests (src/Server/Naqel.Web/e2e) against the server's Docker image, several at once, with
 # Playwright's own image to drive Chromium. Each worker has two servers of its own without a password: one, and one for
-# the tests that change downloads, with folders to copy between and a small disk to fill. The others are one spec's each: a server with a password,
+# the tests that change downloads, with folders to copy between. The others are one spec's each: a server with a password,
 # one a test gives a password, one whose plugins the tests change, an OpenSSH server for SFTP locations, a Samba server
 # for SMB locations and Apache for WebDAV. Screenshots and failures go to src/Server/Naqel.Web/test-results. Needs only docker.
 #
@@ -47,7 +47,7 @@ for ((worker = 0; worker < workers; worker++)); do
     head -c 2097152 /dev/urandom > "$files/$worker/in/hello.bin"
     chmod -R 777 "$files/$worker"
     serve "open-$worker" -v "$files/$worker:/e2e"
-    serve "actions-$worker" -v "$files/$worker:/e2e" --tmpfs /small:size=3m,mode=1777
+    serve "actions-$worker" -v "$files/$worker:/e2e"
 done
 serve protected -e NAQEL_PASSWORD=e2e-password
 serve fresh

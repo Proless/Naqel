@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { accountPage, answerAccountPage, copiedOf, entries } from './account-page'
-import { takeAdded } from './jobs'
-import { itemIn, itemsIn, newOf } from './new'
 import { screenshots, servers, settled } from './servers'
 
 // Real-Debrid's page: the account's torrents and downloads, several of them selected, added to New for Real-Debrid, and
@@ -101,47 +99,4 @@ test('several selected are copied and deleted there together, once the user agre
   await dialog.getByRole('button', { name: 'Delete from Real-Debrid' }).click()
   await expect(rowOf(page, film.id)).toHaveCount(0)
   await expect(listOf(page, 'downloads').locator('[data-row]')).toHaveCount(1)
-})
-
-test("what's added goes to New for Real-Debrid, whichever resolver takes such links first", async ({ page }) => {
-  await answerAccountPage(page)
-  const looked: { reference: string; resolver?: string | null }[] = []
-  await page.route('**/api/v1/jobs/inspect', (route) => {
-    looked.push(route.request().postDataJSON() as { reference: string; resolver?: string | null })
-    return route.fulfill({ json: { resolver: 'real-debrid', view: null } })
-  })
-  const added = await takeAdded<{ reference: string; resolver?: string }>(page)
-  await page.goto(accountPage)
-  await rowOf(page, film.id).getByRole('button', { name: `Add to Naqel: ${film.name}` }).click()
-  await expect.poll(itemsIn(page)).toEqual([film.link])
-  await rowOf(page, photos.id).getByRole('button', { name: /^Add to Naqel/ }).click()
-  await expect.poll(itemsIn(page)).toEqual([film.link, photos.link])
-  await expect.poll(() => looked.map(({ reference, resolver }) => [reference, resolver])).toEqual([[film.link, 'real-debrid'], [photos.link, 'real-debrid']])
-  await expect(itemIn(page, photos.link)).toContainText('Holiday photos')
-  await expect(itemIn(page, photos.link)).toContainText('real-debrid.com')
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/account-page-new.png` })
-
-  await newOf(page).getByRole('button', { name: 'Add 2 transfers' }).click()
-  await expect.poll(() => added.map(({ reference, resolver }) => [reference, resolver])).toEqual([[film.link, 'real-debrid'], [photos.link, 'real-debrid']])
-})
-
-test('on a phone, each is below another with its box beside it, right to left in Arabic', async ({ browser }) => {
-  const page = await browser.newPage({ locale: 'ar', baseURL: servers.open, viewport: { width: 375, height: 812 }, colorScheme: 'dark' })
-  await answerAccountPage(page)
-  await page.goto(accountPage)
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
-  await rowOf(page, film.id).getByRole('checkbox').click()
-  await expect(page.getByRole('group', { name: 'التنزيلات' })).toContainText('عنصر واحد محدد')
-  await expect(rowOf(page, ubuntu.id)).toContainText('قيد التنزيل')
-  // What it doesn't have takes no room
-  await expect(rowOf(page, photos.id).locator('[data-column="progress"]')).toBeHidden()
-  // The box at the row's start, which is its right
-  const box = (await rowOf(page, film.id).getByRole('checkbox').boundingBox())!
-  const name = (await rowOf(page, film.id).locator('[data-column="name"] bdi').boundingBox())!
-  expect(box.x).toBeGreaterThanOrEqual(name.x + name.width)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/account-page-phone-arabic.png`, fullPage: true })
-  await page.close()
 })

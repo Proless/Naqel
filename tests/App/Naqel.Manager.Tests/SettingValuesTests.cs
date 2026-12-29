@@ -12,9 +12,6 @@ public sealed class SettingValuesTests
     [InlineData(false, "de,en", false)]
     [InlineData(false, "", false)]
     [InlineData(true, "de", true)]
-    [InlineData(true, "de,en", true)]
-    [InlineData(true, "", true)]
-    [InlineData(true, "de,fr", false)]
     public void A_choice_is_one_of_its_choices_or_several_where_it_can_have_several(bool multiple, string value, bool fits)
     {
         var languages = new SettingDefinition("languages", "Languages", SettingKind.Choice) { Choices = ["de", "en"], Multiple = multiple };

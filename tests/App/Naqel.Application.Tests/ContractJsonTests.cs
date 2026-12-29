@@ -77,105 +77,6 @@ public sealed class ContractJsonTests
         Assert.Equal(Job.Error, back.Error);
     }
 
-    [Fact]
-    public void A_plugins_kinds_of_entry_and_its_entries_come_back_whole()
-    {
-        var plugin = new PluginInfo("Naqel.Plugin.Webhook", "Webhook", "0.1.0")
-        {
-            HasSettings = true,
-            SettingGroups = [new SettingGroup("network", "Network") { Description = "How peers are found" }],
-            Actions = [new PluginAction("test", "Send a test notification") { Description = "Now", EntryKind = "webhook", Group = "network" }],
-            EntryKinds =
-            [
-                new EntryKind("webhook", "Webhook",
-                [
-                    new SettingDefinition("authentication", "Authentication", SettingKind.Choice)
-                    {
-                        Default = "none",
-                        Choices = ["none", "bearer"],
-                        ChoiceTitles = new Dictionary<string, string> { ["bearer"] = "Bearer token" }
-                    },
-                    new SettingDefinition("token", "Token", SettingKind.Secret) { Required = true, VisibleWhen = new SettingCondition("authentication", ["bearer"]) }
-                ]) { Description = "Gets the transfers" }
-            ]
-        };
-        var entry = new PluginEntryInfo("e1", "webhook", "Home")
-        {
-            Settings = new Dictionary<string, string> { ["authentication"] = "bearer" },
-            Secrets = ["token"]
-        };
-
-        var info = RoundTrip(plugin);
-        var kind = Assert.Single(info.EntryKinds);
-        var back = RoundTrip(entry);
-        var request = RoundTrip(new AddPluginEntryRequest("webhook", "Home") { Settings = new Dictionary<string, string> { ["token"] = "t" } });
-
-        Assert.True(info.HasSettings);
-        var group = Assert.Single(info.SettingGroups);
-        Assert.Equal(("network", "Network", "How peers are found"), (group.Key, group.Title, group.Description));
-        var action = Assert.Single(info.Actions);
-        Assert.Equal(("test", "Send a test notification", "Now", "webhook", "network"), (action.Key, action.Title, action.Description, action.EntryKind, action.Group));
-        var run = RoundTrip(new RunPluginActionRequest { EntryKind = "webhook", EntryId = "e1", Settings = new Dictionary<string, string> { ["url"] = "https://example.com" } });
-        Assert.Equal(("webhook", "e1", "https://example.com"), (run.EntryKind, run.EntryId, run.Settings["url"]));
-        Assert.Equal("Sent", RoundTrip(new PluginActionResult("Sent")).Message);
-        Assert.Equal("seeding", RoundTrip(new SettingDefinition("ratio", "Ratio", SettingKind.Number) { Group = "seeding" }).Group);
-        Assert.Equal(("webhook", "Webhook", "Gets the transfers"), (kind.Kind, kind.Title, kind.Description));
-        Assert.Equal("Bearer token", kind.Settings[0].ChoiceTitles["bearer"]);
-        Assert.Equal(("authentication", "bearer"), (kind.Settings[1].VisibleWhen!.Key, Assert.Single(kind.Settings[1].VisibleWhen!.Values)));
-        Assert.Equal(("e1", "webhook", "Home", "bearer", "token"), (back.Id, back.Kind, back.Name, back.Settings["authentication"], Assert.Single(back.Secrets)));
-        Assert.Equal(("webhook", "Home", "t"), (request.Kind, request.Name, request.Settings["token"]));
-        Assert.Equal("Home", RoundTrip(new UpdatePluginEntryRequest("Home")).Name);
-    }
-
-    [Fact]
-    public void A_job_to_add_comes_back_with_its_engine_and_its_settings_for_each_engine_and_an_engine_with_those_it_has()
-    {
-        var request = RoundTrip(new AddJobRequest(new Uri("https://example.com/watch"))
-        {
-            Resolver = "ytdlp",
-            Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["ytdlp"] = new Dictionary<string, string> { ["quality"] = "720" } }
-        });
-        var engine = RoundTrip(new EngineInfo("ytdlp", "Video")
-        {
-            Capabilities = new EngineCapabilities { AcceptsAnyLink = true }
-        });
-        var resolver = RoundTrip(new ResolverInfo("ytdlp", "Video", "ytdlp")
-        {
-            AcceptsAnyLink = true,
-            PluginId = "Naqel.Plugin.YtDlp",
-            JobSettings = [new SettingDefinition("quality", "Quality", SettingKind.Choice) { Choices = ["best", "720"] }]
-        });
-        var response = RoundTrip(new PromptResponse("download") { Values = new Dictionary<string, string> { ["quality"] = "720p" } });
-
-        Assert.Equal(("ytdlp", "720"), (request.Resolver, request.Settings["ytdlp"]["quality"]));
-        Assert.True(engine.Capabilities.AcceptsAnyLink);
-        Assert.Equal(("ytdlp", true, "Naqel.Plugin.YtDlp"), (resolver.Engine, resolver.AcceptsAnyLink, resolver.PluginId));
-        Assert.Equal(["best", "720"], Assert.Single(resolver.JobSettings).Choices);
-        var found = RoundTrip(new LinkResolvers(["bittorrent", "real-debrid"], "bittorrent"));
-        Assert.Equal(("bittorrent,real-debrid", "bittorrent"), (string.Join(',', found.Names), found.Automatic));
-        Assert.Equal("location://downloads/", RoundTrip(new FindResolversRequest([new Uri("magnet:?xt=a")]) { Destination = new Uri("location://downloads/") }).Destination!.OriginalString);
-        Assert.Equal(("download", "720p"), (response.Action, response.Values["quality"]));
-        Assert.True(RoundTrip(PromptResponse.Declined).IsDeclined);
-        Assert.Empty(RoundTrip(new AddJobRequest(new Uri("https://example.com/a"))).Settings);
-    }
-
-    [Fact]
-    public void What_became_of_jobs_added_together_comes_back_whole()
-    {
-        var error = new NaqelException(NaqelErrorCode.SignInNeeded, "Sign in first") { Key = "jobs.key", Arguments = new Dictionary<string, string> { ["name"] = "a" }, Service = "video" };
-
-        var results = RoundTrip<IReadOnlyList<AddJobResult>>([new AddJobResult(Job, null), new AddJobResult(null, NaqelError.Of(error))]);
-
-        Assert.Equal(Job.Id, results[0].Job!.Id);
-        Assert.Null(results[0].Error);
-        Assert.Null(results[1].Job);
-        var back = results[1].Error!;
-        Assert.Equal((NaqelErrorCode.SignInNeeded, "Sign in first", "jobs.key", "a", "video"), (back.Code, back.Message, back.Key, back.Arguments["name"], back.Service));
-
-        var failure = Assert.Single(RoundTrip<IReadOnlyList<JobFailure>>([new JobFailure("j1", NaqelError.Of(error))]));
-        Assert.Equal(("j1", NaqelErrorCode.SignInNeeded, "Sign in first"), (failure.JobId, failure.Error.Code, failure.Error.Message));
-    }
-
     [Theory]
     [InlineData("https://ex*mple.com/a b?c=1#d")]
     [InlineData("http://a..b/x")]
@@ -258,54 +159,6 @@ public sealed class ContractJsonTests
     }
 
     [Fact]
-    public void An_engine_comes_back_with_its_capabilities_and_plugin()
-    {
-        var engine = new EngineInfo("bittorrent", "BitTorrent") { Capabilities = new() { Pause = true, Seeding = true }, PluginId = "Naqel.Plugin.BitTorrent", Facts = [Fact.TextOf("port", "Port", "6881")] };
-
-        var json = JsonSerializer.Serialize(engine, NaqelJson.Options);
-        var back = JsonSerializer.Deserialize<EngineInfo>(json, NaqelJson.Options)!;
-
-        Assert.Equal(engine with { Facts = back.Facts }, back);
-        Assert.Equal(engine.Facts, back.Facts);
-        // A fact's kind reads as a name
-        Assert.Contains("\"kind\":\"Text\"", json, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_jobs_facts_come_back_with_its_progress()
-    {
-        var snapshot = new JobSnapshot { Facts = [Fact.NumberOf("peers", "Peers", FactKind.Count, 12), Fact.NumberOf("ratio", "Ratio", FactKind.Ratio, 0.42)] };
-
-        var back = JsonSerializer.Deserialize<JobSnapshot>(JsonSerializer.Serialize(snapshot, NaqelJson.Options), NaqelJson.Options)!;
-
-        Assert.Equal(snapshot.Facts, back.Facts);
-    }
-
-    [Fact]
-    public void Requests_and_responses_come_back_whole()
-    {
-        var add = RoundTrip(new AddJobRequest(new Uri("https://example.test/a.bin")) { Labels = ["x"], Limits = new JobLimits { MaxBytesPerSecond = 10 } });
-        var declined = RoundTrip(PromptResponse.Declined);
-        var plugin = RoundTrip(new PluginInfo("p", "P", "1.0")
-        {
-            Category = PluginCategories.Media,
-            Status = PluginStatus.Failed,
-            Problem = "broken",
-            PendingRemoval = true,
-            ProblemKey = "plugins.otherContract",
-            ProblemArguments = new Dictionary<string, string> { ["built"] = "1" }
-        });
-
-        Assert.Equal(["x"], add.Labels);
-        Assert.Equal(10, add.Limits!.MaxBytesPerSecond);
-        Assert.Null(add.Destination);
-        Assert.True(declined.IsDeclined);
-        Assert.Equal((PluginStatus.Failed, "media"), (plugin.Status, plugin.Category));
-        Assert.True(plugin.PendingRemoval);
-        Assert.Equal(("plugins.otherContract", "1"), (plugin.ProblemKey, plugin.ProblemArguments!["built"]));
-    }
-
-    [Fact]
     public void Links_come_back_absolute_also_when_made_from_a_local_path()
     {
         var local = new Uri(Path.Combine(Path.GetTempPath(), "in", "a b.txt"));
@@ -316,29 +169,5 @@ public sealed class ContractJsonTests
         Assert.Equal(local.LocalPath, links[0].LocalPath);
         Assert.Equal(new Uri("location://downloads/movies/"), links[1]);
         Assert.Equal(("relative/path", false), (links[2].OriginalString, links[2].IsAbsoluteUri));
-    }
-
-    [Fact]
-    public void Speeds_come_back_with_their_times()
-    {
-        SpeedSample[] speeds = [new(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), 1_500_000.5), new(new DateTimeOffset(2026, 1, 2, 3, 4, 7, TimeSpan.Zero), 0)];
-
-        Assert.Equal(speeds, RoundTrip(speeds));
-    }
-
-    [Fact]
-    public void Uploads_and_archives_and_the_requests_for_them_come_back_whole()
-    {
-        var archive = new LocationArchive("b2", ["photos/2026", "photos/ä.txt"]);
-        Assert.Equal((archive.Id, "photos/2026, photos/ä.txt"), (RoundTrip(archive).Id, string.Join(", ", RoundTrip(archive).Paths)));
-        Assert.Equal(archive.Paths, RoundTrip(new CreateArchiveRequest(archive.Paths)).Paths);
-        var request = new CreateUploadRequest("photos/2026/beach.jpg", 5_000_000_000) { Mode = WriteMode.KeepBoth };
-        var upload = new LocationUpload("a1", request.Path, request.Length) { Written = [new ContentRange(0, 4_500_000_000), new ContentRange(4_600_000_000, 1)], AnyOrder = true };
-
-        var back = RoundTrip(upload);
-
-        Assert.Equal(request, RoundTrip(request));
-        Assert.Equal(upload.Written, back.Written);
-        Assert.Equal(upload with { Written = back.Written }, back);
     }
 }

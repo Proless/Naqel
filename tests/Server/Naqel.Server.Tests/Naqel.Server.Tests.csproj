@@ -2,8 +2,8 @@
 
 	<!--
 		The server in-process through WebApplicationFactory, on a real NaqelApp in a temporary folder: its REST API, its
-		errors, its events over SignalR and its OpenAPI description; and Naqel.Client against it, through the same contract
-		tests as the app in-process
+		errors, its events over SignalR and its OpenAPI description; and the app's contracts through
+		Naqel.Client (Contracts)
 	-->
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
@@ -20,6 +20,7 @@
 
 	<ItemGroup>
 		<Using Include="Xunit" />
+		<Using Include="Naqel.Application.Tests" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -29,15 +30,9 @@
 		<ProjectReference Include="..\..\App\Naqel.TestPlugin\Naqel.TestPlugin.csproj" ReferenceOutputAssembly="false" Private="false" />
 	</ItemGroup>
 
-	<!-- The app's contract tests, run here through Naqel.Client -->
+	<!-- The other tests' fakes and helpers, shared rather than copied -->
 	<ItemGroup>
-		<Compile Include="..\..\App\Naqel.Application.Tests\NaqelContractTests.cs" Link="Contracts\NaqelContractTests.cs" />
-		<Compile Include="..\..\App\Naqel.Application.Tests\NaqelContractTests.Contents.cs" Link="Contracts\NaqelContractTests.Contents.cs" />
-		<Compile Include="..\..\App\Naqel.Application.Tests\EventRecorder.cs" Link="Contracts\EventRecorder.cs" />
-	</ItemGroup>
-
-	<!-- The manager tests' fakes, shared rather than copied -->
-	<ItemGroup>
+		<Compile Include="..\..\App\Naqel.Application.Tests\Eventually.cs" Link="Eventually.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\CloudStorage.cs" Link="Fakes\CloudStorage.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\FakeAccountProvider.cs" Link="Fakes\FakeAccountProvider.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\FakeEngine.cs" Link="Fakes\FakeEngine.cs" />

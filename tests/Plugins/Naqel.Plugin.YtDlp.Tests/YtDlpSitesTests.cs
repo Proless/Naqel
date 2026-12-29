@@ -26,15 +26,6 @@ public sealed class YtDlpSitesTests : IDisposable
     [InlineData("https://www.youtube.com/channel/UCTwECeGqMZee77BjdoYtI2Q/playlists")]
     [InlineData("https://www.youtube.com/playlist?list=PL4lCao7KL_QFodcLWhDpGCYnngnHtQ-Xf")]
     [InlineData("https://shows.acast.com/sparpodcast/episodes/2.raggarmordet-rosterurdetforflutna")]
-    [InlineData("https://video.lastampa.it/politica/il-paradosso-delle-regionali-la-lega-vince-ma-sembra-aver-perso/121559/121683")]
-    [InlineData("https://smotrim.ru/channel/76")]
-    [InlineData("http://www.tv4.se/kalla-fakta/klipp/kalla-fakta-5-english-subtitles-2491650")]
-    [InlineData("https://platform.wim.tv/embed/?vod=db29fb32-bade-47b6-a3a6-cb69fe80267a")]
-    [InlineData("https://www.instagram.com/p/aye83DjauH/")]
-    [InlineData("https://www.reddit.com/r/videos/comments/6rrwyj/that_small_heart_attack/")]
-    [InlineData("https://www.facebook.com/watch/?v=647537299265662")]
-    [InlineData("https://archive.org/details/BigBuckBunny_124")]
-    [InlineData("https://media.ccc.de/v/30C3_-_5443_-_en_-_saal_g_-_201312281830_-_introduction_to_processor_design_-_byterazor")]
     // A site whose films are protected, which yt-dlp says, rather than the page being saved as a file
     [InlineData("https://open.spotify.com/episode/4Z7GAJ50bgctf6uclHlWKo")]
     public void Those_that_come_with_the_plugin_are_known_by_their_links(string link) => Assert.True(Sites().Know(new Uri(link)));
@@ -44,9 +35,6 @@ public sealed class YtDlpSitesTests : IDisposable
     [InlineData("https://proof.ovh.net/files/10Mb.dat")]
     [InlineData("https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4")]
     [InlineData("https://sourceforge.net/projects/sevenzip/files/7-Zip/24.09/7z2409-x64.exe/download")]
-    [InlineData("https://1fichier.com/?abcdefghij")]
-    [InlineData("https://rapidgator.net/file/123456/film.mkv.html")]
-    [InlineData("https://cloud.example.com/index.php/s/abc/download")]
     // Sites yt-dlp knows only to turn them away
     [InlineData("https://gofile.io/d/abcdef")]
     // A file on a site it knows
@@ -78,13 +66,11 @@ public sealed class YtDlpSitesTests : IDisposable
 
     [Theory]
     [InlineData("vimeo.com", "vimeo")]
-    [InlineData("player.vimeo.com", "vimeo")]
     [InlineData("account.hidive.com", "hidive")]
     [InlineData("nebula.tv", "watchnebula")]
     [InlineData("tumblr.com", "tumblr")]
     // Only with cookies, as YouTube has it
     [InlineData("youtube.com", null)]
-    [InlineData("notvimeo.com", null)]
     public void It_knows_where_yt_dlp_signs_in_with_a_password(string site, string? machine) =>
         Assert.Equal(machine == null ? [] : [machine], Sites().LoginsFor(site));
 

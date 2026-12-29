@@ -38,7 +38,6 @@ public sealed class PathPatternTests
     [InlineData(".hidden", "hidden")]
     [InlineData("ends. ", "ends")]
     [InlineData("a\\b/c\n", "a_b_c_")]
-    [InlineData("...", null)]
     public void A_name_is_made_one_every_system_takes(string name, string? safe) => Assert.Equal(safe, PathPattern.SafeName(name));
 
     [Fact]

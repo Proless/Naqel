@@ -1,16 +1,17 @@
 using System.IO.Compression;
+using Naqel.Application;
 using Naqel.Contracts;
 using Naqel.Files;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
 using Naqel.Storage;
 
-namespace Naqel.Application.Tests;
+namespace Naqel.Server.Tests;
 
 /// <summary>
 /// What's in a location read and written through the contracts: files, folders as ZIP files, and uploads that go on.
 /// </summary>
-public abstract partial class NaqelContractTests
+public sealed partial class NaqelContractTests
 {
     // A storage as a WebDAV server's, which takes a file only whole, from its start to its end
     private static BuiltInPlugin Cloud(Func<ITransferTarget, ITransferTarget>? wrap = null) => new("test.cloud", registry =>

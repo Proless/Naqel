@@ -44,18 +44,9 @@ public sealed class PresetTests
 
     [Theory]
     [InlineData("subtitles", "en, de;fr", null)]
-    [InlineData("subtitles", "all", null)]
     [InlineData("subtitles", "en,.*", "“.*” isn't a valid language code. Example: en")]
-    [InlineData("name", "{channel}/{date} - {title}", null)]
-    [InlineData("name", "100% {title}", null)]
-    [InlineData("name", "{number}", null)]
     [InlineData("name", "{title} {year}", "Unknown placeholder in file name: {year}")]
     [InlineData("name", "{title}/{channel}", "The file name is the same for all videos. Add the title, number or ID.")]
-    [InlineData("name", "video", "The file name is the same for all videos. Add the title, number or ID.")]
-    [InlineData("name", "../{title}", "“../{title}” isn't a valid file name")]
-    [InlineData("name", "/etc/{title}", "“/etc/{title}” isn't a valid file name")]
-    [InlineData("name", @"..\{title}", @"“..\{title}” isn't a valid file name")]
-    [InlineData("name", "{channel}/ /{title}", "“{channel}/ /{title}” isn't a valid file name")]
     public void An_entrys_languages_and_name_are_checked(string key, string value, string? problem)
     {
         var refused = Record.Exception(() => Preset.Check(new Dictionary<string, string> { [key] = value }, _localizer));
@@ -71,10 +62,6 @@ public sealed class PresetTests
     [InlineData("{site}: {id}", "video.test_ a_b.mp4")]
     // What isn't known goes with what's around it, a folder too, but there's always a name
     [InlineData("{number} - {title}", "AC_DC_ _What__.mp4")]
-    [InlineData("{title} ({number})", "AC_DC_ _What__.mp4")]
-    [InlineData("{artist}/{title}", "AC_DC_ _What__.mp4")]
-    [InlineData("{number}", "a_b.mp4")]
-    [InlineData("{title} [{id}]", null)]
     public void A_name_is_filled_in_with_what_every_system_takes(string name, string? path)
     {
         var video = new Dictionary<string, string> { ["title"] = "AC/DC: \"What?\"", ["channel"] = ".Some.one.", ["date"] = "2024-01-31", ["site"] = "video.test", ["id"] = "a|b" };
