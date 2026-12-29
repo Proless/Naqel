@@ -33,4 +33,9 @@ public sealed class PluginHostOptions
     /// </summary>
     public IAppEnvironment Environment { get; init; } = new AppEnvironment(
         typeof(PluginHostOptions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0");
+
+    /// <summary>
+    /// The clock that says when a plugin that doesn't stop is left behind.
+    /// </summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 }

@@ -203,9 +203,18 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await _checking.ConfigureAwait(false);
         await _sweeping.ConfigureAwait(false);
         await Uploads.ReleaseAsync().ConfigureAwait(false);
+        if (_runtime != null)
+        {
+            // While the jobs and accounts it uses are still there
+            await _runtime.StopWorkAsync().ConfigureAwait(false);
+        }
         if (_manager != null)
         {
             await _manager.DisposeAsync().ConfigureAwait(false);
+        }
+        if (_host != null)
+        {
+            await _host.DisposeAsync().ConfigureAwait(false);
         }
         Events.Complete();
         await Database.DisposeAsync().ConfigureAwait(false);
@@ -261,7 +270,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             DataDirectory = Path.Combine(_data, "plugin-data"),
             Settings = Database.Settings,
             Entries = Database.PluginEntries,
-            Environment = _environment
+            Environment = _environment,
+            TimeProvider = _options.TimeProvider
         });
         _host.AddBuiltIn(BuiltInId, RegisterBuiltIn);
         foreach (var builtIn in _options.BuiltIns)
@@ -332,6 +342,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             await _manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);
         }
         _progress = Task.Run(() => new ProgressReporter(_manager, Events, Speeds, _options.TimeProvider, _options.ProgressInterval).RunAsync(_stopping.Token), CancellationToken.None);
+        // Last, once all of Naqel is there for them
+        _runtime.StartWork();
     }
 
     private void RegisterBuiltIn(IPluginRegistry registry)

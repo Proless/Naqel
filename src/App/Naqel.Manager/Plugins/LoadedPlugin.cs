@@ -7,7 +7,7 @@ namespace Naqel.Manager;
 /// </summary>
 public sealed class LoadedPlugin
 {
-    internal LoadedPlugin(PluginManifest manifest, string? directory, PluginTranslations translations, PluginSettings settings, PluginEntries entries, PluginRegistrations registrations, PluginLoadContext? context)
+    internal LoadedPlugin(PluginManifest manifest, string? directory, PluginTranslations translations, PluginSettings settings, PluginEntries entries, PluginRegistrations registrations, PluginLoadContext? context, INaqelPlugin? instance)
     {
         Manifest = manifest;
         Directory = directory;
@@ -16,6 +16,7 @@ public sealed class LoadedPlugin
         Entries = entries;
         Registrations = registrations;
         Context = context;
+        Life = new PluginLife(instance, [.. registrations.WorkList]);
     }
 
     /// <summary>
@@ -131,4 +132,6 @@ public sealed class LoadedPlugin
     public PluginFault? LastFault => Context?.LastFault;
 
     internal PluginLoadContext? Context { get; }
+
+    internal PluginLife Life { get; }
 }

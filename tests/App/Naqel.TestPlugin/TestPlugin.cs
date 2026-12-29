@@ -13,12 +13,46 @@ namespace Naqel.TestPlugin;
 /// its own, <c>words</c>, and it refuses one that shouts too; it can say it (the action <c>say</c>, which fails for
 /// <c>silence</c>), and a greeter can try its words (<c>try</c>). Its page, <c>echo</c>, says words back
 /// (<see cref="EchoPage"/>), and another, <c>deliveries</c>, there only while the user is signed in to <c>cloud</c>, lists
-/// the jobs there are.
+/// the jobs there are. It writes what becomes of it into <c>life.txt</c> in its data folder: that its work started and
+/// stopped, with the greeting <c>restless</c> never stopping and with <c>clumsy</c> failing at once, and that it was disposed.
 /// </summary>
-public sealed class TestPlugin : INaqelPlugin
+public sealed class TestPlugin : INaqelPlugin, IAsyncDisposable
 {
+    private string? _life;
+
+    public ValueTask DisposeAsync()
+    {
+        Live("disposed");
+        return ValueTask.CompletedTask;
+    }
+
+    private void Live(string what)
+    {
+        lock (this)
+        {
+            File.AppendAllText(_life!, what + "\n");
+        }
+    }
+
     public void Register(IPluginRegistry registry, IPluginContext context)
     {
+        _life = Path.Combine(context.DataDirectory, "life.txt");
+        registry.AddBackgroundWork(async stopping =>
+        {
+            Live($"started with {context.Jobs.All.Count} jobs");
+            if (context.Settings.GetValue("greeting") == "clumsy")
+            {
+                throw new InvalidOperationException("It stumbled");
+            }
+            try
+            {
+                await Task.Delay(Timeout.Infinite, context.Settings.GetValue("greeting") == "restless" ? CancellationToken.None : stopping);
+            }
+            finally
+            {
+                Live("stopped");
+            }
+        });
         registry.AddSettingGroup(new SettingGroup("words", "Words") { Description = "What it says" });
         registry.AddSettings(new SettingSet(
         [

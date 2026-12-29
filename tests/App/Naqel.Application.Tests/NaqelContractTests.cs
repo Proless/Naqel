@@ -271,6 +271,19 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         Assert.Equal(TransferErrorKind.AlreadyExists, (await naqel.Jobs.GetAsync(failing.Id, Token)).Error!.Kind);
     }
 
+    [Fact]
+    public async Task A_plugins_own_work_starts_with_naqel_and_ends_before_its_disposed_as_naqel_stops()
+    {
+        InstallTestPlugin();
+        var life = Path.Combine(Data, "plugin-data", "Naqel.TestPlugin", "life.txt");
+        var naqel = await StartAsync();
+        await Eventually.Async(() => File.Exists(life), "its work started");
+
+        await StopAsync(naqel);
+
+        Assert.Equal(["started with 0 jobs", "stopped", "disposed"], await File.ReadAllLinesAsync(life, Token));
+    }
+
     [Theory]
     [InlineData("https://example.test/plugin", "https://example.test/plugin")]
     [InlineData("javascript:alert(1)", null)]

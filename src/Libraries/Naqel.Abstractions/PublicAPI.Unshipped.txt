@@ -936,3 +936,4 @@ Naqel.Plugins.PluginManifest.License.get -> string?
 Naqel.Plugins.PluginManifest.License.init -> void
 Naqel.Plugins.PluginView.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!
 Naqel.Plugins.ViewItem.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!
+Naqel.Plugins.IPluginRegistry.AddBackgroundWork(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! run) -> void

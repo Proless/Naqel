@@ -236,6 +236,12 @@ public sealed class PluginSet
             }
             Registrations.PageList.Add((page, show));
         }
+
+        public void AddBackgroundWork(Func<CancellationToken, Task> run)
+        {
+            ArgumentNullException.ThrowIfNull(run);
+            Registrations.WorkList.Add(run);
+        }
     }
 }
 
@@ -261,6 +267,8 @@ public sealed class PluginRegistrations
     internal List<(PluginAction Action, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Run)> ActionList { get; } = [];
 
     internal List<(PluginPage Page, Func<PageRequest, CancellationToken, Task<PageResponse>> Show)> PageList { get; } = [];
+
+    internal List<Func<CancellationToken, Task>> WorkList { get; } = [];
 
     /// <summary>Its source resolvers, in the order it registered them.</summary>
     public IReadOnlyList<ISourceResolver> SourceResolvers => [.. Sources.Select(entry => entry.Resolver)];

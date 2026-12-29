@@ -21,7 +21,7 @@ namespace Naqel.Manager;
 /// <item>Plugins the user turned off stay installed but don't load, until turned on.</item>
 /// </list>
 /// </remarks>
-public sealed class PluginHost
+public sealed class PluginHost : IAsyncDisposable
 {
     private static readonly JsonSerializerOptions ManifestJson = new() { PropertyNameCaseInsensitive = true };
 
@@ -120,7 +120,7 @@ public sealed class PluginHost
             var (settings, entries) = await SettingsOfAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
             var registry = new PluginSet.Registry(settings, entries);
             register(registry);
-            Add(new LoadedPlugin(manifest, directory: null, PluginTranslations.None, settings, entries, registry.Registrations, context: null));
+            Add(new LoadedPlugin(manifest, directory: null, PluginTranslations.None, settings, entries, registry.Registrations, context: null, instance: null));
         }
 
         if (Directory.Exists(_options.PluginsDirectory))
@@ -160,7 +160,8 @@ public sealed class PluginHost
 
     /// <summary>
     /// Unloads a plugin while Naqel runs: it leaves <see cref="Current"/> at once, and its load context unloads once
-    /// nothing refers to its objects any more. The caller first stops using what it registered.
+    /// nothing refers to its objects any more. The caller first stops using what it registered, and ends its
+    /// <see cref="LoadedPlugin.Life"/>.
     /// </summary>
     /// <param name="id">The plugin's id</param>
     /// <param name="disable">Whether the user turned it off, so it doesn't load again until turned on</param>
@@ -194,10 +195,11 @@ public sealed class PluginHost
     }
 
     /// <summary>
-    /// Unloads a plugin that loaded but can't be used, such as one whose engine Naqel has already, listing it as failed.
+    /// Disposes and unloads a plugin that loaded but can't be used, such as one whose engine Naqel has already, listing it as failed.
     /// </summary>
-    internal void Reject(LoadedPlugin plugin, string reason)
+    internal async Task RejectAsync(LoadedPlugin plugin, string reason)
     {
+        await plugin.Life.ReleaseAsync(_options.TimeProvider).ConfigureAwait(false);
         lock (_lock)
         {
             _plugins.Remove(plugin);
@@ -294,6 +296,14 @@ public sealed class PluginHost
         await _options.Entries.RemoveAsync(pluginId, id, cancellationToken).ConfigureAwait(false);
         EntriesOf(pluginId)?.Remove(id);
     }
+
+    /// <summary>
+    /// Disposes the plugins, all at once, as Naqel stops and nothing uses them any more.
+    /// </summary>
+    public async ValueTask DisposeAsync() =>
+        await Task.WhenAll(Current.Plugins.Select(plugin => plugin.Life.ReleaseAsync(_options.TimeProvider))).ConfigureAwait(false);
+
+    internal TimeProvider Time => _options.TimeProvider;
 
     private PluginEntries? EntriesOf(string pluginId)
     {
@@ -412,6 +422,7 @@ public sealed class PluginHost
             {
                 ReleaseSettings(manifest.Id);
             }
+            await new PluginLife(plugin, []).ReleaseAsync(_options.TimeProvider).ConfigureAwait(false);
             context.Unload();
             Fail(new PluginFailure(directory, manifest, $"It failed while registering: {ex.Message}"));
             return null;
@@ -424,11 +435,12 @@ public sealed class PluginHost
             {
                 ReleaseSettings(manifest.Id);
             }
+            await new PluginLife(plugin, []).ReleaseAsync(_options.TimeProvider).ConfigureAwait(false);
             context.Unload();
             Fail(new PluginFailure(directory, manifest, $"It brings the kind of storage {taken.Kind}, which Naqel has already"));
             return null;
         }
-        var loaded = new LoadedPlugin(manifest, directory, translations, settings, entries, registry.Registrations, context);
+        var loaded = new LoadedPlugin(manifest, directory, translations, settings, entries, registry.Registrations, context, plugin);
         Add(loaded);
         return loaded;
     }

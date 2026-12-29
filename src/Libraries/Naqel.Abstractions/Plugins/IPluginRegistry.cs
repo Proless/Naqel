@@ -75,4 +75,13 @@ public interface IPluginRegistry
     /// its fields, or to do what one of its buttons says; it throws an exception that says, in Naqel's language, what
     /// went wrong, an <see cref="ArgumentException"/> for what's typed that it refuses</param>
     void AddPage(PluginPage page, Func<PageRequest, CancellationToken, Task<PageResponse>> show);
+
+    /// <summary>
+    /// Adds work of the plugin's own, such as watching a service for something new: it starts once Naqel is ready, its jobs and
+    /// accounts with it, and runs until it's done, the plugin is unloaded or Naqel stops.
+    /// </summary>
+    /// <param name="run">The work, which ends soon after its token is canceled: Naqel waits ten seconds for it, and goes on
+    /// without it then. If the plugin stays after all, as a job started using it meanwhile, it's run again. What it throws is
+    /// shown with the plugin, and it isn't run again by itself.</param>
+    void AddBackgroundWork(Func<CancellationToken, Task> run);
 }

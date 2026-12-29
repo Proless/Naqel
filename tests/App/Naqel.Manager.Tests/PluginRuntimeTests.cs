@@ -16,6 +16,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelRuntimeTests", Guid.NewGuid().ToString("N"));
     private readonly MemorySettingsStore _settings = new();
+    private readonly Fakes.ManualTime _time = new();
     private JobManager? _manager;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -50,9 +51,24 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         return directory;
     }
 
+    // What the plugin wrote of itself, while it may be writing more
+    private string[] Life
+    {
+        get
+        {
+            var file = Path.Combine(_temp, "data", Id, "life.txt");
+            if (!File.Exists(file))
+            {
+                return [];
+            }
+            using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        }
+    }
+
     private async Task<(PluginHost Host, PluginRuntime Runtime, JobManager Manager)> StartAsync(params string[] disabled)
     {
-        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Path.Combine(_temp, "data"), Settings = _settings });
+        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Path.Combine(_temp, "data"), Settings = _settings, TimeProvider = _time });
         var set = await host.LoadAsync(disabled, Token);
         var engineOptions = new NaqelEngineOptions();
         set.ApplyTo(engineOptions);
@@ -196,6 +212,122 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
 
         Assert.Empty(host.Current.Plugins);
         Assert.Equal([Id], host.Current.Disabled.Select(plugin => plugin.Id));
+    }
+
+    [Fact]
+    public async Task A_plugins_own_work_runs_from_when_naqel_is_ready_until_its_unloaded_and_then_its_disposed()
+    {
+        Install();
+        var (_, runtime, _) = await StartAsync();
+        Assert.Empty(Life);
+
+        runtime.StartWork();
+        await EventuallyAsync(() => Life.Length > 0, "its work started");
+        await runtime.UnloadAsync(Id, cancellationToken: Token);
+
+        Assert.Equal(["started with 0 jobs", "stopped", "disposed"], Life);
+        // Loaded while Naqel runs, it starts by itself
+        await runtime.LoadAsync(Id, Token);
+        await EventuallyAsync(() => Life.Length == 4, "its work started again");
+    }
+
+    [Fact]
+    public async Task A_plugins_own_work_goes_on_when_it_cant_be_unloaded()
+    {
+        Install();
+        var (_, runtime, manager) = await StartAsync();
+        runtime.StartWork();
+        await EventuallyAsync(() => Life.Length > 0, "its work started");
+        var job = await manager.AddAsync(new Uri("greeting:forever"), Output, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Transferring);
+
+        await Assert.ThrowsAsync<PluginInUseException>(() => runtime.UnloadAsync(Id, cancellationToken: Token));
+
+        Assert.Equal(["started with 0 jobs"], Life);
+    }
+
+    [Fact]
+    public async Task A_plugins_own_work_is_run_again_when_unloading_it_failed_after_it_ended()
+    {
+        Install();
+        var (host, runtime, _) = await StartAsync();
+        runtime.StartWork();
+        await EventuallyAsync(() => Life.Length > 0, "its work started");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runtime.UnloadAsync(Id, cancellationToken: new CancellationToken(canceled: true)));
+
+        await EventuallyAsync(() => Life.Length == 3, "its work started again");
+        Assert.Equal(["started with 0 jobs", "stopped", "started with 0 jobs"], Life);
+        Assert.Single(host.Current.Plugins);
+    }
+
+    [Fact]
+    public async Task As_naqel_stops_the_plugins_work_ends_and_each_is_disposed_once()
+    {
+        Install();
+        var (host, runtime, _) = await StartAsync();
+        runtime.StartWork();
+        await EventuallyAsync(() => Life.Length > 0, "its work started");
+
+        await runtime.StopWorkAsync();
+        Assert.Equal("stopped", Life[^1]);
+        await host.DisposeAsync();
+        await host.DisposeAsync();
+
+        Assert.Equal(["started with 0 jobs", "stopped", "disposed"], Life);
+    }
+
+    [Fact]
+    public async Task Work_that_fails_is_shown_with_its_plugin_which_goes_on()
+    {
+        await _settings.SetAsync(Id, [new("greeting", "clumsy")], Token);
+        Install();
+        var (host, runtime, manager) = await StartAsync();
+
+        runtime.StartWork();
+
+        var plugin = host.Current.Plugins.Single();
+        await EventuallyAsync(() => plugin.LastFault != null, "its failure is known");
+        Assert.Equal("It stumbled", plugin.LastFault!.Reason);
+        var job = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Completed);
+    }
+
+    [Fact]
+    public async Task Work_that_doesnt_stop_is_left_behind()
+    {
+        await _settings.SetAsync(Id, [new("greeting", "restless")], Token);
+        Install();
+        var (host, runtime, _) = await StartAsync();
+        runtime.StartWork();
+        await EventuallyAsync(() => Life.Length > 0, "its work started");
+
+        var unloading = runtime.UnloadAsync(Id, cancellationToken: Token);
+        await EventuallyAsync(() =>
+        {
+            _time.Advance(JobManager.UnloadsWithin);
+            return unloading.IsCompleted;
+        }, "it's unloaded");
+
+        await EventuallyAsync(() => Life.Length > 1, "it's disposed");
+        Assert.Contains("still hadn't ended", (await unloading).LastFault!.Reason, StringComparison.Ordinal);
+        Assert.Empty(host.Current.Plugins);
+        Assert.Equal(["started with 0 jobs", "disposed"], Life);
+    }
+
+    [Theory]
+    [InlineData("fail", "true")]
+    [InlineData("greeting", "no engine")]
+    public async Task A_plugin_that_cant_be_used_is_disposed_and_its_work_never_starts(string setting, string value)
+    {
+        await _settings.SetAsync(Id, [new(setting, value)], Token);
+        var (_, runtime, _) = await StartAsync();
+        Install();
+
+        Assert.Null(await runtime.LoadAsync(Id, Token));
+        runtime.StartWork();
+
+        Assert.Equal(["disposed"], Life);
     }
 
     [Fact]
