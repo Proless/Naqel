@@ -110,13 +110,14 @@ export function withSettingsPages(plugins: readonly PluginInfo[], locale: string
 
 /**
  * What can be done with a package the catalog found, against what's installed, as the desktop offers it: the version
- * installed or coming isn't offered again, another version of one installed is an update, and a package not built
+ * installed or coming isn't offered again, another version of one installed is an update, unless it's someone else's plugin
+ * that would take its place, and a package not built
  * for this Naqel can't be installed.
  */
 export function packageAction(found: PluginPackage, installed: readonly PluginInfo[]): { label: string; enabled: boolean } {
   const plugin = installed.find((each) => each.id.toLowerCase() === found.id.toLowerCase())
-  const current = plugin !== undefined && (plugin.version === found.version || plugin.pendingVersion === found.version)
-  return { label: t(current ? 'plugins.actions.installed' : plugin ? 'plugins.actions.update' : 'plugins.actions.install'), enabled: found.compatible && !current }
+  const current = plugin !== undefined && !found.replacesAnother && (plugin.version === found.version || plugin.pendingVersion === found.version)
+  return { label: t(current ? 'plugins.actions.installed' : plugin && !found.replacesAnother ? 'plugins.actions.update' : 'plugins.actions.install'), enabled: found.compatible && !current }
 }
 
 /**

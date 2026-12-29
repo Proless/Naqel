@@ -74,6 +74,7 @@ internal static partial class ErrorMessages
         ["plugins.notTurnedOff"] = "Plugin {id} isn't disabled",
         ["plugins.otherContract"] = "Incompatible with this version of Naqel (needs plugin API {built}, supported {current})",
         ["plugins.builtIn"] = "{id} is built in",
+        ["plugins.fileRefused"] = "Can't install this plugin: {reason}",
         ["plugins.noSetting"] = "Plugin {id} has no setting {key}",
         ["plugins.noEntryKind"] = "Plugin {id} has no entries of type {kind}",
         ["plugins.noEntry"] = "Entry {entry} not found in plugin {id}",

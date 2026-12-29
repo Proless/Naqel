@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Naqel.Contracts;
 using Naqel.Plugins;
 
@@ -28,9 +29,13 @@ internal static class PluginEndpoints
         plugins.MapGet("/translations/{language}", (string language, INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.GetTranslationsAsync(language, cancellationToken))
             .WithName("GetPluginTranslations").WithSummary("The loaded plugins' translations into a language, by plugin id, each catalog's messages by key; a plugin without one isn't there.");
 
-        plugins.MapPost("/{pluginId}/install", (string pluginId, INaqel naqel, CancellationToken cancellationToken, string? version = null) =>
-            Endpoints.Done(naqel.Plugins.InstallAsync(pluginId, version, cancellationToken)))
-            .WithName("InstallPlugin").WithSummary("Installs or updates a plugin from the catalog and loads it, the newest version unless one is given; refused while running jobs use it.");
+        plugins.MapPost("/{pluginId}/install", (string pluginId, INaqel naqel, CancellationToken cancellationToken, string? version = null, string? source = null) =>
+            Endpoints.Done(naqel.Plugins.InstallAsync(pluginId, version, source, cancellationToken)))
+            .WithName("InstallPlugin").WithSummary("Installs or updates a plugin from the catalog and loads it, the newest version from the first source that has it unless they're given; refused while running jobs use it.");
+
+        plugins.MapPost("/install", (Stream content, INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.InstallFileAsync(content, cancellationToken))
+            .Accepts<Stream>("application/octet-stream", "*/*").WithMetadata(new DisableRequestSizeLimitAttribute())
+            .WithName("InstallPluginFile").WithSummary("Installs a plugin from its NuGet package or a ZIP file of its folder and loads it, in place of one with the same id; refused while running jobs use that.");
 
         plugins.MapDelete("/{pluginId}", (string pluginId, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Plugins.RemoveAsync(pluginId, cancellationToken)))

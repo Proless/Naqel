@@ -19,11 +19,8 @@ public sealed record CatalogEntry(string Id, string Version, string Title, strin
     /// <summary>Whether nuget.org keeps the start of its id for its owners alone.</summary>
     public bool Verified { get; init; }
 
-    /// <summary>Whether it's from the folder of plugins that come with Naqel.</summary>
-    public bool ComesWithNaqel { get; init; }
-
-    /// <summary>Whether it's from nuget.org.</summary>
-    public bool FromNuGetOrg { get; init; }
+    /// <summary>Where a plugin installed from it is from.</summary>
+    public PluginOrigin Origin { get; init; } = new();
 
     /// <summary>Its home page on the web, or <c>null</c>.</summary>
     public Uri? HomePage { get; init; }
@@ -38,7 +35,7 @@ public sealed record CatalogEntry(string Id, string Version, string Title, strin
     /// Who it's from, as a name each to remember: its owners on nuget.org, or another source itself, which the user chose; none
     /// where nuget.org doesn't say.
     /// </summary>
-    public IReadOnlyList<string> Publishers => PublishersOf(Source, FromNuGetOrg, Owners);
+    public IReadOnlyList<string> Publishers => Origin.Publishers;
 
     internal static IReadOnlyList<string> PublishersOf(string source, bool fromNuGetOrg, IReadOnlyList<string> owners) =>
         fromNuGetOrg ? [.. owners.Select(owner => $"nuget.org/{owner.ToLowerInvariant()}")] : [source];

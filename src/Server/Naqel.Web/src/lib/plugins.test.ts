@@ -14,6 +14,7 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   category: null,
   builtIn: false,
   official: false,
+  local: false,
   status: 'Loaded',
   problem: null,
   problemKey: null,
@@ -38,6 +39,7 @@ const found = (version: string, compatible = true): PluginPackage => ({
   verified: false,
   official: true,
   newPublisher: false,
+  replacesAnother: false,
   homePage: null,
   license: null,
   licensePage: null,
@@ -109,6 +111,8 @@ describe('plugins', () => {
     expect(packageAction(found('1.0.0', false), [])).toEqual({ label: 'Install', enabled: false })
     expect(packageAction(found('1.0.0'), [plugin()])).toEqual({ label: 'Installed', enabled: false })
     expect(packageAction(found('2.0.0'), [plugin()])).toEqual({ label: 'Update', enabled: true })
+    // Someone else's with the same id is no version of the one installed
+    expect(packageAction({ ...found('1.0.0'), replacesAnother: true }, [plugin()])).toEqual({ label: 'Install', enabled: true })
     expect(packageAction(found('2.0.0'), [plugin({ pendingVersion: '2.0.0' })])).toEqual({ label: 'Installed', enabled: false })
   })
 })

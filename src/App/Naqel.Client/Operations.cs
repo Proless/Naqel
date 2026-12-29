@@ -184,8 +184,17 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     public Task<IReadOnlyList<PluginPackage>> GetUpdatesAsync(CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<PluginPackage>>("plugins/updates", cancellationToken);
 
-    public Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Post, $"plugins/{Segment(pluginId)}/install{(version == null ? "" : "?version=" + Value(version))}", cancellationToken);
+    public Task InstallAsync(string pluginId, string? version = null, string? source = null, CancellationToken cancellationToken = default)
+    {
+        var query = string.Join('&', new[] { version == null ? null : "version=" + Value(version), source == null ? null : "source=" + Value(source) }.OfType<string>());
+        return api.SendAsync(HttpMethod.Post, $"plugins/{Segment(pluginId)}/install{(query.Length == 0 ? "" : "?" + query)}", cancellationToken);
+    }
+
+    public Task<PluginInfo> InstallFileAsync(Stream content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return api.SendAsync<PluginInfo>(HttpMethod.Post, "plugins/install", content, cancellationToken);
+    }
 
     public Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"plugins/{Segment(pluginId)}", cancellationToken);

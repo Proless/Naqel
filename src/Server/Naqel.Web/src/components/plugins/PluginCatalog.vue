@@ -11,11 +11,12 @@ import { usePlugins } from '../../stores/plugins'
 
 // The catalog: searches the plugin sources, and installs or updates what it finds, by category, at once. Searched as it opens,
 // for what it's given, such as a link's scheme that nothing handles, or for everything.
-const props = defineProps<{ query?: string }>()
+// With `own`, it also installs one the user has as a file or a folder.
+const props = defineProps<{ query?: string; own?: boolean }>()
 const emit = defineEmits<{ installed: [plugin: PluginPackage] }>()
 const plugins = usePlugins()
 const { t } = useI18n()
-const { installing, install: installPackage, asking, answer } = usePluginInstall()
+const { installing, install: installPackage, installingFile, installOwn, asking, answer } = usePluginInstall()
 
 const groups = computed(() => byCategory(plugins.found ?? []))
 
@@ -54,6 +55,11 @@ async function install(found: PluginPackage): Promise<void> {
       <UInput v-model="query" dir="auto" icon="i-lucide-search" :placeholder="t('plugins.search.placeholder')" :aria-label="t('plugins.search.label')" class="flex-1" />
       <AppButton kind="secondary" type="submit" :loading="searching">{{ t('plugins.search.submit') }}</AppButton>
     </form>
+    <div v-if="own" class="catalog__own">
+      <p class="catalog__own-text">{{ t('plugins.own.description') }}</p>
+      <AppButton kind="secondary" icon="i-lucide-file-archive" :loading="installingFile" data-testid="install-file" @click="installOwn(false)">{{ t('plugins.own.file') }}</AppButton>
+      <AppButton kind="secondary" icon="i-lucide-folder" :disabled="installingFile" data-testid="install-folder" @click="installOwn(true)">{{ t('plugins.own.folder') }}</AppButton>
+    </div>
     <UAlert
       v-if="!searchError && plugins.unreachable.length > 0"
       color="warning"
@@ -137,6 +143,19 @@ async function install(found: PluginPackage): Promise<void> {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.catalog__own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--line-thin) solid var(--color-border);
+}
+.catalog__own-text {
+  flex: 1;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 .links {
   display: inline-flex;

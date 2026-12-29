@@ -142,12 +142,7 @@ A data folder from before then no longer opens; delete it.
 
 ### A plugin
 
-The plugins in `src/Plugins` are built and installed with the server and the desktop app. To try a new build of one, pack it into a folder of your own and start the server with that folder, by its full path, as the one of the plugins that come with it. Naqel takes its own plugins (`Naqel.Plugin.*`) only from there or from its account on nuget.org, never from another source:
-
-```bash
-dotnet pack src/Plugins/Naqel.Plugin.Http --configuration Release -p:PackPlugins=true --output ../naqel-feed
-dotnet run --project src/Server/Naqel.Server -- --BundledPlugins=/full/path/to/naqel-feed
-```
+The plugins in `src/Plugins` are built and installed with the server and the desktop app. To try a change to one, or a plugin of your own, build it, and install the folder it's built into, such as `src/Plugins/Naqel.Plugin.Http/bin/Debug/net10.0`, with *Settings* › *Plugins* › *Add plugin* › *Install from folder*. It replaces the one with the same id, and stays until you remove it. [More about it](../../src/Plugins/README.md#installing-your-own).
 
 ### A dependency
 

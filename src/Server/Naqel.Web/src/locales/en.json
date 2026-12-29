@@ -581,7 +581,15 @@
       "title": "Install {title}?",
       "owned": "You haven't installed a plugin from {owners} before.",
       "unknown": "Nobody checks who publishes plugins in {source}.",
-      "access": "Plugins can read your files and use your accounts. Install only those from people you trust."
+      "access": "Plugins can read your files and use your accounts. Install only those from people you trust.",
+      "replaces": "The installed {id} isn't from {from}. This one replaces it and gets its settings and accounts."
+    },
+    "own": {
+      "description": "Have a plugin as a NuGet package, a ZIP file or a folder? Install only those from people you trust.",
+      "file": "Install from file",
+      "folder": "Install from folder",
+      "failed": "Couldn't install the plugin",
+      "badge": "Local"
     },
     "install": {
       "didntLoad": "{title} {version} is installed, but failed to load",
@@ -962,6 +970,7 @@
       "notTurnedOff": "Plugin {id} isn't disabled",
       "otherContract": "Incompatible with this version of Naqel (needs plugin API {built}, supported {current})",
       "builtIn": "{id} is built in",
+      "fileRefused": "Can't install this plugin: {reason}",
       "noSetting": "Plugin {id} has no setting {key}",
       "inUse": "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again.",
       "noEntryKind": "Plugin {id} has no entries of type {kind}",

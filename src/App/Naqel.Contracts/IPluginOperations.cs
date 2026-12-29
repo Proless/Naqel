@@ -37,10 +37,24 @@ public interface IPluginOperations
     /// </summary>
     /// <param name="pluginId">The plugin's id</param>
     /// <param name="version">The version, or <c>null</c> for the newest built for this Naqel</param>
+    /// <param name="source">The source to take it from (<see cref="PluginPackage.Source"/>), or <c>null</c> for the first that has
+    /// it, where a plugin installed from the catalog is only updated from who it's from</param>
     /// <param name="cancellationToken">Stops installing</param>
     /// <exception cref="NaqelException">Running jobs use the plugin, which the message names
     /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
-    Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default);
+    Task InstallAsync(string pluginId, string? version = null, string? source = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Installs a plugin the user has as a file and loads it, in place of one with the same id, whoever that's from; a plugin
+    /// that's turned off stays off. No source updates it from then on.
+    /// </summary>
+    /// <param name="content">Its NuGet package, or a ZIP file of its folder, such as the one its project is built into or an
+    /// extracted package; the folder itself may be in it, or what's in the folder</param>
+    /// <param name="cancellationToken">Stops installing</param>
+    /// <returns>The plugin as it is then, which may have failed to load, or wait for the next start</returns>
+    /// <exception cref="NaqelException">It isn't a plugin this Naqel can load (<see cref="NaqelErrorCode.InvalidArgument"/>);
+    /// running jobs use the plugin (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
+    Task<PluginInfo> InstallFileAsync(Stream content, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Unloads a plugin and removes it. Its data folder, settings and accounts stay, for when it's installed again.
@@ -173,8 +187,11 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// <summary>Whether it's part of Naqel, rather than installed.</summary>
     public bool BuiltIn { get; init; }
 
-    /// <summary>Whether it's one of Naqel's own plugins.</summary>
+    /// <summary>Whether it came with Naqel, or from Naqel's account on nuget.org.</summary>
     public bool Official { get; init; }
+
+    /// <summary>Whether it was installed from a file or a folder of the user's, so no source updates it.</summary>
+    public bool Local { get; init; }
 
     /// <summary>Whether it's loaded.</summary>
     public PluginStatus Status { get; init; }
@@ -293,6 +310,12 @@ public sealed record PluginPackage(string Id, string Version, string Title)
     /// UIs warn before it's installed: a plugin can do whatever Naqel can.
     /// </summary>
     public bool NewPublisher { get; init; }
+
+    /// <summary>
+    /// Whether a plugin with the same id is installed that isn't from who offers this one, so the UIs warn before it's
+    /// replaced: this one gets its settings and accounts.
+    /// </summary>
+    public bool ReplacesAnother { get; init; }
 
     /// <summary>Its home page, where it names one on the web, or <c>null</c>.</summary>
     public Uri? HomePage { get; init; }

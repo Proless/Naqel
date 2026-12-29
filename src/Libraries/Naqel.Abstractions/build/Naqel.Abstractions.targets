@@ -3,7 +3,7 @@
 	<!--
 		Building a plugin for the Naqel app. A project that sets NaqelPlugin to true gets, from its own properties:
 		the manifest, plugin.json, in its build output (a plugin folder the app loads) and at its package's root;
-		and a package the app's catalog installs, tagged naqel-plugin and naqel-abstractions-<version>, with its assemblies, every
+		and a package the app's catalog installs, of the package type NaqelPlugin, tagged naqel-plugin and naqel-abstractions-<version>, with its assemblies, every
 		library it uses among them, and its locales/ in plugin/, without Naqel.Abstractions, which the app brings itself.
 		With NaqelPluginCategory, what it's mostly for, one of NaqelPluginCategories below, the manifest has it and the
 		package the tag naqel-category-<category>, by which the app groups plugins.
@@ -22,6 +22,8 @@
 		<NaqelPluginCategories>protocol;media;file-host;storage;search;automation;notification;integration</NaqelPluginCategories>
 		<PackageTags Condition="'$(NaqelPluginCategory)' != ''">naqel-category-$(NaqelPluginCategory) $(PackageTags)</PackageTags>
 		<PackageTags>naqel-plugin $(PackageTags)</PackageTags>
+		<!-- By which the catalog asks nuget.org for plugins alone, and which keeps a project from referencing one as a library -->
+		<PackageType>NaqelPlugin</PackageType>
 		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
 		<IncludeBuildOutput>false</IncludeBuildOutput>
 		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>

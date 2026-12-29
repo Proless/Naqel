@@ -54,6 +54,7 @@ public static class PluginPackages
                 {(license == null ? "" : $"<license type=\"expression\">{license}</license>")}
                 <description>A plugin for tests</description>
                 <tags>{tags}</tags>
+                {(tagged ? $"<packageTypes><packageType name=\"{PluginCatalog.PackageType}\" /></packageTypes>" : "")}
               </metadata>
             </package>
             """);
@@ -72,6 +73,27 @@ public static class PluginPackages
             stream.Write(bytes);
         }
         return path;
+    }
+
+    /// <summary>
+    /// A ZIP file of a plugin's folder, as its project is built into it: the manifest beside its assembly, all in
+    /// <paramref name="folder"/> where that's given.
+    /// </summary>
+    public static MemoryStream Zip(string id, string version = "1.0.0", string folder = "", string? abstractions = null, IReadOnlyDictionary<string, byte[]>? extraFiles = null)
+    {
+        var content = new MemoryStream();
+        using (var zip = new ZipArchive(content, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            Add(zip, folder + PluginManifest.FileName, JsonSerializer.Serialize(new PluginManifest { Id = id, Name = id, Version = version, AbstractionsVersion = abstractions ?? Current, Assembly = "Naqel.TestPlugin.dll" }));
+            zip.CreateEntryFromFile(TestPlugin, folder + "Naqel.TestPlugin.dll");
+            foreach (var (name, bytes) in extraFiles ?? new Dictionary<string, byte[]>())
+            {
+                using var stream = zip.CreateEntry(folder + name).Open();
+                stream.Write(bytes);
+            }
+        }
+        content.Position = 0;
+        return content;
     }
 
     private static void Add(ZipArchive zip, string name, string text)

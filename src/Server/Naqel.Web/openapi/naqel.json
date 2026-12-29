@@ -1852,7 +1852,7 @@
         "tags": [
           "Plugins"
         ],
-        "summary": "Installs or updates a plugin from the catalog and loads it, the newest version unless one is given; refused while running jobs use it.",
+        "summary": "Installs or updates a plugin from the catalog and loads it, the newest version from the first source that has it unless they're given; refused while running jobs use it.",
         "operationId": "InstallPlugin",
         "parameters": [
           {
@@ -1869,11 +1869,54 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/install": {
+      "post": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Installs a plugin from its NuGet package or a ZIP file of its folder and loads it, in place of one with the same id; refused while running jobs use that.",
+        "operationId": "InstallPluginFile",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            },
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginInfo"
+                }
+              }
+            }
           }
         }
       }
@@ -4909,7 +4952,11 @@
           },
           "official": {
             "type": "boolean",
-            "description": "Whether it's one of Naqel's own plugins."
+            "description": "Whether it came with Naqel, or from Naqel's account on nuget.org."
+          },
+          "local": {
+            "type": "boolean",
+            "description": "Whether it was installed from a file or a folder of the user's, so no source updates it."
           },
           "status": {
             "description": "Whether it's loaded.",
@@ -5063,6 +5110,10 @@
           "newPublisher": {
             "type": "boolean",
             "description": "Whether nothing was installed yet from who offers it, its owners on nuget.org or another source as a whole, so the\nUIs warn before it's installed: a plugin can do whatever Naqel can."
+          },
+          "replacesAnother": {
+            "type": "boolean",
+            "description": "Whether a plugin with the same id is installed that isn't from who offers this one, so the UIs warn before it's\nreplaced: this one gets its settings and accounts."
           },
           "homePage": {
             "type": [

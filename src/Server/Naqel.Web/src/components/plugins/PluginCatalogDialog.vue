@@ -6,13 +6,13 @@ import PluginCatalog from './PluginCatalog.vue'
 // handles, searched for what's missing as it opens, to install it and go on where the user was
 const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
-defineProps<{ title: string; description?: string; query?: string }>()
+defineProps<{ title: string; description?: string; query?: string; own?: boolean }>()
 </script>
 
 <template>
   <AppDialog size="xl" v-model:open="open" :title="title" :description="description" data-testid="plugin-catalog">
     <template #body>
-      <PluginCatalog v-if="open" :query="query" />
+      <PluginCatalog v-if="open" :query="query" :own="own" />
     </template>
     <template #footer>
       <div class="actions">

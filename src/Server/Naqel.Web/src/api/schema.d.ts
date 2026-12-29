@@ -836,8 +836,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Installs or updates a plugin from the catalog and loads it, the newest version unless one is given; refused while running jobs use it. */
+        /** Installs or updates a plugin from the catalog and loads it, the newest version from the first source that has it unless they're given; refused while running jobs use it. */
         post: operations["InstallPlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Installs a plugin from its NuGet package or a ZIP file of its folder and loads it, in place of one with the same id; refused while running jobs use that. */
+        post: operations["InstallPluginFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2363,8 +2380,10 @@ export interface components {
             category?: null | string;
             /** @description Whether it's part of Naqel, rather than installed. */
             builtIn?: boolean;
-            /** @description Whether it's one of Naqel's own plugins. */
+            /** @description Whether it came with Naqel, or from Naqel's account on nuget.org. */
             official?: boolean;
+            /** @description Whether it was installed from a file or a folder of the user's, so no source updates it. */
+            local?: boolean;
             /** @description Whether it's loaded. */
             status?: components["schemas"]["PluginStatus"];
             /** @description Why it didn't load, or `null`. */
@@ -2429,6 +2448,11 @@ export interface components {
              *     UIs warn before it's installed: a plugin can do whatever Naqel can.
              */
             newPublisher?: boolean;
+            /**
+             * @description Whether a plugin with the same id is installed that isn't from who offers this one, so the UIs warn before it's
+             *     replaced: this one gets its settings and accounts.
+             */
+            replacesAnother?: boolean;
             /**
              * Format: uri
              * @description Its home page, where it names one on the web, or `null`.
@@ -4485,6 +4509,7 @@ export interface operations {
         parameters: {
             query?: {
                 version?: string;
+                source?: string;
             };
             header?: never;
             path: {
@@ -4500,6 +4525,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    InstallPluginFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": components["schemas"]["Stream"];
+                "*/*": components["schemas"]["Stream"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInfo"];
+                };
             };
         };
     };

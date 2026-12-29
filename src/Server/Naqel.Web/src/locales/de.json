@@ -581,7 +581,15 @@
       "title": "{title} installieren?",
       "owned": "Von {owners} ist noch kein Plugin installiert.",
       "unknown": "In {source} wird nicht geprüft, wer Plugins veröffentlicht.",
-      "access": "Plugins können Dateien lesen und Konten verwenden. Nur Plugins vertrauenswürdiger Herausgeber installieren."
+      "access": "Plugins können Dateien lesen und Konten verwenden. Nur Plugins vertrauenswürdiger Herausgeber installieren.",
+      "replaces": "Das installierte {id} stammt nicht von {from}. Dieses ersetzt es und übernimmt dessen Einstellungen und Konten."
+    },
+    "own": {
+      "description": "Plugin als NuGet-Paket, ZIP-Datei oder Ordner vorhanden? Nur Plugins vertrauenswürdiger Herausgeber installieren.",
+      "file": "Aus Datei installieren",
+      "folder": "Aus Ordner installieren",
+      "failed": "Plugin konnte nicht installiert werden",
+      "badge": "Lokal"
     },
     "install": {
       "didntLoad": "{title} {version} ist installiert, konnte aber nicht geladen werden",
@@ -962,6 +970,7 @@
       "notTurnedOff": "Plugin {id} ist nicht deaktiviert",
       "otherContract": "Nicht kompatibel mit dieser Version von Naqel (benötigt Plugin-API {built}, unterstützt {current})",
       "builtIn": "{id} ist integriert",
+      "fileRefused": "Dieses Plugin kann nicht installiert werden: {reason}",
       "noSetting": "Plugin {id} hat keine Einstellung {key}",
       "inUse": "{name} wird von {count, plural, one {einer laufenden Übertragung} other {# laufenden Übertragungen}} verwendet ({links}). Pausieren Sie sie oder warten Sie, bis sie fertig sind, und versuchen Sie es dann erneut.",
       "noEntryKind": "Das Plugin {id} hat keine Einträge vom Typ {kind}",

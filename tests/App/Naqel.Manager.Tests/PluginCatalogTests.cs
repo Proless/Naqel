@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
@@ -151,7 +152,7 @@ public sealed class PluginCatalogTests : IDisposable
         PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
         PluginPackages.Write(Feed, "Acme.Greeting", "2.0.0");
         var catalog = Catalog();
-        await catalog.InstallAsync("Acme.Greeting", "1.0.0", Token);
+        await catalog.InstallAsync("Acme.Greeting", "1.0.0", cancellationToken: Token);
         // Installed as on a start, without loading it: a loaded plugin's files stay in use until its process ends
         PluginCatalog.ApplyPending(Plugins);
         Assert.Equal("1.0.0", Assert.Single(catalog.Installed).Version);
@@ -194,9 +195,9 @@ public sealed class PluginCatalogTests : IDisposable
         PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
         PluginPackages.Write(Feed, "Acme.Greeting", "2.0.0");
         var catalog = Catalog();
-        await catalog.InstallAsync("Acme.Greeting", "1.0.0", Token);
+        await catalog.InstallAsync("Acme.Greeting", "1.0.0", cancellationToken: Token);
         PluginCatalog.ApplyPending(Plugins);
-        await catalog.InstallAsync("Acme.Greeting", "2.0.0", Token);
+        await catalog.InstallAsync("Acme.Greeting", "2.0.0", cancellationToken: Token);
 
         IReadOnlyList<string> left;
         using (File.Open(Path.Combine(Plugins, "Acme.Greeting", "Naqel.TestPlugin.dll"), FileMode.Open, FileAccess.Read, FileShare.None))
@@ -301,7 +302,7 @@ public sealed class PluginCatalogTests : IDisposable
         var catalog = Catalog();
 
         await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync("Acme.Missing", cancellationToken: Token));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync("Acme.Greeting", "9.0.0", Token));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync("Acme.Greeting", "9.0.0", cancellationToken: Token));
     }
 
     private string Bundled => Path.Combine(_temp, "bundled");
@@ -376,7 +377,7 @@ public sealed class PluginCatalogTests : IDisposable
         Assert.False(File.Exists(readme));
 
         // Never over the user's newer version, nor one the user removed
-        await catalog.InstallAsync("Acme.Other", "2.0.0", Token);
+        await catalog.InstallAsync("Acme.Other", "2.0.0", Feed, Token);
         catalog.Remove("Acme.Greeting");
         PluginCatalog.ApplyPending(Plugins);
         PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0", extraFiles: Readme("third"));
@@ -466,39 +467,168 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, "Proless")]
-    [InlineData(true, "Somebody")]
-    [InlineData(true, null)]
-    public async Task Naqels_own_plugins_arent_taken_from_anyone_else(bool fromNuGetOrg, string? owners)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Plugins_are_found_among_a_feeds_other_packages_whatever_theyre_called(bool knowsTypes)
     {
-        PluginPackages.Write(fromNuGetOrg ? NuGetOrg : Feed, "naqel.plugin.Http", "9.0.0", owners: owners);
-        PluginPackages.Write(fromNuGetOrg ? Feed : NuGetOrg, "Acme.Greeting", "1.0.0");
-        var catalog = WithNuGetOrg();
+        using var feed = new FakeFeed(knowsTypes, ["Greetings", "naqel.plugin.of.somebody", "Zzz"]);
+        var catalog = new PluginCatalog(Plugins, [feed.Index]);
 
-        Assert.Equal(["Acme.Greeting"], (await catalog.SearchAsync(cancellationToken: Token)).Entries.Select(entry => entry.Id));
-        Assert.Null(await catalog.FindUpdateAsync("Naqel.Plugin.Http", "1.0.0", Token));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync("Naqel.Plugin.Http", cancellationToken: Token));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync("Naqel.Plugin.Http", "9.0.0", Token));
-        Assert.Empty(catalog.Pending);
+        var all = await catalog.SearchAsync(cancellationToken: Token);
+        var some = await catalog.SearchAsync("greet", Token);
+
+        Assert.Equal(["Greetings", "naqel.plugin.of.somebody", "Zzz"], all.Entries.Select(entry => entry.Id));
+        Assert.All(all.Entries, entry => Assert.False(entry.Origin.Official));
+        Assert.Equal(["Greetings"], some.Entries.Select(entry => entry.Id));
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Naqels_own_plugins_come_with_it_or_from_its_account(bool bundled)
+    [InlineData(true, "Proless", true)]
+    [InlineData(true, "Somebody", false)]
+    [InlineData(true, null, false)]
+    [InlineData(false, "Proless", false)]
+    public async Task A_plugin_is_naqels_own_by_who_its_from_never_by_its_name(bool fromNuGetOrg, string? owners, bool own)
     {
-        var folder = Path.Combine(_temp, "bundled");
-        // Another's newer one, in a source searched before nuget.org, changes nothing
-        PluginPackages.Write(Feed, "Naqel.Plugin.Http", "9.0.0");
-        PluginPackages.Write(bundled ? folder : NuGetOrg, "Naqel.Plugin.Http", "2.0.0", owners: "Proless");
+        Directory.CreateDirectory(Feed);
         Directory.CreateDirectory(NuGetOrg);
-        var catalog = WithNuGetOrg(bundled ? folder : null);
+        PluginPackages.Write(fromNuGetOrg ? NuGetOrg : Feed, "Naqel.Plugin.Http", "9.0.0", owners: owners);
+        var catalog = WithNuGetOrg();
 
         var found = Assert.Single((await catalog.SearchAsync(cancellationToken: Token)).Entries);
-        var update = await catalog.FindUpdateAsync("Naqel.Plugin.Http", "1.0.0", Token);
-        var (manifest, _) = await catalog.InstallAsync("Naqel.Plugin.Http", cancellationToken: Token);
+        await catalog.InstallAsync("Naqel.Plugin.Http", cancellationToken: Token);
+        PluginCatalog.ApplyPending(Plugins);
 
-        Assert.Equal(("2.0.0", "2.0.0", "2.0.0", bundled), (found.Version, update?.Version, manifest.Version, found.ComesWithNaqel));
+        Assert.Equal((own, own), (found.Origin.Official, catalog.OriginOf("Naqel.Plugin.Http")?.Official));
+    }
+
+    [Fact]
+    public async Task An_installed_plugin_is_only_updated_from_who_its_from_unless_another_source_is_chosen()
+    {
+        // Another's newer one of the same id, in a source searched before nuget.org
+        PluginPackages.Write(Feed, "Acme.Greeting", "9.0.0");
+        PluginPackages.Write(NuGetOrg, "Acme.Greeting", "1.0.0", owners: "acme");
+        PluginPackages.Write(NuGetOrg, "Acme.Greeting", "2.0.0", owners: "acme");
+        var catalog = WithNuGetOrg();
+        await catalog.InstallAsync("Acme.Greeting", "1.0.0", NuGetOrg, Token);
+
+        var update = await catalog.FindUpdateAsync("Acme.Greeting", "1.0.0", Token);
+        var (updated, _) = await catalog.InstallAsync("Acme.Greeting", cancellationToken: Token);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync("Acme.Greeting", "9.0.0", cancellationToken: Token));
+        var (chosen, _) = await catalog.InstallAsync("Acme.Greeting", "9.0.0", Feed, Token);
+
+        Assert.Equal(("2.0.0", NuGetOrg), (update?.Version, update?.Source));
+        Assert.Equal(("2.0.0", "9.0.0"), (updated.Version, chosen.Version));
+        Assert.Equal([Feed], catalog.OriginOf("Acme.Greeting")?.Publishers);
+        // Owned by someone else by now, it's no update either
+        PluginPackages.Write(NuGetOrg, "Acme.Greeting", "3.0.0", owners: "somebody");
+        await catalog.InstallAsync("Acme.Greeting", "3.0.0", NuGetOrg, Token);
+        PluginPackages.Write(NuGetOrg, "Acme.Greeting", "4.0.0", owners: "acme");
+        Assert.Null(await catalog.FindUpdateAsync("Acme.Greeting", "3.0.0", Token));
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("whats-in-a-folder")]
+    [InlineData("package")]
+    [InlineData("extracted-package")]
+    public async Task A_plugin_is_installed_from_a_file(string kind)
+    {
+        var extra = new Dictionary<string, byte[]> { ["locales/de.json"] = "{}"u8.ToArray(), ["Naqel.Abstractions.dll"] = [1], [PluginOrigin.FileName] = "{\"Official\":true}"u8.ToArray() };
+        var package = PluginPackages.Write(Path.Combine(_temp, "own"), "My.Plugin", "1.2.0", extraFiles: extra.ToDictionary(file => "plugin/" + file.Key, file => file.Value));
+        await using Stream content = kind switch
+        {
+            "folder" => PluginPackages.Zip("My.Plugin", "1.2.0", "net10.0/", extraFiles: extra),
+            "whats-in-a-folder" => PluginPackages.Zip("My.Plugin", "1.2.0", extraFiles: extra),
+            "package" => File.OpenRead(package),
+            _ => InFolder(package)
+        };
+        var catalog = Catalog();
+
+        using (var file = await catalog.OpenAsync(content, Token))
+        {
+            await catalog.InstallAsync(file, Token);
+        }
+        var set = await LoadAsync();
+
+        var plugin = Assert.Single(set.Plugins).Manifest;
+        Assert.Equal(("My.Plugin", "1.2.0"), (plugin.Id, plugin.Version));
+        // As its folder is, but for the contracts, which Naqel has itself, and where it says it's from
+        Assert.Equal([".origin.json", "Naqel.TestPlugin.dll", "locales/de.json", "plugin.json"],
+            Directory.GetFiles(Path.Combine(Plugins, "My.Plugin"), "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Path.Combine(Plugins, "My.Plugin"), file).Replace('\\', '/')).Order(StringComparer.Ordinal));
+        Assert.Equal((false, true), (catalog.OriginOf("My.Plugin")!.Official, catalog.OriginOf("My.Plugin")!.Local));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(Plugins, ".pending")));
+    }
+
+    // A package as it's extracted, in a folder that's a ZIP file of its own
+    private static MemoryStream InFolder(string package)
+    {
+        var content = new MemoryStream();
+        using (var from = ZipFile.OpenRead(package))
+        using (var zip = new ZipArchive(content, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var entry in from.Entries)
+            {
+                using var input = entry.Open();
+                using var output = zip.CreateEntry("My.Plugin.1.2.0/" + entry.FullName).Open();
+                input.CopyTo(output);
+            }
+        }
+        content.Position = 0;
+        return content;
+    }
+
+    [Theory]
+    [InlineData("no-zip", "neither a NuGet package nor a ZIP file")]
+    [InlineData("no-manifest", "no plugin.json")]
+    [InlineData("other-contract", "incompatible")]
+    [InlineData("path-as-id", "isn't a plugin's id")]
+    [InlineData("no-version", "needs a version")]
+    [InlineData("escaping-file", "outside its plugin folder")]
+    public async Task A_file_that_isnt_a_plugin_this_Naqel_can_load_is_refused_and_leaves_nothing(string problem, string said)
+    {
+        await using Stream content = problem switch
+        {
+            "no-zip" => new MemoryStream([1, 2, 3]),
+            "no-manifest" => InFolder(PluginPackages.Write(Path.Combine(_temp, "own"), "My.Plugin", "1.2.0", manifest: false)),
+            "other-contract" => PluginPackages.Zip("My.Plugin", abstractions: PluginPackages.NextMajor),
+            "path-as-id" => PluginPackages.Zip("../evil"),
+            "no-version" => PluginPackages.Zip("My.Plugin", ""),
+            _ => PluginPackages.Zip("My.Plugin", extraFiles: new Dictionary<string, byte[]> { ["../../evil.dll"] = [1] })
+        };
+        var catalog = Catalog();
+
+        var refused = await Assert.ThrowsAsync<InvalidDataException>(async () =>
+        {
+            using var file = await catalog.OpenAsync(content, Token);
+            await catalog.InstallAsync(file, Token);
+        });
+
+        Assert.Contains(said, refused.Message, StringComparison.Ordinal);
+        Assert.Empty(catalog.Pending);
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(Plugins, ".pending")));
+        Assert.Empty(Directory.GetFiles(_temp, "evil.dll", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task One_installed_from_a_file_is_left_to_the_user_by_updates_and_by_what_comes_with_naqel()
+    {
+        PluginPackages.Write(Bundled, "My.Plugin", "2.0.0");
+        PluginPackages.Write(Feed, "My.Plugin", "3.0.0");
+        var catalog = new PluginCatalog(Plugins, [Feed], Bundled);
+        using (var file = await catalog.OpenAsync(PluginPackages.Zip("My.Plugin"), Token))
+        {
+            await catalog.InstallAsync(file, Token);
+        }
+        PluginCatalog.ApplyPending(Plugins);
+
+        await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
+
+        Assert.Null(await catalog.FindUpdateAsync("My.Plugin", "1.0.0", Token));
+        Assert.Empty(catalog.Pending);
+        Assert.Equal("1.0.0", Assert.Single(catalog.Installed).Version);
+        // Chosen in the catalog, it's replaced
+        await catalog.InstallAsync("My.Plugin", "3.0.0", Feed, Token);
+        Assert.Equal([new PendingPluginChange("My.Plugin", "3.0.0")], catalog.Pending);
     }
 
     [Fact]
@@ -510,8 +640,8 @@ public sealed class PluginCatalogTests : IDisposable
         var catalog = new PluginCatalog(Plugins, [gone, Feed]) { Patience = TimeSpan.FromSeconds(3) };
 
         var search = await catalog.SearchAsync(cancellationToken: Token);
-        var update = await catalog.FindUpdateAsync("Acme.Greeting", "0.9.0", Token);
         await catalog.InstallAsync("Acme.Greeting", cancellationToken: Token);
+        var update = await catalog.FindUpdateAsync("Acme.Greeting", "0.9.0", Token);
 
         Assert.Equal(["Acme.Greeting"], search.Entries.Select(entry => entry.Id));
         Assert.Equal([gone], search.Unreachable);
