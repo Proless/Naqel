@@ -13,7 +13,9 @@ Work continues on a Linux server with Docker and no display:
 - **No .NET SDK on the machine, on purpose:** run every `dotnet` command as `build/dotnet.sh <args>`, which runs it in a container on the repository. Don't install the SDK.
 - **Node.js is on the machine** (nvm) for the web UI; browsers for its tests come from Playwright's image, not the machine.
 - **The desktop app runs here only in a container on a virtual display** ([how](src/Desktop/CLAUDE.md)), on Linux; its window tests render headless.
-- Long builds and test runs go in the background, with their output in a file.
+- **Go easy on its CPU:** run no tests on it (see [how to work](#how-to-work)), and build only what a change needs, such as the one project whose generated files it changes, in the background, with the output in a file.
+
+What builds and tests everything, for another machine, or when the user asks for it:
 
 ```bash
 build/dotnet.sh build Naqel.slnx
@@ -27,12 +29,13 @@ Every other command is in [development](docs/guides/development.md) and [testing
 ## How to work
 
 - **One phase, or one topic, at a time, with tests.** The user reviews when a phase is done, not each change; report then.
-- **Branch, then merge, no pull requests:** branch from `main` for each topic, commit, and once it builds and its tests, checks and browser tests pass, merge it into `main` with a merge commit (`git merge --no-ff`), push `main`, and delete the branch. Check CI on `main` after pushing, and fix a red run at once.
-- **Commits:** the repository is public. Use the repo-local identity (`61435433+Proless@users.noreply.github.com`) and no AI attribution or co-author lines. One commit per topic, each building and passing on its own. Don't tag or publish unless asked.
-- **What a change needs** is the checklist in [CONTRIBUTING.md](CONTRIBUTING.md#what-every-change-needs): no warnings, tests proven able to fail, contracts and generated files current, docs current (area README and CLAUDE.md, guides, architecture, SRS status, `CHANGELOG.md` for the libraries), no secrets.
+- **Branch, then merge, no pull requests:** branch from `main` for each topic, commit, merge it into `main` with a merge commit (`git merge --no-ff`), push `main`, and delete the branch.
+- **CI runs the tests, not this machine:** whatever the change, write or change its tests, but run none here: no unit, web UI or browser tests, no image build. Push, then check CI's result, and fix a red run at once. A change is done once CI is green; report what it said. This goes before what an area's `CLAUDE.md` says about running tests.
+- **Commits:** the repository is public. Use the repo-local identity (`61435433+Proless@users.noreply.github.com`) and no AI attribution or co-author lines. One commit per topic, each meant to build and pass on its own. Don't tag or publish unless asked.
+- **What a change needs** is the checklist in [CONTRIBUTING.md](CONTRIBUTING.md#what-every-change-needs): no warnings, tests, contracts and generated files current, docs current (area README and CLAUDE.md, guides, architecture, SRS status, `CHANGELOG.md` for the libraries), no secrets.
 - **No backward compatibility until the first public release:** Naqel is still in development, with no users to keep working. Don't keep old code, functions, addresses or settings alongside their replacements, and don't add redirects, fallbacks or migrations for older versions: change every caller, the tests and the docs together, and remove what's replaced. The releases so far, such as `0.1.0-preview`, are for testing only, not the first public release. This holds until the user explicitly says otherwise, whatever is released meanwhile; only then do NFR-CMP-01 and NFR-CMP-03 apply.
 - **Decisions are the user's:** ask before choosing a framework, a dependency, a layout or anything else costly to undo.
-- **CI** builds and tests on Linux and Windows and checks the Docker image (`.github/workflows/ci.yml`); after pushing, check the run with `gh api`. Races and platform behaviour often show only on Linux: reproduce them with `NAQEL_DOCKER_ARGS="--cpus=2" build/dotnet.sh test …` in a loop before fixing.
+- **CI** builds and tests on Linux and Windows and checks the Docker image (`.github/workflows/ci.yml`); check the run with `gh api`. With every push to `main` it also publishes the server's image as `ghcr.io/proless/naqel:main`, for trying it out, without waiting for the tests. Races and platform behaviour often show only on Linux; where a failure can't be understood from CI's logs, ask before reproducing it here with `NAQEL_DOCKER_ARGS="--cpus=2" build/dotnet.sh test …`.
 - **Line endings:** the repository stores LF. On Windows, files are checked out as CRLF, and the Write tool and `sed -i` produce LF, so normalize new or edited files there: `perl -pi -e 's/(?<!\r)\n/\r\n/' <files>`. On Linux, files stay LF; a shell script with CRLF doesn't run.
 
 ## TODO

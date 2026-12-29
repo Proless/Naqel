@@ -84,3 +84,4 @@ That plain SDK image lacks Skia's native libraries, so the headless window tests
 - **build** (Linux and Windows): builds, checks the docs' links (Linux), checks that the OpenAPI description and the web UI's generated types are current (Linux), checks, tests and builds the web UI (Linux), runs every .NET test, the netstandard2.1 build's tests (Linux), and packs.
 - **storages**: runs what every storage guarantees, and whole torrents, against real servers, which are killed meanwhile for the torrents (`build/test-storage-servers.sh`).
 - **docker**: builds the image, runs the smoke test and the browser tests, and keeps their results.
+- **main-image**: on a push to `main`, publishes the server's image as `ghcr.io/proless/naqel:main`, for trying it out, without waiting for the tests.

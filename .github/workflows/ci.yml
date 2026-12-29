@@ -1,6 +1,7 @@
 # Builds and tests every push and pull request on Linux and Windows, for every target framework, checks, tests and
 # builds the web UI, packs the NuGet packages and the plugins, and builds and checks the server's Docker image, web UI
-# included. Each part is released on its own by its tag (build/release.py): v<version> publishes the server's image
+# included. A push to main also publishes the server's image as ghcr.io/proless/naqel:main, for trying it out. Each part
+# is released on its own by its tag (build/release.py): v<version> publishes the server's image
 # to ghcr.io, which needs nothing more; libraries/v<version>, abstractions/v<version> and plugins/<name>/v<version>
 # publish that part's packages to nuget.org, through trusted publishing with no stored key.
 name: CI
@@ -148,6 +149,48 @@ jobs:
           name: web-ui-test-results
           path: src/Server/Naqel.Web/test-results
           if-no-files-found: ignore
+
+  # What's on main as an image to try, ghcr.io/proless/naqel:main, for linux/amd64. It doesn't wait for the tests, so it
+  # may be one that fails them, and it's no release
+  main-image:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    # Only the last push's, so an older one that takes longer never replaces it
+    concurrency:
+      group: main-image
+      cancel-in-progress: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/naqel
+          tags: type=ref,event=branch
+          labels: |
+            org.opencontainers.image.title=Naqel Server
+            org.opencontainers.image.description=Naqel, the download and upload manager, as a self-hosted service with a REST API
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
 
   # The app's tag publishes the server's image to GitHub's container registry, for linux/amd64 and linux/arm64: tagged
   # with the version, and latest unless it's a prerelease
