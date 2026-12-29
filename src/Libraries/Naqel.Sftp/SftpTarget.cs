@@ -182,9 +182,10 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
             catch (NotSupportedException)
             {
                 // Without OpenSSH's rename, one onto a file fails, so the file goes first
-                if (await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) is { IsFolder: false })
+                if (await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) is { IsFolder: false }
+                    && await SftpStorage.FindOwnAsync(connection, storage.FullPath(path), cancellationToken).ConfigureAwait(false) is { } own)
                 {
-                    await connection.DeleteFileAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false);
+                    await own.DeleteAsync(cancellationToken).ConfigureAwait(false);
                 }
                 await connection.RenameAsync(storage.FullPath(file.PartialPath), storage.FullPath(path), replace: false, cancellationToken).ConfigureAwait(false);
             }

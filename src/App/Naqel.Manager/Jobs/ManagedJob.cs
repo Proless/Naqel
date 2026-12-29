@@ -5,10 +5,17 @@ namespace Naqel.Manager;
 /// <summary>
 /// A job and what the manager holds for it. Changed only under the manager's lock.
 /// </summary>
-internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? engineJobId)
+internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? engineJobId, LinkPasswords? passwords = null)
 {
-    /// <summary>What the job is now; replaced, never changed, so it can be handed out.</summary>
-    public JobInfo Info { get; set; } = info;
+    /// <summary>The job's links with the passwords in them, where they have some, which only its engine gets.</summary>
+    public LinkPasswords? Passwords { get; set; } = passwords;
+
+    /// <summary>What the job is now, without its links' passwords; replaced, never changed, so it can be handed out.</summary>
+    public JobInfo Info
+    {
+        get;
+        set => field = Passwords?.Hide(value) ?? value;
+    } = passwords?.Hide(info) ?? info;
 
     /// <summary>The engine that runs the job, or <c>null</c> when it isn't available.</summary>
     public ITransferEngine? Engine { get; set; } = engine;
@@ -46,7 +53,7 @@ internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? 
     /// <summary>Stops the completion steps, when they run.</summary>
     public CancellationTokenSource? Finishing { get; set; }
 
-    public JobRequest Request => new(Info.Id, Info.Reference, Info.Destination) { Resolver = Info.Resolver, Limits = Info.Limits, WriteMode = Info.WriteMode, Move = Info.Move, Settings = Info.Settings };
+    public JobRequest Request => new(Info.Id, LinkPasswords.Whole(Info.Reference, Passwords?.Reference), LinkPasswords.Whole(Info.Destination, Passwords?.Destination)) { Resolver = Info.Resolver, Limits = Info.Limits, WriteMode = Info.WriteMode, Move = Info.Move, Settings = Info.Settings };
 
     public StoredJob Stored => new(Info, EngineJobId);
 }

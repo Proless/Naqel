@@ -110,6 +110,17 @@ public sealed class FakeSftpServer
         }
     }
 
+    /// <summary>Makes a link at <paramref name="path"/> to <paramref name="target"/>, which needn't be there.</summary>
+    public void AddLink(string path, string target)
+    {
+        lock (_lock)
+        {
+            var full = Full(path);
+            AddFolders(Parent(full));
+            _nodes[full] = Node.Link(Full(target));
+        }
+    }
+
     public byte[]? FileAt(string path)
     {
         lock (_lock)
@@ -149,6 +160,22 @@ public sealed class FakeSftpServer
         }
     }
 
+    // Where a path is once the links on the way are followed, and the last one too, or not to get the link itself
+    private string Real(string path, bool followLast = true)
+    {
+        var real = "/";
+        var names = Full(path).Split('/', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < names.Length; i++)
+        {
+            real = real == "/" ? "/" + names[i] : real + "/" + names[i];
+            if ((followLast || i < names.Length - 1) && _nodes.TryGetValue(real, out var node) && node.Target is { } target)
+            {
+                real = Real(target);
+            }
+        }
+        return real;
+    }
+
     private static string Full(string path) => path == "." ? Home : path.StartsWith("/", StringComparison.Ordinal) ? path : Home + "/" + path;
 
     private static string Parent(string full)
@@ -161,11 +188,16 @@ public sealed class FakeSftpServer
     {
         public bool IsFolder { get; private init; }
 
+        /// <summary>Where a link leads, or <c>null</c> for anything else.</summary>
+        public string? Target { get; private init; }
+
         public MemoryStream Content { get; } = new();
 
         public DateTimeOffset Modified { get; set; }
 
         public static Node Folder() => new() { IsFolder = true, Modified = DateTimeOffset.UtcNow };
+
+        public static Node Link(string target) => new() { Target = target, Modified = DateTimeOffset.UtcNow };
 
         public static Node File(byte[] content, DateTimeOffset modified)
         {
@@ -181,18 +213,24 @@ public sealed class FakeSftpServer
 
         public Task<SftpEntry?> GetAsync(string path, CancellationToken cancellationToken) => Run(() =>
         {
-            var full = Full(path);
-            return server._nodes.TryGetValue(full, out var node) ? EntryOf(full, node) : null;
+            return server._nodes.TryGetValue(server.Real(path), out var node) ? EntryOf(Full(path), node) : null;
         });
 
-        public Task<IReadOnlyList<SftpEntry>> ListAsync(string path, CancellationToken cancellationToken) => Run(() =>
+        public Task<IReadOnlyList<SftpEntry>> ListAsync(string path, CancellationToken cancellationToken) => ListAsync(path, follow: true);
+
+        public async Task<IReadOnlyList<SftpOwnEntry>> ListOwnAsync(string path, CancellationToken cancellationToken) =>
+            [.. (await ListAsync(path, follow: false)).Select(entry => new SftpOwnEntry(entry.Name, entry.IsFolder, _ =>
+                DeleteAsync(server.Real(path).TrimEnd('/') + "/" + entry.Name, entry.IsFolder)))];
+
+        private Task<IReadOnlyList<SftpEntry>> ListAsync(string path, bool follow) => Run(() =>
         {
-            var full = Full(path);
+            var full = server.Real(path);
             if (!server._nodes.TryGetValue(full, out var folder) || !folder.IsFolder)
             {
                 throw new TransferException($"'{path}' not found", TransferErrorKind.NotFound);
             }
-            return (IReadOnlyList<SftpEntry>)[.. server._nodes.Where(pair => pair.Key != "/" && Parent(pair.Key) == full).Select(pair => EntryOf(pair.Key, pair.Value))];
+            return (IReadOnlyList<SftpEntry>)[.. server._nodes.Keys.Where(key => key != "/" && Parent(key) == full)
+                .Select(key => server._nodes.TryGetValue(follow ? server.Real(key) : key, out var node) ? EntryOf(key, node) : null).OfType<SftpEntry>()];
         });
 
         public Task<Stream> OpenReadAsync(string path, long offset, CancellationToken cancellationToken) => Run(() =>
@@ -242,23 +280,20 @@ public sealed class FakeSftpServer
             return true;
         });
 
-        public Task DeleteFileAsync(string path, CancellationToken cancellationToken) => Run(() =>
-        {
-            FileNode(path);
-            server._nodes.Remove(Full(path));
-            return true;
-        });
+        // By its path, SSH.NET deletes what a link leads to
+        public Task DeleteFileAsync(string path, CancellationToken cancellationToken) => DeleteAsync(server.Real(path), folder: false);
 
-        public Task DeleteFolderAsync(string path, CancellationToken cancellationToken) => Run(() =>
+        public Task DeleteFolderAsync(string path, CancellationToken cancellationToken) => DeleteAsync(server.Real(path), folder: true);
+
+        private Task DeleteAsync(string full, bool folder) => Run(() =>
         {
-            var full = Full(path);
-            if (!server._nodes.TryGetValue(full, out var node) || !node.IsFolder)
+            if (!server._nodes.TryGetValue(full, out var node) || node.IsFolder != folder)
             {
-                throw new TransferException($"'{path}' not found", TransferErrorKind.NotFound);
+                throw new TransferException($"'{full}' not found", TransferErrorKind.NotFound);
             }
-            if (server._nodes.Keys.Any(key => key != full && key.StartsWith(full + "/", StringComparison.Ordinal)))
+            if (folder && server._nodes.Keys.Any(key => key != full && key.StartsWith(full + "/", StringComparison.Ordinal)))
             {
-                throw new TransferException($"The server refused it ({path}): the folder isn't empty", TransferErrorKind.Protocol);
+                throw new TransferException($"The server refused it ({full}): the folder isn't empty", TransferErrorKind.Protocol);
             }
             server._nodes.Remove(full);
             return true;
@@ -298,7 +333,7 @@ public sealed class FakeSftpServer
         public void Dispose() => IsConnected = false;
 
         private Node FileNode(string path) =>
-            server._nodes.TryGetValue(Full(path), out var node) && !node.IsFolder
+            server._nodes.TryGetValue(server.Real(path), out var node) && !node.IsFolder
                 ? node
                 : throw new TransferException($"'{path}' not found", TransferErrorKind.NotFound);
 

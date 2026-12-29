@@ -44,11 +44,12 @@ internal sealed class FollowedNaqels(DesktopEvents local, Func<ServerConnection,
                 await _server.DisposeAsync().ConfigureAwait(false);
                 _server = null;
             }
-            _serverId = shown?.Id;
-            ShownName = shown?.Name;
+            (_serverId, ShownName) = (null, shown?.Name);
             if (shown != null)
             {
+                // Where its key can't be read, it isn't followed yet, so the next time tries again
                 var client = await clientOf(shown).ConfigureAwait(false);
+                _serverId = shown.Id;
                 _server = new DesktopEvents(client, notify, shown.Name, client) { FirstRetry = FirstRetry };
                 _server.Start();
             }

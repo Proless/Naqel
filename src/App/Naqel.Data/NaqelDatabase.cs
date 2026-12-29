@@ -12,6 +12,9 @@ namespace Naqel.Data;
 /// </summary>
 public sealed class NaqelDatabase : IAsyncDisposable
 {
+    /// <summary>The database's name in the data folder.</summary>
+    public const string FileName = "naqel.db";
+
     private readonly string _connectionString;
     private readonly DbContextOptions<NaqelDbContext> _options;
     private readonly SemaphoreSlim _writes = new(1, 1);

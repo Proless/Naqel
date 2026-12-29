@@ -44,8 +44,11 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     /// <summary>What the user is told once a test notification is sent, in Naqel's language.</summary>
     public static string Sent(IPluginLocalizer localizer) => localizer.Format("test.sent", "Test notification sent");
 
-    /// <summary>A client for one plugin's notifications, its connections renewed now and then.</summary>
-    public static HttpClient NewClient() => new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+    /// <summary>
+    /// A client for one plugin's notifications, its connections renewed now and then. It follows no redirect, which would hand
+    /// an entry's key, and the notification, to whichever server it names.
+    /// </summary>
+    public static HttpClient NewClient() => new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false })
     {
         Timeout = TimeSpan.FromSeconds(30)
     };
@@ -160,7 +163,10 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
         {
             if (!response.IsSuccessStatusCode)
             {
-                throw new HttpRequestException($"{service} responded with {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
+                var moved = response.Headers.Location is { } location && (int)response.StatusCode is >= 300 and < 400
+                    ? $", as it's at {new Uri(request.RequestUri!, location).GetLeftPart(UriPartial.Path)} now: change its URL"
+                    : "";
+                throw new HttpRequestException($"{service} responded with {(int)response.StatusCode} {response.ReasonPhrase}{moved}", null, response.StatusCode);
             }
         }
     }

@@ -196,7 +196,7 @@ public sealed class HttpTarget : ITransferTarget
             {
                 throw HttpErrors.FromStatus(response, TransferSide.Target);
             }
-            Location = (response.Headers.Location is { } location ? new Uri(target.Uri, location) : target.Uri).AbsoluteUri;
+            Location = HttpTransport.WithoutSignIn(response.Headers.Location is { } location ? new Uri(target.Uri, location) : target.Uri).AbsoluteUri;
             if (response.Headers.ETag is { } etag)
             {
                 _metadata["etag"] = etag.ToString();

@@ -76,7 +76,7 @@ public sealed class HttpSource : ILinkedSource
     {
         get
         {
-            var (current, answered) = (_current, _answered);
+            var (current, answered) = (HttpTransport.WithoutSignIn(_current), _answered);
             return answered == null || answered == current ? [new SourceLink(current, IsDirect: true)] : [new SourceLink(current, IsDirect: false), new SourceLink(answered, IsDirect: true)];
         }
     }
@@ -277,7 +277,7 @@ public sealed class HttpSource : ILinkedSource
             Length = length,
             SupportsRanges = supportsRanges,
             IsRepeatable = true,
-            Identity = Options.Identity ?? Uri.AbsoluteUri,
+            Identity = Options.Identity ?? HttpTransport.WithoutSignIn(Uri).AbsoluteUri,
             Version = HasYoungDate(response) ? null : ValidatorOf(response),
             Name = Options.Name ?? GetName(response),
             ContentType = headers.ContentType?.ToString(),

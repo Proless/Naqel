@@ -33,6 +33,7 @@ public sealed class StorageUnderTest : IDisposable
     private readonly Func<IEnumerable<string>> _paths;
     private readonly Func<string, byte[]?> _content;
     private readonly Action<string, byte[]> _put;
+    private readonly Action<string, string>? _link;
     private readonly Action? _breakConnections;
     private readonly Action? _loseRenameAnswer;
     private readonly List<IDisposable> _owned = [];
@@ -72,6 +73,11 @@ public sealed class StorageUnderTest : IDisposable
                 using var file = new FileStream(folder.File(path), FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
                 file.Write(content, 0, content.Length);
             };
+            // Making one takes a privilege on Windows; and Samba and Apache show what a link leads to in its place, and don't say so
+            if (!OperatingSystem.IsWindows() && kind is StorageKind.Folder or StorageKind.Sftp)
+            {
+                _link = (path, target) => File.CreateSymbolicLink(folder.File(path), Path.GetRelativePath(Path.GetDirectoryName(folder.File(path))!, folder.File(target)));
+            }
             return;
         }
         switch (kind)
@@ -93,6 +99,7 @@ public sealed class StorageUnderTest : IDisposable
                 _paths = () => ssh.PathsUnder("files");
                 _content = path => ssh.FileAt("files/" + path);
                 _put = (path, content) => ssh.AddFile("files/" + path, content);
+                _link = (path, target) => ssh.AddLink("files/" + path, "files/" + target);
                 _breakConnections = ssh.Disconnect;
                 _loseRenameAnswer = () => ssh.LosesRenameAnswer = true;
                 break;
@@ -103,6 +110,7 @@ public sealed class StorageUnderTest : IDisposable
                 _paths = share.Paths;
                 _content = share.FileAt;
                 _put = share.AddFile;
+                _link = share.AddLink;
                 _breakConnections = share.Disconnect;
                 _loseRenameAnswer = () => share.LosesRenameAnswer = true;
                 break;
@@ -122,6 +130,14 @@ public sealed class StorageUnderTest : IDisposable
 
     /// <summary>Writes a file as someone else does, whatever is there, with its folders.</summary>
     public void Put(string path, byte[] content) => _put(path, content);
+
+    /// <summary>Makes a link in a folder that's there, as someone else does, which not every storage has or tells of.</summary>
+    /// <returns>Whether it did</returns>
+    public bool Link(string path, string target)
+    {
+        _link?.Invoke(path, target);
+        return _link != null;
+    }
 
     /// <summary>Breaks every open connection, which nothing can where there are none or on a real server.</summary>
     /// <returns>Whether it did</returns>

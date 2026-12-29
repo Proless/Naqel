@@ -66,6 +66,85 @@ public sealed class JobManagerTests : IAsyncDisposable
     // An engine that takes torrent files, as BitTorrent does
     private static FakeEngine TorrentEngine() => new("torrents", "location") { Handles = reference => reference.AbsolutePath.EndsWith(".torrent", StringComparison.Ordinal) };
 
+    #region Links with passwords
+
+    [Fact]
+    public async Task A_links_password_goes_to_its_engine_alone_also_after_a_restart_and_goes_with_the_job()
+    {
+        var engine = new FakeEngine();
+        var store = new MemoryJobStore();
+        var secrets = new MemorySecretStore();
+        var observer = new RecordingObserver();
+        JobManagerOptions Options() => new() { Engines = { engine }, Store = store, Secrets = secrets, Observers = { observer } };
+        var (link, destination) = (new Uri("fake://me:p%40ss@host/a%20b"), new Uri("fake://you:other@host/up/"));
+        var manager = await StartAsync(Options());
+        var job = await manager.AddAsync(link, destination, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Preparing);
+
+        void OnlyTheEngineHasThem()
+        {
+            var request = engine.Job(job.Id).Request;
+            Assert.Equal((link.OriginalString, destination.OriginalString), (request.Reference.OriginalString, request.Destination.OriginalString));
+            var shown = manager.Find(job.Id)!;
+            Assert.Equal(("fake://host/a%20b", "fake://host/up/"), (shown.Reference.OriginalString, shown.Destination.OriginalString));
+        }
+        OnlyTheEngineHasThem();
+        Assert.Equal("fake://host/a%20b", job.Reference.OriginalString);
+
+        await manager.PauseAsync(job.Id, Token);
+        await manager.DisposeAsync();
+        manager = await StartAsync(Options());
+        Assert.Equal(1, engine.Job(job.Id).Attached);
+        OnlyTheEngineHasThem();
+
+        // Whatever an engine says of the link it got
+        await manager.ResumeAsync(job.Id, Token);
+        await StateAsync(manager, job.Id, JobState.Preparing);
+        engine.Job(job.Id).Report(new JobSnapshot
+        {
+            State = JobState.Failed,
+            Error = new JobError(TransferErrorKind.NotFound, $"{link} and {link.AbsoluteUri} not found", IsTransient: false) { Arguments = new Dictionary<string, string> { ["link"] = link.AbsoluteUri } }
+        });
+        await StateAsync(manager, job.Id, JobState.Failed);
+        var failed = manager.Find(job.Id)!;
+        Assert.Equal("fake://host/a%20b", failed.Error!.Arguments["link"]);
+        Assert.DoesNotContain("ss@", failed.Error.Message + failed.Progress.Error!.Message, StringComparison.Ordinal);
+
+        var kept = Assert.Single(await store.LoadAsync(Token));
+        var everything = System.Text.Json.JsonSerializer.Serialize(kept.Job) + string.Concat(observer.Events.Select(each => System.Text.Json.JsonSerializer.Serialize(each.Job)));
+        Assert.DoesNotContain("p%40ss", everything, StringComparison.Ordinal);
+        Assert.DoesNotContain("other@", everything, StringComparison.Ordinal);
+
+        Assert.NotNull(await secrets.GetAsync($"naqel.job-passwords:{job.Id}", "links", Token));
+        await manager.RemoveAsync(job.Id, cancellationToken: Token);
+        Assert.Null(await secrets.GetAsync($"naqel.job-passwords:{job.Id}", "links", Token));
+    }
+
+    [Fact]
+    public async Task The_password_of_the_place_a_rule_gives_a_job_goes_to_its_engine_alone_too()
+    {
+        var engine = new FakeEngine();
+        var store = new MemoryJobStore();
+        var secrets = new MemorySecretStore();
+        var place = new Uri("fake://me:secret@host/films/");
+        JobManagerOptions Options() => new() { Engines = { engine }, Store = store, Secrets = secrets, Placement = new Rules(place.AbsoluteUri[..^1]) };
+        var manager = await StartAsync(Options());
+        var job = await manager.AddAsync(Link(1), Destination, data: PlacedByRules, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Preparing);
+
+        Assert.Equal(place, await engine.Host!.PlaceAsync(engine.Job(job.Id).Request, Film, Token));
+        await EventuallyAsync(() => manager.Find(job.Id)!.Destination.OriginalString == "fake://host/films/", "the job says where it goes");
+        await manager.PauseAsync(job.Id, Token);
+        await manager.DisposeAsync();
+        manager = await StartAsync(Options());
+
+        Assert.Equal("fake://host/films/", manager.Find(job.Id)!.Destination.OriginalString);
+        Assert.Equal(place.OriginalString, engine.Job(job.Id).Request.Destination.OriginalString);
+        Assert.Equal(place.OriginalString, (await engine.Host.PlaceAsync(engine.Job(job.Id).Request, Film, Token)).OriginalString);
+    }
+
+    #endregion
+
     #region Where the rules place a job
 
     // Places each job in a folder, and counts how often it was asked

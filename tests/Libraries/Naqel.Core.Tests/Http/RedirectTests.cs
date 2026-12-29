@@ -33,6 +33,23 @@ public sealed class RedirectTests
     }
 
     [Fact]
+    public async Task A_url_with_a_password_signs_in_to_its_own_server_and_is_never_said()
+    {
+        using var other = new LoopbackHttpServer(_ => new LoopbackHttpServer.Response(200, None, Content));
+        using var first = new LoopbackHttpServer(_ => new LoopbackHttpServer.Response(302,
+            new Dictionary<string, string> { ["Location"] = other.Uri("/file.bin").AbsoluteUri }, []));
+        using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        var source = new HttpTransport(client).Get(first.Uri("/a%20b.bin").AbsoluteUri.Replace("http://", "http://me:p%40ss:word@", StringComparison.Ordinal));
+
+        var result = await Transfer.From(source).To(new MemoryTarget()).RunAsync(cancellationToken: Token);
+
+        Assert.Equal("Basic " + Convert.ToBase64String("me:p@ss:word"u8), Assert.Single(first.Requests).Headers["Authorization"]);
+        Assert.False(Assert.Single(other.Requests).Headers.ContainsKey("Authorization"));
+        Assert.Equal(first.Uri("/a%20b.bin").AbsoluteUri, result.Source.Identity);
+        Assert.Equal([first.Uri("/a%20b.bin").AbsoluteUri, other.Uri("/file.bin").AbsoluteUri], source.Links.Select(link => link.Link.AbsoluteUri));
+    }
+
+    [Fact]
     public async Task A_redirected_download_keeps_the_requested_url_as_its_identity()
     {
         using var other = new LoopbackHttpServer(_ => new LoopbackHttpServer.Response(200, new Dictionary<string, string> { ["ETag"] = "\"v1\"" }, Content));

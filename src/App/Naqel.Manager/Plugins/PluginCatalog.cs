@@ -47,6 +47,7 @@ public sealed class PluginCatalog
     private const string PendingFolder = ".pending";
     private const string TrashFolder = ".trash";
     private const string RemovalSuffix = ".remove";
+    private const string StagingSuffix = ".staging";
     private const string PluginFolder = "plugin/";
     private static readonly JsonSerializerOptions ManifestJson = new() { PropertyNameCaseInsensitive = true };
 
@@ -114,7 +115,8 @@ public sealed class PluginCatalog
             {
                 return [];
             }
-            var installs = Directory.GetDirectories(pending).Select(directory => new PendingPluginChange(Path.GetFileName(directory), PluginHost.ReadManifest(directory).Version));
+            // One still being staged isn't pending yet
+            var installs = Directory.GetDirectories(pending).Where(directory => !IsStaging(directory)).Select(directory => new PendingPluginChange(Path.GetFileName(directory), PluginHost.ReadManifest(directory).Version));
             var removals = Directory.GetFiles(pending, "*" + RemovalSuffix).Select(file => new PendingPluginChange(Path.GetFileName(file)[..^RemovalSuffix.Length], null));
             return [.. installs.Concat(removals).OrderBy(change => change.Id, StringComparer.Ordinal)];
         }
@@ -248,27 +250,34 @@ public sealed class PluginCatalog
 
         // Staged whole, then moved into place on the next start; a half-written folder never loads
         var pending = Path.Combine(_plugins, PendingFolder);
-        var staging = Path.Combine(pending, manifest.Id + ".staging");
+        var staging = Path.Combine(pending, manifest.Id + StagingSuffix);
         var target = Path.Combine(pending, manifest.Id);
-        DeleteDirectory(staging);
-        Directory.CreateDirectory(staging);
-        foreach (var file in files)
+        try
         {
-            var destination = Path.GetFullPath(Path.Combine(staging, file[PluginFolder.Length..]));
-            if (!destination.StartsWith(staging + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            DeleteDirectory(staging);
+            Directory.CreateDirectory(staging);
+            foreach (var file in files)
             {
-                DeleteDirectory(staging);
-                throw new InvalidDataException($"The package {id} has a file outside its plugin folder: {file}");
+                var destination = Path.GetFullPath(Path.Combine(staging, file[PluginFolder.Length..]));
+                if (!destination.StartsWith(staging + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"The package {id} has a file outside its plugin folder: {file}");
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                using var input = reader.GetStream(file);
+                using var output = File.Create(destination);
+                await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
             }
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            using var input = reader.GetStream(file);
-            using var output = File.Create(destination);
-            await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(staging, PluginManifest.FileName), JsonSerializer.Serialize(manifest), cancellationToken).ConfigureAwait(false);
+            DeleteDirectory(target);
+            File.Delete(Path.Combine(pending, manifest.Id + RemovalSuffix));
+            Directory.Move(staging, target);
         }
-        await File.WriteAllTextAsync(Path.Combine(staging, PluginManifest.FileName), JsonSerializer.Serialize(manifest), cancellationToken).ConfigureAwait(false);
-        DeleteDirectory(target);
-        File.Delete(Path.Combine(pending, manifest.Id + RemovalSuffix));
-        Directory.Move(staging, target);
+        catch
+        {
+            TryDeleteDirectory(staging);
+            throw;
+        }
         return manifest;
     }
 
@@ -402,8 +411,14 @@ public sealed class PluginCatalog
                 left.Add(id);
             }
         }
-        foreach (var install in Directory.GetDirectories(pending).Where(path => !path.EndsWith(".staging", StringComparison.Ordinal)))
+        foreach (var install in Directory.GetDirectories(pending))
         {
+            if (IsStaging(install))
+            {
+                // Naqel was stopped while it staged it
+                TryDeleteDirectory(install);
+                continue;
+            }
             var id = Path.GetFileName(install);
             if (MoveAside(Path.Combine(pluginsDirectory, id), trash))
             {
@@ -416,6 +431,20 @@ public sealed class PluginCatalog
         }
         EmptyTrash(trash);
         return left;
+    }
+
+    private static bool IsStaging(string directory) => directory.EndsWith(StagingSuffix, StringComparison.Ordinal);
+
+    // What stays behind is in nothing's way, and tried again on the next start
+    private static void TryDeleteDirectory(string directory)
+    {
+        try
+        {
+            DeleteDirectory(directory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     /// <summary>

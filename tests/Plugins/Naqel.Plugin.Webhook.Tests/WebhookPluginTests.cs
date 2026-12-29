@@ -75,6 +75,10 @@ public sealed class WebhookPluginTests : IDisposable
     private static string Hook(string name) => $"https://{name}.example.com/naqel";
 
     [Fact]
+    public async Task Its_secret_never_follows_a_redirect() =>
+        await FollowsNoRedirectAsync(await LoadAsync(Output, _temp), "/hook", ("authentication", "header"), ("header", "X-Key"), ("headerValue", "secret"));
+
+    [Fact]
     public async Task It_loads_with_a_list_of_webhooks_and_an_observer_and_is_translated()
     {
         var plugin = await LoadAsync(Output, _temp);

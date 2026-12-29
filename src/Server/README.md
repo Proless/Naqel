@@ -28,3 +28,5 @@ Open `http://localhost:5080`. Its data is in `server-data` in the repository (`P
 | `/api/v1/events` | The events, as a SignalR stream (`Subscribe`) |
 
 Errors are problem details with the contract's error code as `code`. With a password, everything but `/api/info`, the description and signing in needs a sign-in cookie or an API key (`Authorization: Bearer naqel_…`).
+
+Another website's page can't use the server through its visitor's browser: a change it sends is refused, and so are the events. Without a password, the server answers only to addresses, names without a dot and those of a home network (`.local`, `.lan`, `.home`, `.internal`), unless `NAQEL_ALLOWEDHOSTS` names the ones it has. Programs that aren't a browser aren't affected.

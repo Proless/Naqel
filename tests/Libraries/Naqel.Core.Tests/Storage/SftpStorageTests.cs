@@ -174,6 +174,42 @@ public sealed class SftpStorageTests
         Assert.Equal(("/srv/media", null), (details.Path, details.Available));
     }
 
+    [Theory]
+    [InlineData("files", "/srv/precious")]
+    [InlineData("/", "/srv/precious")]
+    [InlineData("", "/srv/precious")]
+    public async Task Deleting_a_folder_deletes_the_links_in_it_and_never_what_they_lead_to(string folder, string elsewhere)
+    {
+        using var storage = Storage(folder);
+        var root = folder == "/" ? "" : folder == "" ? FakeSftpServer.Home : FakeSftpServer.Home + "/" + folder;
+        _server.AddFile(elsewhere + "/photo.jpg", [1, 2, 3]);
+        _server.AddFile(root + "/old/a.txt", [4]);
+        _server.AddLink(root + "/old/sub/folder", elsewhere);
+        _server.AddLink(root + "/old/file", elsewhere + "/photo.jpg");
+        _server.AddLink(root + "/old/nowhere", "/gone");
+        _server.AddLink(root + "/old/loop", root + "/old");
+
+        await storage.DeleteAsync((await storage.GetAsync("old", Token))!, Token);
+
+        Assert.False(_server.Exists(root + "/old"));
+        Assert.Equal([1, 2, 3], _server.FileAt(elsewhere + "/photo.jpg"));
+    }
+
+    [Fact]
+    public async Task Deleting_a_link_to_a_folder_leaves_the_folder()
+    {
+        using var storage = Storage();
+        _server.AddFile("/srv/precious/photo.jpg", [1, 2, 3]);
+        _server.AddLink("files/link", "/srv/precious");
+        var link = await storage.GetAsync("link", Token);
+        Assert.True(link!.IsFolder);
+
+        await storage.DeleteAsync(link, Token);
+
+        Assert.False(_server.Exists("files/link"));
+        Assert.Equal([1, 2, 3], _server.FileAt("/srv/precious/photo.jpg"));
+    }
+
     // SSH.NET has several ways to say that the server is gone, not all of a type of their own
     public static TheoryData<Exception> Lost =>
     [

@@ -212,33 +212,38 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
         using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
         var full = FullPath(item.Path);
         // One that's gone already is deleted too
-        switch (await lease.Connection.GetAsync(full, cancellationToken).ConfigureAwait(false))
+        if (await FindOwnAsync(lease.Connection, full, cancellationToken).ConfigureAwait(false) is { } own)
         {
-            case { IsFolder: true }:
-                await DeleteFolderAsync(lease.Connection, full, cancellationToken).ConfigureAwait(false);
-                break;
-            case { }:
-                await lease.Connection.DeleteFileAsync(full, cancellationToken).ConfigureAwait(false);
-                break;
+            await DeleteAsync(lease.Connection, full, own, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    // A folder and everything in it, as SFTP deletes only empty folders
-    private static async Task DeleteFolderAsync(ISftpConnection connection, string full, CancellationToken cancellationToken)
+    // What's at a path itself, a link rather than what it leads to, which only the list of the folder it's in says
+    internal static async Task<SftpOwnEntry?> FindOwnAsync(ISftpConnection connection, string full, CancellationToken cancellationToken)
     {
-        foreach (var entry in await connection.ListAsync(full, cancellationToken).ConfigureAwait(false))
+        var parent = Parent(full) is { Length: > 0 } folder ? folder : full.StartsWith('/') ? "/" : ".";
+        try
         {
-            var child = full == "/" ? "/" + entry.Name : full + "/" + entry.Name;
-            if (entry.IsFolder)
+            var entries = await connection.ListOwnAsync(parent, cancellationToken).ConfigureAwait(false);
+            return entries.FirstOrDefault(entry => entry.Name == NameOf(full));
+        }
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.NotFound)
+        {
+            return null;
+        }
+    }
+
+    // A file, a link, or a folder and everything in it, as SFTP deletes only empty folders, but never what's behind a link
+    private static async Task DeleteAsync(ISftpConnection connection, string full, SftpOwnEntry own, CancellationToken cancellationToken)
+    {
+        if (own.IsFolder)
+        {
+            foreach (var entry in await connection.ListOwnAsync(full, cancellationToken).ConfigureAwait(false))
             {
-                await DeleteFolderAsync(connection, child, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                await connection.DeleteFileAsync(child, cancellationToken).ConfigureAwait(false);
+                await DeleteAsync(connection, full + "/" + entry.Name, entry, cancellationToken).ConfigureAwait(false);
             }
         }
-        await connection.DeleteFolderAsync(full, cancellationToken).ConfigureAwait(false);
+        await own.DeleteAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -325,6 +330,11 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
                 return true;
             case { IsFolder: false }:
                 return false;
+        }
+        // A link to a folder isn't one, however empty the folder it leads to
+        if (await FindOwnAsync(lease.Connection, full, cancellationToken).ConfigureAwait(false) is { IsFolder: false })
+        {
+            return false;
         }
         if ((await lease.Connection.ListAsync(full, cancellationToken).ConfigureAwait(false)).Count > 0)
         {
