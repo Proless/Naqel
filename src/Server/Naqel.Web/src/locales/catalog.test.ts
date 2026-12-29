@@ -8,9 +8,53 @@ import { supportedLanguages } from '../i18n'
 import en from './en.json'
 
 // The catalogs: every key the UI uses is in English, every English one is used, every message is ICU
-// MessageFormat with the same arguments in every language, and the English follows the glossary's words.
+// MessageFormat with the same arguments in every language, and the English has none of the words that are never in the UI.
 const src = join(__dirname, '..')
 const repository = join(src, '../../../..')
+
+// Words that mean nothing to someone using Naqel, always mean something the UI has another word for, or are said the usual
+// way instead
+const never = [
+  'job',
+  'jobs',
+  'task',
+  'tasks',
+  'storage location',
+  'storage locations',
+  'finished',
+  'log in',
+  'log out',
+  'login',
+  'add-on',
+  'add-ons',
+  'marketplace',
+  'directory',
+  'directories',
+  'absolute',
+  'contract',
+  'contracts',
+  'subscribe',
+  'question',
+  'questions',
+  'interaction',
+  'interactions',
+  'catalog',
+  'hand over',
+  'handed over',
+  'by your rules',
+  'as in the settings',
+  'used before',
+  'not known',
+  'found nothing',
+  'something at',
+  'not answering',
+  "doesn't answer",
+  'looks like',
+  'left out',
+  'goes to',
+  'as it is',
+  'nothing found',
+]
 
 type Catalog = { [key: string]: string | Catalog }
 
@@ -146,11 +190,7 @@ describe('the catalogs', () => {
     expect(found).toEqual([])
   })
 
-  it('never write in English what the glossary says is never in the UI', () => {
-    const glossary = readFileSync(join(repository, 'docs/glossary.md'), 'utf8')
-    const list = glossary.slice(glossary.indexOf('<!-- never -->'), glossary.indexOf('<!-- /never -->'))
-    const never = [...list.matchAll(/^- (.+)$/gm)].flatMap((line) => line[1]!.split(',').map((word) => word.trim()))
-    expect(never.length).toBeGreaterThan(5)
+  it('never write in English what is never in the UI', () => {
     const found = [...english].flatMap(([key, message]) =>
       never.filter((word) => new RegExp(`\\b${word.replace(/[-]/g, '\\-')}\\b`, 'i').test(message)).map((word) => `${key}: ${word}`),
     )

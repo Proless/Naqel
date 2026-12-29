@@ -8,7 +8,7 @@ import { translatePlugin } from '../i18n/plugins'
 export type EngineInfo = Complete<components['schemas']['EngineInfo']>
 
 /**
- * The engines that run jobs (10d): listed once connected, for their titles and plugins, again when the events say
+ * The engines that run jobs: listed once connected, for their titles and plugins, again when the events say
  * they changed, and what they say about themselves kept up to date from the events next to the jobs' progress.
  */
 export const useEngines = defineStore('engines', () => {

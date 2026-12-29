@@ -57,8 +57,4 @@
   <Folder Name="/tests/Server/">
     <Project Path="tests/Server/Naqel.Server.Tests/Naqel.Server.Tests.csproj" />
   </Folder>
-  <Folder Name="/samples/">
-    <Project Path="samples/Naqel.ConsoleHost/Naqel.ConsoleHost.csproj" />
-    <Project Path="samples/Naqel.Samples/Naqel.Samples.csproj" />
-  </Folder>
 </Solution>

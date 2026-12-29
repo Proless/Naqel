@@ -1,15 +1,13 @@
 # Builds and tests every push and pull request on Linux and Windows, for every target framework, checks, tests and
-# builds the web UI, packs the NuGet packages and the plugins, and builds and checks the server's Docker image, web UI
-# included. A push to main also publishes the server's image as ghcr.io/proless/naqel:main, for trying it out. Each part
-# is released on its own by its tag (build/release.py): v<version> publishes the server's image
-# to ghcr.io, which needs nothing more; libraries/v<version>, abstractions/v<version> and plugins/<name>/v<version>
-# publish that part's packages to nuget.org, through trusted publishing with no stored key.
+# builds the web UI, and packs the NuGet packages and the plugins. Each part is released on its own by its tag
+# (build/release.py): libraries/v<version>, abstractions/v<version> and plugins/<name>/v<version> publish that part's
+# packages to nuget.org, through trusted publishing with no stored key.
 name: CI
 
 on:
   push:
     branches: [main]
-    tags: ['v*', 'libraries/v*', 'abstractions/v*', 'plugins/*/v*']
+    tags: ['libraries/v*', 'abstractions/v*', 'plugins/*/v*']
   pull_request:
 
 permissions:
@@ -41,7 +39,7 @@ jobs:
       - name: Build
         run: dotnet build Naqel.slnx --configuration Release
 
-      - name: Check the docs' links
+      - name: Check the links in the Markdown files
         if: matrix.os == 'ubuntu-latest'
         run: python3 build/check-links.py
 
@@ -97,7 +95,7 @@ jobs:
 
       # A tag publishes its part's packages only: they're checked against it and set apart, with their symbols
       - name: Pick the tag's packages
-        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref, 'refs/tags/v')
+        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
           mkdir release
@@ -112,7 +110,7 @@ jobs:
           done
 
       - uses: actions/upload-artifact@v4
-        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref, 'refs/tags/v')
+        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/')
         with:
           name: release
           path: release/*
@@ -127,117 +125,9 @@ jobs:
       - name: Test the storages on OpenSSH, Samba, Apache and rclone
         run: build/test-storage-servers.sh
 
-  # The server's Docker image, built and run as a user would: deploy/docker/smoke-test.sh says what it checks
-  docker:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build the server's image
-        run: docker build -f deploy/docker/Dockerfile --tag naqel:ci .
-
-      - name: Run it and check it works
-        run: deploy/docker/smoke-test.sh naqel:ci
-
-      - name: Run the web UI's browser tests against it
-        run: deploy/docker/e2e-web.sh naqel:ci
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: web-ui-test-results
-          path: src/Server/Naqel.Web/test-results
-          if-no-files-found: ignore
-
-  # What's on main as an image to try, ghcr.io/proless/naqel:main, for linux/amd64. It doesn't wait for the tests, so it
-  # may be one that fails them, and it's no release
-  main-image:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    # Only the last push's, so an older one that takes longer never replaces it
-    concurrency:
-      group: main-image
-      cancel-in-progress: true
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/naqel
-          tags: type=ref,event=branch
-          labels: |
-            org.opencontainers.image.title=Naqel Server
-            org.opencontainers.image.description=Naqel, the download and upload manager, as a self-hosted service with a REST API
-
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deploy/docker/Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-
-  # The app's tag publishes the server's image to GitHub's container registry, for linux/amd64 and linux/arm64: tagged
-  # with the version, and latest unless it's a prerelease
-  image:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, docker]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Check that the tag matches the app's version
-        run: python3 build/release.py packages "$GITHUB_REF_NAME"
-
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/naqel
-          tags: type=semver,pattern={{version}}
-          labels: |
-            org.opencontainers.image.title=Naqel Server
-            org.opencontainers.image.description=Naqel, the download and upload manager, as a self-hosted service with a REST API
-
-      # The SDK builds on the runner's platform for each image's, so neither needs emulation
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deploy/docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-
-  # Any other part's tag publishes its packages to nuget.org
+  # A part's tag publishes its packages to nuget.org
   publish:
-    if: startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-latest
     environment: nuget

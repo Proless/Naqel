@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
-// FR-LOC-13, FR-LOC-14, FR-LOC-20 and FR-LOC-22: what's in a location is tidied up, copied, moved and saved on the user's device, and what's
+// What's in a location is tidied up, copied, moved and saved on the user's device, and what's
 // deleted waits in its trash
 test.use({ baseURL: servers.actions })
 

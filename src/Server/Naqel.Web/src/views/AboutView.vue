@@ -26,7 +26,6 @@ const facts = computed(() => {
 const links = computed(() => [
   { label: t('about.links.source'), description: t('about.links.sourceDescription'), icon: 'i-lucide-code', to: project.repository },
   { label: t('about.links.problem'), description: t('about.links.problemDescription'), icon: 'i-lucide-bug', to: project.issues },
-  { label: t('about.links.docs'), description: t('about.links.docsDescription'), icon: 'i-lucide-book-open', to: project.docs },
   { label: t('about.links.licence'), description: t('about.links.licenceDescription'), icon: 'i-lucide-scale', to: project.licence },
 ])
 const libraries = computed(() => [

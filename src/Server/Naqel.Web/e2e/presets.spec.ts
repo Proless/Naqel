@@ -3,7 +3,7 @@ import { takeAdded } from './jobs'
 import { itemIn, newOf, pasteLinks } from './new'
 import { screenshots, servers, settled } from './servers'
 
-// yt-dlp's presets: the user's own, set up with the plugin's list in the image, and what New makes of them, whose looks
+// yt-dlp's presets: the user's own, set up with the plugin's list on the server, and what New makes of them, whose looks
 // at a link are answered here, as they need the internet
 test.use({ baseURL: servers.open })
 

@@ -2,7 +2,6 @@
 export const project = {
   repository: 'https://github.com/Proless/Naqel',
   issues: 'https://github.com/Proless/Naqel/issues',
-  docs: 'https://github.com/Proless/Naqel/tree/main/docs',
   licence: 'https://github.com/Proless/Naqel/blob/main/LICENSE.md',
 }
 

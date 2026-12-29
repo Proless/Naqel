@@ -3,7 +3,7 @@
 
 Each part has its own version and its own release tag:
 
-    v<version>                   the app: the server's image (src/Directory.Build.props)
+    v<version>                   the app (src/Directory.Build.props)
     libraries/v<version>         Naqel.Core, Naqel.Http, Naqel.WebDav, Naqel.Sftp and Naqel.Smb (src/Libraries/Directory.Build.props)
     abstractions/v<version>      Naqel.Abstractions, the plugin contracts (its project)
     plugins/<name>/v<version>    a plugin, such as plugins/http/v1.0.0 for Naqel.Plugin.Http (its project)
@@ -16,7 +16,7 @@ Commands:
 
 A part's files are its projects' folders and those of the projects they reference, but for references with
 Private="false" (Naqel.Abstractions in a plugin, which the app brings): what's in its packages. The app's are all of
-src and deploy/docker, as it brings everything. The suffix (VersionSuffix in src/Directory.Build.props) is everyone's.
+src, as it brings everything. The suffix (VersionSuffix in src/Directory.Build.props) is everyone's.
 """
 
 import re
@@ -70,7 +70,7 @@ def parts():
             "name": "app",
             "prefix": "v",
             "version": full(element(read("src/Directory.Build.props"), "VersionPrefix")),
-            "paths": ["src", "deploy/docker"],
+            "paths": ["src"],
             "packages": [],
         },
         {

@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { itemsIn, newOf, pasteLinks, sendTo } from './new'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
-// FR-LOC-12: rules say where new transfers go, by their files' type, their site and their labels
+// Rules say where new transfers go, by their files' type, their site and their labels
 test.use({ baseURL: servers.actions })
 
 type Rule = { destination: string; folder: string; types: string[]; sites: string[]; labels: string[]; enabled: boolean }

@@ -74,7 +74,7 @@ test('fields are beside each other where there is room', async ({ page }) => {
   await page.screenshot({ path: `${screenshots}/new-one-link.png` })
 })
 
-// Every page on a phone: German's long words and Arabic's right to left both fit without scrolling sideways (NFR-USA-07, NFR-USA-08)
+// Every page on a phone: German's long words and Arabic's right to left both fit without scrolling sideways
 const pages = ['transfers', 'locations', 'locations/downloads', 'locations/downloads/trash', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugins/bittorrent', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'about']
 for (const [language, locale, dir, colorScheme] of [['german', 'de-DE', 'ltr', 'light'], ['arabic', 'ar-EG', 'rtl', 'dark']] as const) {
   test.describe(`in ${language}`, () => {

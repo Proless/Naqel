@@ -5,7 +5,7 @@ Naqel Server: the app as a self-hosted service, with a REST API, live events and
 | Project | What |
 |---|---|
 | `Naqel.Server` | ASP.NET Core: `NaqelApp` on its data folder, the contracts as a REST API under `/api/v1`, the events over SignalR, access (password and API keys), and serving the web UI; and `DesktopServer`, the same for the desktop app's window on the loopback address |
-| `Naqel.Web` | The web UI: Vue 3, TypeScript and Vite, on Nuxt UI themed by its design tokens, on a client typed from the server's OpenAPI description; designed after [the UI design guide](../../docs/guides/ui-design.md) |
+| `Naqel.Web` | The web UI: Vue 3, TypeScript and Vite, on Nuxt UI themed by its design tokens, on a client typed from the server's OpenAPI description |
 
 ## Running it
 
@@ -14,7 +14,7 @@ Naqel Server: the app as a self-hosted service, with a REST API, live events and
 dotnet run --project src/Server/Naqel.Server -- --data ./server-data --urls http://localhost:5080
 ```
 
-Open `http://localhost:5080`. For Docker, a reverse proxy, the password, configuration and backups, see [deployment](../../docs/guides/deployment.md); for developing the web UI with hot reload, [development](../../docs/guides/development.md#the-web-ui-with-hot-reload).
+Open `http://localhost:5080`. For developing the web UI with hot reload, `npm run dev` in `Naqel.Web` serves it at `http://localhost:5173`, with `/api` sent to this server.
 
 ## The API
 

@@ -336,7 +336,7 @@ public sealed class ServerTests : IAsyncLifetime
     [Fact]
     public async Task The_configuration_sets_the_data_folder_and_the_catalogs_first_sources()
     {
-        // As the Docker image configures it: NAQEL_DATA and NAQEL_PLUGINSOURCES__0, without the tests' own options
+        // As the environment configures it: NAQEL_DATA and NAQEL_PLUGINSOURCES__0, without the tests' own options
         var data = Path.Combine(_temp, "configured");
         await using var server = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
