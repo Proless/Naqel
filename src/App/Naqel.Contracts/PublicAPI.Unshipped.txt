@@ -811,3 +811,21 @@ Naqel.Contracts.ILocationOperations.OpenArchiveAsync(string! name, string! archi
 Naqel.Contracts.ILocationOperations.CreateArchiveAsync(string! name, Naqel.Contracts.CreateArchiveRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationArchive!>!
 Naqel.Contracts.CreateArchiveRequest.CreateArchiveRequest(System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
 Naqel.Contracts.LocationArchive.LocationArchive(string! Id, System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+Naqel.Contracts.PluginFaultInfo.Reason.get -> string!
+Naqel.Contracts.PluginFaultInfo.Doing.get -> string!
+Naqel.Contracts.PluginFaultInfo.Reason.init -> void
+Naqel.Contracts.PluginFaultInfo.Doing.init -> void
+Naqel.Contracts.PluginFaultInfo.Time.get -> System.DateTimeOffset
+Naqel.Contracts.PluginFaultInfo.Time.init -> void
+Naqel.Contracts.PluginFaultInfo
+override Naqel.Contracts.PluginFaultInfo.ToString() -> string!
+static Naqel.Contracts.PluginFaultInfo.operator !=(Naqel.Contracts.PluginFaultInfo? left, Naqel.Contracts.PluginFaultInfo? right) -> bool
+static Naqel.Contracts.PluginFaultInfo.operator ==(Naqel.Contracts.PluginFaultInfo? left, Naqel.Contracts.PluginFaultInfo? right) -> bool
+override Naqel.Contracts.PluginFaultInfo.GetHashCode() -> int
+override Naqel.Contracts.PluginFaultInfo.Equals(object? obj) -> bool
+Naqel.Contracts.PluginFaultInfo.Equals(Naqel.Contracts.PluginFaultInfo? other) -> bool
+Naqel.Contracts.PluginFaultInfo.<Clone>$() -> Naqel.Contracts.PluginFaultInfo!
+Naqel.Contracts.PluginFaultInfo.Deconstruct(out System.DateTimeOffset Time, out string! Doing, out string! Reason) -> void
+Naqel.Contracts.PluginFaultInfo.PluginFaultInfo(System.DateTimeOffset Time, string! Doing, string! Reason) -> void
+Naqel.Contracts.PluginInfo.LastFault.get -> Naqel.Contracts.PluginFaultInfo?
+Naqel.Contracts.PluginInfo.LastFault.init -> void

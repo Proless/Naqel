@@ -178,6 +178,11 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// <summary>The values in <see cref="Problem"/>'s message, by name.</summary>
     public IReadOnlyDictionary<string, string>? ProblemArguments { get; init; }
 
+    /// <summary>
+    /// What went wrong last in a loaded plugin's code since it loaded, which Naqel went on without, or <c>null</c>.
+    /// </summary>
+    public PluginFaultInfo? LastFault { get; init; }
+
     /// <summary>The version it's updated to on the next start, as its files are in use, or <c>null</c>.</summary>
     public string? PendingVersion { get; init; }
 
@@ -212,6 +217,14 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// </summary>
     public bool HasSettings { get; init; }
 }
+
+/// <summary>
+/// Something that went wrong in a plugin's code, which Naqel went on without.
+/// </summary>
+/// <param name="Time">When</param>
+/// <param name="Doing">What Naqel had it do, in the plugin contracts' words, such as <c>CanHandle</c></param>
+/// <param name="Reason">What it said, in the plugin's words</param>
+public sealed record PluginFaultInfo(DateTimeOffset Time, string Doing, string Reason);
 
 /// <summary>
 /// Whether a plugin is loaded.

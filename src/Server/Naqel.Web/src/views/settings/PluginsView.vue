@@ -15,6 +15,7 @@ import { byCategory, canSwitch, pluginBadge, versionOf, type PluginInfo } from '
 import { usePlugins } from '../../stores/plugins'
 import { useEngines } from '../../stores/engines'
 import { factsLine } from '../../lib/facts'
+import { relativeTime } from '../../lib/format'
 import { messageOf } from '../../lib/errors'
 import { useServer } from '../../stores/server'
 import { translatePlugin } from '../../i18n/plugins'
@@ -125,6 +126,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
               </template>
               <span v-if="plugin.description">{{ translatePlugin(plugin.id, 'description', plugin.description) }}</span>
               <span v-if="plugin.problem" class="problem">{{ serverMessage(plugin.problemKey, plugin.problemArguments, plugin.problem) }}</span>
+              <span v-if="plugin.lastFault" class="fault" data-testid="plugin-fault">{{ t('plugins.fault', { when: relativeTime(new Date(plugin.lastFault.time)), reason: plugin.lastFault.reason }) }}</span>
               <template v-if="status(plugin)" #aside><span data-testid="plugin-status">{{ status(plugin) }}</span></template>
               <template #actions>
                 <AppButton
@@ -186,6 +188,9 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
 .version {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
+}
+.fault {
+  color: var(--color-warning);
 }
 .problem {
   color: var(--color-danger);

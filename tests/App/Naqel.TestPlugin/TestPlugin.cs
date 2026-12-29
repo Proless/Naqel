@@ -121,6 +121,7 @@ public static class EchoPage
 /// An engine that's there, to be listed, whose jobs do nothing: it handles only <c>idle:</c> links, as jobs that run
 /// until they're removed, with a view of their own (<see cref="IdleJob"/>), and refuses any other, but can be chosen for
 /// any link, with a setting of a job's own, its pace. It says one fact about itself, that it's idle.
+/// Asked whether it takes a <c>faulty:</c> link, it throws.
 /// Named after its plugin, as the tests install this plugin under other ids too, and engines' names are unique.
 /// </summary>
 public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITransferEngine
@@ -141,7 +142,7 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
 
     public IReadOnlyList<EngineFact> Facts { get; } = [EngineFact.TextOf("state", "State", "Idle"), EngineFact.NumberOf("jobs", "Jobs", FactKind.Count, 0)];
 
-    public bool CanHandle(Uri reference) => reference.Scheme == "idle";
+    public bool CanHandle(Uri reference) => reference.Scheme == "faulty" ? throw new InvalidOperationException("It can't say") : reference.Scheme == "idle";
 
     /// <summary>
     /// Looks at a link: one ending in <c>gone</c> can't be read, and any other is shown, by what's after its scheme, with

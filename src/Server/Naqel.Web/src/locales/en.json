@@ -505,6 +505,7 @@
     "updateLabel": "Update {name} to {version}",
     "by": "by {authors}",
     "use": "Enable {name}",
+    "fault": "Last error, {when}: {reason}",
     "settingsOf": "Settings for {name}",
     "more": "More for {name}",
     "empty": {

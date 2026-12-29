@@ -272,6 +272,33 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_plugin_that_fails_when_asked_about_a_link_leaves_it_to_the_others_and_is_listed_with_why()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.faulty", registry => registry.AddSourceResolver(new FaultySchemeResolver(), ResolverRole.Site)));
+        await FolderAsync(naqel, "downloads", Downloads);
+        Assert.Null((await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Naqel.TestPlugin").LastFault);
+
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("faulty:file")) { Destination = ToDownloads }, Token);
+
+        Assert.Equal("naqel", job.Engine);
+        var fault = (await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Naqel.TestPlugin").LastFault;
+        Assert.Equal(("CanHandle", "It can't say"), (fault?.Doing, fault?.Reason));
+    }
+
+    // Takes the links the test plugin's engine fails at
+    private sealed class FaultySchemeResolver : ISourceResolver
+    {
+        public bool CanResolve(Uri reference) => reference.Scheme == "faulty";
+
+        public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
+
+    [Fact]
     public async Task A_job_runs_on_the_engine_chosen_with_that_engines_own_settings()
     {
         InstallTestPlugin();

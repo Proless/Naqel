@@ -39,6 +39,12 @@ public sealed class JobManager : IAsyncDisposable
     private const int MostInTurn = 200;
     private static readonly TimeSpan LongestTurn = TimeSpan.FromMilliseconds(100);
 
+    // How long a plugin's observer or engine may take to stop as the plugin unloads; what hangs is left behind
+    internal static readonly TimeSpan UnloadsWithin = TimeSpan.FromSeconds(10);
+
+    // How long an engine may take as Naqel stops, such as to say goodbye to a torrent's trackers
+    private static readonly TimeSpan StopsWithin = TimeSpan.FromSeconds(30);
+
     // Where the rules placed a job, among its engine's state, so it stays there however the rules change
     private const string PlacedKey = "naqel.placed";
 
@@ -71,6 +77,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly Accounts _accounts;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly List<ObserverQueue> _observers = [];
+    private readonly TimeProvider _time;
     private volatile ITransferEngine[] _engines;
     private EngineHost? _engineHost;
     private Task? _reportLoop;
@@ -99,6 +106,7 @@ public sealed class JobManager : IAsyncDisposable
             throw new ArgumentException("Every engine needs a name of its own", nameof(options));
         }
         _store = options.Store;
+        _time = options.TimeProvider;
         _jobs = new JobTable(_store, options.TimeProvider, _shutdown.Token);
         _jobs.Emitted += Dispatch;
         _saved = new SavedFiles(_store, _routes);
@@ -806,10 +814,10 @@ public sealed class JobManager : IAsyncDisposable
     /// </summary>
     /// <exception cref="KeyNotFoundException">There's no such engine</exception>
     /// <exception cref="PluginInUseException">A job of the engine runs</exception>
-    public Task RemoveEngineAsync(string name, CancellationToken cancellationToken = default)
+    public async Task RemoveEngineAsync(string name, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
-        return _jobs.WhileRunningAsync(async () =>
+        var stopping = await _jobs.WhileRunningAsync(() =>
         {
             var engine = _engines.FirstOrDefault(known => known.Name == name) ?? throw new KeyNotFoundException($"There's no engine {name}");
             var running = _jobs.All.Where(job => job.Engine == engine && job.Info.State.IsRunning()).Select(job => job.Info).ToList();
@@ -823,8 +831,10 @@ public sealed class JobManager : IAsyncDisposable
                 job.Engine = null;
                 job.EngineJob = null;
             }
-            await engine.DisposeAsync().ConfigureAwait(false);
-        }, cancellationToken);
+            return Task.FromResult(engine);
+        }, cancellationToken).ConfigureAwait(false);
+        // Not under the lock, as one that hangs would hold up every job
+        await StopEngineAsync(stopping, UnloadsWithin).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -857,7 +867,7 @@ public sealed class JobManager : IAsyncDisposable
         }, cancellationToken).ConfigureAwait(false);
         if (queue != null)
         {
-            await queue.StopAsync().ConfigureAwait(false);
+            await StopObserverAsync(queue).ConfigureAwait(false);
         }
     }
 
@@ -900,7 +910,7 @@ public sealed class JobManager : IAsyncDisposable
         await _completion.StoppedAsync().ConfigureAwait(false);
         foreach (var observer in _observers)
         {
-            await observer.StopAsync().ConfigureAwait(false);
+            await StopObserverAsync(observer).ConfigureAwait(false);
         }
         if (_followUps != null)
         {
@@ -908,9 +918,33 @@ public sealed class JobManager : IAsyncDisposable
         }
         foreach (var engine in _engines)
         {
-            await engine.DisposeAsync().ConfigureAwait(false);
+            await StopEngineAsync(engine, StopsWithin).ConfigureAwait(false);
         }
         _shutdown.Dispose();
+    }
+
+    // Stops an engine, however it fails to: one that throws or hangs keeps neither its plugin nor Naqel from going on
+    private async Task StopEngineAsync(ITransferEngine engine, TimeSpan patience)
+    {
+        try
+        {
+            // On a thread of its own, as one may block without ever returning
+            await Task.Run(() => engine.DisposeAsync().AsTask()).WaitAsync(patience, _time).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // It's gone either way
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            PluginGuard.Report(engine, "DisposeAsync", ex);
+        }
+    }
+
+    private async Task StopObserverAsync(ObserverQueue queue)
+    {
+        if (!await queue.StopAsync(UnloadsWithin, _time).ConfigureAwait(false))
+        {
+            PluginGuard.Report(queue.Observer, nameof(IJobObserver.OnEventAsync), new TimeoutException($"It still hadn't finished after {UnloadsWithin.TotalSeconds:0} seconds"));
+        }
     }
 
     // A command on one job, after which another may start
@@ -1309,6 +1343,7 @@ public sealed class JobManager : IAsyncDisposable
 
     private void OnObserverFailed(IJobObserver observer, JobEvent jobEvent, Exception exception)
     {
+        PluginGuard.Report(observer, $"{nameof(IJobObserver.OnEventAsync)}, {jobEvent.Kind}", exception);
         try
         {
             ObserverFailed?.Invoke(observer, jobEvent, exception);

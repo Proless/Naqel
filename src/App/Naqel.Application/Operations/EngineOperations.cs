@@ -1,4 +1,5 @@
 using Naqel.Contracts;
+using Naqel.Manager;
 using Naqel.Plugins;
 
 namespace Naqel.Application;
@@ -15,15 +16,5 @@ internal sealed class EngineOperations(NaqelApp app) : IEngineOperations
         })]);
 
     // An engine's facts, or none when it fails to say, which mustn't stop the others' or the jobs' progress
-    internal static IReadOnlyList<EngineFact> FactsOf(ITransferEngine engine)
-    {
-        try
-        {
-            return engine.Facts;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return [];
-        }
-    }
+    internal static IReadOnlyList<EngineFact> FactsOf(ITransferEngine engine) => PluginGuard.Ask<IReadOnlyList<EngineFact>>(engine, nameof(ITransferEngine.Facts), () => engine.Facts, otherwise: []);
 }

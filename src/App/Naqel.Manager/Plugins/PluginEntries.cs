@@ -90,7 +90,7 @@ internal sealed class PluginEntries(IReadOnlyList<StoredPluginEntry> stored) : I
                 _entries.Add(entry);
             }
         }
-        Changed?.Invoke(entry.Kind);
+        Changed.Raise("Entries.Changed", entry.Kind);
     }
 
     public void Remove(string id)
@@ -103,7 +103,7 @@ internal sealed class PluginEntries(IReadOnlyList<StoredPluginEntry> stored) : I
         }
         if (removed != null)
         {
-            Changed?.Invoke(removed.Kind);
+            Changed.Raise("Entries.Changed", removed.Kind);
         }
     }
 }

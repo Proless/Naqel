@@ -15,6 +15,7 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   problem: null,
   problemKey: null,
   problemArguments: null,
+  lastFault: null,
   pendingVersion: null,
   pendingRemoval: false,
   entryKinds: [],

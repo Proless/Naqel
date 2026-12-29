@@ -36,7 +36,7 @@ internal sealed class Destinations(StorageLocations locations, Func<PluginSet> p
         {
             throw Errors.Invalid("jobs.locationsOnly", ("destination", destination));
         }
-        else if (resolver?.Added?.Targets?.CanResolve(destination) != true && !plugins().TargetResolvers.Any(known => known.CanResolve(destination)))
+        else if (resolver?.Added?.Targets?.Takes(destination) != true && !plugins().TargetResolvers.Any(known => known.Takes(destination)))
         {
             throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.nothingUploads", ("destination", destination), ("scheme", destination.Scheme));
         }

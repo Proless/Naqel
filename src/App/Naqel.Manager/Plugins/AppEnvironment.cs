@@ -66,7 +66,7 @@ public sealed class AppEnvironment : IAppEnvironment
             }
             _current = resolved;
         }
-        LanguageChanged?.Invoke();
+        LanguageChanged.Raise("LanguageChanged");
     }
 
     private static (string Language, CultureInfo Culture) Resolve(string? language)

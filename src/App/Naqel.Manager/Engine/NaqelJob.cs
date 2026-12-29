@@ -183,7 +183,7 @@ internal sealed class NaqelJob : IEngineJob
                 continue;
             }
             var info = new SourceInfo { Name = file.Name, Length = file.Length };
-            var target = await Resolve.TargetAsync(_request.Destination, file.SavedAs ?? file.Path, info, _engine.TargetsFor(_request.Resolver), Context, token).ConfigureAwait(false);
+            var target = await Resolve.TargetAsync(_request.Destination, file.SavedAs ?? file.Path, info, NaqelEngine.Guarded(_engine.TargetsFor(_request.Resolver)), Context, token).ConfigureAwait(false);
             try
             {
                 var session = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Name = file.Name, Length = checkpoint.Length }, resumeToken), token).ConfigureAwait(false);
@@ -759,7 +759,7 @@ internal sealed class NaqelJob : IEngineJob
 
     private sealed class TrackedSourceResolver(ISourceResolver inner, Action used) : ISourceResolver
     {
-        public bool CanResolve(Uri reference) => inner.CanResolve(reference);
+        public bool CanResolve(Uri reference) => inner.Takes(reference);
 
         public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
@@ -773,7 +773,7 @@ internal sealed class NaqelJob : IEngineJob
 
     private sealed class TrackedTargetResolver(ITargetResolver inner, Action used) : ITargetResolver
     {
-        public bool CanResolve(Uri destination) => inner.CanResolve(destination);
+        public bool CanResolve(Uri destination) => inner.Takes(destination);
 
         public ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken)
         {

@@ -4780,6 +4780,30 @@
         },
         "description": "An entry of one of a plugin's lists, such as a webhook."
       },
+      "PluginFaultInfo": {
+        "required": [
+          "time",
+          "doing",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string",
+            "description": "When",
+            "format": "date-time"
+          },
+          "doing": {
+            "type": "string",
+            "description": "What Naqel had it do, in the plugin contracts' words, such as `CanHandle`"
+          },
+          "reason": {
+            "type": "string",
+            "description": "What it said, in the plugin's words"
+          }
+        },
+        "description": "Something that went wrong in a plugin's code, which Naqel went on without."
+      },
       "PluginInfo": {
         "required": [
           "id",
@@ -4852,6 +4876,17 @@
               "type": "string"
             },
             "description": "The values in string? PluginInfo.Problem's message, by name."
+          },
+          "lastFault": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What went wrong last in a loaded plugin's code since it loaded, which Naqel went on without, or `null`.",
+                "$ref": "#/components/schemas/PluginFaultInfo"
+              }
+            ]
           },
           "pendingVersion": {
             "type": [

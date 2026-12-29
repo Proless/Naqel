@@ -18,6 +18,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             SettingGroups = plugin.SettingGroups,
             Actions = plugin.Actions,
             Pages = [.. plugin.Pages.Where(page => page.Service == null || app.Manager.Accounts.OfService(page.Service).Count > 0)],
+            LastFault = plugin.LastFault is { } fault ? new PluginFaultInfo(fault.At, fault.Doing, fault.Reason) : null,
             HasSettings = plugin.SettingDefinitions.Count > 0 || plugin.EntryKinds.Count > 0 || plugin.Actions.Count > 0
         }));
         plugins.AddRange(set.Disabled.Select(manifest => From(manifest) with { Status = PluginStatus.Disabled }));
