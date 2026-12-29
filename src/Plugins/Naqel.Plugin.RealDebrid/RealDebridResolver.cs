@@ -10,7 +10,7 @@ namespace Naqel.Plugin.RealDebrid;
 /// Real-Debrid downloads first. It checks each host's link for its name and size, which costs nothing, and leaves fetching
 /// the file to its source.
 /// </summary>
-internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Torrents torrents, HandedOut handedOut, HttpTransport transport, IAccounts accounts, Func<string, string?> setting, Texts texts)
+internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Torrents torrents, HandedOut handedOut, HttpTransport transport, IAccounts accounts, IPluginSettings settings, Texts texts)
     : ISourceResolver, ISiteHost
 {
     // How many links are checked at once: a folder's one after another would take a while
@@ -44,7 +44,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
     /// <inheritdoc />
     /// <remarks>Whatever the file host, the content comes from Real-Debrid.</remarks>
     public JobHost? HostOf(Uri reference) =>
-        new("real-debrid.com") { MaxActiveJobs = RealDebridPlugin.AtOnceOf(setting(RealDebridPlugin.AtOnceSetting)) };
+        new("real-debrid.com") { MaxActiveJobs = RealDebridPlugin.AtOnceOf(settings.GetValue(RealDebridPlugin.AtOnceSetting)) };
 
     /// <inheritdoc />
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -200,7 +200,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
         }
     }
 
-    private bool Remote => setting(RealDebridPlugin.RemoteSetting) == "true";
+    private bool Remote => settings.GetBoolean(RealDebridPlugin.RemoteSetting) ?? false;
 
     private HosterSource SourceOf(Uri link, CheckedFile? file, string? jobId) =>
         new(link, file, api, transport, () => Remote, jobId == null ? null : ready => handedOut.Add(jobId, ready));
@@ -208,7 +208,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
     private static SourceInfo? InfoOf(CheckedFile? file) => file == null ? null : new SourceInfo { Name = file.Name, Length = file.Length };
 
     private bool IsExcluded(Uri link) =>
-        RealDebridPlugin.DomainsOf(setting(RealDebridPlugin.ExcludedSetting)).Any(domain =>
+        RealDebridPlugin.DomainsOf(settings.GetLines(RealDebridPlugin.ExcludedSetting)).Any(domain =>
             link.Host.Equals(domain, StringComparison.OrdinalIgnoreCase) || link.Host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase));
 
     // The end of a link's path as a name, such as a folder's, without its page's or its container's extension; its host where it has none

@@ -56,7 +56,7 @@ public sealed class PluginSet
     public IReadOnlyList<ITargetResolver> TargetResolvers { get; }
 
     /// <summary>
-    /// The source resolvers whose links are shown before they're added: sites' and formats', but Naqel's own
+    /// The source resolvers whose links are shown before they're added: sites', but Naqel's own
     /// locations', whose files the UIs list themselves.
     /// </summary>
     public IReadOnlyList<ISourceResolver> ShownResolvers { get; }
@@ -128,44 +128,40 @@ public sealed class PluginSet
     {
         public PluginRegistrations Registrations { get; } = new();
 
-        public void AddSourceResolver(ISourceResolver resolver, ResolverRole role)
-        {
-            ArgumentNullException.ThrowIfNull(resolver);
-            Registrations.Sources.Add((role, resolver));
-        }
-
-        public void AddTargetResolver(ITargetResolver resolver, ResolverRole role)
-        {
-            ArgumentNullException.ThrowIfNull(resolver);
-            Registrations.Targets.Add((role, resolver));
-        }
-
         public void AddResolver(TransferResolver resolver)
         {
             ArgumentNullException.ThrowIfNull(resolver);
-            ArgumentException.ThrowIfNullOrEmpty(resolver.Name);
-            ArgumentException.ThrowIfNullOrEmpty(resolver.Title);
             if (resolver.Sources == null && resolver.Targets == null)
             {
                 throw new ArgumentException($"The resolver {resolver.Name} resolves neither links nor destinations", nameof(resolver));
             }
-            Registrations.ResolverList.Add(resolver);
+            if (resolver.Name.Length > 0)
+            {
+                ArgumentException.ThrowIfNullOrEmpty(resolver.Title);
+                Registrations.ResolverList.Add(resolver);
+                return;
+            }
+            if (resolver.HandlesAutomatically != null)
+            {
+                throw new ArgumentException("A resolver without a name takes its links by itself, always", nameof(resolver));
+            }
+            if (resolver.Sources is { } sources)
+            {
+                Registrations.Sources.Add((resolver.Role, sources));
+            }
+            if (resolver.Targets is { } targets)
+            {
+                Registrations.Targets.Add((resolver.Role, targets));
+            }
         }
 
-        public void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create)
+        public void AddStorageKind(StorageKind kind)
         {
-            ArgumentException.ThrowIfNullOrEmpty(kind);
-            ArgumentNullException.ThrowIfNull(settings);
-            ArgumentNullException.ThrowIfNull(create);
-            Registrations.Kinds.Add(new StorageKind(kind, title, settings, create));
-        }
-
-        public void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create,
-            Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyDictionary<string, string>>> prepare)
-        {
-            ArgumentNullException.ThrowIfNull(prepare);
-            AddStorageKind(kind, title, settings, create);
-            Registrations.Kinds[^1] = Registrations.Kinds[^1] with { Prepare = prepare };
+            ArgumentNullException.ThrowIfNull(kind);
+            ArgumentException.ThrowIfNullOrEmpty(kind.Kind);
+            ArgumentNullException.ThrowIfNull(kind.Settings);
+            ArgumentNullException.ThrowIfNull(kind.Create);
+            Registrations.Kinds.Add(kind);
         }
 
         public void AddEngine(ITransferEngine engine)
@@ -186,18 +182,15 @@ public sealed class PluginSet
             Registrations.ProviderList.Add(provider);
         }
 
-        public void AddSettings(IReadOnlyList<SettingDefinition> settings)
+        public void AddSettings(SettingSet settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
-            pluginSettings.Define(settings);
-        }
-
-        public void AddSettings(IReadOnlyList<SettingDefinition> settings, Action<IReadOnlyDictionary<string, string>> check)
-        {
-            ArgumentNullException.ThrowIfNull(settings);
-            ArgumentNullException.ThrowIfNull(check);
-            pluginSettings.Define(settings);
-            pluginSettings.DefineCheck(check);
+            ArgumentNullException.ThrowIfNull(settings.Settings);
+            pluginSettings.Define(settings.Settings);
+            if (settings.Check is { } check)
+            {
+                pluginSettings.DefineCheck(check);
+            }
         }
 
         public void AddSettingGroup(SettingGroup group)

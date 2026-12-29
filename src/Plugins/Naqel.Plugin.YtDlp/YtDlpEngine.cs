@@ -196,7 +196,7 @@ public sealed class YtDlpEngine : ITransferEngine
 
     /// <inheritdoc />
     /// <remarks>yt-dlp's version, once it's there.</remarks>
-    public IReadOnlyList<EngineFact> Facts => Tools.Version is { } version ? [EngineFact.TextOf("version", "yt-dlp", version)] : [];
+    public IReadOnlyList<Fact> Facts => Tools.Version is { } version ? [Fact.TextOf("version", "yt-dlp", version)] : [];
 
     /// <summary>How long after the jobs that download changed their shares of the engine's limit do.</summary>
     public TimeSpan SharingDelay { get; init; } = TimeSpan.FromSeconds(3);

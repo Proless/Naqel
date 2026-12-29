@@ -52,7 +52,7 @@ public sealed class BitTorrentPlugin : INaqelPlugin
         registry.AddSettingGroup(new SettingGroup(SeedingGroup, "Seeding") { Description = "Upload behavior after a download completes." });
         registry.AddSettingGroup(new SettingGroup(NetworkGroup, "Network") { Description = "Peer discovery and incoming connections." });
         registry.AddSettingGroup(new SettingGroup(StorageGroup, "Storage") { Description = "Disk space for torrents saved to WebDAV locations and upload links." });
-        registry.AddSettings(
+        registry.AddSettings(new SettingSet(
         [
             new SettingDefinition(SeedRatioSetting, "Seeding ratio", SettingKind.Number)
             {
@@ -90,7 +90,7 @@ public sealed class BitTorrentPlugin : INaqelPlugin
                 Default = DefaultBufferSize.ToString(CultureInfo.InvariantCulture),
                 Group = StorageGroup
             }
-        ]);
+        ]));
         var engine = new BitTorrentEngine(BitTorrentOptions.From(context.Settings), Path.Combine(context.DataDirectory, "engine"));
         context.Settings.Changed += changed =>
         {

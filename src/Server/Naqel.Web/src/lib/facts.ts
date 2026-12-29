@@ -3,7 +3,7 @@ import { currentLocale, joinParts, t } from '../i18n'
 import { absoluteTime, bytes, count, duration } from './format'
 import { translatePlugin } from '../i18n/plugins'
 
-export type EngineFact = components['schemas']['EngineFact']
+export type Fact = components['schemas']['Fact']
 export type FactKind = components['schemas']['FactKind']
 
 // In the UI's language, as everything else it writes
@@ -11,7 +11,7 @@ const ratio = () => new Intl.NumberFormat(currentLocale(), { minimumFractionDigi
 const percent = () => new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 1 })
 
 /** What a fact is, in the UI's language from its plugin's translations. */
-export function factTitle(fact: EngineFact, pluginId: string | null | undefined): string {
+export function factTitle(fact: Fact, pluginId: string | null | undefined): string {
   return translatePlugin(pluginId, `facts.${fact.key}.title`, fact.title)
 }
 
@@ -19,7 +19,7 @@ export function factTitle(fact: EngineFact, pluginId: string | null | undefined)
  * A fact's value as everything of its kind reads: sizes and speeds in decimal units, ratios to two places, how long in hours, minutes and seconds, a
  * share as a percentage, a moment in the user's own time, a text translated by its plugin where it has a translation.
  */
-export function factValue(fact: EngineFact, pluginId?: string | null): string {
+export function factValue(fact: Fact, pluginId?: string | null): string {
   return valueOf(fact.kind, fact.number, fact.text, pluginId, `facts.${fact.key}.values`)
 }
 
@@ -55,6 +55,6 @@ export function valueOf(kind: FactKind, number: number | null | undefined, text:
  * one its engines give about themselves, "Port 6881 · DHT nodes 312". A line never ends between a fact's last word and its
  * value.
  */
-export function factsLine(facts: readonly EngineFact[] | undefined, pluginId: string | null | undefined, most = 3): string {
+export function factsLine(facts: readonly Fact[] | undefined, pluginId: string | null | undefined, most = 3): string {
   return joinParts(...(facts ?? []).slice(0, most).map((fact) => `${factTitle(fact, pluginId)}\u00a0${factValue(fact, pluginId)}`))
 }

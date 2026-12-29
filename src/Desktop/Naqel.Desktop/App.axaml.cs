@@ -92,7 +92,7 @@ internal sealed partial class App : Avalonia.Application
                 DataDirectory = command.DataDirectory,
                 BundledPlugins = Path.Combine(AppContext.BaseDirectory, "plugins"),
                 DefaultLocation = KnownFolders.Downloads(),
-                BuiltIns = { new BuiltInPlugin("servers", registry => registry.AddSourceResolver(serverFiles, ResolverRole.Protocol)) }
+                BuiltIns = { new BuiltInPlugin("servers", registry => registry.AddResolver(new TransferResolver { Sources = serverFiles, Role = ResolverRole.Protocol })) }
             };
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
             _naqel = await Task.Run(() => NaqelApp.StartAsync(options)).ConfigureAwait(true);

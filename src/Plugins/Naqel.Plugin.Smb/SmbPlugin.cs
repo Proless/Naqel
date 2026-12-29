@@ -39,7 +39,7 @@ public sealed class SmbPlugin : INaqelPlugin
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
-        registry.AddStorageKind(Kind, "SMB",
+        registry.AddStorageKind(new StorageKind(Kind, "SMB",
         [
             new SettingDefinition(HostSetting, "Server", SettingKind.Text)
             {
@@ -62,7 +62,7 @@ public sealed class SmbPlugin : INaqelPlugin
                 Description = "The user's Windows domain. Leave empty for local users, such as on a NAS."
             },
             new SettingDefinition(PortSetting, "Port", SettingKind.Number) { Default = "445" }
-        ], Create);
+        ], Create));
     }
 
     /// <summary>The storage a location of this kind has, from its settings.</summary>

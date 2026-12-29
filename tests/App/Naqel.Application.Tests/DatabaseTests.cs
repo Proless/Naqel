@@ -105,7 +105,7 @@ public sealed class DatabaseTests : IAsyncLifetime
     private static readonly string[] NoNames = [];
     private static readonly JobFile[] NoFiles = [];
     private static readonly JobPart[] NoParts = [];
-    private static readonly EngineFact[] NoFacts = [];
+    private static readonly Fact[] NoFacts = [];
 
     private static IEnumerable<(JobFile File, string Parts)> Shape(IEnumerable<JobFile> files) =>
         files.Select(file => (file with { Parts = NoParts }, string.Join("; ", file.Parts)));

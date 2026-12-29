@@ -9,7 +9,7 @@ namespace Naqel.Plugins;
 /// <param name="Key">Its stable name, such as <c>peers</c></param>
 /// <param name="Title">What it is, to show, such as <c>Peers</c></param>
 /// <param name="Kind">What its value is</param>
-public sealed record EngineFact(string Key, string Title, FactKind Kind)
+public sealed record Fact(string Key, string Title, FactKind Kind)
 {
     /// <summary>Its value, for every kind but <see cref="FactKind.Text"/>.</summary>
     public double? Number { get; init; }
@@ -18,10 +18,10 @@ public sealed record EngineFact(string Key, string Title, FactKind Kind)
     public string? Text { get; init; }
 
     /// <summary>A fact that's a text.</summary>
-    public static EngineFact TextOf(string key, string title, string text) => new(key, title, FactKind.Text) { Text = text };
+    public static Fact TextOf(string key, string title, string text) => new(key, title, FactKind.Text) { Text = text };
 
     /// <summary>A fact that's a number of a kind, such as bytes.</summary>
-    public static EngineFact NumberOf(string key, string title, FactKind kind, double number) => new(key, title, kind) { Number = number };
+    public static Fact NumberOf(string key, string title, FactKind kind, double number) => new(key, title, kind) { Number = number };
 }
 
 /// <summary>

@@ -14,8 +14,8 @@ public abstract partial class NaqelContractTests
 {
     // A storage as a WebDAV server's, which takes a file only whole, from its start to its end
     private static BuiltInPlugin Cloud(Func<ITransferTarget, ITransferTarget>? wrap = null) => new("test.cloud", registry =>
-        registry.AddStorageKind("cloud", "Cloud", [new SettingDefinition("path", "Folder", SettingKind.Text) { Required = true }],
-            settings => new CloudStorage(new FileStorage(settings["path"]!)) { Wrap = wrap ?? (target => new LeavingTarget(target)) }));
+        registry.AddStorageKind(new StorageKind("cloud", "Cloud", [new SettingDefinition("path", "Folder", SettingKind.Text) { Required = true }],
+            settings => new CloudStorage(new FileStorage(settings["path"]!)) { Wrap = wrap ?? (target => new LeavingTarget(target)) })));
 
     private static byte[] Bytes(int length, int seed = 1)
     {

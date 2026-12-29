@@ -27,7 +27,7 @@ public sealed record EngineInfo(string Name, string Title)
     public string? PluginId { get; init; }
 
     /// <summary>What it has to say about itself now, such as its port.</summary>
-    public IReadOnlyList<EngineFact> Facts { get; init; } = [];
+    public IReadOnlyList<Fact> Facts { get; init; } = [];
 }
 
 /// <summary>
@@ -35,4 +35,4 @@ public sealed record EngineInfo(string Name, string Title)
 /// </summary>
 /// <param name="Name">The engine's name</param>
 /// <param name="Facts">What it has to say about itself</param>
-public sealed record EngineFacts(string Name, IReadOnlyList<EngineFact> Facts);
+public sealed record EngineFacts(string Name, IReadOnlyList<Fact> Facts);

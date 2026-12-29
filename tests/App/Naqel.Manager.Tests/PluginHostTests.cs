@@ -123,6 +123,30 @@ public sealed class PluginHostTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Resolvers_without_a_name_are_asked_sites_first_and_only_one_with_a_name_can_be_chosen()
+    {
+        var (protocol, site, chosen) = (new FileSourceResolver(), new FileSourceResolver(), new FileSourceResolver());
+        var targets = new FileTargetResolver();
+        var host = Host();
+        host.AddBuiltIn("naqel.builtin", registry =>
+        {
+            registry.AddResolver(new TransferResolver { Sources = protocol, Targets = targets, Role = ResolverRole.Protocol });
+            registry.AddResolver(new TransferResolver("courier", "Courier") { Sources = chosen });
+            registry.AddResolver(new TransferResolver { Sources = site });
+            // What's asked of one can't be of the other
+            Assert.Throws<ArgumentException>(() => registry.AddResolver(new TransferResolver()));
+            Assert.Throws<ArgumentException>(() => registry.AddResolver(new TransferResolver("nameless") { Sources = chosen }));
+            Assert.Throws<ArgumentException>(() => registry.AddResolver(new TransferResolver { Sources = chosen, HandlesAutomatically = _ => false }));
+        });
+
+        var set = await host.LoadAsync(Token);
+
+        Assert.Equal([site, protocol], set.SourceResolvers);
+        Assert.Equal([targets], set.TargetResolvers);
+        Assert.Same(chosen, Assert.Single(set.AddedResolvers).Sources);
+    }
+
+    [Fact]
     public async Task A_plugin_loads_in_a_context_of_its_own_and_its_resolver_and_observer_work_in_jobs()
     {
         Install("test-plugin");
@@ -153,7 +177,7 @@ public sealed class PluginHostTests : IAsyncDisposable
         Install("test-plugin");
         var host = Host();
         var builtIn = new FileSourceResolver();
-        host.AddBuiltIn("naqel.builtin", registry => registry.AddSourceResolver(builtIn, ResolverRole.Protocol));
+        host.AddBuiltIn("naqel.builtin", registry => registry.AddResolver(new TransferResolver { Sources = builtIn, Role = ResolverRole.Protocol }));
 
         var set = await host.LoadAsync(Token);
 
@@ -331,7 +355,7 @@ public sealed class PluginHostTests : IAsyncDisposable
     public async Task Without_a_plugins_folder_only_what_the_host_built_in_loads()
     {
         var host = Host();
-        host.AddBuiltIn("naqel.builtin", registry => registry.AddSourceResolver(new FileSourceResolver(), ResolverRole.Protocol));
+        host.AddBuiltIn("naqel.builtin", registry => registry.AddResolver(new TransferResolver { Sources = new FileSourceResolver(), Role = ResolverRole.Protocol }));
 
         var set = await host.LoadAsync(Token);
 

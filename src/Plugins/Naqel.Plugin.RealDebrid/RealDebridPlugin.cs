@@ -35,7 +35,7 @@ public sealed class RealDebridPlugin : INaqelPlugin
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
-        registry.AddSettings(
+        registry.AddSettings(new SettingSet(
         [
             new SettingDefinition(AtOnceSetting, "Simultaneous transfers", SettingKind.Number)
             {
@@ -51,11 +51,14 @@ public sealed class RealDebridPlugin : INaqelPlugin
                 Description = "Links to these domains and their subdomains use Real-Debrid only when it's selected as the resolver. One domain per line.",
                 Multiline = true
             }
-        ], values =>
+        ])
         {
-            if (AtOnceOf(values.GetValueOrDefault(AtOnceSetting)) is < 1)
+            Check = values =>
             {
-                throw new ArgumentException(context.Localizer.Format("atLeastOne", Texts.English["atLeastOne"]));
+                if (AtOnceOf(values.GetValueOrDefault(AtOnceSetting)) is < 1)
+                {
+                    throw new ArgumentException(context.Localizer.Format("atLeastOne", Texts.English["atLeastOne"]));
+                }
             }
         });
 
@@ -65,7 +68,7 @@ public sealed class RealDebridPlugin : INaqelPlugin
         registry.AddAccountProvider(new RealDebridAccounts(client, hosters, texts, time));
         var torrents = new Torrents(api, Path.Combine(context.DataDirectory, "torrents.json"), texts, time);
         var handedOut = new HandedOut(Path.Combine(context.DataDirectory, "handed-out.txt"), () => [.. context.Jobs.All.Where(job => job.Resolver == RealDebridApi.Service)]);
-        var resolver = new RealDebridResolver(api, hosters, torrents, handedOut, transport, context.Accounts, context.Settings.GetValue, texts);
+        var resolver = new RealDebridResolver(api, hosters, torrents, handedOut, transport, context.Accounts, context.Settings, texts);
         registry.AddResolver(new TransferResolver(RealDebridApi.Service, "Real-Debrid") { Sources = resolver, HandlesAutomatically = resolver.HandlesAutomatically });
         registry.AddObserver(torrents);
         registry.AddObserver(handedOut);
@@ -78,10 +81,9 @@ public sealed class RealDebridPlugin : INaqelPlugin
     internal static int? AtOnceOf(string? value) =>
         int.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var atOnce) ? atOnce : null;
 
-    /// <summary>The domains the setting lists, one per line, without what's around them when a link was pasted.</summary>
-    internal static IReadOnlyList<string> DomainsOf(string? value) =>
-        [.. (value ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(line => Uri.TryCreate(line, UriKind.Absolute, out var link) && link.Host.Length > 0 ? link.Host : line.Trim('/', '.', '*'))
+    /// <summary>The domains the setting's lines list, without what's around them when a link was pasted.</summary>
+    internal static IReadOnlyList<string> DomainsOf(IEnumerable<string> lines) =>
+        [.. lines.Select(line => Uri.TryCreate(line, UriKind.Absolute, out var link) && link.Host.Length > 0 ? link.Host : line.Trim('/', '.', '*'))
             .Select(domain => domain.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? domain[4..] : domain)
             .Where(domain => domain.Length > 0)];
 }

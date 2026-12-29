@@ -536,7 +536,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
         var view = (await engine.InspectAsync(new Uri(Swarm.TorrentFile), new Dictionary<string, string>(), Token))!;
 
         Assert.Equal(Swarm.FolderName, view.Title);
-        Assert.Equal([EngineFact.NumberOf("size", "Size", FactKind.Bytes, 112 * 1024), EngineFact.NumberOf("files", "Files", FactKind.Count, 3)], view.Facts);
+        Assert.Equal([Fact.NumberOf("size", "Size", FactKind.Bytes, 112 * 1024), Fact.NumberOf("files", "Files", FactKind.Count, 3)], view.Facts);
         var files = Assert.IsType<ItemsBlock>(Assert.Single(view.Blocks));
         Assert.Equal(("files", "Files"), (files.Key, files.Title));
         Assert.Contains(engine.JobSettings, setting => setting.Key == files.Key && setting is { Kind: SettingKind.Choice, Multiple: true, Choices.Count: 0 });
@@ -696,7 +696,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
 
         var view = (await manager.Engines.Single().InspectAsync(magnet, new Dictionary<string, string>(), Token))!;
 
-        Assert.Equal(("film", EngineFact.NumberOf("size", "Size", FactKind.Bytes, 1000)), (view.Title, Assert.Single(view.Facts)));
+        Assert.Equal(("film", Fact.NumberOf("size", "Size", FactKind.Bytes, 1000)), (view.Title, Assert.Single(view.Facts)));
         var notice = Assert.IsType<NoticeBlock>(Assert.Single(view.Blocks));
         Assert.Equal((NoticeTone.Warning, "notices.noMetadata"), (notice.Tone, notice.Key));
 

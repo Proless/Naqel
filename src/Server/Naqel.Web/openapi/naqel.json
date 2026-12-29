@@ -3392,44 +3392,6 @@
         },
         "description": "What an engine can do with its jobs, so the manager and the UI offer only that."
       },
-      "EngineFact": {
-        "required": [
-          "key",
-          "title",
-          "kind"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "Its stable name, such as `peers`"
-          },
-          "title": {
-            "type": "string",
-            "description": "What it is, to show, such as `Peers`"
-          },
-          "kind": {
-            "description": "What its value is",
-            "$ref": "#/components/schemas/FactKind"
-          },
-          "number": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "description": "Its value, for every kind but FactKind.Text.",
-            "format": "double"
-          },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its value, for FactKind.Text."
-          }
-        },
-        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else: its kind says how its value reads, so sizes and rates read the\nsame everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as\n`facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`."
-      },
       "EngineInfo": {
         "required": [
           "name",
@@ -3459,7 +3421,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "What it has to say about itself now, such as its port."
           }
@@ -3498,6 +3460,44 @@
           }
         },
         "description": "A kind of entry a plugin keeps a list of, such as webhooks: the user adds as many as they like, each with a name and\nits own values for IReadOnlyList&lt;SettingDefinition&gt; EntryKind.Settings, and the plugin reads them through IPluginEntries IPluginContext.Entries.\nIts title and description are English: the plugin's catalogs word them as `entryKinds.&lt;kind&gt;.title` and\n`.description`, and its settings as `entryKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and so on."
+      },
+      "Fact": {
+        "required": [
+          "key",
+          "title",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Its stable name, such as `peers`"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it is, to show, such as `Peers`"
+          },
+          "kind": {
+            "description": "What its value is",
+            "$ref": "#/components/schemas/FactKind"
+          },
+          "number": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Its value, for every kind but FactKind.Text.",
+            "format": "double"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its value, for FactKind.Text."
+          }
+        },
+        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else: its kind says how its value reads, so sizes and rates read the\nsame everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as\n`facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`."
       },
       "FactKind": {
         "enum": [
@@ -4032,7 +4032,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says\nsomething."
           }
@@ -4884,6 +4884,21 @@
             ],
             "description": "Who made it."
           },
+          "homePage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its home page, where it names one on the web, or `null`.",
+            "format": "uri"
+          },
+          "license": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The licence it's under, such as `MIT`, or `null` where it doesn't say."
+          },
           "category": {
             "type": [
               "null",
@@ -5132,7 +5147,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "What there is to say about it at a glance, such as how long a video is; translated as every fact is."
           },
@@ -5445,7 +5460,7 @@
             "additionalProperties": {
               "type": "array",
               "items": {
-                "$ref": "#/components/schemas/EngineFact"
+                "$ref": "#/components/schemas/Fact"
               }
             },
             "description": "What there is to say about some of a SettingKind.Choice setting's values, by value, such as a\nquality's size: the UIs show each fact's value after the choice's name, as they show values of its kind."
@@ -6095,7 +6110,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "The facts, in order"
           }
@@ -6353,7 +6368,7 @@
           "facts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EngineFact"
+              "$ref": "#/components/schemas/Fact"
             },
             "description": "What there is to say about it, such as its size or how long it is."
           },

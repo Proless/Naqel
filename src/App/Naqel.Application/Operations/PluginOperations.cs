@@ -430,8 +430,13 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     {
         Description = manifest.Description,
         Authors = manifest.Authors,
-        Category = manifest.Category
+        Category = manifest.Category,
+        HomePage = HomePageOf(manifest.HomePage),
+        License = manifest.License
     };
+
+    // Only a page on the web: whoever made the plugin wrote it, and the UIs open it
+    private static Uri? HomePageOf(string? address) => Uri.TryCreate(address, UriKind.Absolute, out var page) && page.Scheme is "https" or "http" ? page : null;
 
     public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> GetTranslationsAsync(string language, CancellationToken cancellationToken = default)
     {

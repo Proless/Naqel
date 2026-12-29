@@ -1578,27 +1578,6 @@ export interface components {
              */
             jobViews?: boolean;
         };
-        /**
-         * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
-         *     UIs show as they show everything else: its kind says how its value reads, so sizes and rates read the
-         *     same everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as
-         *     `facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`.
-         */
-        EngineFact: {
-            /** @description Its stable name, such as `peers` */
-            key: string;
-            /** @description What it is, to show, such as `Peers` */
-            title: string;
-            /** @description What its value is */
-            kind: components["schemas"]["FactKind"];
-            /**
-             * Format: double
-             * @description Its value, for every kind but FactKind.Text.
-             */
-            number?: null | number;
-            /** @description Its value, for FactKind.Text. */
-            text?: null | string;
-        };
         /** @description An engine, as a UI shows it. */
         EngineInfo: {
             /** @description Its stable name, which each of its jobs has as string JobInfo.Engine, such as `bittorrent` */
@@ -1610,7 +1589,7 @@ export interface components {
             /** @description The id of the plugin it comes from, or `null` for Naqel's own. */
             pluginId?: null | string;
             /** @description What it has to say about itself now, such as its port. */
-            facts?: components["schemas"]["EngineFact"][];
+            facts?: components["schemas"]["Fact"][];
         };
         /**
          * @description A kind of entry a plugin keeps a list of, such as webhooks: the user adds as many as they like, each with a name and
@@ -1627,6 +1606,27 @@ export interface components {
             settings: components["schemas"]["SettingDefinition"][];
             /** @description What the entries are for, to show above their list. */
             description?: null | string;
+        };
+        /**
+         * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
+         *     UIs show as they show everything else: its kind says how its value reads, so sizes and rates read the
+         *     same everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as
+         *     `facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`.
+         */
+        Fact: {
+            /** @description Its stable name, such as `peers` */
+            key: string;
+            /** @description What it is, to show, such as `Peers` */
+            title: string;
+            /** @description What its value is */
+            kind: components["schemas"]["FactKind"];
+            /**
+             * Format: double
+             * @description Its value, for every kind but FactKind.Text.
+             */
+            number?: null | number;
+            /** @description Its value, for FactKind.Text. */
+            text?: null | string;
         };
         /**
          * @description What a fact's value is, so it reads as values of its kind do everywhere.
@@ -1921,7 +1921,7 @@ export interface components {
              * @description What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says
              *     something.
              */
-            facts?: components["schemas"]["EngineFact"][];
+            facts?: components["schemas"]["Fact"][];
         };
         /**
          * @description Where a job stands. An engine reports the states that describe its work; the manager adds
@@ -2350,6 +2350,13 @@ export interface components {
             /** @description Who made it. */
             authors?: null | string;
             /**
+             * Format: uri
+             * @description Its home page, where it names one on the web, or `null`.
+             */
+            homePage?: null | string;
+            /** @description The licence it's under, such as `MIT`, or `null` where it doesn't say. */
+            license?: null | string;
+            /**
              * @description What it's mostly for, one of PluginCategories, by which the UIs group plugins; `null`, or one the
              *     UI doesn't know, is uncategorized.
              */
@@ -2475,7 +2482,7 @@ export interface components {
             /** @description The picture's media type, such as `image/jpeg`. */
             imageType?: null | string;
             /** @description What there is to say about it at a glance, such as how long a video is; translated as every fact is. */
-            facts?: components["schemas"]["EngineFact"][];
+            facts?: components["schemas"]["Fact"][];
             /** @description What it holds, in order. */
             blocks?: components["schemas"]["ViewBlock"][];
             /**
@@ -2648,7 +2655,7 @@ export interface components {
              *     quality's size: the UIs show each fact's value after the choice's name, as they show values of its kind.
              */
             choiceFacts?: {
-                [key: string]: components["schemas"]["EngineFact"][];
+                [key: string]: components["schemas"]["Fact"][];
             };
             /**
              * @description Whether a SettingKind.Choice setting can have several of its values at once, such as subtitles in
@@ -2959,7 +2966,7 @@ export interface components {
             /** @enum {string} */
             type: "facts";
             /** @description The facts, in order */
-            facts: components["schemas"]["EngineFact"][];
+            facts: components["schemas"]["Fact"][];
         };
         /**
          * @description Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's
@@ -3078,7 +3085,7 @@ export interface components {
             /** @description Its name, as it is, such as a file's */
             title: string;
             /** @description What there is to say about it, such as its size or how long it is. */
-            facts?: components["schemas"]["EngineFact"][];
+            facts?: components["schemas"]["Fact"][];
             /** @description The items it holds, as a folder its files; it's chosen when they all are. */
             children?: components["schemas"]["ViewItem"][];
             /** @description Whether it's chosen to begin with, for one that holds none. */

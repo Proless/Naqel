@@ -47,7 +47,7 @@ public sealed class RealDebridDownloadTests
 
         var file = (await run.InspectAsync(Link))!;
         Assert.Equal("film.mkv", file.Title);
-        Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 3_000), Assert.Single(file.Facts));
+        Assert.Equal(Fact.NumberOf("size", "Size", FactKind.Bytes, 3_000), Assert.Single(file.Facts));
 
         // Two of the same name each have their own, and one that's gone is there by its link, to be left out
         var folder = (await run.InspectAsync(FolderLink))!;

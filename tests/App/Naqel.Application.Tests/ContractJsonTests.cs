@@ -227,7 +227,7 @@ public sealed class ContractJsonTests
             new AccountsChanged { Time = time },
             new PluginsChanged { Time = time },
             new EnginesChanged { Time = time },
-            new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [EngineFact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
+            new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [Fact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
             new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Scheme = ColorScheme.Dark, Language = "ar", WriteMode = WriteMode.Overwrite, Rules = [new DestinationRule(new Uri("location://media/")) { Folder = "films/{channel}", Sites = ["example.com"], Types = [FileType.Video], Labels = ["films"], Enabled = false }] } }
         ];
 
@@ -260,7 +260,7 @@ public sealed class ContractJsonTests
     [Fact]
     public void An_engine_comes_back_with_its_capabilities_and_plugin()
     {
-        var engine = new EngineInfo("bittorrent", "BitTorrent") { Capabilities = new() { Pause = true, Seeding = true }, PluginId = "Naqel.Plugin.BitTorrent", Facts = [EngineFact.TextOf("port", "Port", "6881")] };
+        var engine = new EngineInfo("bittorrent", "BitTorrent") { Capabilities = new() { Pause = true, Seeding = true }, PluginId = "Naqel.Plugin.BitTorrent", Facts = [Fact.TextOf("port", "Port", "6881")] };
 
         var json = JsonSerializer.Serialize(engine, NaqelJson.Options);
         var back = JsonSerializer.Deserialize<EngineInfo>(json, NaqelJson.Options)!;
@@ -274,7 +274,7 @@ public sealed class ContractJsonTests
     [Fact]
     public void A_jobs_facts_come_back_with_its_progress()
     {
-        var snapshot = new JobSnapshot { Facts = [EngineFact.NumberOf("peers", "Peers", FactKind.Count, 12), EngineFact.NumberOf("ratio", "Ratio", FactKind.Ratio, 0.42)] };
+        var snapshot = new JobSnapshot { Facts = [Fact.NumberOf("peers", "Peers", FactKind.Count, 12), Fact.NumberOf("ratio", "Ratio", FactKind.Ratio, 0.42)] };
 
         var back = JsonSerializer.Deserialize<JobSnapshot>(JsonSerializer.Serialize(snapshot, NaqelJson.Options), NaqelJson.Options)!;
 

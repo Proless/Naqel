@@ -157,6 +157,12 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// <summary>Who made it.</summary>
     public string? Authors { get; init; }
 
+    /// <summary>Its home page, where it names one on the web, or <c>null</c>.</summary>
+    public Uri? HomePage { get; init; }
+
+    /// <summary>The licence it's under, such as <c>MIT</c>, or <c>null</c> where it doesn't say.</summary>
+    public string? License { get; init; }
+
     /// <summary>
     /// What it's mostly for, one of <see cref="PluginCategories"/>, by which the UIs group plugins; <c>null</c>, or one the
     /// UI doesn't know, is uncategorized.

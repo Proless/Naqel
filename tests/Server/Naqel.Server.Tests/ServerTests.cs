@@ -289,7 +289,7 @@ public sealed class ServerTests : IAsyncLifetime
     {
         var protectedFiles = new ProtectedResolver("open sesame");
         protectedFiles.Files["secret.bin"] = [1, 2, 3];
-        var api = Start(new BuiltInPlugin("test.protected", registry => registry.AddSourceResolver(protectedFiles, ResolverRole.Site)));
+        var api = Start(new BuiltInPlugin("test.protected", registry => registry.AddResolver(new TransferResolver { Sources = protectedFiles })));
         var downloads = Folder("downloads");
         await FolderAsync(api, "downloads", downloads);
         await using var events = await HubEvents.SubscribeAsync(_servers[^1]);

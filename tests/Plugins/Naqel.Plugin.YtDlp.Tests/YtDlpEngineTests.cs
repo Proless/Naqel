@@ -985,7 +985,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Equal("A clip", found.Title);
         // The smallest picture that's wide enough, which Naqel gets
         Assert.Equal(("image/jpeg", "/medium.jpg"), (found.ImageType, System.Text.Encoding.UTF8.GetString(found.Image.Span)));
-        Assert.Equal([EngineFact.NumberOf("duration", "Duration", FactKind.Duration, 100), EngineFact.TextOf("channel", "Channel", "A channel")], found.Facts);
+        Assert.Equal([Fact.NumberOf("duration", "Duration", FactKind.Duration, 100), Fact.TextOf("channel", "Channel", "A channel")], found.Facts);
         Assert.Equal(["preset", "audioLanguage", "options"], found.RefreshOn);
         Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles"], MainOf(found));
         // Behind those, what most leave as it is; the fake's site isn't YouTube, and its video has no chapters
@@ -1442,7 +1442,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         // The playlist, whose videos' formats aren't known, as looking at any would ask its site for more
         Assert.Equal((FakeYtDlp.PlaylistTitle, "true"), (playlist.Title, Fields(playlist).Single(setting => setting.Key == YtDlpEngine.PlaylistSetting).Default));
         Assert.Equal(["preset", "audioLanguage", "options", "playlist"], playlist.RefreshOn);
-        Assert.Equal([EngineFact.NumberOf("videos", "Videos", FactKind.Count, 2), EngineFact.TextOf("channel", "Channel", "Someone")], playlist.Facts);
+        Assert.Equal([Fact.NumberOf("videos", "Videos", FactKind.Count, 2), Fact.TextOf("channel", "Channel", "Someone")], playlist.Facts);
         Assert.Equal(["preset", "quality", "container", "audioFile", "languages", "playlist"], MainOf(playlist));
         Assert.Equal(["best", "2160p", "1440p", "1080p", "720p", "480p", "audio"], Field(playlist, "quality").Choices);
         Assert.Equal("Up to 1080p", Field(playlist, "quality").ChoiceTitles["1080p"]);
@@ -1454,7 +1454,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var videos = Assert.Single(playlist.Blocks.OfType<ItemsBlock>());
         Assert.Equal((YtDlpEngine.VideosSetting, "Videos"), (videos.Key, videos.Title));
         Assert.Equal([("1", "One"), ("2", "Two")], videos.Items.Select(item => (item.Id, item.Title)));
-        Assert.Equal(EngineFact.NumberOf("duration", "Duration", FactKind.Duration, 61), Assert.Single(videos.Items[0].Facts));
+        Assert.Equal(Fact.NumberOf("duration", "Duration", FactKind.Duration, 61), Assert.Single(videos.Items[0].Facts));
         Assert.All(videos.Items, item => Assert.True(item.Chosen));
         Assert.Contains(engine.JobSettings, setting => setting.Key == YtDlpEngine.VideosSetting && setting is { Kind: SettingKind.Choice, Multiple: true, Choices.Count: 0 });
     }
@@ -1693,7 +1693,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Values = quality == null ? new Dictionary<string, string>() : new Dictionary<string, string> { [YtDlpEngine.QualitySetting] = quality }
     };
 
-    private static string Said(EngineFact fact) => fact.Text ?? Wait.Text((long)fact.Number!.Value);
+    private static string Said(Fact fact) => fact.Text ?? Wait.Text((long)fact.Number!.Value);
 
     private YtDlpEngine Engine(TimeProvider? time = null)
     {

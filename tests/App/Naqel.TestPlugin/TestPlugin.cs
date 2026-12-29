@@ -20,23 +20,26 @@ public sealed class TestPlugin : INaqelPlugin
     public void Register(IPluginRegistry registry, IPluginContext context)
     {
         registry.AddSettingGroup(new SettingGroup("words", "Words") { Description = "What it says" });
-        registry.AddSettings(
+        registry.AddSettings(new SettingSet(
         [
             new SettingDefinition("greeting", "Greeting", SettingKind.Text) { Default = "hello", Group = "words" },
             new SettingDefinition("fail", "Fail while registering", SettingKind.Boolean) { Default = "false" },
             new SettingDefinition("token", "Token", SettingKind.Secret)
-        ], values =>
+        ])
         {
-            if (values.TryGetValue("greeting", out var greeting) && greeting.Contains('!', StringComparison.Ordinal))
+            Check = values =>
             {
-                throw new ArgumentException("A greeting doesn't shout");
+                if (values.TryGetValue("greeting", out var greeting) && greeting.Contains('!', StringComparison.Ordinal))
+                {
+                    throw new ArgumentException("A greeting doesn't shout");
+                }
             }
         });
         registry.AddAction(new PluginAction("say", "Say it") { Group = "words" }, (values, _) =>
             values["greeting"] == "silence"
                 ? throw new InvalidOperationException("Nothing to say")
                 : Task.FromResult($"Said {values["greeting"]}{(values.ContainsKey("token") ? " with a token" : "")}"));
-        if (context.Settings.GetValue("fail") == "true")
+        if (context.Settings.GetBoolean("fail") == true)
         {
             throw new InvalidOperationException("Told to fail");
         }
@@ -59,7 +62,7 @@ public sealed class TestPlugin : INaqelPlugin
         });
         registry.AddAction(new PluginAction("try", "Try it") { EntryKind = "greeter" }, (values, _) =>
             Task.FromResult($"{values["words"]}{(values.TryGetValue("signature", out var signature) ? $" ({signature.Length} signed)" : "")}"));
-        registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer, context.Accounts), ResolverRole.Site);
+        registry.AddResolver(new TransferResolver { Sources = new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer, context.Accounts) });
         // Under another id, as a test installs it too, it's another resolver
         registry.AddResolver(new TransferResolver(context.Manifest.Id == "Naqel.TestPlugin" ? "courier" : $"courier-{context.Manifest.Id}", "Courier") { Sources = new CourierResolver(context.Accounts), HandlesAutomatically = link => link.AbsolutePath.StartsWith("express", StringComparison.Ordinal) });
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
@@ -140,7 +143,7 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
             new("parts", "Parts", SettingKind.Choice) { Multiple = true }
         ];
 
-    public IReadOnlyList<EngineFact> Facts { get; } = [EngineFact.TextOf("state", "State", "Idle"), EngineFact.NumberOf("jobs", "Jobs", FactKind.Count, 0)];
+    public IReadOnlyList<Fact> Facts { get; } = [Fact.TextOf("state", "State", "Idle"), Fact.NumberOf("jobs", "Jobs", FactKind.Count, 0)];
 
     public bool CanHandle(Uri reference) => reference.Scheme == "faulty" ? throw new InvalidOperationException("It can't say") : reference.Scheme == "idle";
 
@@ -160,7 +163,7 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
             Title = reference.AbsolutePath,
             Image = new byte[] { 1, 2, 3 },
             ImageType = "image/png",
-            Facts = [EngineFact.NumberOf("length", "Length", FactKind.Duration, 90)],
+            Facts = [Fact.NumberOf("length", "Length", FactKind.Duration, 90)],
             Blocks =
             [
                 new FieldsBlock(
@@ -169,13 +172,13 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
                     {
                         Choices = slow ? ["slow"] : ["slow", "fast"],
                         Default = "slow",
-                        ChoiceFacts = new Dictionary<string, IReadOnlyList<EngineFact>> { ["slow"] = [EngineFact.NumberOf("size", "Size", FactKind.Bytes, 5)] }
+                        ChoiceFacts = new Dictionary<string, IReadOnlyList<Fact>> { ["slow"] = [Fact.NumberOf("size", "Size", FactKind.Bytes, 5)] }
                     }
                 ]),
                 new NoticeBlock(NoticeTone.Warning, "Idle") { Text = "It takes no jobs", Key = "idle" },
                 new ItemsBlock("parts", "Parts",
                 [
-                    new ViewItem("first", "First") { Facts = [EngineFact.NumberOf("size", "Size", FactKind.Bytes, 3)], Link = new Uri("idle:first"), Folder = "clip" },
+                    new ViewItem("first", "First") { Facts = [Fact.NumberOf("size", "Size", FactKind.Bytes, 3)], Link = new Uri("idle:first"), Folder = "clip" },
                     new ViewItem("rest", "Rest") { Children = [new ViewItem("second", "Second") { Chosen = false, Link = new Uri("idle:second"), Folder = "clip/rest" }] }
                 ])
                 {
@@ -245,7 +248,7 @@ public sealed class IdleJob : IEngineJob
 
     public Task<PluginView?> GetViewAsync(CancellationToken cancellationToken) => Task.FromResult<PluginView?>(new PluginView
     {
-        Facts = [EngineFact.NumberOf("asked", "Asked", FactKind.Count, Interlocked.Increment(ref _asked))],
+        Facts = [Fact.NumberOf("asked", "Asked", FactKind.Count, Interlocked.Increment(ref _asked))],
         Blocks =
         [
             new GroupBlock("peers", "Peers",

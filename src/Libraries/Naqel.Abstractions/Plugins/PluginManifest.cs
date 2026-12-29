@@ -1,7 +1,7 @@
 namespace Naqel.Plugins;
 
 /// <summary>
-/// What a plugin is, from the <c>naqel-plugin.json</c> file in its package, which the package's build targets write
+/// What a plugin is, from the <c>plugin.json</c> file in its package, which the package's build targets write
 /// for a project with <c>NaqelPlugin</c> set: read before the plugin loads, so Naqel can
 /// refuse one built for contracts it doesn't have without running its code.
 /// </summary>
@@ -10,7 +10,7 @@ public sealed record PluginManifest
     /// <summary>
     /// The file name of a manifest in a plugin's package and folder.
     /// </summary>
-    public const string FileName = "naqel-plugin.json";
+    public const string FileName = "plugin.json";
 
     /// <summary>The plugin's stable id, such as <c>Naqel.Plugin.Http</c>, its package id.</summary>
     public string Id { get; init; } = "";
@@ -35,6 +35,12 @@ public sealed record PluginManifest
 
     /// <summary>Who made it, to show.</summary>
     public string? Authors { get; init; }
+
+    /// <summary>The address of its home page, such as <c>https://example.com/plugin</c>, or <c>null</c>.</summary>
+    public string? HomePage { get; init; }
+
+    /// <summary>The licence it's under, to show, such as <c>MIT</c>, or <c>null</c> where it doesn't say.</summary>
+    public string? License { get; init; }
 
     /// <summary>
     /// What the plugin is mostly for, one of <see cref="PluginCategories"/>, by which the UIs group plugins; <c>null</c>,

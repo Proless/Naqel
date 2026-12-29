@@ -75,7 +75,7 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
         // As Naqel starts, before the app has the servers' keys
         var ready = new TaskCompletionSource<ServerConnector>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var files = new ServerFiles(ready.Task);
-        await using var naqel = await StartAsync(new BuiltInPlugin("servers", registry => registry.AddSourceResolver(files, ResolverRole.Protocol)));
+        await using var naqel = await StartAsync(new BuiltInPlugin("servers", registry => registry.AddResolver(new TransferResolver { Sources = files, Role = ResolverRole.Protocol })));
         await Bridge(nas, naqel, () => Task.FromResult<string?>(picked)).ReceiveAsync("""
             {"id":1,"call":"saveToDevice","location":"films","items":[{"path":"new/Movie #1 & más","isFolder":true},{"path":"new/notes 100%.txt","isFolder":false},{"path":"new/gone.txt","isFolder":false}]}
             """);

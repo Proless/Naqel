@@ -362,17 +362,17 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         var uploaded = Uploaded;
         var size = Layout?.Total;
         // A row shows the first few: the seeds and peers it's connected to, and its ratio once its size is known
-        List<EngineFact> facts =
+        List<Fact> facts =
         [
-            EngineFact.NumberOf("seeds", "Seeds", FactKind.Count, manager?.Peers.Seeds ?? 0),
-            EngineFact.NumberOf("peers", "Peers", FactKind.Count, manager?.Peers.Leechs ?? 0)
+            Fact.NumberOf("seeds", "Seeds", FactKind.Count, manager?.Peers.Seeds ?? 0),
+            Fact.NumberOf("peers", "Peers", FactKind.Count, manager?.Peers.Leechs ?? 0)
         ];
         if (size > 0)
         {
-            facts.Add(EngineFact.NumberOf("ratio", "Ratio", FactKind.Ratio, (double)uploaded / size.Value));
+            facts.Add(Fact.NumberOf("ratio", "Ratio", FactKind.Ratio, (double)uploaded / size.Value));
         }
-        facts.Add(EngineFact.NumberOf("uploaded", "Uploaded", FactKind.Bytes, uploaded));
-        facts.Add(EngineFact.NumberOf("uploading", "Uploading", FactKind.Rate, manager?.Monitor.UploadRate ?? 0));
+        facts.Add(Fact.NumberOf("uploaded", "Uploaded", FactKind.Bytes, uploaded));
+        facts.Add(Fact.NumberOf("uploading", "Uploading", FactKind.Rate, manager?.Monitor.UploadRate ?? 0));
         return new JobSnapshot
         {
             // A magnet link may say one before a peer has sent the torrent, which knows

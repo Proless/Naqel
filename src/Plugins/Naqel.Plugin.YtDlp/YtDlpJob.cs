@@ -336,7 +336,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         {
             lock (_lock)
             {
-                _snapshot = _snapshot with { Facts = [EngineFact.TextOf("leftOut", "Ignored options", string.Join(", ", choices.Extra.LeftOut.Select(option => option.Option)))] };
+                _snapshot = _snapshot with { Facts = [Fact.TextOf("leftOut", "Ignored options", string.Join(", ", choices.Extra.LeftOut.Select(option => option.Option)))] };
             }
         }
         // Makes the job's folder; how much each video needs, yt-dlp says before it downloads it

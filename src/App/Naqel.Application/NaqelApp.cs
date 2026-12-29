@@ -336,7 +336,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     private void RegisterBuiltIn(IPluginRegistry registry)
     {
-        registry.AddStorageKind(FolderKind, "Folder", [new SettingDefinition("path", "Folder", SettingKind.Text)
+        registry.AddStorageKind(new StorageKind(FolderKind, "Folder", [new SettingDefinition("path", "Folder", SettingKind.Text)
         {
             Description = "The folder's full path on this computer",
             Required = true
@@ -348,13 +348,11 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
                 throw new ArgumentException($"'{path}' isn't a full path to a folder");
             }
             return new FileStorage(path);
-        });
-        registry.AddSourceResolver(StorageLocations, ResolverRole.Site);
-        registry.AddTargetResolver(StorageLocations, ResolverRole.Site);
+        }));
+        registry.AddResolver(new TransferResolver { Sources = StorageLocations, Targets = StorageLocations });
         if (_options.LocalFiles)
         {
-            registry.AddSourceResolver(new FileSourceResolver(), ResolverRole.Protocol);
-            registry.AddTargetResolver(new FileTargetResolver(), ResolverRole.Protocol);
+            registry.AddResolver(new TransferResolver { Sources = new FileSourceResolver(), Targets = new FileTargetResolver(), Role = ResolverRole.Protocol });
         }
     }
 

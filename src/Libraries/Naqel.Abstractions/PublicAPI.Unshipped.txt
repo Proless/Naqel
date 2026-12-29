@@ -95,7 +95,6 @@ Naqel.Plugins.SettingGroup.Description.get -> string?
 Naqel.Plugins.SettingGroup.Description.init -> void
 Naqel.Plugins.SettingDefinition.Group.get -> string?
 Naqel.Plugins.SettingDefinition.Group.init -> void
-Naqel.Plugins.IPluginRegistry.AddSettings(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! settings, System.Action<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>! check) -> void
 Naqel.Plugins.IPluginRegistry.AddAction(Naqel.Plugins.PluginAction! action, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task<string!>!>! run) -> void
 Naqel.Plugins.IPluginRegistry.AddSettingGroup(Naqel.Plugins.SettingGroup! group) -> void
 Naqel.Plugins.PluginAction.Description.get -> string?
@@ -107,7 +106,6 @@ Naqel.Plugins.PluginAction.EntryKind.init -> void
 Naqel.Plugins.PluginAction.EntryKind.get -> string?
 Naqel.Plugins.SettingDefinition.Multiline.get -> bool
 Naqel.Plugins.SettingDefinition.Multiline.init -> void
-Naqel.Plugins.IPluginRegistry.AddStorageKind(string! kind, string! title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! settings, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, Naqel.Storage.IStorage!>! create, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>! prepare) -> void
 const Naqel.Storage.StorageMetadata.PartialPath = "partialPath" -> string!
 const Naqel.Storage.StorageMetadata.Path = "path" -> string!
 Naqel.Storage.StorageMetadata
@@ -122,7 +120,6 @@ Naqel.Plugins.ITransferEngine.JobSettings.get -> System.Collections.Generic.IRea
 Naqel.Plugins.JobInfo.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Plugins.JobInfo.Settings.init -> void
 Naqel.Plugins.FactKind.Duration = 5 -> Naqel.Plugins.FactKind
-Naqel.Plugins.SettingDefinition.ChoiceFacts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!>!
 Naqel.Plugins.SettingDefinition.Multiple.get -> bool
 Naqel.Plugins.SettingDefinition.ChoiceFacts.init -> void
 Naqel.Plugins.SettingDefinition.Multiple.init -> void
@@ -167,7 +164,6 @@ Naqel.Plugins.ItemsBlock.Title.get -> string!
 Naqel.Plugins.ItemsBlock.Title.init -> void
 abstract Naqel.Plugins.ViewBlock.<Clone>$() -> Naqel.Plugins.ViewBlock!
 Naqel.Plugins.ViewBlock.ViewBlock(Naqel.Plugins.ViewBlock! original) -> void
-Naqel.Plugins.ViewBlock.ViewBlock() -> void
 Naqel.Plugins.PluginView
 override Naqel.Plugins.PluginView.ToString() -> string!
 static Naqel.Plugins.PluginView.operator !=(Naqel.Plugins.PluginView? left, Naqel.Plugins.PluginView? right) -> bool
@@ -193,7 +189,6 @@ Naqel.Plugins.NoticeTone.Info = 0 -> Naqel.Plugins.NoticeTone
 Naqel.Plugins.NoticeTone
 Naqel.Plugins.NoticeTone.Warning = 1 -> Naqel.Plugins.NoticeTone
 Naqel.Plugins.NoticeTone.Danger = 2 -> Naqel.Plugins.NoticeTone
-Naqel.Plugins.FactsBlock.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
 Naqel.Plugins.FactsBlock.Facts.init -> void
 Naqel.Plugins.FactsBlock
 override Naqel.Plugins.FactsBlock.ToString() -> string!
@@ -204,7 +199,6 @@ override Naqel.Plugins.FactsBlock.Equals(object? obj) -> bool
 override sealed Naqel.Plugins.FactsBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
 Naqel.Plugins.FactsBlock.Equals(Naqel.Plugins.FactsBlock? other) -> bool
 override Naqel.Plugins.FactsBlock.<Clone>$() -> Naqel.Plugins.FactsBlock!
-Naqel.Plugins.FactsBlock.Deconstruct(out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>! Facts) -> void
 Naqel.Plugins.ViewItem.Title.get -> string!
 Naqel.Plugins.ViewItem.Title.init -> void
 Naqel.Plugins.ViewItem
@@ -234,7 +228,6 @@ Naqel.Plugins.PluginView.Title.get -> string?
 Naqel.Plugins.PluginView.Image.get -> System.ReadOnlyMemory<byte>
 Naqel.Plugins.PluginView.Title.init -> void
 Naqel.Plugins.PluginView.ImageType.get -> string?
-Naqel.Plugins.PluginView.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
 Naqel.Plugins.PluginView.Facts.init -> void
 Naqel.Plugins.PluginView.Image.init -> void
 Naqel.Plugins.PluginView.Blocks.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewBlock!>!
@@ -254,12 +247,10 @@ Naqel.Plugins.NoticeBlock.Key.init -> void
 Naqel.Plugins.NoticeBlock.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Plugins.NoticeBlock.Arguments.init -> void
 Naqel.Plugins.NoticeBlock.NoticeBlock(Naqel.Plugins.NoticeTone Tone, string! Title) -> void
-Naqel.Plugins.FactsBlock.FactsBlock(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>! Facts) -> void
 Naqel.Plugins.NoticeBlock.Text.get -> string?
 Naqel.Plugins.NoticeBlock.Key.get -> string?
 Naqel.Plugins.ItemsBlock.ItemsBlock(string! Key, string! Title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewItem!>! Items) -> void
 Naqel.Plugins.ViewItem.ViewItem(string! Id, string! Title) -> void
-Naqel.Plugins.ViewItem.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
 Naqel.Plugins.ViewItem.Facts.init -> void
 Naqel.Plugins.ViewItem.Children.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewItem!>!
 Naqel.Plugins.ViewItem.Children.init -> void
@@ -518,7 +509,6 @@ Naqel.Plugins.TransferResolver.Name.init -> void
 Naqel.Plugins.TransferResolver.Equals(Naqel.Plugins.TransferResolver? other) -> bool
 Naqel.Plugins.TransferResolver.<Clone>$() -> Naqel.Plugins.TransferResolver!
 Naqel.Plugins.TransferResolver.Deconstruct(out string! Name, out string! Title) -> void
-Naqel.Plugins.TransferResolver.TransferResolver(string! Name, string! Title) -> void
 Naqel.Plugins.TransferResolver.Sources.get -> Naqel.ISourceResolver?
 Naqel.Plugins.TransferResolver.Sources.init -> void
 Naqel.Plugins.TransferResolver.Targets.get -> Naqel.ITargetResolver?
@@ -867,3 +857,82 @@ Naqel.Plugins.JobInfo.MovedTo.init -> void
 Naqel.Plugins.JobInfo.Folder.init -> void
 Naqel.Plugins.JobInfo.AddedBy.get -> string?
 Naqel.Plugins.JobInfo.GivenTitle.get -> string?
+Naqel.Plugins.Fact.Key.get -> string!
+Naqel.Plugins.Fact.Key.init -> void
+Naqel.Plugins.Fact.Title.get -> string!
+Naqel.Plugins.Fact.Title.init -> void
+Naqel.Plugins.Fact.Kind.get -> Naqel.Plugins.FactKind
+Naqel.Plugins.Fact.Kind.init -> void
+Naqel.Plugins.Fact
+override Naqel.Plugins.Fact.ToString() -> string!
+static Naqel.Plugins.Fact.operator !=(Naqel.Plugins.Fact? left, Naqel.Plugins.Fact? right) -> bool
+static Naqel.Plugins.Fact.operator ==(Naqel.Plugins.Fact? left, Naqel.Plugins.Fact? right) -> bool
+const Naqel.Plugins.PluginManifest.FileName = "plugin.json" -> string!
+override Naqel.Plugins.Fact.GetHashCode() -> int
+override Naqel.Plugins.Fact.Equals(object? obj) -> bool
+Naqel.Plugins.Fact.Equals(Naqel.Plugins.Fact? other) -> bool
+Naqel.Plugins.Fact.<Clone>$() -> Naqel.Plugins.Fact!
+Naqel.Plugins.Fact.Deconstruct(out string! Key, out string! Title, out Naqel.Plugins.FactKind Kind) -> void
+Naqel.Plugins.PluginSettingsExtensions
+Naqel.Plugins.ResolverRole.Protocol = 1 -> Naqel.Plugins.ResolverRole
+Naqel.Plugins.FactsBlock.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!
+Naqel.Plugins.FactsBlock.Deconstruct(out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>! Facts) -> void
+Naqel.Plugins.SettingSet.Settings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Plugins.SettingSet.Settings.init -> void
+Naqel.Plugins.StorageKind.Kind.get -> string!
+Naqel.Plugins.StorageKind.Kind.init -> void
+Naqel.Plugins.StorageKind.Title.get -> string!
+Naqel.Plugins.StorageKind.Title.init -> void
+Naqel.Plugins.StorageKind.Settings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Plugins.StorageKind.Settings.init -> void
+Naqel.Plugins.StorageKind.Create.get -> System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, Naqel.Storage.IStorage!>!
+Naqel.Plugins.StorageKind.Create.init -> void
+Naqel.Plugins.SettingSet
+override Naqel.Plugins.SettingSet.ToString() -> string!
+static Naqel.Plugins.SettingSet.operator !=(Naqel.Plugins.SettingSet? left, Naqel.Plugins.SettingSet? right) -> bool
+static Naqel.Plugins.SettingSet.operator ==(Naqel.Plugins.SettingSet? left, Naqel.Plugins.SettingSet? right) -> bool
+override Naqel.Plugins.SettingSet.GetHashCode() -> int
+override Naqel.Plugins.SettingSet.Equals(object? obj) -> bool
+Naqel.Plugins.SettingSet.Equals(Naqel.Plugins.SettingSet? other) -> bool
+Naqel.Plugins.SettingSet.<Clone>$() -> Naqel.Plugins.SettingSet!
+Naqel.Plugins.SettingSet.Deconstruct(out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Settings) -> void
+Naqel.Plugins.TransferResolver.Role.init -> void
+Naqel.Plugins.TransferResolver.TransferResolver(string! Name = "", string! Title = "") -> void
+Naqel.Plugins.TransferResolver.Role.get -> Naqel.Plugins.ResolverRole
+Naqel.Plugins.StorageKind
+Naqel.Plugins.StorageKind.Prepare.get -> System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>?
+override Naqel.Plugins.StorageKind.ToString() -> string!
+Naqel.Plugins.StorageKind.Prepare.init -> void
+static Naqel.Plugins.StorageKind.operator !=(Naqel.Plugins.StorageKind? left, Naqel.Plugins.StorageKind? right) -> bool
+Naqel.Plugins.SettingSet.SettingSet(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Settings) -> void
+Naqel.Plugins.SettingSet.Check.get -> System.Action<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>?
+Naqel.Plugins.SettingSet.Check.init -> void
+static Naqel.Plugins.StorageKind.operator ==(Naqel.Plugins.StorageKind? left, Naqel.Plugins.StorageKind? right) -> bool
+override Naqel.Plugins.StorageKind.GetHashCode() -> int
+override Naqel.Plugins.StorageKind.Equals(object? obj) -> bool
+Naqel.Plugins.StorageKind.Equals(Naqel.Plugins.StorageKind? other) -> bool
+Naqel.Plugins.StorageKind.<Clone>$() -> Naqel.Plugins.StorageKind!
+Naqel.Plugins.StorageKind.Deconstruct(out string! Kind, out string! Title, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Settings, out System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, Naqel.Storage.IStorage!>! Create) -> void
+Naqel.Plugins.StorageKind.StorageKind(string! Kind, string! Title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Settings, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, Naqel.Storage.IStorage!>! Create) -> void
+Naqel.Plugins.SettingDefinition.ChoiceFacts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!>!
+Naqel.Plugins.Fact.Fact(string! Key, string! Title, Naqel.Plugins.FactKind Kind) -> void
+Naqel.Plugins.Fact.Number.get -> double?
+Naqel.Plugins.Fact.Number.init -> void
+Naqel.Plugins.Fact.Text.get -> string?
+static Naqel.Plugins.Fact.NumberOf(string! key, string! title, Naqel.Plugins.FactKind kind, double number) -> Naqel.Plugins.Fact!
+Naqel.Plugins.Fact.Text.init -> void
+static Naqel.Plugins.Fact.TextOf(string! key, string! title, string! text) -> Naqel.Plugins.Fact!
+Naqel.Plugins.IPluginRegistry.AddStorageKind(Naqel.Plugins.StorageKind! kind) -> void
+Naqel.Plugins.IPluginRegistry.AddSettings(Naqel.Plugins.SettingSet! settings) -> void
+Naqel.Plugins.ITransferEngine.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!
+Naqel.Plugins.PluginManifest.HomePage.get -> string?
+Naqel.Plugins.PluginManifest.HomePage.init -> void
+Naqel.Plugins.JobSnapshot.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!
+static Naqel.Plugins.PluginSettingsExtensions.GetBoolean(this Naqel.Plugins.IPluginSettings! settings, string! key) -> bool?
+Naqel.Plugins.FactsBlock.FactsBlock(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>! Facts) -> void
+static Naqel.Plugins.PluginSettingsExtensions.GetLines(this Naqel.Plugins.IPluginSettings! settings, string! key) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Naqel.Plugins.PluginSettingsExtensions.GetNumber(this Naqel.Plugins.IPluginSettings! settings, string! key) -> double?
+Naqel.Plugins.PluginManifest.License.get -> string?
+Naqel.Plugins.PluginManifest.License.init -> void
+Naqel.Plugins.PluginView.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!
+Naqel.Plugins.ViewItem.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.Fact!>!
