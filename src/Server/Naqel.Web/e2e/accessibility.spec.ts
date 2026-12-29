@@ -4,9 +4,9 @@ import { accountPage, answerAccountPage } from './account-page'
 import { galleryJobs, manyJobs, speeds } from './jobs'
 import { servers, settled } from './servers'
 
-// NFR-USA-05: every page and each kind of dialog keeps to what axe can check of WCAG 2.2, levels A and AA, and to its best
+// Every page and each kind of dialog keeps to what axe can check of WCAG 2.2, levels A and AA, and to its best
 // practices: names for controls and pictures, contrast, headings and landmarks, in light and dark, wide and on a phone.
-// What it can't check, such as the order of the focus or what a screen reader says, is in the guides. It changes nothing on
+// What it can't check, such as the order of the focus or what a screen reader says, is checked by hand. It changes nothing on
 // the server, which other tests share: what the pages show is served by intercepting the API.
 test.use({ baseURL: servers.open, contextOptions: { reducedMotion: 'reduce' } })
 test.describe.configure({ mode: 'parallel' })

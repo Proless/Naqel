@@ -1,6 +1,5 @@
 # Naqel Server with Docker Compose. Copy this file where you keep your server's setup, change the password and the
-# folders, run docker compose up -d, and open http://<host>:8080. See docs/guides/deployment.md for the first steps,
-# permissions and a reverse proxy.
+# folders, run docker compose up -d, and open http://<host>:8080.
 services:
   naqel:
     # A release's version; until 1.0 every release is a preview, which isn't tagged latest

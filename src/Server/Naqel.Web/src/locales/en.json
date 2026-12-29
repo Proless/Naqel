@@ -854,8 +854,6 @@
       "sourceDescription": "GitHub",
       "problem": "Report a problem",
       "problemDescription": "GitHub issues",
-      "docs": "Documentation",
-      "docsDescription": "Guides and reference",
       "licence": "License",
       "licenceDescription": "MIT"
     },

@@ -116,7 +116,7 @@ test('of a long list the page shows the first of each group, and one group with 
   await expect(group(page, 'attention')).toBeVisible()
 })
 
-// The same rows in Arabic, right to left, where a link or a path in a line keeps its own direction (NFR-USA-08)
+// The same rows in Arabic, right to left, where a link or a path in a line keeps its own direction
 test('a transfer in every state, in Arabic', async ({ browser }) => {
   const page = await browser.newPage({ locale: 'ar', baseURL: servers.open, viewport: { width: 1440, height: 900 } })
   const jobs = galleryJobs()

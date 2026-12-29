@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { newOf, pickOfDevice, sendTo } from './new'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
-// FR-JOB-16: files and folders of the device the browser is on, sent as their transfers read them
+// Files and folders of the device the browser is on, sent as their transfers read them
 test.use({ baseURL: servers.actions })
 
 type Job = { id: string; state: string; reference: string; progress: { transferred: number; total: number | null }; error: { key: string } | null }

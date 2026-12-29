@@ -4,7 +4,7 @@ import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
 
-// A torrent file that finished downloading continued as a torrent (10c): both jobs say how they're linked, and one
+// A torrent file that finished downloading continued as a torrent: both jobs say how they're linked, and one
 // that couldn't continue says why. The list is answered here, with the jobs as the server links them.
 const jobs = [
   job('d1', 'Completed', 'https://example.test/film.torrent', 'film.torrent', 20e3, 20e3, 0, { engine: 'naqel', completed: new Date().toISOString(), data: { continuedAs: 't1' } }),

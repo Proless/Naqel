@@ -17,6 +17,6 @@ build/dotnet.sh --shell                     # a shell in the container
 pwsh build/Sync-PublicApi.ps1               # or: build/dotnet.sh --shell -c "pwsh build/Sync-PublicApi.ps1"
 ```
 
-`dotnet.sh` runs as your user, mounts the repository at its own path, and keeps NuGet's packages and the SDK's home in `~/.cache/naqel-sdk`; `NAQEL_DOCKER_ARGS` adds options to `docker run`. See [development](../docs/guides/development.md).
+`dotnet.sh` runs as your user, mounts the repository at its own path, and keeps NuGet's packages and the SDK's home in `~/.cache/naqel-sdk`; `NAQEL_DOCKER_ARGS` adds options to `docker run`.
 
 What MSBuild and the SDK look for stays at the repository's root: `Naqel.slnx`, `global.json`, `Directory.Build.props`, `Directory.Packages.props` (every package version) and `dotnet-tools.json` (`dotnet-ef`).

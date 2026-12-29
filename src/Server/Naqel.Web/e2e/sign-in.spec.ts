@@ -34,7 +34,7 @@ test('a server with a password asks for it, keeps where the user was going, and 
   await expect(page).toHaveURL(/\/sign-in/)
 })
 
-// FR-WEB-15: the sign-in page is light or dark and in the language as Naqel's settings say, which the server tells
+// The sign-in page is light or dark and in the language as Naqel's settings say, which the server tells
 // anyone, not as a new browser starts
 test('the sign-in page is drawn and worded as the settings say', async ({ request, browser }) => {
   expect((await request.post('/api/v1/auth/sign-in', { data: { password: servers.password } })).status()).toBe(204)

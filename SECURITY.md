@@ -9,5 +9,5 @@ Naqel is in development, in previews before 1.0: fixes go into `main` and the ne
 ## What Naqel protects
 
 - Secrets (account tokens, secret settings) are encrypted in the data folder; the server's password and API keys are kept only as hashes.
-- A server without a password is open to anyone who can reach it, by design, and says so; reachable from outside a trusted network, it needs a password and HTTPS from a reverse proxy ([deployment](docs/guides/deployment.md)).
+- A server without a password is open to anyone who can reach it, by design, and says so; reachable from outside a trusted network, it needs a password and HTTPS from a reverse proxy.
 - Plugins run with Naqel's rights; install them only from sources you trust.

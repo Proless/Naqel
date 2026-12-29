@@ -10,13 +10,6 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 > - **The desktop app** runs on its own on Windows and Linux: transfers, storage locations, plugins from a catalog, accounts and settings, with a tray icon, notifications, starting with the system, and link handling. It can also switch to a Naqel Server and manage it.
 > - **The server** runs Naqel as a service with a REST API, live events, an optional password with API keys, and a Docker image.
 > - **The web UI** is the UI of both, in light and dark, and in English, Arabic and German: the transfers as they happen and everything done with them, storage locations and their files, plugins, accounts, settings and the server's access.
->
-> [The requirements](docs/requirements/srs.md) say what's done and what's planned, [the architecture](docs/architecture/app.md#8-phases) in which order.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/guides/images/transfers-dark.webp">
-  <img alt="Naqel's transfers: those that need attention, those in progress with their speed, and the queue, beside the locations and their free space" src="docs/guides/images/transfers-light.webp">
-</picture>
 
 ## What Naqel does
 
@@ -45,18 +38,18 @@ docker run -d --name naqel -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/d
   -e NAQEL_PASSWORD='a long password' ghcr.io/proless/naqel:0.1.4-preview
 ```
 
-Open `http://<host>:8080`. [Deployment](docs/guides/deployment.md) covers the first steps, permissions, a reverse proxy for HTTPS, Compose, configuration and backups.
+Open `http://<host>:8080`. [compose.yaml](deploy/docker/compose.yaml) is an example for Docker Compose.
 
 ### The desktop app
 
-There's no installer yet; it runs from source with the .NET 10 SDK and Node.js, which builds its web UI. On Linux it needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu):
+There's no installer yet; it runs from source with the .NET 10 SDK and Node.js 24 or later, which builds its web UI. On Linux it needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu):
 
 ```bash
 (cd src/Server/Naqel.Web && npm ci && npm run build)
 dotnet run --project src/Desktop/Naqel.Desktop
 ```
 
-It installs the plugins that come with it, HTTP, BitTorrent, WebDAV, SFTP, SMB, yt-dlp, Real-Debrid, ntfy, Gotify and Webhook, on its first start, and saves to your Downloads folder unless told otherwise ([plugins](docs/guides/development.md#plugins)).
+It installs the plugins that come with it, HTTP, BitTorrent, WebDAV, SFTP, SMB, yt-dlp, Real-Debrid, ntfy, Gotify and Webhook, on its first start, and saves to your Downloads folder unless told otherwise.
 
 ### The libraries
 
@@ -72,7 +65,7 @@ var result = await Transfer
     .RunAsync();
 ```
 
-A download, an upload or a copy between two servers is the same operation, with parallel parts, retries that continue, timeouts, speed limits, progress, checkpoints and checksums. They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything netstandard 2.0 and 2.1 cover. [Their readme](src/Libraries/README.md) shows how to use them, [the design](docs/architecture/libraries.md) how they work. They aren't on NuGet yet.
+A download, an upload or a copy between two servers is the same operation, with parallel parts, retries that continue, timeouts, speed limits, progress, checkpoints and checksums. They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything netstandard 2.0 and 2.1 cover. [Their readme](src/Libraries/README.md) shows how to use them. They aren't on NuGet yet.
 
 ## The repository
 
@@ -80,14 +73,12 @@ A download, an upload or a copy between two servers is the same operation, with 
 |---|---|
 | [src](src/README.md) | Everything that ships: [Libraries](src/Libraries/README.md), the app's core ([App](src/App/README.md)), [Desktop](src/Desktop/README.md), [Server](src/Server/README.md) with the web UI, and [Plugins](src/Plugins/README.md) |
 | [tests](tests/README.md) | The tests, in the same groups |
-| [samples](samples/README.md) | Console apps using the libraries and the app |
-| [docs](docs/README.md) | Requirements, decisions, architecture, and guides for development, testing, deployment and releasing |
 | [build](build/README.md) | Build tooling, including building without the .NET SDK |
 | [deploy/docker](deploy/docker/README.md) | The server's Docker image and its checks |
 
 ## Contributing
 
-Changes come as pull requests; [CONTRIBUTING.md](CONTRIBUTING.md) says how, and what each one needs. [Manual testing](docs/guides/manual-testing.md) says how to try the desktop app and the server by hand, and what to check. Security problems go privately, as [SECURITY.md](SECURITY.md) says.
+Changes come as pull requests; [CONTRIBUTING.md](CONTRIBUTING.md) says how, and what each one needs. Security problems go privately, as [SECURITY.md](SECURITY.md) says.
 
 ## License
 

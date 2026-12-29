@@ -1,6 +1,6 @@
 # Tests
 
-The tests, in the same groups as `src`. [Testing](../docs/guides/testing.md) describes each project, how to run them and what CI runs.
+The tests, in the same groups as `src`. What CI runs is in [ci.yml](../.github/workflows/ci.yml).
 
 | Folder | Projects |
 |---|---|

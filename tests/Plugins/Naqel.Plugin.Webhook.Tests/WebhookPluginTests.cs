@@ -158,7 +158,7 @@ public sealed class WebhookPluginTests : IDisposable
         var request = Assert.Single(_services.Requests);
         Assert.Equal((HttpMethod.Post, "http://hooks.example.com/naqel?secret=1"), (request.Method, request.Uri.AbsoluteUri));
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(FailedPayload), JsonNode.Parse(request.Text)), request.Text);
-        // As the docs say, letters beyond ASCII come escaped
+        // As the README says, letters beyond ASCII come escaped
         Assert.Contains("\"Gro\\u00DFe Datei.iso\"", request.Text, StringComparison.Ordinal);
         Assert.Equal(("Naqel/1.2.3", "failed"), (request.Headers["User-Agent"], request.Headers["X-Naqel-Event"]));
         Assert.Null(request.Authorization);

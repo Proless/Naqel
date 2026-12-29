@@ -41,7 +41,7 @@ jobs:
       - name: Build
         run: dotnet build Naqel.slnx --configuration Release
 
-      - name: Check the docs' links
+      - name: Check the links in the Markdown files
         if: matrix.os == 'ubuntu-latest'
         run: python3 build/check-links.py
 

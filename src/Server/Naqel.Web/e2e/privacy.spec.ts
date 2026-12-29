@@ -6,7 +6,7 @@ test.use({ baseURL: servers.open })
 // Switching to dark changes Naqel's settings, which the other tests share
 test.afterEach(({ request }) => setAppearance(request, { scheme: 'System' }))
 
-// NFR-SEC-07: the UI asks nothing of anyone but its own server, not for fonts, icons or anything else
+// The UI asks nothing of anyone but its own server, not for fonts, icons or anything else
 test('the web UI talks only to its own server', async ({ page }) => {
   const elsewhere: string[] = []
   page.on('request', (request) => {

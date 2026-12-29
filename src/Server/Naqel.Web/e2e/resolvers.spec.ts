@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import { itemIn, itemsIn, newOf, sendTo, pickOfDevice } from './new'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
-// FR-RES: which resolver gets a link, and torrent files of the user's own device
+// Which resolver gets a link, and torrent files of the user's own device
 test.use({ baseURL: servers.actions })
 
 type Job = { id: string; reference: string; resolver: string; engine: string }
