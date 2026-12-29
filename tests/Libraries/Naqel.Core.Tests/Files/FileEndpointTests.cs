@@ -1,5 +1,5 @@
-using Naqel.Files;
 using Naqel.Core.Tests.Fakes;
+using Naqel.Files;
 
 namespace Naqel.Core.Tests.Files;
 

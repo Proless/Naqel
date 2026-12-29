@@ -15,7 +15,7 @@ namespace Naqel.Manager;
 internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
 {
     // The other jobs wait meanwhile, so not as long as a storage may take to find its server gone
-    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
     // Held by whoever has a job's files open, so those of a job that runs aren't read again for each of them
     private readonly ConcurrentDictionary<string, WeakReference<SavedFileList>> _lists = new(StringComparer.Ordinal);
@@ -96,7 +96,7 @@ internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
     {
         var kept = await ListOf(job.Id).GetAsync(cancellationToken).ConfigureAwait(false);
         using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        patience.CancelAfter(s_patience);
+        patience.CancelAfter(Patience);
         try
         {
             await DeleteAsync(job, [.. kept.Where(file => file.IsUnfinished)], patience.Token).ConfigureAwait(false);

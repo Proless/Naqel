@@ -451,6 +451,16 @@ public sealed class ServerTests : IAsyncLifetime
         ];
         Assert.Equal(expected.Order(), operations.Order());
     }
+
+    [Fact]
+    public async Task The_openapi_description_is_the_same_wherever_it_is_built()
+    {
+        var api = Start();
+
+        var document = await api.GetAsync<JsonElement>("/api/openapi/v1.json");
+
+        Assert.DoesNotContain(@"\r", document.GetRawText(), StringComparison.Ordinal);
+    }
 }
 
 /// <summary>

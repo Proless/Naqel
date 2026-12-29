@@ -77,13 +77,13 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
 /// </summary>
 internal abstract record ManagerMessage(string JobId)
 {
-    private static long s_last;
+    private static long _last;
 
     /// <summary>The order the message was made in, so the manager can tell what came before a job last started.</summary>
-    public long Sequence { get; } = Interlocked.Increment(ref s_last);
+    public long Sequence { get; } = Interlocked.Increment(ref _last);
 
     /// <summary>The sequence of the latest message made so far.</summary>
-    public static long Last => Interlocked.Read(ref s_last);
+    public static long Last => Interlocked.Read(ref _last);
 }
 
 /// <summary>

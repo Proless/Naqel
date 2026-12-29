@@ -25,7 +25,7 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
     public const long DefaultLimit = 10_000_000_000;
 
     // How long a folder has to answer, as a share whose server is off may never do
-    private static readonly TimeSpan s_answersWithin = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan AnswersWithin = TimeSpan.FromSeconds(10);
 
     // Each folder as a storage, by its path, as the mounts know them again by that
     private readonly ConcurrentDictionary<string, FileStorage> _folders = new(StringComparer.Ordinal);
@@ -149,7 +149,7 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
             {
                 var details = await StorageOf(folder).GetDetailsAsync(CancellationToken.None).ConfigureAwait(false);
                 return info with { Used = manager.MeasureWorkFolder(), Backend = details.Backend, BackendType = details.BackendType, Available = details.Available, Total = details.Total };
-            }, CancellationToken.None).WaitAsync(s_answersWithin, cancellationToken).ConfigureAwait(false);
+            }, CancellationToken.None).WaitAsync(AnswersWithin, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -177,11 +177,11 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
                 Try(folder);
                 var details = await StorageOf(folder).GetDetailsAsync(CancellationToken.None).ConfigureAwait(false);
                 return new LocationDetails { Path = folder, Backend = details.Backend, BackendType = details.BackendType, Available = details.Available, Total = details.Total };
-            }, CancellationToken.None).WaitAsync(s_answersWithin, cancellationToken).ConfigureAwait(false);
+            }, CancellationToken.None).WaitAsync(AnswersWithin, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
-            throw ErrorMessages.Create(NaqelErrorCode.Failed, "workFolder.testTimedOut", ("path", folder), ("seconds", (int)s_answersWithin.TotalSeconds));
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "workFolder.testTimedOut", ("path", folder), ("seconds", (int)AnswersWithin.TotalSeconds));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

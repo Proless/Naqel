@@ -2,17 +2,17 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using Avalonia.Media.Imaging;
 using Naqel.Application;
 using Naqel.Contracts;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Desktop.Integration;
-using Naqel.Server;
 using Naqel.Desktop.Localization;
 using Naqel.Plugins;
+using Naqel.Server;
 
 namespace Naqel.Desktop;
 

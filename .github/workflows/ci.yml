@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: matrix.os == 'ubuntu-latest'
         with:
-          node-version: 24
+          node-version-file: src/Server/Naqel.Web/.nvmrc
           cache: npm
           cache-dependency-path: src/Server/Naqel.Web/package-lock.json
 
@@ -114,6 +114,25 @@ jobs:
         with:
           name: release
           path: release/*
+
+  # The C# code is written as .editorconfig says; without --verify-no-changes, the same commands put it right
+  format:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore Naqel.slnx
+
+      - name: Check the whitespace
+        run: dotnet format whitespace Naqel.slnx --no-restore --verify-no-changes
+
+      - name: Check the style
+        run: dotnet format style Naqel.slnx --no-restore --verify-no-changes --severity warn
 
   # What every storage guarantees, against real servers, which the tests' own in memory only stand in for
   storages:

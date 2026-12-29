@@ -1631,10 +1631,21 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     // A quick list as YouTube's playlists and channels have it, its second not begun yet and its third private
     private static string Listing(int listed, int? count) => System.Text.Json.JsonSerializer.Serialize(new
     {
-        _type = "playlist", extractor_key = "YoutubeTab", id = "UC1", title = "Someone - Videos", channel = "Someone", playlist_count = count,
+        _type = "playlist",
+        extractor_key = "YoutubeTab",
+        id = "UC1",
+        title = "Someone - Videos",
+        channel = "Someone",
+        playlist_count = count,
         entries = Enumerable.Range(1, listed).Select(i => new
         {
-            _type = "url", ie_key = "Youtube", id = $"v{i}", url = $"https://www.youtube.com/watch?v=v{i}", title = i == 3 ? "[Private video]" : $"Video {i}", duration = i == 2 ? (int?)null : 60 + i, live_status = i == 2 ? "is_upcoming" : null
+            _type = "url",
+            ie_key = "Youtube",
+            id = $"v{i}",
+            url = $"https://www.youtube.com/watch?v=v{i}",
+            title = i == 3 ? "[Private video]" : $"Video {i}",
+            duration = i == 2 ? (int?)null : 60 + i,
+            live_status = i == 2 ? "is_upcoming" : null
         })
     });
 

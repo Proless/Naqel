@@ -1,7 +1,7 @@
+using System.Text;
 using CsCheck;
 using Naqel.Engine;
 using Naqel.Files;
-using System.Text;
 
 namespace Naqel.Core.Tests.PropertyTests;
 

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "Naqel.Server": {
+      "commandName": "Project",
+      "commandLineArgs": "--data ../../../server-data",
+      "applicationUrl": "http://localhost:5080",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

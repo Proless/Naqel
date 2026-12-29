@@ -4,11 +4,11 @@ Naqel (ناقل, "carrier") is a download and upload manager with two implementa
 
 One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the desktop app's; build UI features there only.
 
-Each area has a `README.md` for people and a `CLAUDE.md` with its own rules, which applies when working there: read it before changing code in that area. They're all the documentation there is while Naqel is in development: don't write docs, guides, samples or a changelog, which are written anew for the first stable release.
+Each area has a `README.md` for people and a `CLAUDE.md` with its own rules, which applies when working there: read it before changing code in that area. The guides in [docs/contributing](docs/contributing) are the rules for everyone, Claude too: [development](docs/contributing/development.md), [coding](docs/contributing/coding.md), [UI design](docs/contributing/ui-design.md) and [testing](docs/contributing/testing.md). An area's `CLAUDE.md` adds how things are built there. [ROADMAP.md](ROADMAP.md) has what's planned; keep it current instead of lists elsewhere. Documentation for users, samples and a changelog are written for the first stable release, not before.
 
 ## The machine
 
-Work goes on wherever the repository is cloned. The .NET projects need the .NET 10 SDK, the web UI Node.js 24 or later, the tests against real storage servers Docker, and the public API lists PowerShell 7. After cloning, set the repo-local identity (below, under *Commits*). On a machine with the .NET SDK, run `dotnet` itself. On a Linux server with Docker and no display:
+Work goes on wherever the repository is cloned. What to install is in [development](docs/contributing/development.md). After cloning, set the repo-local identity (below, under *Commits*). On a machine with the .NET SDK, run `dotnet` itself. On a Linux server with Docker and no display:
 
 - **No .NET SDK there, on purpose:** run every `dotnet` command as `build/dotnet.sh <args>`, which runs it in a container on the repository. Don't install the SDK.
 - **Node.js is on it** (nvm) for the web UI.
@@ -20,10 +20,11 @@ What builds and tests everything, when the user asks for it:
 ```bash
 build/dotnet.sh build Naqel.slnx
 build/dotnet.sh test --solution Naqel.slnx
-(cd src/Server/Naqel.Web && npm ci && npm run generate && npm run check && npm test && npm run build)
+npm --prefix src/Server/Naqel.Web ci
+for step in generate check test build; do npm --prefix src/Server/Naqel.Web run $step; done
 ```
 
-Every other command is in its area's `README.md` and `CLAUDE.md`.
+Every other command is in the guides and in its area's `README.md` and `CLAUDE.md`.
 
 ## How to work
 
@@ -36,17 +37,5 @@ Every other command is in its area's `README.md` and `CLAUDE.md`.
 - **Decisions are the user's:** ask before choosing a framework, a dependency, a layout or anything else costly to undo.
 - **CI** builds and tests on Linux and Windows (`.github/workflows/ci.yml`); check the run with `gh api`. Races and platform behaviour often show only on Linux; where a failure can't be understood from CI's logs, ask before reproducing it locally with `NAQEL_DOCKER_ARGS="--cpus=2" build/dotnet.sh test …`.
 - **Deployment** is made anew, for an installation on bare metal and a Docker container. Until then nothing builds or publishes an image, and nothing runs the web UI's browser tests (`src/Server/Naqel.Web/e2e`).
-- **Line endings:** the repository stores LF. On Windows, files are checked out as CRLF, and the Write tool and `sed -i` produce LF, so normalize new or edited files there: `perl -pi -e 's/(?<!\r)\n/\r\n/' <files>`. On Linux, files stay LF; a shell script with CRLF doesn't run.
-
-## TODO
-
-### The name
-
-- [ ] Look into the name clash with the courier company Naqel Express before investing in branding.
-
-### Libraries
-
-- [ ] Optional: add a `WithAdaptiveSplitting` builder method.
-- [ ] Optional: smarter split sizes. Today a split always halves what's left of the slowest part.
-- [ ] Protocol packages: `Naqel.Tus`, `Naqel.Ftp`, `Naqel.S3`, `Naqel.AzureBlob`.
-- [ ] `Naqel.Extensions` for dependency injection and `Microsoft.Extensions.Logging`.
+- **Format:** run `dotnet format whitespace Naqel.slnx` and `dotnet format style Naqel.slnx --severity warn` before committing C#; CI's `format` job fails otherwise. Every text file is LF in every checkout, on Windows too (`.gitattributes`).
+- **Dependabot** opens pull requests for newer dependencies each week. The user decides about each; CI's result says whether it works.

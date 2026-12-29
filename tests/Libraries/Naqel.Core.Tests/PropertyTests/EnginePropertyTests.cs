@@ -1,7 +1,7 @@
-using CsCheck;
-using Naqel.Core.Tests.Fakes;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
+using CsCheck;
+using Naqel.Core.Tests.Fakes;
 
 namespace Naqel.Core.Tests.PropertyTests;
 

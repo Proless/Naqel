@@ -1,6 +1,6 @@
-using Naqel.Http;
 using System.Globalization;
 using System.Net;
+using Naqel.Http;
 
 namespace Naqel.Core.Tests.Fakes;
 

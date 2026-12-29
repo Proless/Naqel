@@ -1,4 +1,4 @@
-﻿using Naqel.Storage;
+using Naqel.Storage;
 
 namespace Naqel.Core.Tests;
 

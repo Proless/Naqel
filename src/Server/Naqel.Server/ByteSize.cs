@@ -8,7 +8,7 @@ namespace Naqel.Server;
 /// </summary>
 internal static class ByteSize
 {
-    private static readonly string[] s_units = ["", "K", "M", "G", "T", "P"];
+    private static readonly string[] Units = ["", "K", "M", "G", "T", "P"];
 
     public static bool TryParse(string text, out long bytes)
     {
@@ -22,7 +22,7 @@ internal static class ByteSize
         var unit = trimmed[end..].Trim().ToString().ToUpperInvariant();
         unit = unit.EndsWith('B') ? unit[..^1] : unit;
         var step = unit.EndsWith('I') ? 1024m : 1000m;
-        var power = Array.IndexOf(s_units, step == 1024m ? unit[..^1] : unit);
+        var power = Array.IndexOf(Units, step == 1024m ? unit[..^1] : unit);
         // "i" alone isn't a unit
         if (power < 0 || step == 1024m && power == 0)
         {

@@ -144,7 +144,15 @@ internal sealed class FakeYtDlp : IToolRunner
     /// <summary>The line it says a file with.</summary>
     public static string FileLine(string path, string id = "abc123", string title = "A clip", int? place = null) => "[naqel-file] " + JsonSerializer.Serialize(new
     {
-        filepath = path, extractor_key = "Fake", id, title, channel = "A channel", upload_date = "20240131", playlist_index = place, playlist_count = place == null ? (int?)null : 3, webpage_url_domain = "fake.test"
+        filepath = path,
+        extractor_key = "Fake",
+        id,
+        title,
+        channel = "A channel",
+        upload_date = "20240131",
+        playlist_index = place,
+        playlist_count = place == null ? (int?)null : 3,
+        webpage_url_domain = "fake.test"
     });
 
     public static string ValueOf(IReadOnlyList<string> arguments, string option) => arguments[arguments.ToList().IndexOf(option) + 1];
@@ -229,7 +237,10 @@ internal sealed class FakeYtDlp : IToolRunner
             var most = int.Parse(ValueOf(arguments, "--playlist-items").Split(':')[1], CultureInfo.InvariantCulture);
             output(Listing ?? JsonSerializer.Serialize(new
             {
-                _type = "playlist", title = PlaylistTitle, uploader = "Someone", playlist_count = Playlist!.Count,
+                _type = "playlist",
+                title = PlaylistTitle,
+                uploader = "Someone",
+                playlist_count = Playlist!.Count,
                 entries = Playlist.Take(most).Select((title, i) => new { _type = "url", id = "v" + i, title, duration = 61 + i })
             }));
             return 0;

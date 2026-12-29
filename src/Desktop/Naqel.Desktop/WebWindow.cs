@@ -7,8 +7,8 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
-using Naqel.Server;
 using Naqel.Desktop.Localization;
+using Naqel.Server;
 
 namespace Naqel.Desktop;
 

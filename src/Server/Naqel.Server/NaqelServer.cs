@@ -119,6 +119,7 @@ internal static class NaqelServer
             {
                 document.Info.Title = "Naqel";
                 document.Info.Description = "Everything the user can do with a Naqel Server.";
+                DescriptionLines.MakeAlike(document);
                 return Task.CompletedTask;
             });
             // Sets, such as a job's labels, are written as arrays, links as strings, in lists too, and the values of a

@@ -1,12 +1,11 @@
 extern alias smb;
-
 using System.Net;
 using System.Net.Sockets;
+using smb::Naqel.Smb;
 using SMBLibrary;
 using SMBLibrary.Authentication.GSSAPI;
 using SMBLibrary.Authentication.NTLM;
 using SMBLibrary.Server;
-using smb::Naqel.Smb;
 using FileAttributes = SMBLibrary.FileAttributes;
 
 namespace Naqel.Core.Tests.Storage;
@@ -156,7 +155,8 @@ public sealed class SmbLibraryConnectionTests : IDisposable
                 // One of them is gone
             }
             to.Dispose();
-        }) { IsBackground = true }.Start();
+        })
+        { IsBackground = true }.Start();
 
         public NTStatus CreateFile(out object handle, out FileStatus fileStatus, string path, AccessMask desiredAccess, FileAttributes fileAttributes, ShareAccess shareAccess, CreateDisposition createDisposition, CreateOptions createOptions, SecurityContext securityContext)
         {

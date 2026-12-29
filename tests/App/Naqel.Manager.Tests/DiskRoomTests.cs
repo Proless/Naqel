@@ -119,7 +119,10 @@ public sealed class DiskRoomTests : IAsyncDisposable
 
         _engine.Job(job).Report(new JobSnapshot
         {
-            State = JobState.Failed, Transferred = 10 * Gigabyte, Total = 40 * Gigabyte, Error = new JobError(TransferErrorKind.InsufficientStorage, "No space left on device", IsTransient: false)
+            State = JobState.Failed,
+            Transferred = 10 * Gigabyte,
+            Total = 40 * Gigabyte,
+            Error = new JobError(TransferErrorKind.InsufficientStorage, "No space left on device", IsTransient: false)
         });
 
         await UntilAsync(job, state);
@@ -199,7 +202,11 @@ public sealed class DiskRoomTests : IAsyncDisposable
         }
         _manager = new JobManager(new JobManagerOptions
         {
-            Locations = locations, WorkFolder = Path.Combine(_temp, "work"), MaxActiveJobs = 100, Engines = { _engine }, DiskDetailsOf = folder =>
+            Locations = locations,
+            WorkFolder = Path.Combine(_temp, "work"),
+            MaxActiveJobs = 100,
+            Engines = { _engine },
+            DiskDetailsOf = folder =>
             {
                 _looked?.Invoke();
                 return Task.FromResult(_disks[Path.GetFileName(folder)]);

@@ -168,7 +168,8 @@ internal sealed class SftpStorageFile(SftpStorage storage, string path, bool wri
             var writes = Volatile.Read(ref _writes);
             return new Handle(lease, writer
                 ? await lease.Connection.OpenWriteAsync(storage.FullPath(path), create: false, 0, cancellationToken).ConfigureAwait(false)
-                : await lease.Connection.OpenReadAsync(storage.FullPath(path), 0, cancellationToken).ConfigureAwait(false)) { Writes = writes };
+                : await lease.Connection.OpenReadAsync(storage.FullPath(path), 0, cancellationToken).ConfigureAwait(false))
+            { Writes = writes };
         }
         catch
         {

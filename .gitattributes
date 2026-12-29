@@ -1,5 +1,5 @@
-# Shell scripts run on Linux, where CRLF breaks them, also from a Windows checkout
-*.sh text eol=lf
+# Every text file has LF line endings, in the repository and in every checkout, Windows' too
+* text=auto eol=lf
 
 # Test fixtures that are archives
 *.xz binary

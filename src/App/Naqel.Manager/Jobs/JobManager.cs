@@ -37,7 +37,7 @@ public sealed class JobManager : IAsyncDisposable
 
     // For how many of its jobs, and how long, a command on several keeps everything else waiting at a time
     private const int MostInTurn = 200;
-    private static readonly TimeSpan s_longestTurn = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan LongestTurn = TimeSpan.FromMilliseconds(100);
 
     // Where the rules placed a job, among its engine's state, so it stays there however the rules change
     private const string PlacedKey = "naqel.placed";
@@ -928,7 +928,7 @@ public sealed class JobManager : IAsyncDisposable
                 await _jobs.WhileRunningAsync(() => _jobs.TogetherAsync(async () =>
                 {
                     var began = Stopwatch.GetTimestamp();
-                    for (var i = 0; i < MostInTurn && Stopwatch.GetElapsedTime(began) < s_longestTurn && left.TryDequeue(out var jobId); i++)
+                    for (var i = 0; i < MostInTurn && Stopwatch.GetElapsedTime(began) < LongestTurn && left.TryDequeue(out var jobId); i++)
                     {
                         try
                         {
