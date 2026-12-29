@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Naqel
+Comment=Downloads and uploads
+Exec=/usr/bin/naqel %U
+Icon=naqel
+Terminal=false
+Categories=Network;FileTransfer;
+MimeType=x-scheme-handler/magnet;application/x-bittorrent;

@@ -1,0 +1,29 @@
+[Unit]
+Description=Naqel Server
+Documentation=https://github.com/Proless/Naqel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=naqel
+Group=naqel
+ExecStart=/opt/naqel-server/Naqel.Server
+WorkingDirectory=/opt/naqel-server
+# The data folder, /var/lib/naqel, made for the user and read by nobody else
+StateDirectory=naqel
+StateDirectoryMode=0700
+Environment=NAQEL_DATA=/var/lib/naqel
+Environment=HOME=/var/lib/naqel
+Environment=ASPNETCORE_URLS=http://0.0.0.0:8080
+# What's set there goes before what's above
+EnvironmentFile=-/etc/naqel-server.conf
+Restart=on-failure
+TimeoutStopSec=30
+
+# It writes to its data and to the folders it saves to, which their owner opens to it, and never to the system's
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
