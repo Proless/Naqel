@@ -148,6 +148,25 @@ internal sealed class SshNetConnection : ISftpConnection
         return (IReadOnlyList<SftpEntry>)entries;
     });
 
+    public Task<IReadOnlyList<SftpOwnEntry>> ListOwnAsync(string path, CancellationToken cancellationToken) => RunAsync(path, async () =>
+    {
+        var entries = new List<SftpOwnEntry>();
+        await foreach (var file in _client.ListDirectoryAsync(path, cancellationToken).ConfigureAwait(false))
+        {
+            if (file.Name is not ("." or ".."))
+            {
+                // A folder's list says what each entry is itself. SSH.NET resolves the links in every path it's given, so
+                // deleting a link by its path would delete the file it leads to; an entry of a list is deleted as it is
+                entries.Add(new SftpOwnEntry(file.Name, file.IsDirectory && !file.IsSymbolicLink, token => RunAsync(file.FullName, async () =>
+                {
+                    await file.DeleteAsync(token).ConfigureAwait(false);
+                    return true;
+                })));
+            }
+        }
+        return (IReadOnlyList<SftpOwnEntry>)entries;
+    });
+
     public Task<Stream> OpenReadAsync(string path, long offset, CancellationToken cancellationToken) => RunAsync(path, async () =>
     {
         var stream = await _client.OpenAsync(path, FileMode.Open, FileAccess.Read, cancellationToken).ConfigureAwait(false);

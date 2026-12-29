@@ -384,6 +384,36 @@ public sealed class StorageTests
 
     [Theory]
     [MemberData(nameof(Storages))]
+    public async Task What_a_link_leads_to_stays_when_the_link_or_the_folder_its_in_is_deleted(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var storage = under.Storage;
+        under.Put("kept/photo.jpg", [1, 2, 3]);
+        under.Put("old/sub/a.txt", [4]);
+        under.Put("b.txt", [5]);
+        Assert.SkipUnless(under.Link("old/sub/folder", "kept"), "It has no links, or doesn't tell of them");
+        under.Link("old/file", "kept/photo.jpg");
+        under.Link("old/loop", "old");
+        under.Link("link", "kept");
+        if (storage is IStorageFolders folders)
+        {
+            await folders.CreateFolderAsync("empty", Token);
+            under.Link("empty-link", "empty");
+            Assert.False(await folders.DeleteEmptyFolderAsync("empty-link", Token));
+            await ((IStorageDelete)storage).DeleteAsync(await ItemAsync(storage, "empty-link"), Token);
+            Assert.NotNull(await storage.GetAsync("empty", Token));
+        }
+
+        await ((IStorageDelete)storage).DeleteAsync(await ItemAsync(storage, "old"), Token);
+        await ((IStorageDelete)storage).DeleteAsync(await ItemAsync(storage, "link"), Token);
+
+        Assert.Null(await storage.GetAsync("old", Token));
+        Assert.Null(await storage.GetAsync("link", Token));
+        Assert.Equal(["b.txt", "kept/photo.jpg"], under.Files().Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
     public async Task An_empty_folder_is_made_once_and_deleted_only_while_nothing_is_in_it(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);

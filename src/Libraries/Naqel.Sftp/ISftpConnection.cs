@@ -22,6 +22,12 @@ internal interface ISftpConnection : IDisposable
     /// <summary>What's in the folder <paramref name="path"/>, following links, without <c>.</c> and <c>..</c>.</summary>
     Task<IReadOnlyList<SftpEntry>> ListAsync(string path, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// What's in the folder <paramref name="path"/> itself, for deleting it: a link is never a folder, wherever it leads, and
+    /// one that leads nowhere is there too.
+    /// </summary>
+    Task<IReadOnlyList<SftpOwnEntry>> ListOwnAsync(string path, CancellationToken cancellationToken);
+
     /// <summary>The file at <paramref name="path"/>, open for reading from <paramref name="offset"/>.</summary>
     Task<Stream> OpenReadAsync(string path, long offset, CancellationToken cancellationToken);
 
@@ -40,10 +46,13 @@ internal interface ISftpConnection : IDisposable
     /// <summary>Makes the folder <paramref name="path"/>, whose parent is there.</summary>
     Task CreateFolderAsync(string path, CancellationToken cancellationToken);
 
-    /// <summary>Deletes the file at <paramref name="path"/>.</summary>
+    /// <summary>
+    /// Deletes the file at <paramref name="path"/>, following links, so only for one that's Naqel's own; any other is deleted
+    /// as <see cref="ListOwnAsync"/> lists it.
+    /// </summary>
     Task DeleteFileAsync(string path, CancellationToken cancellationToken);
 
-    /// <summary>Deletes the empty folder at <paramref name="path"/>.</summary>
+    /// <summary>Deletes the empty folder at <paramref name="path"/>, which isn't a link.</summary>
     Task DeleteFolderAsync(string path, CancellationToken cancellationToken);
 
     /// <summary>
@@ -62,3 +71,11 @@ internal interface ISftpConnection : IDisposable
 /// <param name="Size">A file's length in bytes</param>
 /// <param name="Modified">When it last changed</param>
 internal sealed record SftpEntry(string Name, bool IsFolder, long Size, DateTimeOffset Modified);
+
+/// <summary>
+/// What a folder on the server holds itself: a file, a folder or a link, which is no folder wherever it leads.
+/// </summary>
+/// <param name="Name">Its name</param>
+/// <param name="IsFolder">Whether it's a folder</param>
+/// <param name="DeleteAsync">Deletes it, a folder only once it's empty, and never what a link leads to</param>
+internal sealed record SftpOwnEntry(string Name, bool IsFolder, Func<CancellationToken, Task> DeleteAsync);
