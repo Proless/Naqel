@@ -902,6 +902,7 @@
       "cannotSaveThere": "{resolver} kann an diesem Ziel nicht speichern. Wählen Sie einen Speicherort",
       "moveFrom": "Nur Dateien und Ordner in einem Speicherort können verschoben werden",
       "moveTo": "Wählen Sie einen Speicherort, in den die Dateien verschoben werden sollen",
+      "copyIntoItself": "{path} kann nicht in sich selbst kopiert werden",
       "moveNowhere": "{path} befindet sich bereits in diesem Ordner",
       "nothingUploads": "Speichern in {destination} nicht möglich: Hochladen zu {scheme}-Links wird nicht unterstützt",
       "noSuchResolver": "Der Resolver {resolver} ist nicht verfügbar",

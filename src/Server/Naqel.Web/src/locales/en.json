@@ -902,6 +902,7 @@
       "cannotSaveThere": "{resolver} can't save to this destination. Choose a location",
       "moveFrom": "Only files and folders in a location can be moved",
       "moveTo": "Choose a location to move the files to",
+      "copyIntoItself": "{path} can't be copied into itself",
       "moveNowhere": "{path} is already in this folder",
       "nothingUploads": "Can't save to {destination}: uploading to {scheme} links isn't supported",
       "noSuchResolver": "Resolver {resolver} isn't available",

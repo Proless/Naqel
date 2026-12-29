@@ -397,6 +397,17 @@ public sealed class JobManager : IAsyncDisposable
         return _routes.Find(engine.Needs, destination) != null;
     }
 
+    /// <summary>
+    /// Whether a job for <paramref name="reference"/> would save to <paramref name="destination"/> in the very folder it reads,
+    /// so whatever it saved would be the folder's too.
+    /// </summary>
+    public bool SavesIntoItself(Uri reference, Uri destination)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(destination);
+        return _routes.IsWithin(destination, reference);
+    }
+
     private void ThrowIfCannotSave(ITransferEngine engine, Uri destination, string parameter)
     {
         if (!CanSaveTo(engine, destination))

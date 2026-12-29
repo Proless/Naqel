@@ -1234,6 +1234,7 @@ public abstract partial class NaqelContractTests : IAsyncLifetime
         Assert.Equal("jobs.moveTo", await KeyOfAsync(() => MoveAsync(folder, to: null)));
         Assert.Equal("locations.intoItself", await KeyOfAsync(() => MoveAsync(folder, folder, "deeper")));
         Assert.Equal("jobs.moveNowhere", await KeyOfAsync(() => MoveAsync(folder, ToDownloads, "folder")));
+        Assert.Equal("jobs.copyIntoItself", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(folder) { Destination = folder, Folder = "deeper" }, Token)));
         Assert.Equal("jobs.moveNowhere", await KeyOfAsync(() => MoveAsync(new Uri("location://downloads/a.txt"), ToDownloads)));
 
         var job = await MoveAsync(folder, new Uri("location://archive/"), "folder");

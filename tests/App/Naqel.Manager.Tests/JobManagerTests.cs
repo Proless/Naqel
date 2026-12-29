@@ -375,6 +375,32 @@ public sealed class JobManagerTests : IAsyncDisposable
         Assert.Equal(needs == StorageNeeds.Transfers, (await StartAsync(serverOptions)).CanSaveTo(server, here));
     }
 
+    [Theory]
+    [InlineData("location://films/new/", "location://films/new/", true)]
+    [InlineData("location://films/new/", "location://films/new/more/", true)]
+    [InlineData("location://films/", "location://films/new/", true)]
+    [InlineData("location://films/new/", "location://films/", false)]
+    [InlineData("location://films/new/", "location://films/newer/", false)]
+    [InlineData("location://films/new/film.mkv", "location://films/new/", false)]
+    [InlineData("location://cloud/new/", "location://cloud/new/more/", true)]
+    [InlineData("location://cloud/new/", "location://cloud/newer/", false)]
+    [InlineData("location://cloud/", "location://films/", false)]
+    // A folder of this computer is the same one in a location and by its path
+    [InlineData("location://films/new/", "here:new/more/", true)]
+    [InlineData("here:new/", "location://films/new/", true)]
+    [InlineData("location://films/new/", "here:", false)]
+    [InlineData("https://example.test/new/", "https://example.test/new/", false)]
+    public async Task A_folder_is_known_to_have_what_would_be_saved_in_it(string reference, string destination, bool within)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "NaqelIntoItselfTests");
+        var options = Options(new FakeEngine());
+        options.Locations.Add("films", new FileStorage(folder));
+        options.Locations.Add("cloud", new CloudStorage(new FileStorage(folder)));
+        Uri LinkOf(string link) => new(link.StartsWith("here:", StringComparison.Ordinal) ? new Uri(folder + "/").AbsoluteUri + link["here:".Length..] : link);
+
+        Assert.Equal(within, (await StartAsync(options)).SavesIntoItself(LinkOf(reference), LinkOf(destination)));
+    }
+
     [Fact]
     public async Task Engines_get_the_storages_of_locations_and_of_folders_on_this_computer_where_local_files_are_allowed()
     {

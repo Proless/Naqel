@@ -902,6 +902,7 @@
       "cannotSaveThere": "لا يستطيع {resolver} الحفظ في هذه الوجهة. اختر موقعًا",
       "moveFrom": "يمكن نقل الملفات والمجلدات الموجودة في موقع فقط",
       "moveTo": "اختر موقعًا لنقل الملفات إليه",
+      "copyIntoItself": "لا يمكن نسخ {path} إلى داخل نفسه",
       "moveNowhere": "{path} موجود في هذا المجلد بالفعل",
       "nothingUploads": "تعذّر الحفظ في {destination}: الرفع إلى روابط {scheme} غير مدعوم",
       "noSuchResolver": "المُحلِّل {resolver} غير متاح",

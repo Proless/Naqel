@@ -32,6 +32,7 @@ internal static partial class ErrorMessages
         ["jobs.cannotSaveThere"] = "{resolver} can't save to this destination. Choose a location",
         ["jobs.moveFrom"] = "Only files and folders in a location can be moved",
         ["jobs.moveTo"] = "Choose a location to move the files to",
+        ["jobs.copyIntoItself"] = "{path} can't be copied into itself",
         ["jobs.moveNowhere"] = "{path} is already in this folder",
         ["jobs.nothingUploads"] = "Can't save to {destination}: uploading to {scheme} links isn't supported",
         ["locations.noKind"] = "{kind} storage isn't available. Install a plugin that provides it",
