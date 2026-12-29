@@ -159,9 +159,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrEmpty(options.DataDirectory);
         var data = Path.GetFullPath(options.DataDirectory);
-        Directory.CreateDirectory(data);
+        DataFolder.Create(data);
         var protector = options.SecretProtector ?? new DataProtectionSecretProtector(Path.Combine(data, "keys"));
-        var database = await NaqelDatabase.OpenAsync(Path.Combine(data, "naqel.db"), protector, cancellationToken).ConfigureAwait(false);
+        var database = await NaqelDatabase.OpenAsync(Path.Combine(data, NaqelDatabase.FileName), protector, cancellationToken).ConfigureAwait(false);
         var app = new NaqelApp(options, data, database);
         try
         {

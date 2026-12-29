@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Naqel.Application;
 using Naqel.Contracts;
+using Naqel.Data;
 
 namespace Naqel.Server.Access;
 
@@ -47,6 +48,8 @@ internal static class Authentication
                 keys.XmlRepository = new KeysInMemory();
                 return;
             }
+            // They may be asked for before Naqel starts, and so make its data folder
+            DataFolder.Create(app.DataDirectory);
             keys.XmlRepository = new Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository(
                 new DirectoryInfo(Path.Combine(app.DataDirectory, "server-keys")), logging);
             if (OperatingSystem.IsWindows())

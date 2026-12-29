@@ -1,3 +1,5 @@
+using Naqel.Data;
+
 namespace Naqel.Desktop;
 
 /// <summary>
@@ -18,7 +20,7 @@ internal sealed class DataLock : IDisposable
     /// </summary>
     public static DataLock? TryTake(string dataDirectory)
     {
-        Directory.CreateDirectory(dataDirectory);
+        DataFolder.Create(dataDirectory);
         try
         {
             return new DataLock(new FileStream(Path.Combine(dataDirectory, "naqel.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
