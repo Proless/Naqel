@@ -86,7 +86,8 @@ public sealed class LocationContentsTests : IAsyncLifetime
 
         var second = await _naqel.Locations.WriteUploadAsync("media", upload.Id, 100_000, new MemoryStream(bytes[100_000..]), Token);
 
-        Assert.Equal([new ContentRange(0, 100_000)], (await first).Written);
+        // It says what's written by the time it's answered, which may be the second's part too
+        Assert.True((await first).Written is [{ Offset: 0, Length: 100_000 or 200_000 }], "the first says what's written");
         Assert.Equal([new ContentRange(0, 200_000)], second.Written);
         await _naqel.Locations.CompleteUploadAsync("media", upload.Id, Token);
         Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(Media, "a.txt"), Token));
@@ -128,11 +129,10 @@ public sealed class LocationContentsTests : IAsyncLifetime
         await Eventually.Async(() =>
         {
             _time.Advance(TimeSpan.FromHours(1));
-            return Directory.GetFiles(Media).Length == 0;
-        }, "what was written was deleted");
+            return Directory.GetFiles(Media).Length == 0 && Directory.GetFiles(Path.Combine(_temp, "data", "uploads")).Length == 0;
+        }, "what was written was deleted, and then what's known of it");
 
         await Assert.ThrowsAsync<NaqelException>(() => _naqel.Locations.GetUploadAsync("media", upload.Id, Token));
-        Assert.Empty(Directory.GetFiles(Path.Combine(_temp, "data", "uploads")));
     }
 
     [Fact]
