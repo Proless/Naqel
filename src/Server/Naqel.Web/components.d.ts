@@ -65,6 +65,7 @@ declare module 'vue' {
     PluginCatalogDialog: typeof import('./src/components/plugins/PluginCatalogDialog.vue')['default']
     PluginEntries: typeof import('./src/components/plugins/PluginEntries.vue')['default']
     PluginEntryDialog: typeof import('./src/components/plugins/PluginEntryDialog.vue')['default']
+    PluginPublisherDialog: typeof import('./src/components/plugins/PluginPublisherDialog.vue')['default']
     PluginSettings: typeof import('./src/components/plugins/PluginSettings.vue')['default']
     PluginSources: typeof import('./src/components/plugins/PluginSources.vue')['default']
     ProgressLine: typeof import('./src/components/common/ProgressLine.vue')['default']
