@@ -1,6 +1,6 @@
 # src
 
-Rules for every project under `src`; each group's `CLAUDE.md` adds its own.
+How code is written is in the [coding guide](../docs/contributing/coding.md). Rules for every project under `src`; each group's `CLAUDE.md` adds its own.
 
 - **Build rules:** warnings are errors, `AnalysisMode=Recommended`, and every public member needs XML docs. Use `ConfigureAwait(false)` in library and app code.
 - **Public API:** projects that track it (`TrackPublicApi` isn't `false`: the libraries (`Naqel.Abstractions` with the plugin contracts), `Naqel.Contracts`, `Naqel.Client`) list every public member in `PublicAPI.Unshipped.txt`. A change fails with RS0016/RS0017 until `pwsh build/Sync-PublicApi.ps1` (run until it reports no changes) updates the list; review the diff for members made public by mistake.

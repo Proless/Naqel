@@ -4,7 +4,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server or a NAS. The desktop app works on its own, and can also manage a Naqel Server. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent. Later, an Android app will manage a server. macOS and iOS aren't supported.
 
-> **Status:** in development; the latest preview is 0.1.4-preview.
+> **Status:** in development, with previews for trying it out; the latest is 0.1.4-preview. The [roadmap](ROADMAP.md) says what comes before the first stable release.
 >
 > - **The libraries** Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own.
 > - **The desktop app** runs on its own on Windows and Linux: transfers, storage locations, plugins from a catalog, accounts and settings, with a tray icon, notifications, starting with the system, and link handling. It can also switch to a Naqel Server and manage it.
@@ -31,27 +31,23 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 
 ## Getting started
 
-### The server
+### The apps
 
-It runs from source with the .NET 10 SDK and Node.js 24 or later, which builds its web UI:
-
-```bash
-(cd src/Server/Naqel.Web && npm ci && npm run build)
-dotnet run --project src/Server/Naqel.Server -- --data ./server-data --urls http://localhost:5080
-```
-
-Open `http://localhost:5080`.
-
-### The desktop app
-
-There's no installer yet; it runs from source with the .NET 10 SDK and Node.js 24 or later, which builds its web UI. On Linux it needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu):
+There are no installers yet, so both run from source. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [Node.js](https://nodejs.org/en/download) 24 or later:
 
 ```bash
-(cd src/Server/Naqel.Web && npm ci && npm run build)
-dotnet run --project src/Desktop/Naqel.Desktop
+git clone https://github.com/Proless/Naqel.git
+cd Naqel
+npm --prefix src/Server/Naqel.Web ci
+npm --prefix src/Server/Naqel.Web run build
+
+dotnet run --project src/Server/Naqel.Server      # the server, at http://localhost:5080
+dotnet run --project src/Desktop/Naqel.Desktop    # or the desktop app
 ```
 
-It installs the plugins that come with it, HTTP, BitTorrent, WebDAV, SFTP, SMB, yt-dlp, Real-Debrid, ntfy, Gotify and Webhook, on its first start, and saves to your Downloads folder unless told otherwise.
+On Linux the desktop app also needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu, `webkit2gtk4.1` on Fedora). [Development](docs/contributing/development.md) says more, and what to do when something doesn't work.
+
+The first start installs the plugins that come with Naqel: HTTP, BitTorrent, WebDAV, SFTP, SMB, yt-dlp, Real-Debrid, ntfy, Gotify and Webhook. The desktop app saves to your Downloads folder unless told otherwise.
 
 ### The libraries
 
@@ -67,7 +63,7 @@ var result = await Transfer
     .RunAsync();
 ```
 
-A download, an upload or a copy between two servers is the same operation, with parallel parts, retries that continue, timeouts, speed limits, progress, checkpoints and checksums. They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything netstandard 2.0 and 2.1 cover. [Their readme](src/Libraries/README.md) shows how to use them. They aren't on NuGet yet.
+A download, an upload or a copy between two servers is the same operation, with parallel parts, retries that continue, timeouts, speed limits, progress, checkpoints and checksums. They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything netstandard 2.0 and 2.1 cover. They're on NuGet as previews ([Naqel.Core](https://www.nuget.org/packages/Naqel.Core), [Naqel.Http](https://www.nuget.org/packages/Naqel.Http)), and [their readme](src/Libraries/README.md) shows how to use them.
 
 ## The repository
 
@@ -76,10 +72,11 @@ A download, an upload or a copy between two servers is the same operation, with 
 | [src](src/README.md) | Everything that ships: [Libraries](src/Libraries/README.md), the app's core ([App](src/App/README.md)), [Desktop](src/Desktop/README.md), [Server](src/Server/README.md) with the web UI, and [Plugins](src/Plugins/README.md) |
 | [tests](tests/README.md) | The tests, in the same groups |
 | [build](build/README.md) | Build tooling, including building without the .NET SDK |
+| [docs](docs/contributing/development.md) | The guides for contributing: development, [coding](docs/contributing/coding.md), [UI design](docs/contributing/ui-design.md) and [testing](docs/contributing/testing.md) |
 
 ## Contributing
 
-Changes come as pull requests; [CONTRIBUTING.md](CONTRIBUTING.md) says how, and what each one needs. Security problems go privately, as [SECURITY.md](SECURITY.md) says.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how a change gets in and leads to the guides. Security problems go privately, as [SECURITY.md](SECURITY.md) says.
 
 ## License
 

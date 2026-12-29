@@ -10,11 +10,12 @@ Naqel Server: the app as a self-hosted service, with a REST API, live events and
 ## Running it
 
 ```bash
-(cd src/Server/Naqel.Web && npm ci && npm run build)    # the web UI, into Naqel.Server/wwwroot
-dotnet run --project src/Server/Naqel.Server -- --data ./server-data --urls http://localhost:5080
+npm --prefix src/Server/Naqel.Web ci
+npm --prefix src/Server/Naqel.Web run build    # the web UI, into Naqel.Server/wwwroot
+dotnet run --project src/Server/Naqel.Server
 ```
 
-Open `http://localhost:5080`. For developing the web UI with hot reload, `npm run dev` in `Naqel.Web` serves it at `http://localhost:5173`, with `/api` sent to this server.
+Open `http://localhost:5080`. Its data is in `server-data` in the repository (`Properties/launchSettings.json`). For developing the web UI with hot reload, `npm run dev` in `Naqel.Web` serves it at `http://localhost:5173`, with `/api` sent to this server.
 
 ## The API
 
