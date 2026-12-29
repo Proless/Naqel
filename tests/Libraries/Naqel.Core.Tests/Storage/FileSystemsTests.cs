@@ -35,7 +35,6 @@ public sealed class FileSystemsTests
     [Fact]
     public void Without_a_mount_for_the_root_there_is_nothing_to_say() => Assert.Null(FileSystems.MountOf([], "/downloads"));
 
-#if NET
     [Fact]
     public void Links_on_the_way_to_a_folder_are_followed()
     {
@@ -50,5 +49,4 @@ public sealed class FileSystemsTests
         // One that isn't there is what it was
         Assert.Equal(temp.File("absolute/gone"), FileSystems.Resolve(temp.File("absolute/gone")));
     }
-#endif
 }

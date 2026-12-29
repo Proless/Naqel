@@ -141,7 +141,6 @@ public sealed class SynchronousReadTests
             public ValueTask DisposeAsync() => default;
         }
 
-        // On net48 the span overload is the netstandard2.0 build's polyfill
         public int ReadOnce(Stream content, byte[] buffer) => spans ? content.Read(buffer.AsSpan()) : content.Read(buffer, 0, buffer.Length);
     }
 }

@@ -1,6 +1,4 @@
-extern alias sftp;
-
-using sftp::Naqel.Sftp;
+using Naqel.Sftp;
 
 namespace Naqel.Core.Tests.Fakes;
 

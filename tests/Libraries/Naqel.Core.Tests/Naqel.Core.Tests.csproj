@@ -1,12 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
-	<!--
-		net10.0 tests the libraries' net8.0 build. net48 tests their netstandard2.0 build on .NET Framework, which only
-		runs on Windows. On net48 the tests use the polyfills compiled into Naqel, which they can see as its friend.
-	-->
 	<PropertyGroup>
-		<TargetFrameworks>net10.0</TargetFrameworks>
-		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0;net48</TargetFrameworks>
+		<TargetFramework>net10.0</TargetFramework>
 		<OutputType>Exe</OutputType>
 		<IsPackable>false</IsPackable>
 		<ImplicitUsings>enable</ImplicitUsings>
@@ -16,61 +11,21 @@
 		<!-- xunit.v3 4.x runs on Microsoft.Testing.Platform, so Microsoft.NET.Test.Sdk and xunit.runner.visualstudio are not needed -->
 		<PackageReference Include="xunit.v3" />
 		<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+		<!-- Property-based tests: generates inputs and fault schedules, and shrinks a failure to a small case -->
+		<PackageReference Include="CsCheck" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<Using Include="Xunit" />
 	</ItemGroup>
 
-	<!--
-		Property-based tests generate inputs and fault schedules, and shrink a failure to a small case. CsCheck only runs on
-		.NET 8 and later, so they are left out of the net48 run.
-	-->
-	<ItemGroup Condition="'$(TargetFramework)' != 'net48'">
-		<PackageReference Include="CsCheck" />
-	</ItemGroup>
-	<ItemGroup Condition="'$(TargetFramework)' == 'net48'">
-		<Compile Remove="PropertyTests\**" />
-	</ItemGroup>
-
-	<ItemGroup Condition="'$(TargetFramework)' == 'net48'">
-		<Reference Include="System.Net.Http" />
-		<Using Include="System.Net.Http" />
-	</ItemGroup>
-
-	<!--
-		On net48, System.Text.Json is a package, which the coverage extension brings in a version with a known
-		vulnerability (GHSA-jhxf-6qff-p2jg); restoring fails on it, as warnings are errors. This takes the patched one
-		until the extension does. On net10.0 it ships with .NET.
-	-->
-	<ItemGroup Condition="'$(TargetFramework)' == 'net48'">
-		<PackageReference Include="System.Text.Json" />
-	</ItemGroup>
-
-	<!--
-		On net10.0 the tests use the libraries' net8.0 build, which any current runtime picks. To test the netstandard2.1
-		build instead, run with -f net10.0 -p:NaqelTarget=netstandard2.1: the references then ask for that build explicitly.
-		Its one dependency ships with .NET, so this works; the netstandard2.0 build is tested on net48 instead.
-	-->
-	<!--
-		Naqel.Sftp and Naqel.Smb show their internals to the tests, for their fake servers, as Naqel.Core does, and on
-		netstandard each carries the polyfills C# needs, such as IsExternalInit: an alias, sftp (extern alias sftp; using
-		sftp::Naqel.Sftp;) and smb, keeps their polyfills out of the tests' sight, where net48 would find several.
-	-->
-	<ItemGroup Condition="'$(NaqelTarget)' == ''">
+	<ItemGroup>
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Core\Naqel.Core.csproj" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.WebDav\Naqel.WebDav.csproj" />
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" Aliases="sftp" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" />
+		<!-- Apart by an alias, as it has FileNames compiled in, which Naqel.Core has too, and both show the tests their internals -->
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Smb\Naqel.Smb.csproj" Aliases="smb" />
-	</ItemGroup>
-	<ItemGroup Condition="'$(NaqelTarget)' != ''">
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Core\Naqel.Core.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.WebDav\Naqel.WebDav.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" Aliases="sftp" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Smb\Naqel.Smb.csproj" Aliases="smb" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
 	</ItemGroup>
 
 </Project>

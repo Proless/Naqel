@@ -148,12 +148,7 @@ public sealed class HttpSource : ILinkedSource
                 throw StatusError(response);
             }
 
-#if NET8_0_OR_GREATER
             var content = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-#else
-            // The headers have arrived, so this returns the response stream right away
-            var content = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-#endif
             return new SourceRead(new ResponseStream(content, response), info);
         }
         catch
@@ -389,15 +384,12 @@ public sealed class HttpSource : ILinkedSource
 
         public override int Read(byte[] buffer, int offset, int count) => content.Read(buffer, offset, count);
 
-#if !NETSTANDARD2_0
-        // netstandard2.0's Stream has no Memory overloads, so there the array overloads above do all reads
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             return content.ReadAsync(buffer, cancellationToken);
         }
 
         public override int Read(Span<byte> buffer) => content.Read(buffer);
-#endif
 
         public override void Flush()
         {

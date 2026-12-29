@@ -5,18 +5,6 @@
 		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
 	</PropertyGroup>
 
-	<ItemGroup Label="netstandard">
-		<PackageVersion Include="PolySharp" Version="1.15.0" />
-		<PackageVersion Include="System.Diagnostics.DiagnosticSource" Version="8.0.1" />
-	</ItemGroup>
-
-	<ItemGroup Label="netstandard2.0">
-		<PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="8.0.0" />
-		<PackageVersion Include="Microsoft.Bcl.HashCode" Version="6.0.0" />
-		<PackageVersion Include="System.Memory" Version="4.6.3" />
-		<PackageVersion Include="System.Threading.Tasks.Extensions" Version="4.6.3" />
-	</ItemGroup>
-
 	<!-- The plugin catalog installs plugins from NuGet sources -->
 	<ItemGroup Label="App">
 		<PackageVersion Include="NuGet.Protocol" Version="7.9.0" />
@@ -27,8 +15,6 @@
 	<!-- SFTP, in Naqel.Sftp: SSH.NET (MIT), which brings BouncyCastle.Cryptography and Microsoft.Extensions.Logging.Abstractions -->
 	<ItemGroup Label="Libraries">
 		<PackageVersion Include="SSH.NET" Version="2026.0.1" />
-		<!-- SSH.NET's .NET Framework build brings 10.0.15, which has a known vulnerability (GHSA-jhxf-6qff-p2jg) -->
-		<PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 	</ItemGroup>
 
 	<!-- SMB, in Naqel.Smb: SMBLibrary (LGPL-3.0-or-later), a DLL of its own that can be replaced; Naqel.Plugin.Smb carries its licence -->
@@ -80,8 +66,6 @@
 	<ItemGroup Label="Testing">
 		<PackageVersion Include="CsCheck" Version="4.9.1" />
 		<PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
-		<!-- Not used directly: the coverage extension brings 10.0.10 on net48, which GHSA-jhxf-6qff-p2jg (CVE-2026-128145) covers -->
-		<PackageVersion Include="System.Text.Json" Version="10.0.16" />
 		<PackageVersion Include="xunit.v3" Version="4.0.3" />
 	</ItemGroup>
 

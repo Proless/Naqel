@@ -283,12 +283,7 @@ internal sealed class SshNetConnection : ISftpConnection
             return ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
         }
 
-#if NETSTANDARD2_0
-        // netstandard2.0's Stream has no Memory overloads; the array overloads call these
-        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-#else
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-#endif
         {
             try
             {
@@ -312,11 +307,7 @@ internal sealed class SshNetConnection : ISftpConnection
             return WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
         }
 
-#if NETSTANDARD2_0
-        public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
-#else
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
-#endif
         {
             try
             {

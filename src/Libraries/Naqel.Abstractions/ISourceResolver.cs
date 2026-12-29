@@ -24,7 +24,7 @@ namespace Naqel;
 /// type with <see cref="ResolveContext.Get{T}"/>, and ignore the rest.</item>
 /// <item>Mind how <see cref="Uri"/> treats references: use schemes of two or more letters (one letter is a drive
 /// letter on Windows), keep case-sensitive identifiers out of the host (it's lowercased), and unescape each segment
-/// of <see cref="Uri.AbsolutePath"/> with <see cref="Uri.UnescapeDataString"/>.</item>
+/// of <see cref="Uri.AbsolutePath"/> with <see cref="Uri.UnescapeDataString(string)"/>.</item>
 /// <item>Anything that needs the user, such as signing in, belongs to the caller; a resolver gets what it needs, such
 /// as credentials, when it's created.</item>
 /// </list>

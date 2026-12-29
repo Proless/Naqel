@@ -108,20 +108,12 @@ internal sealed class SmbLibraryConnection : ISmbConnection
 
         async Task<IPAddress> ConnectProbeAsync()
         {
-#if NET
             var addresses = await Dns.GetHostAddressesAsync(options.Host, cancellationToken).ConfigureAwait(false);
-#else
-            var addresses = await Dns.GetHostAddressesAsync(options.Host).ConfigureAwait(false);
-#endif
             // The one SMBLibrary takes for a name
             var address = addresses.FirstOrDefault(each => each.AddressFamily == AddressFamily.InterNetwork) ?? addresses.FirstOrDefault()
                 ?? throw new SocketException((int)SocketError.HostNotFound);
             probe = new TcpClient(address.AddressFamily);
-#if NET
             await probe.ConnectAsync(address, options.Port, cancellationToken).ConfigureAwait(false);
-#else
-            await probe.ConnectAsync(address, options.Port).ConfigureAwait(false);
-#endif
             return address;
         }
     }

@@ -25,15 +25,4 @@
 		<None Include="build/Naqel.Abstractions.targets" Pack="true" PackagePath="build/" />
 	</ItemGroup>
 
-	<!--
-		The plugin contracts are for the app, which runs on .NET 10, so only the net8.0 build has them; the transfer
-		contracts are in every build. The net8.0 build checks the plugin contracts' public API.
-	-->
-	<ItemGroup Condition="'$(IsNetStandard)' == 'true'">
-		<Compile Remove="Plugins/**" />
-	</ItemGroup>
-	<PropertyGroup Condition="'$(IsNetStandard)' == 'true'">
-		<NoWarn>$(NoWarn);RS0017</NoWarn>
-	</PropertyGroup>
-
 </Project>
