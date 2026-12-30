@@ -3,10 +3,10 @@ using System.Diagnostics.CodeAnalysis;
 namespace Naqel.Plugins;
 
 /// <summary>
-/// The version of the plugin contracts, <c>Naqel.Plugins</c>, and which plugins it supports. A
-/// plugin's manifest names the version it was built against (<see cref="PluginManifest.ApiVersion"/>), the
-/// oldest it needs; <c>build/Naqel.Plugins.targets</c> writes it there. The version follows semantic versioning: a
-/// change that would break plugins raises the major version, an addition the minor one.
+/// The version of the plugin contracts, <c>Naqel.Plugins</c>, and which plugins it supports. A plugin's manifest names the
+/// version it was built against (<see cref="PluginManifest.ApiVersion"/>), the oldest it needs;
+/// <c>build/Naqel.Plugins.targets</c> writes it there. The version follows semantic versioning: a change that would break
+/// plugins raises the major version, an addition the minor one.
 /// </summary>
 public static class PluginContract
 {
