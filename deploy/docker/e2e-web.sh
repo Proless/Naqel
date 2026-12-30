@@ -53,6 +53,13 @@ serve protected -e NAQEL_PASSWORD=e2e-password
 serve fresh
 serve plugins
 
+# A plugin to install as the user's own: one that server has installed itself by the time it answers
+for _ in $(seq 60); do
+    docker cp "$run-plugins:/data/plugins/Naqel.Plugin.Ntfy" "$files/own-plugin" >/dev/null 2>&1 && break
+    sleep 1
+done
+[ -e "$files/own-plugin/plugin.json" ] || { echo "the server installed no plugins" >&2; docker logs "$run-plugins" 2>&1 | tail -20 >&2; exit 1; }
+
 # An SSH server with SFTP, whose key the tests get too
 servers="$(dirname "${BASH_SOURCE[0]}")/../../build/storage-servers"
 docker build --quiet --tag naqel-e2e-sftp - < "$servers/sftp.Dockerfile" >/dev/null
@@ -76,7 +83,7 @@ docker run --rm --network "$run" --ipc=host \
     -e NAQEL_WORKERS="$workers" -e NAQEL_OPEN="http://$run-open-{worker}:8080" -e NAQEL_ACTIONS="http://$run-actions-{worker}:8080" \
     -e NAQEL_PROTECTED="http://$run-protected:8080" -e NAQEL_FRESH="http://$run-fresh:8080" -e NAQEL_PLUGINS="http://$run-plugins:8080" -e NAQEL_PASSWORD=e2e-password \
     -e NAQEL_SFTP="$run-sftp" -e NAQEL_SFTP_KEY="$sftp_key" -e NAQEL_SFTP_HOST_KEY="$sftp_host_key" -e NAQEL_SMB="$run-smb" -e NAQEL_WEBDAV="http://$run-webdav" \
-    -e NAQEL_RESULTS=/results -v "$web:/web:ro" -v "$results:/results" "$playwright" \
+    -e NAQEL_OWN_PLUGIN=/own-plugin -v "$files/own-plugin:/own-plugin:ro" -e NAQEL_RESULTS=/results -v "$web:/web:ro" -v "$results:/results" "$playwright" \
     bash -c 'mkdir -p /e2e/src/lib && cd /e2e && cp -r /web/e2e /web/playwright.config.ts . && cp /web/src/lib/about.ts src/lib/ \
         && npm install --no-audit --no-fund --no-update-notifier --loglevel=error '"$packages"' && npx playwright test "$@"' bash "$@" || status=$?
 if [ "$status" -ne 0 ]; then

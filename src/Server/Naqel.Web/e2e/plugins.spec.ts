@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { cp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { itemIn, newOf, pasteLinks } from './new'
@@ -133,12 +133,11 @@ test.describe.serial('on a server with the HTTP plugin', () => {
   })
 
   test("a plugin of the user's own is installed from its folder or its package", async ({ page, request }, info) => {
-    // Its assembly is none, so it's installed and says it didn't load: that the server unpacked the folder is what counts here
+    // One of Naqel's by another name, as a build's output folder has it
     const folder = info.outputPath('net10.0')
-    await mkdir(join(folder, 'locales'), { recursive: true })
-    await writeFile(join(folder, 'plugin.json'), JSON.stringify({ id: 'My.Plugin', name: 'My plugin', version: '1.2.0', apiVersion: '3.0.0', assembly: 'My.Plugin.dll' }))
-    await writeFile(join(folder, 'My.Plugin.dll'), 'none')
-    await writeFile(join(folder, 'locales', 'de.json'), '{}')
+    await cp(servers.ownPlugin, folder, { recursive: true })
+    const manifest = JSON.parse(await readFile(join(folder, 'plugin.json'), 'utf8')) as Record<string, string>
+    await writeFile(join(folder, 'plugin.json'), JSON.stringify({ ...manifest, Id: 'My.Plugin', Name: 'My plugin', Version: '1.2.0' }))
     await page.goto('/settings/plugins')
     await page.getByTestId('add-plugin').click()
     const adding = page.getByRole('dialog', { name: 'Add a plugin' })
@@ -155,9 +154,11 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     const chosen = page.waitForEvent('filechooser')
     await adding.getByTestId('install-folder').click()
     await (await chosen).setFiles(folder)
-    await expect(toast(page, 'My plugin 1.2.0 is installed, but failed to load')).toBeVisible()
+    await expect(toast(page, 'My plugin 1.2.0 installed')).toBeVisible()
     await adding.getByRole('button', { name: 'Done' }).click()
-    await expect(page.locator('[data-plugin="My.Plugin"]')).toContainText('Local')
+    const own = page.locator('[data-plugin="My.Plugin"]')
+    await expect(own).toContainText('Local')
+    await expect(own.getByRole('switch', { name: 'Enable My plugin' })).toBeChecked()
     expect((await request.delete('/api/v1/plugins/My.Plugin')).ok()).toBeTruthy()
   })
 
