@@ -168,8 +168,9 @@ public sealed class SwitcherTests : IAsyncLifetime
         Click(row, "Remove");
         Assert.Single(switcher.Servers);
         Click(row, "Remove", last: true);
-        await WaitAsync(() => switcher.Servers.Count == 0);
-        Assert.Null(switcher.Current);
+        // It's shown until it's forgotten
+        await WaitAsync(() => switcher.Current == null);
+        Assert.Empty(switcher.Servers);
 
         // Signing in again shows only the password
         panel.Show(new ServerConnection("x", "Office", new Uri("http://office:8080/")) { KeyId = "k" });
