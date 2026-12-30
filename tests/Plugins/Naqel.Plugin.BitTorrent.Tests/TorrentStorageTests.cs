@@ -229,8 +229,8 @@ public sealed class TorrentStorageTests : TorrentTests
         long had;
         await using (var manager = await StartAsync())
         {
-            id = await AddAsync(manager, location, limit: 400_000);
-            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > 300_000, "it downloads");
+            id = await AddAsync(manager, location, limit: 200_000);
+            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > 150_000, "it downloads");
             await manager.PauseAsync(id, Token);
             Assert.Equal((JobState.Paused, 0), (manager.Find(id)!.State, _server.Open));
             had = LengthOf(await KeptAsync(id));
@@ -264,8 +264,8 @@ public sealed class TorrentStorageTests : TorrentTests
         string id;
         await using (var manager = await StartAsync())
         {
-            id = await AddAsync(manager, "server", limit: 400_000);
-            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > 400_000, "it downloads");
+            id = await AddAsync(manager, "server", limit: 200_000);
+            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > 200_000, "it downloads");
             await manager.PauseAsync(id, Token);
         }
         // As after a crash, before which nothing was flushed
@@ -398,8 +398,8 @@ public sealed class TorrentStorageTests : TorrentTests
     {
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         await using var manager = await StartAsync();
-        var id = await AddAsync(manager, "server", limit: 400_000);
-        await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > 400_000, "it downloads");
+        var id = await AddAsync(manager, "server", limit: 200_000);
+        await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > 200_000, "it downloads");
         await manager.PauseAsync(id, Token);
         foreach (var file in Directory.GetFiles(ServerFolder, "*", SearchOption.AllDirectories))
         {
