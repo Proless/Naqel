@@ -8,7 +8,7 @@ Naqel has one version, which the desktop app, the server, the libraries and what
 
 Two things have a version of their own.
 
-**The contracts**, `Naqel.Abstractions` and `Naqel.Plugins`, share one, in `src/Libraries/Contracts.props`. It says which plugins fit: a change that breaks a plugin raises the major version, an addition the minor one. They're published with the rest when it's new.
+**The contracts**, `Naqel.Abstractions` and `Naqel.Plugins`, share one, in `src/Libraries/Contracts.props`. It says which plugins fit: a change that breaks a plugin raises the major version, an addition the minor one. They're published with the rest when it's new. CI loads the plugins last released for this major version with the contracts as they are now (`build/check-released-plugins.py`), so a break can't go unnoticed.
 
 **Each plugin** has one in its project file. It's raised only when the plugin changes: its own code, a library it carries, such as `Naqel.Http`, or a package it uses, or when the contracts have a new major version, for which it's built anew. A release publishes only the plugins that are new, always without a suffix, also with a preview of Naqel, and a new version of Naqel leaves the others as they are. Whether a plugin fits a Naqel is never read from its version, but from the version of the contracts it's built against ([more](../plugins/writing.md#versions)).
 

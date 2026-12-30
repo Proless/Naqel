@@ -126,6 +126,11 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: dotnet pack Naqel.slnx --configuration Release --no-build --output artifacts -p:PackPlugins=true "-p:VersionSuffix=${{ needs.version.outputs.suffix }}"
 
+      # A change to the contracts that breaks them needs a new major version of the contracts
+      - name: Load the released plugins with the contracts as they are now
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 build/check-released-plugins.py --configuration Release
+
       - name: Make a plugin from the template
         if: matrix.os == 'ubuntu-latest'
         run: build/test-plugin-template.sh artifacts Release

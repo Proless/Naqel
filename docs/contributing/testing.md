@@ -103,7 +103,7 @@ Some things no test here can see. After a change that touches them, try them on 
 [ci.yml](../../.github/workflows/ci.yml) runs on each push and pull request and weekly, and so does [codeql.yml](../../.github/workflows/codeql.yml):
 
 - **version**: checks the versions, and names the one the others build.
-- **build**, on Linux and Windows: builds everything, runs every .NET test, and on Linux checks the generated files and the links, tests and builds the web UI, packs the packages, and makes a plugin from the [template](../plugins/writing.md) with them, which a server then has to load.
+- **build**, on Linux and Windows: builds everything, runs every .NET test, and on Linux checks the generated files and the links, tests and builds the web UI, packs the packages, makes a plugin from the [template](../plugins/writing.md) with them, which a server then has to load, and loads the plugins last released with the contracts as they are now.
 - **format**: checks that the C# code is written as `.editorconfig` says.
 - **storages**: the tests against real storage servers, where the code of the storages or of what saves to them changed.
 - **packages**: makes what people install, on Linux and Windows, and, where what makes or installs it changed, installs and starts it.
