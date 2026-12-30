@@ -243,18 +243,25 @@ public sealed class PluginCatalogTests : IDisposable
     [InlineData("other-id")]
     [InlineData("no-assembly")]
     [InlineData("escaping-file")]
+    [InlineData("missing-library")]
     public async Task A_package_that_isnt_a_plugin_this_Naqel_can_load_is_refused(string problem)
     {
         PluginPackages.Write(Feed, "Acme.Bad", "1.0.0",
             manifest: problem != "no-manifest",
             abstractions: problem == "other-contract" ? PluginPackages.NextMajor : null,
             manifestId: problem == "other-id" ? "Acme.Other" : null,
-            includeAssembly: problem != "no-assembly",
-            extraFiles: problem == "escaping-file" ? new Dictionary<string, byte[]> { ["plugin/../../evil.dll"] = [1] } : null);
+            includeAssembly: problem is not ("no-assembly" or "missing-library"),
+            extraFiles: problem switch
+            {
+                "escaping-file" => new Dictionary<string, byte[]> { ["plugin/../../evil.dll"] = [1] },
+                "missing-library" => new Dictionary<string, byte[]> { ["plugin/Naqel.TestPlugin.dll"] = PluginPackages.TestPluginWith("System.Linq", "Naqel.Core") },
+                _ => null
+            });
         var catalog = Catalog();
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => catalog.InstallAsync("Acme.Bad", cancellationToken: Token));
+        var refused = await Assert.ThrowsAnyAsync<Exception>(() => catalog.InstallAsync("Acme.Bad", cancellationToken: Token));
 
+        Assert.True(refused is InvalidDataException or PluginProblemException, refused.ToString());
         Assert.Empty(catalog.Pending);
         Assert.False(File.Exists(Path.Combine(_temp, "evil.dll")));
         Assert.False(File.Exists(Path.Combine(Plugins, "evil.dll")));
@@ -610,7 +617,7 @@ public sealed class PluginCatalogTests : IDisposable
     [Theory]
     [InlineData("no-zip", "neither a NuGet package nor a ZIP file")]
     [InlineData("no-manifest", "no plugin.json")]
-    [InlineData("other-contract", "incompatible")]
+    [InlineData("other-contract", "Incompatible")]
     [InlineData("path-as-id", "isn't a plugin's id")]
     [InlineData("no-version", "needs a version")]
     [InlineData("escaping-file", "outside its plugin folder")]
@@ -627,7 +634,7 @@ public sealed class PluginCatalogTests : IDisposable
         };
         var catalog = Catalog();
 
-        var refused = await Assert.ThrowsAsync<InvalidDataException>(async () =>
+        var refused = await Assert.ThrowsAnyAsync<Exception>(async () =>
         {
             using var file = await catalog.OpenAsync(content, Token);
             await catalog.InstallAsync(file, Token);

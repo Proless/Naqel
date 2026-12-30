@@ -5,7 +5,7 @@ import type { PluginInfo } from './plugins'
 
 const page = (key: string, more: Partial<PluginPage> = {}): PluginPage => ({ key, title: key, icon: 'Search', description: null, live: false, service: null, ...more })
 const plugin = (id: string, name: string, pages: PluginPage[], more: Partial<PluginInfo> = {}): PluginInfo => ({
-  id, name, version: '1.0.0', description: null, authors: null, homePage: null, license: null, category: null, builtIn: false, official: false, local: false, status: 'Loaded', problem: null, problemKey: null, problemArguments: null, lastFault: null,
+  id, name, version: '1.0.0', description: null, authors: null, homePage: null, license: null, category: null, builtIn: false, official: false, local: false, status: 'Loaded', problem: null, problemKey: null, problemArguments: null, unresponsive: false, lastFault: null,
   pendingVersion: null, pendingRemoval: false, entryKinds: [], hasSettings: false, settingGroups: [], actions: [], pages, ...more,
 })
 

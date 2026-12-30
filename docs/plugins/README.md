@@ -36,4 +36,4 @@ Naqel asks before it installs the first plugin of an owner or a source you haven
 
 ## Whether a plugin fits
 
-A plugin has its own version, which says nothing about which Naqel it's for. What counts is the version of the plugin contracts it's built against: it runs with every Naqel whose contracts have the same major version and are no older. Naqel checks that itself and marks one that doesn't fit *Incompatible*. *About* says which version yours has under *API versions*.
+A plugin has its own version, which says nothing about which Naqel it's for. What counts is the version of the plugin contracts it's built against: it runs with every Naqel whose contracts have the same major version and are no older. Naqel checks that itself, marks one that doesn't fit *Incompatible*, and says what's missing when it can't load one. *About* says which version yours has under *API versions*.

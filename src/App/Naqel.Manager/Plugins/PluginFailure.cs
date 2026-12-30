@@ -7,5 +7,5 @@ namespace Naqel.Manager;
 /// </summary>
 /// <param name="Directory">Where it's installed</param>
 /// <param name="Manifest">Its manifest, when it could be read</param>
-/// <param name="Reason">Why it didn't load, such as being built for other contracts</param>
-public sealed record PluginFailure(string Directory, PluginManifest? Manifest, string Reason);
+/// <param name="Problem">Why it didn't load, such as being built for other contracts</param>
+public sealed record PluginFailure(string Directory, PluginManifest? Manifest, PluginProblem Problem);

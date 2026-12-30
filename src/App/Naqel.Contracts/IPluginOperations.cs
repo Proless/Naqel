@@ -210,6 +210,11 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// </summary>
     public PluginFaultInfo? LastFault { get; init; }
 
+    /// <summary>
+    /// Whether a loaded plugin didn't answer what Naqel asked it last, and hasn't since, so Naqel goes on without it.
+    /// </summary>
+    public bool Unresponsive { get; init; }
+
     /// <summary>The version it's updated to on the next start, as its files are in use, or <c>null</c>.</summary>
     public string? PendingVersion { get; init; }
 

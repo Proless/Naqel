@@ -4997,6 +4997,10 @@
               }
             ]
           },
+          "unresponsive": {
+            "type": "boolean",
+            "description": "Whether a loaded plugin didn't answer what Naqel asked it last, and hasn't since, so Naqel goes on without it."
+          },
           "pendingVersion": {
             "type": [
               "null",

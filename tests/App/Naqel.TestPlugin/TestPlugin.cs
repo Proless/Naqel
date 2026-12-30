@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using Naqel.Plugins;
-using Naqel.Streams;
 
 namespace Naqel.TestPlugin;
 
@@ -15,6 +14,8 @@ namespace Naqel.TestPlugin;
 /// (<see cref="EchoPage"/>), and another, <c>deliveries</c>, there only while the user is signed in to <c>cloud</c>, lists
 /// the jobs there are. It writes what becomes of it into <c>life.txt</c> in its data folder: that its work started and
 /// stopped, with the greeting <c>restless</c> never stopping and with <c>clumsy</c> failing at once, and that it was disposed.
+/// With <c>reckless</c>, its work crashes on a thread of its own, with <c>endless</c> it never ends registering, and with
+/// <c>speechless</c> it doesn't say whether it takes a link until it has another greeting.
 /// </summary>
 public sealed class TestPlugin : INaqelPlugin, IAsyncDisposable
 {
@@ -37,9 +38,18 @@ public sealed class TestPlugin : INaqelPlugin, IAsyncDisposable
     public void Register(IPluginRegistry registry, IPluginContext context)
     {
         _life = Path.Combine(context.DataDirectory, "life.txt");
+        if (context.Settings.GetValue("greeting") == "endless")
+        {
+            Live("registering");
+            Thread.Sleep(Timeout.Infinite);
+        }
         registry.AddBackgroundWork(async stopping =>
         {
             Live($"started with {context.Jobs.All.Count} jobs");
+            if (context.Settings.GetValue("greeting") == "reckless")
+            {
+                new Thread(() => throw new InvalidOperationException("It crashed")).Start();
+            }
             if (context.Settings.GetValue("greeting") == "clumsy")
             {
                 throw new InvalidOperationException("It stumbled");
@@ -318,7 +328,14 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
 {
     public JobHost? HostOf(Uri reference) => reference.AbsolutePath == "forever" ? new JobHost("forever") { MaxActiveJobs = settings.GetValue("greeting") == "all at once" ? null : 1 } : null;
 
-    public bool CanResolve(Uri reference) => reference.Scheme == "greeting";
+    public bool CanResolve(Uri reference)
+    {
+        while (settings.GetValue("greeting") == "speechless")
+        {
+            Thread.Sleep(10);
+        }
+        return reference.Scheme == "greeting";
+    }
 
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -326,7 +343,7 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
         if (reference.AbsolutePath is "forever" or "whoami")
         {
             var called = reference.AbsolutePath == "forever" ? "forever.txt" : string.Join("+", accounts.OfService("cloud").Select(account => account.Id).DefaultIfEmpty("nobody")) + ".txt";
-            yield return new ResolvedSource(StreamSource.From(new EndlessStream(), called), "", new SourceInfo { Name = called });
+            yield return new ResolvedSource(new StreamSource(() => new EndlessStream(), called), "", new SourceInfo { Name = called });
             yield break;
         }
         if (reference.AbsolutePath == "later")
@@ -338,7 +355,7 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
         {
             foreach (var (file, words, link) in new[] { ("hello.txt", "Hello", "greeting:hello"), ("good, bye.txt", "Goodbye", "greeting:bye") })
             {
-                yield return new ResolvedSource(StreamSource.From(new MemoryStream(Encoding.UTF8.GetBytes(words)), file, words.Length), $"everyone/{file}", new SourceInfo { Name = file, Length = words.Length })
+                yield return new ResolvedSource(new StreamSource(() => new MemoryStream(Encoding.UTF8.GetBytes(words)), file, words.Length), $"everyone/{file}", new SourceInfo { Name = file, Length = words.Length })
                 {
                     Link = new Uri(link)
                 };
@@ -353,7 +370,7 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
                 : settings.GetValue("greeting") ?? "";
         var content = Encoding.UTF8.GetBytes(text);
         var name = reference.AbsolutePath + ".txt";
-        yield return new ResolvedSource(StreamSource.From(new MemoryStream(content), name, content.Length), "", new SourceInfo { Name = name, Length = content.Length });
+        yield return new ResolvedSource(new StreamSource(() => new MemoryStream(content), name, content.Length), "", new SourceInfo { Name = name, Length = content.Length });
     }
 }
 
@@ -380,8 +397,20 @@ public sealed class CourierResolver(IAccounts accounts) : ISourceResolver
         var words = reference.Scheme == "greeting" ? $"Brought {reference.AbsolutePath}"
             : $"Brought {Encoding.UTF8.GetString(await context.Get<ILinkReader>()!.ReadAsync(reference, 1_000, cancellationToken))}";
         var content = Encoding.UTF8.GetBytes(words);
-        yield return new ResolvedSource(StreamSource.From(new MemoryStream(content), "brought.txt", content.Length), "", new SourceInfo { Name = "brought.txt", Length = content.Length });
+        yield return new ResolvedSource(new StreamSource(() => new MemoryStream(content), "brought.txt", content.Length), "", new SourceInfo { Name = "brought.txt", Length = content.Length });
     }
+}
+
+/// <summary>
+/// Content from a stream, opened anew for each run and read from its start.
+/// </summary>
+public sealed class StreamSource(Func<Stream> open, string name, long? length = null) : ITransferSource
+{
+    private SourceInfo Info => new() { Name = name, Length = length };
+
+    public Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken) => Task.FromResult(Info);
+
+    public Task<SourceRead> OpenReadAsync(ReadRequest request, CancellationToken cancellationToken) => Task.FromResult(new SourceRead(open(), Info));
 }
 
 /// <summary>

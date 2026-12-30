@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Naqel.Contracts;
+using Naqel.Manager;
 
 namespace Naqel.Application;
 
@@ -11,7 +12,7 @@ namespace Naqel.Application;
 /// </summary>
 internal static partial class ErrorMessages
 {
-    public static readonly IReadOnlyDictionary<string, string> Templates = new Dictionary<string, string>(StringComparer.Ordinal)
+    public static readonly IReadOnlyDictionary<string, string> Templates = new Dictionary<string, string>(PluginProblem.Templates, StringComparer.Ordinal)
     {
         ["events.fellBehind"] = "Connection out of sync. Reload the page.",
         ["prompts.notWaiting"] = "Prompt {id} no longer needs a response",
@@ -73,7 +74,6 @@ internal static partial class ErrorMessages
         ["plugins.notLoaded"] = "Plugin {id} isn't loaded",
         ["plugins.notInstalled"] = "Plugin {id} isn't installed",
         ["plugins.notTurnedOff"] = "Plugin {id} isn't disabled",
-        ["plugins.otherContract"] = "Incompatible with this version of Naqel (needs plugin API {built}, supported {current})",
         ["plugins.builtIn"] = "{id} is built in",
         ["plugins.fileRefused"] = "Can't install this plugin: {reason}",
         ["plugins.noSetting"] = "Plugin {id} has no setting {key}",

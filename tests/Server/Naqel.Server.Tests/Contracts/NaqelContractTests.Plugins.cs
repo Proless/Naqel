@@ -148,7 +148,7 @@ public sealed partial class NaqelContractTests
         naqel = await StartAsync();
 
         var listed = Assert.Single(await naqel.Plugins.ListAsync(Token), listed => listed.Id == plugin);
-        Assert.Equal((PluginStatus.Failed, "Its engine idle-naqel.testplugin couldn't start: Told not to start"), (listed.Status, listed.Problem));
+        Assert.Equal((PluginStatus.Failed, "Couldn't be loaded: its engine idle-naqel.testplugin couldn't start: Told not to start"), (listed.Status, listed.Problem));
         Assert.Equal(["naqel"], (await naqel.Engines.ListAsync(Token)).Select(engine => engine.Name));
     }
 
@@ -186,6 +186,32 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
+    public async Task After_two_starts_it_didnt_get_through_naqel_starts_without_the_plugins_that_arent_its_own()
+    {
+        var bundled = Path.Combine(_temp, "bundled");
+        PluginPackages.Write(bundled, "Naqel.Plugin.Test", "1.0.0");
+        InstallTestPlugin();
+        // As two starts left it that a plugin ended before Naqel could do anything about it
+        await File.WriteAllTextAsync(Path.Combine(Data, "starting"), "2", Token);
+
+        var naqel = await StartAsync(bundled: bundled);
+        var plugins = await naqel.Plugins.ListAsync(Token);
+        // As it says to load it
+        await naqel.Plugins.DisableAsync("Naqel.TestPlugin", Token);
+        await naqel.Plugins.EnableAsync("Naqel.TestPlugin", Token);
+        var turnedOn = (await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Naqel.TestPlugin");
+        await StopAsync(naqel);
+
+        Assert.Equal(PluginStatus.Loaded, plugins.Single(plugin => plugin.Id == "Naqel.Plugin.Test").Status);
+        var left = plugins.Single(plugin => plugin.Id == "Naqel.TestPlugin");
+        Assert.Equal((PluginStatus.Failed, "plugins.leftOut"), (left.Status, left.ProblemKey));
+        Assert.Equal(PluginStatus.Loaded, turnedOn.Status);
+        // It stopped in order, so the next start has everything again
+        naqel = await StartAsync(bundled: bundled);
+        Assert.Equal(PluginStatus.Loaded, (await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Naqel.TestPlugin").Status);
+    }
+
+    [Fact]
     public async Task Plugins_are_listed_installed_and_removed_at_once_and_built_in_ones_cant_be_removed()
     {
         InstallTestPlugin();
@@ -208,7 +234,7 @@ public sealed partial class NaqelContractTests
         var broken = Assert.Single(plugins, plugin => plugin.Id == "Broken");
         Assert.Equal(PluginStatus.Failed, broken.Status);
         Assert.NotNull(broken.Problem);
-        Assert.Null(broken.ProblemKey);
+        Assert.Equal(("plugins.didntLoad", broken.Problem), (broken.ProblemKey, $"Couldn't be loaded: {broken.ProblemArguments!["reason"]}"));
         // Built for other contracts, it's said in words the UIs translate
         var old = Assert.Single(plugins, plugin => plugin.Id == "Old.Plugin");
         Assert.Equal((PluginStatus.Failed, "plugins.otherContract"), (old.Status, old.ProblemKey));

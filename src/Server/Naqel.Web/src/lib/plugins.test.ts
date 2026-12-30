@@ -19,6 +19,7 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   problem: null,
   problemKey: null,
   problemArguments: null,
+  unresponsive: false,
   lastFault: null,
   pendingVersion: null,
   pendingRemoval: false,
@@ -78,12 +79,13 @@ describe('plugins', () => {
     expect(restartNeeded([plugin({ status: 'Failed' })])).toBe(false)
   })
 
-  it('say what waits for a restart, or that they did not load', () => {
+  it('say what waits for a restart, that they did not load, or that they do not respond', () => {
     expect(pluginBadge(plugin())).toBeNull()
     expect(pluginBadge(plugin({ status: 'Pending', pendingVersion: '1.0.0' }))?.label).toBe('Installs on restart')
     expect(pluginBadge(plugin({ pendingVersion: '2.0.0' }))?.label).toBe('Updates to 2.0.0 on restart')
     expect(pluginBadge(plugin({ pendingRemoval: true, pendingVersion: '2.0.0' }))?.label).toBe('Removed on restart')
     expect(pluginBadge(plugin({ status: 'Failed' }))).toEqual({ label: 'Failed to load', color: 'error' })
+    expect(pluginBadge(plugin({ unresponsive: true }))).toEqual({ label: 'Not responding', color: 'warning' })
     expect(pluginBadge(plugin({ status: 'Disabled' }))).toEqual({ label: 'Disabled', color: 'neutral' })
   })
 

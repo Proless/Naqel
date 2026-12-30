@@ -49,7 +49,7 @@ public sealed class SftpPluginTests : IDisposable
     [Fact]
     public async Task It_brings_sftp_as_a_kind_of_storage_made_from_a_locations_settings()
     {
-        Install("sftp");
+        Install(Id);
 
         var set = await LoadAsync();
 
@@ -71,7 +71,7 @@ public sealed class SftpPluginTests : IDisposable
     [Fact]
     public async Task A_location_keeps_the_host_key_given_and_without_one_asks_the_server_for_it()
     {
-        Install("sftp");
+        Install(Id);
         var kind = Assert.Single((await LoadAsync()).StorageKinds);
         var settings = new Dictionary<string, string> { ["host"] = "127.0.0.1", ["user"] = "me", ["password"] = "secret", ["hostKey"] = "SHA256:abc" };
         // Nothing listens there, so only a location with its host key can be kept
@@ -90,7 +90,7 @@ public sealed class SftpPluginTests : IDisposable
     [Fact]
     public async Task It_translates_everything_it_says_into_arabic_and_german()
     {
-        Install("sftp");
+        Install(Id);
 
         var set = await LoadAsync();
 

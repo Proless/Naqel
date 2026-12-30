@@ -552,7 +552,8 @@
       "updatesOnRestart": "Wird beim Neustart auf {version} aktualisiert",
       "installsOnRestart": "Wird beim Neustart installiert",
       "turnedOff": "Deaktiviert",
-      "didntLoad": "Laden fehlgeschlagen"
+      "didntLoad": "Laden fehlgeschlagen",
+      "notResponding": "Reagiert nicht"
     },
     "actions": {
       "install": "Installieren",
@@ -976,6 +977,14 @@
       "notInstalled": "Plugin {id} ist nicht installiert",
       "notTurnedOff": "Plugin {id} ist nicht deaktiviert",
       "otherContract": "Nicht kompatibel mit dieser Version von Naqel (benötigt Plugin-API {built}, unterstützt {current})",
+      "otherNet": "Benötigt .NET {needed}. Diese Version von Naqel hat .NET {current}.",
+      "needsLibrary": "Benötigt {library}, das nicht enthalten ist",
+      "missingApi": "Verwendet Teile der Plugin-API, die diese Version von Naqel nicht hat: {names}",
+      "folderName": "Der Ordner muss {id} heißen",
+      "taken": "{name} wird bereits von {plugin} bereitgestellt",
+      "tooSlow": "Wurde nicht innerhalb von {seconds} Sekunden geladen",
+      "leftOut": "Nicht geladen, da Naqel zweimal hintereinander nicht starten konnte. Zum Laden aus- und wieder einschalten.",
+      "didntLoad": "Konnte nicht geladen werden: {reason}",
       "builtIn": "{id} ist integriert",
       "fileRefused": "Dieses Plugin kann nicht installiert werden: {reason}",
       "noSetting": "Plugin {id} hat keine Einstellung {key}",

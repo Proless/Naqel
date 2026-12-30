@@ -107,7 +107,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         try
         {
-            return kind.Create(stored.AllSettings());
+            return PluginGuard.Run(kind.Create, "StorageKind.Create", () => kind.Create(stored.AllSettings()));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

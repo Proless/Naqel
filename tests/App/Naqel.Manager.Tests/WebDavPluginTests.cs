@@ -47,7 +47,7 @@ public sealed class WebDavPluginTests : IDisposable
     [Fact]
     public async Task It_brings_webdav_as_a_kind_of_storage_made_from_a_locations_settings()
     {
-        Install("webdav");
+        Install(Id);
 
         var set = await LoadAsync();
 
@@ -67,7 +67,7 @@ public sealed class WebDavPluginTests : IDisposable
     [Fact]
     public async Task It_translates_everything_it_says_into_arabic_and_german()
     {
-        Install("webdav");
+        Install(Id);
 
         var set = await LoadAsync();
 
@@ -77,8 +77,8 @@ public sealed class WebDavPluginTests : IDisposable
     [Fact]
     public async Task A_second_plugin_with_a_kind_of_storage_naqel_has_already_is_refused()
     {
-        Install("webdav");
-        var again = Install("webdav-again");
+        Install(Id);
+        var again = Install("Someone.WebDav");
         var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(again, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
         File.WriteAllText(Path.Combine(again, PluginManifest.FileName), JsonSerializer.Serialize(manifest with { Id = "Someone.WebDav" }));
 
@@ -88,6 +88,6 @@ public sealed class WebDavPluginTests : IDisposable
         Assert.Single(set.StorageKinds);
         var failure = Assert.Single(set.Failures);
         Assert.Equal("Someone.WebDav", failure.Manifest?.Id);
-        Assert.Equal("It brings the kind of storage webdav, which Naqel has already", failure.Reason);
+        Assert.Equal("webdav is already provided by WebDAV", failure.Problem.Message);
     }
 }

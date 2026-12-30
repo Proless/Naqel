@@ -66,7 +66,8 @@ public sealed class PluginFile : IDisposable
     /// <summary>
     /// Reads a plugin's file, keeping a copy of it in <paramref name="directory"/> meanwhile.
     /// </summary>
-    /// <exception cref="InvalidDataException">It isn't a plugin this Naqel can load, and why, as the end of a sentence</exception>
+    /// <exception cref="InvalidDataException">It isn't a plugin, and why, as the end of a sentence</exception>
+    /// <exception cref="PluginProblemException">It's a plugin this Naqel can't load, and why</exception>
     internal static async Task<PluginFile> OpenAsync(Stream content, string directory, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(directory);
@@ -125,10 +126,7 @@ public sealed class PluginFile : IDisposable
         {
             throw new InvalidDataException($"its {PluginManifest.FileName} needs a version, such as 1.0.0");
         }
-        if (!PluginContract.Supports(manifest.AbstractionsVersion))
-        {
-            throw new InvalidDataException($"it's incompatible with this version of Naqel (needs plugin API {manifest.AbstractionsVersion}, supported {PluginContract.Version.ToString(3)})");
-        }
+        PluginFit.CheckContract(manifest);
         return manifest;
     }
 }

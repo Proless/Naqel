@@ -131,6 +131,12 @@ public sealed class LoadedPlugin
     /// <summary>What went wrong last in its code since it loaded, which Naqel went on without, or <c>null</c>.</summary>
     public PluginFault? LastFault => Context?.LastFault;
 
+    /// <summary>
+    /// Whether it didn't answer what it was asked last, and hasn't since, so Naqel goes on without it: its links go to the
+    /// others.
+    /// </summary>
+    public bool Unresponsive => Context?.Unresponsive ?? false;
+
     internal PluginLoadContext? Context { get; }
 
     internal PluginLife Life { get; }

@@ -2,7 +2,6 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using Naqel.Files;
 using Naqel.Plugins;
-using Naqel.Streams;
 
 namespace Naqel.Manager.Tests;
 
@@ -44,16 +43,15 @@ public sealed class PluginHostTests : IAsyncDisposable
         var directory = Path.Combine(Plugins, folder);
         Directory.CreateDirectory(directory);
         File.Copy(TestPlugin, Path.Combine(directory, "Naqel.TestPlugin.dll"));
-        // A plugin brings its own Naqel.Core, and a careless one its own copy of the contracts, which Naqel ignores
-        File.Copy(typeof(StreamSource).Assembly.Location, Path.Combine(directory, "Naqel.Core.dll"));
+        // A careless plugin brings its own copy of the contracts, which Naqel ignores
         File.Copy(typeof(INaqelPlugin).Assembly.Location, Path.Combine(directory, "Naqel.Abstractions.dll"));
         var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", AbstractionsVersion = abstractions ?? Fakes.PluginPackages.Current, Assembly = assembly };
         File.WriteAllText(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.Serialize(manifest));
         return directory;
     }
 
-    private PluginHost Host(ISettingsStore? settings = null) =>
-        new(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Data, Settings = settings ?? new MemorySettingsStore() });
+    private PluginHost Host(ISettingsStore? settings = null, TimeProvider? time = null) =>
+        new(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Data, Settings = settings ?? new MemorySettingsStore(), TimeProvider = time ?? TimeProvider.System });
 
     private async Task<JobManager> StartAsync(PluginSet set, PluginHost host)
     {
@@ -91,7 +89,7 @@ public sealed class PluginHostTests : IAsyncDisposable
     [Fact]
     public async Task A_plugin_learns_naqels_version_and_language_and_speaks_it_from_its_catalogs_as_it_changes()
     {
-        var directory = Install("test-plugin");
+        var directory = Install("Naqel.TestPlugin");
         Directory.CreateDirectory(Path.Combine(directory, "locales"));
         File.WriteAllText(Path.Combine(directory, "locales", "de.json"),
             """{ "messages": { "greeting": "Hallo von Naqel {version}, {count, plural, one {# Datei} other {# Dateien}}" } }""");
@@ -149,7 +147,7 @@ public sealed class PluginHostTests : IAsyncDisposable
     [Fact]
     public async Task A_plugin_loads_in_a_context_of_its_own_and_its_resolver_and_observer_work_in_jobs()
     {
-        Install("test-plugin");
+        Install("Naqel.TestPlugin");
         var host = Host();
 
         var set = await host.LoadAsync(Token);
@@ -164,8 +162,6 @@ public sealed class PluginHostTests : IAsyncDisposable
         // Its own context, but the contracts are Naqel's: the resolver is the ISourceResolver Naqel knows
         Assert.NotSame(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(resolver.GetType().Assembly));
         Assert.Same(typeof(ISourceResolver).Assembly, resolver.GetType().GetInterface(nameof(ISourceResolver))!.Assembly);
-        // and Naqel.Core, which it used to read the greeting, is the plugin's own copy
-        Assert.Contains(AssemblyLoadContext.GetLoadContext(resolver.GetType().Assembly)!.Assemblies, assembly => assembly.GetName().Name == "Naqel.Core");
         Assert.Equal("hello", File.ReadAllText(Path.Combine(_temp, "out", "world.txt")));
         var events = Path.Combine(Data, "Naqel.TestPlugin", "events.txt");
         await EventuallyAsync(() => ReadShared(events).Contains("Completed", StringComparison.Ordinal));
@@ -174,7 +170,7 @@ public sealed class PluginHostTests : IAsyncDisposable
     [Fact]
     public async Task A_sites_resolver_comes_before_a_protocols_whatever_registered_first()
     {
-        Install("test-plugin");
+        Install("Naqel.TestPlugin");
         var host = Host();
         var builtIn = new FileSourceResolver();
         host.AddBuiltIn("naqel.builtin", registry => registry.AddResolver(new TransferResolver { Sources = builtIn, Role = ResolverRole.Protocol }));
@@ -190,7 +186,7 @@ public sealed class PluginHostTests : IAsyncDisposable
     [Fact]
     public async Task A_plugin_reads_its_settings_and_hears_when_they_change()
     {
-        Install("test-plugin");
+        Install("Naqel.TestPlugin");
         var settings = new RecordingSettingsStore();
         await settings.SetAsync("Naqel.TestPlugin", [new("greeting", "hi")], Token);
         var host = Host(settings);
@@ -322,17 +318,21 @@ public sealed class PluginHostTests : IAsyncDisposable
     [Fact]
     public async Task Plugins_that_cant_load_are_left_out_with_a_reason_and_the_others_load()
     {
-        Install("a-good");
-        Install("b-newer", abstractions: Fakes.PluginPackages.NextMinor, id: "Newer");
-        Install("c-missing", id: "Missing", assembly: "Nothing.dll");
-        Install("d-outside", id: "Outside", assembly: "../a-good/Naqel.TestPlugin.dll");
+        Install("Naqel.TestPlugin");
+        Install("Newer", abstractions: Fakes.PluginPackages.NextMinor, id: "Newer");
+        Install("Missing", id: "Missing", assembly: "Nothing.dll");
+        Install("Outside", id: "Outside", assembly: "../Naqel.TestPlugin/Naqel.TestPlugin.dll");
         // Beside it, in a folder whose name starts as its own does
-        Install("a-goo", id: "Beside", assembly: "../a-good/Naqel.TestPlugin.dll");
+        Install("Naqel.Test", id: "Naqel.Test", assembly: "../Naqel.TestPlugin/Naqel.TestPlugin.dll");
         // Its data folder would be anywhere
-        Install("h-path", id: "../../Path");
-        Directory.CreateDirectory(Path.Combine(Plugins, "e-no-manifest"));
-        File.WriteAllText(Path.Combine(Install("f-broken", id: "Broken"), PluginManifest.FileName), "{ not json");
-        Install("g-failing", id: "Failing");
+        Install("Path", id: "../../Path");
+        // The one with this id is in its folder already
+        Install("copy", id: "Naqel.TestPlugin");
+        Directory.CreateDirectory(Path.Combine(Plugins, "NoManifest"));
+        File.WriteAllText(Path.Combine(Install("Broken", id: "Broken"), PluginManifest.FileName), "{ not json");
+        Install("Failing", id: "Failing");
+        // As a virus scanner may hold it for a moment
+        using var held = new FileStream(Path.Combine(Install("Held", id: "Held"), "Naqel.TestPlugin.dll"), FileMode.Open, FileAccess.Read, FileShare.None);
         var settings = new MemorySettingsStore();
         await settings.SetAsync("Failing", [new("fail", "true")], Token);
         Directory.CreateDirectory(Path.Combine(Plugins, ".pending"));
@@ -341,14 +341,47 @@ public sealed class PluginHostTests : IAsyncDisposable
 
         Assert.Equal(["Naqel.TestPlugin"], set.Plugins.Select(plugin => plugin.Manifest.Id));
         Assert.Single(set.SourceResolvers);
-        var reasons = set.Failures.ToDictionary(failure => Path.GetFileName(failure.Directory), failure => failure.Reason);
-        Assert.Equal(["a-goo", "b-newer", "c-missing", "d-outside", "e-no-manifest", "f-broken", "g-failing", "h-path"], reasons.Keys.Order(StringComparer.Ordinal));
-        Assert.Contains("isn't in its folder", reasons["a-goo"], StringComparison.Ordinal);
-        Assert.Contains("version", reasons["b-newer"], StringComparison.Ordinal);
-        Assert.Contains("Nothing.dll", reasons["c-missing"], StringComparison.Ordinal);
-        Assert.Contains(PluginManifest.FileName, reasons["e-no-manifest"], StringComparison.Ordinal);
-        Assert.Contains("Told to fail", reasons["g-failing"], StringComparison.Ordinal);
-        Assert.Contains("../../Path", reasons["h-path"], StringComparison.Ordinal);
+        var reasons = set.Failures.ToDictionary(failure => Path.GetFileName(failure.Directory), failure => failure.Problem.Message);
+        Assert.Equal(["Broken", "Failing", "Held", "Missing", "Naqel.Test", "Newer", "NoManifest", "Outside", "Path", "copy"], reasons.Keys.Order(StringComparer.Ordinal));
+        Assert.Contains("isn't in its folder", reasons["Naqel.Test"], StringComparison.Ordinal);
+        Assert.Contains("isn't in its folder", reasons["Outside"], StringComparison.Ordinal);
+        Assert.Contains("version", reasons["Newer"], StringComparison.Ordinal);
+        Assert.Contains("Nothing.dll", reasons["Missing"], StringComparison.Ordinal);
+        Assert.Contains(PluginManifest.FileName, reasons["NoManifest"], StringComparison.Ordinal);
+        Assert.Equal("Couldn't be loaded: Told to fail", reasons["Failing"]);
+        Assert.Contains("../../Path", reasons["Path"], StringComparison.Ordinal);
+        Assert.Equal("Its folder must be named Naqel.TestPlugin", reasons["copy"]);
+    }
+
+    [Fact]
+    public async Task A_plugin_that_never_ends_registering_is_left_out_and_the_others_load()
+    {
+        Install("Endless", id: "Endless");
+        Install("Naqel.TestPlugin");
+        var settings = new MemorySettingsStore();
+        await settings.SetAsync("Endless", [new("greeting", "endless")], Token);
+        var time = new Fakes.ManualTime();
+
+        var loading = Host(settings, time).LoadAsync(Token);
+        await EventuallyAsync(() => ReadShared(Path.Combine(Data, "Endless", "life.txt")).Contains("registering", StringComparison.Ordinal));
+        Assert.False(loading.IsCompleted);
+        time.Advance(TimeSpan.FromSeconds(30));
+        var set = await loading.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        Assert.Equal(["Naqel.TestPlugin"], set.Plugins.Select(plugin => plugin.Manifest.Id));
+        Assert.Equal("Didn't finish loading within 30 seconds", Assert.Single(set.Failures).Problem.Message);
+    }
+
+    [Fact]
+    public async Task A_plugin_that_brings_what_another_did_is_left_out()
+    {
+        Install("Naqel.TestPlugin");
+        var host = Host();
+        host.AddBuiltIn("naqel.builtin", registry => registry.AddResolver(new TransferResolver("courier", "Courier") { Sources = new FileSourceResolver() }));
+
+        var set = await host.LoadAsync(Token);
+
+        Assert.Equal("courier is already provided by Naqel", Assert.Single(set.Failures).Problem.Message);
     }
 
     [Fact]

@@ -73,7 +73,14 @@ internal sealed class PluginEntries(IReadOnlyList<StoredPluginEntry> stored) : I
         {
             check = _checks.GetValueOrDefault(kind);
         }
-        check?.Invoke(values);
+        if (check != null)
+        {
+            PluginGuard.Run(check, "Entries.Check", () =>
+            {
+                check(values);
+                return true;
+            });
+        }
     }
 
     public void Set(StoredPluginEntry entry)

@@ -552,7 +552,8 @@
       "updatesOnRestart": "تُحدَّث إلى {version} عند إعادة التشغيل",
       "installsOnRestart": "تُثبَّت عند إعادة التشغيل",
       "turnedOff": "معطّلة",
-      "didntLoad": "فشل التحميل"
+      "didntLoad": "فشل التحميل",
+      "notResponding": "لا تستجيب"
     },
     "actions": {
       "install": "تثبيت",
@@ -976,6 +977,14 @@
       "notInstalled": "الإضافة {id} غير مثبّتة",
       "notTurnedOff": "الإضافة {id} غير معطّلة",
       "otherContract": "غير متوافقة مع هذا الإصدار من Naqel (تحتاج واجهة الإضافات {built}، والمدعوم {current})",
+      "otherNet": "تحتاج .NET {needed}، وهذا الإصدار من Naqel يستخدم .NET {current}.",
+      "needsLibrary": "تحتاج {library} ولا تتضمنها",
+      "missingApi": "تستخدم أجزاء من واجهة الإضافات غير موجودة في هذا الإصدار من Naqel: {names}",
+      "folderName": "يجب أن يكون اسم مجلدها {id}",
+      "taken": "{name} توفّرها {plugin} بالفعل",
+      "tooSlow": "لم يكتمل تحميلها خلال {seconds} ثانية",
+      "leftOut": "لم تُحمَّل لأن Naqel فشل في البدء مرتين متتاليتين. لتحميلها، عطّلها ثم فعّلها من جديد.",
+      "didntLoad": "تعذّر تحميلها: {reason}",
       "builtIn": "{id} مدمجة",
       "fileRefused": "لا يمكن تثبيت هذه الإضافة: {reason}",
       "noSetting": "لا يوجد للإضافة {id} إعداد {key}",

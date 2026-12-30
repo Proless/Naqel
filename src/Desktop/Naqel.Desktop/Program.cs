@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Naqel.Application;
 using Naqel.Desktop.Integration;
 
 namespace Naqel.Desktop;
@@ -23,6 +24,7 @@ internal static class Program
         {
             return 0;
         }
+        NaqelApp.SurvivePluginCrashes();
         App.Startup = new AppStartup(command, instance);
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }

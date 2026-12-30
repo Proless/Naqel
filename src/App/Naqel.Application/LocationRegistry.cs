@@ -62,7 +62,7 @@ internal sealed class LocationRegistry(NaqelDatabase database, StorageLocations 
             }
             try
             {
-                storages.Add(stored.Name, kind.Create(stored.AllSettings()));
+                storages.Add(stored.Name, PluginGuard.Run(kind.Create, "StorageKind.Create", () => kind.Create(stored.AllSettings())));
                 entries.Add(new LocationEntry(stored, Problem: null, kind));
             }
 #pragma warning disable CA1031 // A plugin's storage can fail in any way; the location is listed with why

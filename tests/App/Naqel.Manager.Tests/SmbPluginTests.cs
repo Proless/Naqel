@@ -46,7 +46,7 @@ public sealed class SmbPluginTests : IDisposable
     [Fact]
     public async Task It_brings_smb_as_a_kind_of_storage_made_from_a_locations_settings()
     {
-        Install("smb");
+        Install(Id);
 
         var set = await LoadAsync();
 
@@ -73,7 +73,7 @@ public sealed class SmbPluginTests : IDisposable
     [Fact]
     public async Task It_translates_everything_it_says_into_arabic_and_german()
     {
-        Install("smb");
+        Install(Id);
 
         var set = await LoadAsync();
 

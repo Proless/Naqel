@@ -58,7 +58,8 @@ internal static class NotificationFakes
     /// <summary>Loads the plugin in <paramref name="output"/>, a folder of its build output, from a copy in <paramref name="temp"/>.</summary>
     public static async Task<LoadedPlugin> LoadAsync(string output, string temp)
     {
-        var directory = Path.Combine(temp, "plugins", Path.GetFileName(output));
+        // A plugin's folder is named by its id, as its assembly is
+        var directory = Path.Combine(temp, "plugins", Path.GetFileNameWithoutExtension(Directory.GetFiles(output, "Naqel.Plugin.*.dll").Single()));
         foreach (var file in Directory.GetFiles(output, "*", SearchOption.AllDirectories))
         {
             var to = Path.Combine(directory, Path.GetRelativePath(output, file));

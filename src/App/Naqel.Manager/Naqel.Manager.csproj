@@ -12,6 +12,16 @@
 		<InternalsVisibleTo Include="Naqel.Manager.Tests" />
 	</ItemGroup>
 
+	<!-- The names of .NET's own libraries, which are all a plugin gets from Naqel besides the contracts (PluginFit) -->
+	<Target Name="ListNetLibraries" AfterTargets="ResolveTargetingPackAssets">
+		<ItemGroup>
+			<_NetLibrary Include="@(Reference->'%(Filename)')" Condition="'%(Reference.FrameworkReferenceName)' == 'Microsoft.NETCore.App'" />
+			<EmbeddedResource Include="$(IntermediateOutputPath)net-libraries.txt" LogicalName="net-libraries.txt" />
+		</ItemGroup>
+		<Error Condition="'@(_NetLibrary)' == ''" Text="Found none of .NET's libraries to list" />
+		<WriteLinesToFile File="$(IntermediateOutputPath)net-libraries.txt" Lines="@(_NetLibrary)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+	</Target>
+
 	<ItemGroup>
 		<ProjectReference Include="..\..\Libraries\Naqel.Core\Naqel.Core.csproj" />
 	</ItemGroup>

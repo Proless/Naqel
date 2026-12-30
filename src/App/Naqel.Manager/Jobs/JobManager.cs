@@ -42,6 +42,9 @@ public sealed class JobManager : IAsyncDisposable
     // How long a plugin's observer or engine may take to stop as the plugin unloads; what hangs is left behind
     internal static readonly TimeSpan UnloadsWithin = TimeSpan.FromSeconds(10);
 
+    // How long an engine may take to start, or to take back a job; far more than one that's well needs, also on a slow disk
+    private static readonly TimeSpan StartsWithin = TimeSpan.FromSeconds(60);
+
     // How long an engine may take as Naqel stops, such as to say goodbye to a torrent's trackers
     private static readonly TimeSpan StopsWithin = TimeSpan.FromSeconds(30);
 
@@ -79,6 +82,9 @@ public sealed class JobManager : IAsyncDisposable
     private readonly TimeProvider _time;
     private volatile ITransferEngine[] _engines;
     private EngineHost? _engineHost;
+
+    // An engine that didn't answer when it was to take back a job
+    private ITransferEngine? _stuck;
     private Task? _reportLoop;
     // Completed jobs whose finished files may continue with another engine, in the order they completed (FollowUpStarter)
     private ObserverQueue? _followUps;
@@ -245,7 +251,7 @@ public sealed class JobManager : IAsyncDisposable
         {
             try
             {
-                await engine.StartAsync(_engineHost, cancellationToken).ConfigureAwait(false);
+                await StartEngineAsync(engine, cancellationToken).ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // A plugin's engine can fail in any way, and mustn't keep the others from running their jobs
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -786,7 +792,7 @@ public sealed class JobManager : IAsyncDisposable
             {
                 throw new InvalidOperationException($"There's an engine {engine.Name} already");
             }
-            await engine.StartAsync(_engineHost!, cancellationToken).ConfigureAwait(false);
+            await StartEngineAsync(engine, cancellationToken).ConfigureAwait(false);
             _engines = [engine, .. _engines];
             foreach (var job in _jobs.All.Where(job => job.Engine == null && job.Info.Engine == engine.Name))
             {
@@ -893,8 +899,12 @@ public sealed class JobManager : IAsyncDisposable
         _shutdown.Dispose();
     }
 
+    // On a thread of its own, on which one that never ends is left behind
+    private Task StartEngineAsync(ITransferEngine engine, CancellationToken cancellationToken) =>
+        Task.Run(() => engine.StartAsync(_engineHost!, cancellationToken), cancellationToken).WaitAsync(StartsWithin, _time, cancellationToken);
+
     // Stops an engine, however it fails to: one that throws or hangs keeps neither its plugin nor Naqel from going on
-    private async Task StopEngineAsync(ITransferEngine engine, TimeSpan patience)
+    internal async Task StopEngineAsync(ITransferEngine engine, TimeSpan patience)
     {
         try
         {
@@ -1017,12 +1027,20 @@ public sealed class JobManager : IAsyncDisposable
     {
         if (job.Info.State != JobState.Completed && job.EngineJobId is { } engineJobId)
         {
+            // One that didn't answer isn't waited for again, for each of its jobs
+            var attaching = _stuck == engine
+                ? Task.FromException<IEngineJob?>(new TimeoutException($"The engine {engine.Name} isn't responding"))
+                : Task.Run(() => engine.AttachAsync(job.Request, engineJobId, cancellationToken), cancellationToken);
             try
             {
-                job.EngineJob = await engine.AttachAsync(job.Request, engineJobId, cancellationToken).ConfigureAwait(false);
+                job.EngineJob = await attaching.WaitAsync(StartsWithin, _time, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
+                if (!attaching.IsCompleted)
+                {
+                    _stuck = engine;
+                }
                 // One job the engine can't take back doesn't keep the others from starting
                 job.Info = job.Info with { State = JobState.Failed, Error = JobError.From(ex) };
                 await _jobs.SaveAsync(job).ConfigureAwait(false);

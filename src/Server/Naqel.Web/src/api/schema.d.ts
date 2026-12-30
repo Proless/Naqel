@@ -2395,6 +2395,8 @@ export interface components {
                 [key: string]: string;
             };
             lastFault?: null | components["schemas"]["PluginFaultInfo"];
+            /** @description Whether a loaded plugin didn't answer what Naqel asked it last, and hasn't since, so Naqel goes on without it. */
+            unresponsive?: boolean;
             /** @description The version it's updated to on the next start, as its files are in use, or `null`. */
             pendingVersion?: null | string;
             /** @description Whether it's removed on the next start, as its files are in use. */

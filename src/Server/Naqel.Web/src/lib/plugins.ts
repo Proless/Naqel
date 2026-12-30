@@ -87,6 +87,7 @@ export function pluginBadge(plugin: PluginInfo): { label: string; color: 'warnin
   if (plugin.status === 'Pending') return { label: t('plugins.badges.installsOnRestart'), color: 'info' }
   if (plugin.status === 'Disabled') return { label: t('plugins.badges.turnedOff'), color: 'neutral' }
   if (plugin.status === 'Failed') return { label: t('plugins.badges.didntLoad'), color: 'error' }
+  if (plugin.unresponsive) return { label: t('plugins.badges.notResponding'), color: 'warning' }
   return null
 }
 

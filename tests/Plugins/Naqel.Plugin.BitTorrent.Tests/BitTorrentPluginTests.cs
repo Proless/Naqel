@@ -70,7 +70,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
     [Fact]
     public async Task It_loads_from_its_folder_with_its_engine_and_settings()
     {
-        var directory = Path.Combine(Temp, "plugins", "bittorrent");
+        var directory = Path.Combine(Temp, "plugins", "Naqel.Plugin.BitTorrent");
         Directory.CreateDirectory(directory);
         foreach (var file in Directory.GetFiles(Output, "*", SearchOption.AllDirectories))
         {
@@ -102,7 +102,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
     [Fact]
     public async Task Settings_changed_while_it_runs_reach_its_engine()
     {
-        var directory = Path.Combine(Temp, "plugins", "bittorrent");
+        var directory = Path.Combine(Temp, "plugins", "Naqel.Plugin.BitTorrent");
         foreach (var file in Directory.GetFiles(Output, "*", SearchOption.AllDirectories))
         {
             var to = Path.Combine(directory, Path.GetRelativePath(Output, file));

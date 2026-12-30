@@ -17,6 +17,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelRuntimeTests", Guid.NewGuid().ToString("N"));
     private readonly MemorySettingsStore _settings = new();
     private readonly Fakes.ManualTime _time = new();
+    private TimeSpan _answersWithin = TimeSpan.FromSeconds(30);
     private JobManager? _manager;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -68,8 +69,15 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
 
     private async Task<(PluginHost Host, PluginRuntime Runtime, JobManager Manager)> StartAsync(params string[] disabled)
     {
-        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Path.Combine(_temp, "data"), Settings = _settings, TimeProvider = _time });
-        var set = await host.LoadAsync(disabled, Token);
+        var host = new PluginHost(new PluginHostOptions
+        {
+            PluginsDirectory = Plugins,
+            DataDirectory = Path.Combine(_temp, "data"),
+            Settings = _settings,
+            TimeProvider = _time,
+            AnswersWithin = _answersWithin
+        });
+        var set = await host.LoadAsync(disabled, cancellationToken: Token);
         var engineOptions = new NaqelEngineOptions();
         set.ApplyTo(engineOptions);
         engineOptions.SourceResolvers.Add(new FileSourceResolver());
@@ -145,7 +153,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         }
 
         var failure = Assert.Single(host.Current.Failures);
-        Assert.Equal((Id, "Its engine idle-naqel.testplugin couldn't start: Told not to start"), (failure.Manifest!.Id, failure.Reason));
+        Assert.Equal((Id, "Couldn't be loaded: its engine idle-naqel.testplugin couldn't start: Told not to start"), (failure.Manifest!.Id, failure.Problem.Message));
         Assert.Empty(host.Current.Plugins);
         Assert.Equal(["naqel"], manager.Engines.Select(engine => engine.Name));
         Assert.Equal(["naqel"], manager.Resolvers.All.Select(resolver => resolver.Name));
@@ -289,6 +297,41 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         var plugin = host.Current.Plugins.Single();
         await EventuallyAsync(() => plugin.LastFault != null, "its failure is known");
         Assert.Equal("It stumbled", plugin.LastFault!.Reason);
+        var job = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Completed);
+    }
+
+    [Fact]
+    public async Task Work_that_crashes_on_a_thread_of_its_own_doesnt_end_naqel()
+    {
+        // As Naqel's programs do; .NET would end the tests' process too
+        PluginGuard.SurviveCrashes();
+        await _settings.SetAsync(Id, [new("greeting", "reckless")], Token);
+        Install();
+        var (host, runtime, _) = await StartAsync();
+
+        runtime.StartWork();
+
+        var plugin = host.Current.Plugins.Single();
+        await EventuallyAsync(() => plugin.LastFault != null, "its crash is known");
+        Assert.Equal("It crashed", plugin.LastFault!.Reason);
+    }
+
+    [Fact]
+    public async Task A_plugin_that_doesnt_answer_is_left_out_until_it_did()
+    {
+        _answersWithin = TimeSpan.FromMilliseconds(100);
+        await _settings.SetAsync(Id, [new("greeting", "speechless")], Token);
+        Install();
+        var (host, _, manager) = await StartAsync();
+        var plugin = host.Current.Plugins.Single();
+
+        await Assert.ThrowsAsync<TransferException>(() => manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token));
+
+        Assert.True(plugin.Unresponsive);
+        Assert.Equal("It didn't answer within 0.1 seconds", plugin.LastFault!.Reason);
+        await host.SetSettingsAsync(Id, new Dictionary<string, string?> { ["greeting"] = "hi" }, Token);
+        await EventuallyAsync(() => !plugin.Unresponsive, "it answered");
         var job = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
         await StateAsync(manager, job.Id, JobState.Completed);
     }

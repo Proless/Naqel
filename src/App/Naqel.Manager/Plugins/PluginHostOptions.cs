@@ -35,6 +35,17 @@ public sealed class PluginHostOptions
         typeof(PluginHostOptions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0");
 
     /// <summary>
+    /// How long a plugin has to register what it brings; one that takes longer is left out.
+    /// </summary>
+    public TimeSpan LoadsWithin { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long a plugin has to answer what it's asked at once, such as whether it takes a link; one that takes longer is
+    /// asked nothing until it did.
+    /// </summary>
+    public TimeSpan AnswersWithin { get; init; } = PluginGuard.AnswersWithin;
+
+    /// <summary>
     /// The clock that says when a plugin that doesn't stop is left behind.
     /// </summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;

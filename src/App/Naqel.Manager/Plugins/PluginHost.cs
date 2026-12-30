@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
@@ -12,10 +13,10 @@ namespace Naqel.Manager;
 /// <remarks>
 /// <list type="bullet">
 /// <item>Each plugin has a folder of its own, named by its id, with its <see cref="PluginManifest.FileName"/> and its
-/// assemblies. The manifest is read first: a plugin built for contracts <see cref="PluginContract.Supports(string)"/> refuses
-/// doesn't load, and none of its code runs.</item>
-/// <item>A plugin that can't load or fails to register is left out, with a <see cref="PluginFailure"/> saying why;
-/// the others load.</item>
+/// assemblies. Whether it fits is found out first (<see cref="PluginFit"/>), from its manifest and what its assemblies use:
+/// of one that doesn't, no code runs.</item>
+/// <item>A plugin that can't load, fails to register or doesn't end doing so is left out, with a
+/// <see cref="PluginFailure"/> saying why; the others load.</item>
 /// <item>A plugin's assemblies are read into memory, so its folder can change while it's loaded, and its context
 /// unloads once nothing refers to its objects any more. <see cref="Current"/> is what's loaded now.</item>
 /// <item>Plugins the user turned off stay installed but don't load, until turned on.</item>
@@ -101,14 +102,16 @@ public sealed class PluginHost : IAsyncDisposable
     /// <summary>
     /// Loads the installed plugins and what the host built in, once, as Naqel starts.
     /// </summary>
-    public Task<PluginSet> LoadAsync(CancellationToken cancellationToken = default) => LoadAsync([], cancellationToken);
+    public Task<PluginSet> LoadAsync(CancellationToken cancellationToken = default) => LoadAsync([], cancellationToken: cancellationToken);
 
     /// <summary>
     /// Loads the installed plugins, except those turned off, and what the host built in, once, as Naqel starts.
     /// </summary>
     /// <param name="disabled">The ids of the plugins the user turned off</param>
+    /// <param name="leaveOut">Which of the others not to load this time, as Naqel couldn't start with them, if any; they're
+    /// listed as failed, and load once the user turns them on again</param>
     /// <param name="cancellationToken">Stops loading</param>
-    public async Task<PluginSet> LoadAsync(IEnumerable<string> disabled, CancellationToken cancellationToken = default)
+    public async Task<PluginSet> LoadAsync(IEnumerable<string> disabled, Func<PluginManifest, bool>? leaveOut = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(disabled);
         lock (_lock)
@@ -132,7 +135,7 @@ public sealed class PluginHost : IAsyncDisposable
                 // Folders starting with a dot belong to the catalog, such as plugins waiting to be installed
                 if (!Path.GetFileName(directory).StartsWith('.'))
                 {
-                    await LoadPluginAsync(directory, cancellationToken).ConfigureAwait(false);
+                    await LoadPluginAsync(directory, leaveOut, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -155,7 +158,7 @@ public sealed class PluginHost : IAsyncDisposable
         {
             _disabled.Remove(id);
         }
-        return await LoadPluginAsync(Path.Combine(_options.PluginsDirectory, id), cancellationToken).ConfigureAwait(false);
+        return await LoadPluginAsync(Path.Combine(_options.PluginsDirectory, id), leaveOut: null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -195,7 +198,7 @@ public sealed class PluginHost : IAsyncDisposable
     }
 
     /// <summary>
-    /// Disposes and unloads a plugin that loaded but can't be used, such as one whose engine Naqel has already, listing it as failed.
+    /// Disposes and unloads a plugin that loaded but can't be used, such as one whose engine couldn't start, listing it as failed.
     /// </summary>
     internal async Task RejectAsync(LoadedPlugin plugin, string reason)
     {
@@ -204,7 +207,7 @@ public sealed class PluginHost : IAsyncDisposable
         {
             _plugins.Remove(plugin);
             ReleaseSettings(plugin.Manifest.Id);
-            _failures.Add(new PluginFailure(plugin.Directory!, plugin.Manifest, reason));
+            _failures.Add(new PluginFailure(plugin.Directory!, plugin.Manifest, PluginProblem.Of("plugins.didntLoad", ("reason", reason))));
             Publish();
         }
         plugin.Context?.Unload();
@@ -341,68 +344,87 @@ public sealed class PluginHost : IAsyncDisposable
         {
             throw new InvalidDataException($"{PluginManifest.FileName} isn't valid: {ex.Message}", ex);
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidDataException($"{PluginManifest.FileName} can't be read: {ex.Message}", ex);
+        }
     }
 
-    private async Task<LoadedPlugin?> LoadPluginAsync(string directory, CancellationToken cancellationToken)
+    // Whatever is wrong with a plugin leaves out that one alone
+    private async Task<LoadedPlugin?> LoadPluginAsync(string directory, Func<PluginManifest, bool>? leaveOut, CancellationToken cancellationToken)
     {
         lock (_lock)
         {
             _failures.RemoveAll(failure => failure.Directory == directory);
         }
-        PluginManifest manifest;
+        PluginManifest? manifest = null;
         try
         {
             manifest = ReadManifest(directory);
-        }
-        catch (InvalidDataException ex)
-        {
-            Fail(new PluginFailure(directory, null, ex.Message));
-            return null;
-        }
-        lock (_lock)
-        {
-            _disabledManifests.RemoveAll(disabled => disabled.Id.Equals(manifest.Id, StringComparison.OrdinalIgnoreCase));
-            if (_disabled.Contains(manifest.Id))
+            lock (_lock)
             {
-                _disabledManifests.Add(manifest);
-                Publish();
-                return null;
+                _disabledManifests.RemoveAll(disabled => disabled.Id.Equals(manifest.Id, StringComparison.OrdinalIgnoreCase));
+                if (_disabled.Contains(manifest.Id))
+                {
+                    _disabledManifests.Add(manifest);
+                    Publish();
+                    return null;
+                }
             }
-        }
-        if (!PluginContract.Supports(manifest.AbstractionsVersion))
-        {
-            Fail(new PluginFailure(directory, manifest, $"Incompatible with this version of Naqel (needs plugin API {manifest.AbstractionsVersion}, supported {PluginContract.Version.ToString(3)})"));
-            return null;
-        }
-        var assemblyPath = Path.GetFullPath(Path.Combine(directory, manifest.Assembly));
-        if (!assemblyPath.StartsWith(Path.GetFullPath(directory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(assemblyPath))
-        {
-            Fail(new PluginFailure(directory, manifest, $"Its assembly {manifest.Assembly} isn't in its folder"));
-            return null;
-        }
-
-        INaqelPlugin plugin;
-        var context = new PluginLoadContext(manifest.Id, assemblyPath);
-        try
-        {
-            var assembly = context.LoadFromFile(assemblyPath);
-            var types = assembly.GetExportedTypes()
-                .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(INaqelPlugin).IsAssignableFrom(type))
-                .ToList();
-            if (types.Count != 1)
+            CheckPlace(manifest, directory);
+            if (leaveOut?.Invoke(manifest) == true)
             {
+                throw new PluginProblemException(PluginProblem.Of("plugins.leftOut"));
+            }
+            PluginFit.CheckContract(manifest);
+            var context = new PluginLoadContext(manifest.Id, PluginFit.MainAssemblyOf(manifest, directory), _options.AnswersWithin);
+            try
+            {
+                var loaded = await RegisterAsync(manifest, directory, context, cancellationToken).ConfigureAwait(false);
+                Add(loaded);
+                return loaded;
+            }
+            catch
+            {
+                lock (_lock)
+                {
+                    ReleaseSettings(manifest.Id);
+                }
                 context.Unload();
-                Fail(new PluginFailure(directory, manifest, $"Its assembly has {types.Count} public classes that implement INaqelPlugin, not one"));
-                return null;
+                throw;
             }
-            plugin = (INaqelPlugin)Activator.CreateInstance(types[0])!;
         }
-        catch (Exception ex) when (ex is BadImageFormatException or FileLoadException or FileNotFoundException or ReflectionTypeLoadException
-                                       or TypeLoadException or MissingMethodException or TargetInvocationException)
+#pragma warning disable CA1031 // A plugin can fail in any way, and is listed with why, while the others load
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
         {
-            context.Unload();
-            Fail(new PluginFailure(directory, manifest, $"It didn't load: {ex.Message}"));
+            Fail(new PluginFailure(directory, manifest, ProblemOf(ex)));
             return null;
+        }
+    }
+
+    // A plugin's folder is named by its id, by which it's updated, removed and turned on; so there's one of each
+    private void CheckPlace(PluginManifest manifest, string directory)
+    {
+        if (!Path.GetFileName(directory).Equals(manifest.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new PluginProblemException(PluginProblem.Of("plugins.folderName", ("id", manifest.Id)));
+        }
+        if (Find(manifest.Id) is { } loaded)
+        {
+            throw new PluginProblemException(PluginProblem.Of("plugins.taken", ("name", manifest.Id), ("plugin", NameOf(loaded))));
+        }
+    }
+
+    // Checks that a plugin fits, before any of its code runs, and has it register what it brings
+    private async Task<LoadedPlugin> RegisterAsync(PluginManifest manifest, string directory, PluginLoadContext context, CancellationToken cancellationToken)
+    {
+        var types = PluginFit.Check(context).GetExportedTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(INaqelPlugin).IsAssignableFrom(type))
+            .ToList();
+        if (types.Count != 1)
+        {
+            throw new PluginProblemException($"its assembly has {types.Count} public classes that implement {nameof(INaqelPlugin)}, not one");
         }
 
         var (settings, entries) = await SettingsOfAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
@@ -410,40 +432,70 @@ public sealed class PluginHost : IAsyncDisposable
         var data = Path.Combine(_options.DataDirectory, manifest.Id);
         Directory.CreateDirectory(data);
         var translations = PluginTranslations.Read(directory);
+        var given = new Context(manifest, settings, entries, _accounts, new Jobs(this, manifest.Id), data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment));
+
+        INaqelPlugin? plugin = null;
+        // On a thread of its own, on which one that never ends is left behind
+        var registering = Task.Factory.StartNew(() =>
+        {
+            plugin = (INaqelPlugin)Activator.CreateInstance(types[0])!;
+            plugin.Register(registry, given);
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         try
         {
-            plugin.Register(registry, new Context(manifest, settings, entries, _accounts, new Jobs(this, manifest.Id), data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment)));
+            await registering.WaitAsync(_options.LoadsWithin, _options.TimeProvider, cancellationToken).ConfigureAwait(false);
+            CheckNotTaken(registry.Registrations);
         }
-#pragma warning disable CA1031 // A plugin's failure is reported, whatever it is, and the others still load
-        catch (Exception ex)
-#pragma warning restore CA1031
+        catch (TimeoutException) when (!registering.IsCompleted)
         {
-            lock (_lock)
-            {
-                ReleaseSettings(manifest.Id);
-            }
-            await new PluginLife(plugin, []).ReleaseAsync(_options.TimeProvider).ConfigureAwait(false);
-            context.Unload();
-            Fail(new PluginFailure(directory, manifest, $"It failed while registering: {ex.Message}"));
-            return null;
+            throw new PluginProblemException(PluginProblem.Of("plugins.tooSlow", ("seconds", _options.LoadsWithin.TotalSeconds.ToString("0", CultureInfo.InvariantCulture))));
         }
-        // A kind of storage is one plugin's: locations name it, so a second would decide nothing
-        var kinds = Current.StorageKinds.Select(kind => kind.Kind).ToHashSet(StringComparer.Ordinal);
-        if (registry.Registrations.StorageKinds.FirstOrDefault(kind => !kinds.Add(kind.Kind)) is { } taken)
+        catch when (registering.IsCompleted)
         {
-            lock (_lock)
-            {
-                ReleaseSettings(manifest.Id);
-            }
             await new PluginLife(plugin, []).ReleaseAsync(_options.TimeProvider).ConfigureAwait(false);
-            context.Unload();
-            Fail(new PluginFailure(directory, manifest, $"It brings the kind of storage {taken.Kind}, which Naqel has already"));
-            return null;
+            throw;
         }
-        var loaded = new LoadedPlugin(manifest, directory, translations, settings, entries, registry.Registrations, context, plugin);
-        Add(loaded);
-        return loaded;
+        return new LoadedPlugin(manifest, directory, translations, settings, entries, registry.Registrations, context, plugin);
     }
+
+    // What others name or look up by its name is one plugin's: locations their kind of storage, jobs their resolver, accounts
+    // their service. A second would decide nothing
+    private void CheckNotTaken(PluginRegistrations brings)
+    {
+        var taken = new Dictionary<string, string>(StringComparer.Ordinal) { [$"resolver {NaqelEngine.EngineName}"] = "Naqel" };
+        foreach (var plugin in Current.Plugins)
+        {
+            foreach (var name in NamesIn(plugin.Registrations))
+            {
+                taken.TryAdd(name, NameOf(plugin));
+            }
+        }
+        foreach (var name in NamesIn(brings))
+        {
+            if (!taken.TryAdd(name, "itself"))
+            {
+                throw new PluginProblemException(PluginProblem.Of("plugins.taken", ("name", name[(name.IndexOf(' ', StringComparison.Ordinal) + 1)..]), ("plugin", taken[name])));
+            }
+        }
+    }
+
+    private static IEnumerable<string> NamesIn(PluginRegistrations registrations) =>
+    [
+        .. registrations.StorageKinds.Select(kind => $"storage {kind.Kind}"),
+        .. registrations.Engines.Select(engine => $"resolver {engine.Name}"),
+        .. registrations.AddedResolvers.Select(resolver => $"resolver {resolver.Name}"),
+        .. registrations.AccountProviders.Select(provider => $"service {provider.Service}")
+    ];
+
+    private static string NameOf(LoadedPlugin plugin) => plugin.Directory == null ? "Naqel" : plugin.Manifest.Name;
+
+    // Why a plugin didn't load, from what was thrown, also while it was created
+    private static PluginProblem ProblemOf(Exception exception) => exception switch
+    {
+        PluginProblemException problem => problem.Problem,
+        TargetInvocationException { InnerException: { } inner } => ProblemOf(inner),
+        _ => PluginProblem.Of("plugins.didntLoad", ("reason", exception.Message))
+    };
 
     private void Add(LoadedPlugin plugin)
     {
