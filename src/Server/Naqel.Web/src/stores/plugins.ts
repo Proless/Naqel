@@ -1,13 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, dataOf } from '../api/client'
-import { currentLocale, t } from '../i18n'
+import { currentLocale } from '../i18n'
 import type { NaqelEvent } from '../api/events'
 import { pluginSettingsPath, pluginSlugs } from '../lib/addresses'
 import { pagesOf } from '../lib/pages'
 import { restartNeeded, withSettingsPages, type PluginEntry, type PluginInfo, type PluginPackage } from '../lib/plugins'
 import type { SettingValue } from '../lib/settings'
-import type { PluginSource } from '../lib/server-settings'
+import { useSettings } from './settings'
 
 /**
  * The server's plugins: those installed, listed when they're first needed, as the side bar lists their pages, and again
@@ -25,8 +25,6 @@ export const usePlugins = defineStore('plugins', () => {
   /** The newer versions the catalog has for those installed, once asked for; none where the sources can't be read. */
   const updates = ref<PluginPackage[]>([])
   let updatesWanted = false
-  /** Every source the catalog searches, the one that comes with Naqel first, once asked for. */
-  const sources = ref<PluginSource[]>([])
 
   async function load(): Promise<void> {
     all.value = dataOf(await api.GET('/api/v1/plugins'))
@@ -72,15 +70,8 @@ export const usePlugins = defineStore('plugins', () => {
     found,
     unreachable,
     updates,
-    sources,
-    async loadSources(): Promise<void> {
-      sources.value = dataOf(await api.GET('/api/v1/plugins/sources'))
-    },
     /** What the UIs call the source at an address: its name, or the address for one that isn't listed */
-    sourceName(address: string): string {
-      const source = sources.value.find((each) => each.address === address)
-      return source?.builtIn ? t('plugins.sources.bundled') : (source?.name ?? address)
-    },
+    sourceName: (address: string): string => useSettings().current?.pluginSources.find((each) => each.address === address)?.name ?? address,
     load,
     /** What a plugin is called, or its id for one that isn't installed any more */
     nameOf: (pluginId: string): string => all.value.find((plugin) => plugin.id === pluginId)?.name ?? pluginId,

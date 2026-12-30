@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
-      # BitTorrent's peers, over TCP and UDP; the same port as the BitTorrent plugin's Port setting
+      # BitTorrent's peers, over TCP and UDP, with the BitTorrent plugin; the same port as its Port setting
       - "6881:6881"
       - "6881:6881/udp"
     environment:
@@ -19,6 +19,8 @@ services:
       # NAQEL_ALLOWEDHOSTS: "naqel.example.com;localhost"
       # Behind a reverse proxy, its address or network, so that Naqel knows who asks, and whether over HTTPS:
       # NAQEL_TRUSTEDPROXIES: "172.18.0.0/16"
+      # Naqel comes without plugins, and offers its own in the web UI. Or name those to install as it starts:
+      # NAQEL_PLUGINS: "Naqel.Plugin.BitTorrent,Naqel.Plugin.YtDlp"
     volumes:
       - naqel-data:/data
       # A folder to save to, writable by the server's user (id 1654)

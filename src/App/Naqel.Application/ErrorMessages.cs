@@ -100,7 +100,6 @@ internal static partial class ErrorMessages
         ["settings.negativeLimit"] = "Limits can't be negative",
         ["settings.emptySource"] = "Enter an address for each plugin source",
         ["settings.unnamedSource"] = "Enter a name for each plugin source",
-        ["settings.builtInSource"] = "The built-in plugin source can't be changed",
         ["settings.sameSource"] = "{address} is already a plugin source",
         ["settings.ruleFolder"] = "“{folder}” isn't a valid folder",
         ["settings.ruleName"] = "Unknown placeholder in folder: {name}",

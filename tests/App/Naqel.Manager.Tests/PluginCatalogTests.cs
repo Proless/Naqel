@@ -312,129 +312,38 @@ public sealed class PluginCatalogTests : IDisposable
         await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync("Acme.Greeting", "9.0.0", cancellationToken: Token));
     }
 
-    private string Bundled => Path.Combine(_temp, "bundled");
-
     [Fact]
-    public async Task A_bundled_plugin_is_installed_once_and_one_the_user_removed_isnt_installed_again()
+    public async Task Plugins_named_are_installed_once_or_again_when_they_cant_load_and_one_the_user_removed_stays_removed()
     {
-        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0");
+        foreach (var id in new[] { "Acme.Greeting", "Acme.Removed", "Acme.Old", "Acme.Broken" })
+        {
+            PluginPackages.Write(Feed, id, "1.0.0");
+        }
         var catalog = Catalog();
+        string[] names = ["Acme.Greeting", "Acme.Removed", "Acme.Old", "acme.broken", "Acme.Missing", "../evil"];
 
-        var first = await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
+        var first = await catalog.InstallNamedAsync(names, new HashSet<string>(), Token);
         PluginCatalog.ApplyPending(Plugins);
-        var again = await catalog.InstallBundledAsync(Bundled, first, Token);
-        catalog.Remove("Acme.Greeting");
+        var installed = catalog.Installed.Select(manifest => manifest.Id).Order(StringComparer.Ordinal).ToList();
+        catalog.Remove("Acme.Removed");
         PluginCatalog.ApplyPending(Plugins);
-        var afterRemoving = await catalog.InstallBundledAsync(Bundled, again, Token);
+        // Built for the contracts before, as an update of Naqel leaves it, and one whose manifest is gone
+        var old = Path.Combine(Plugins, "Acme.Old");
+        File.WriteAllText(Path.Combine(old, PluginManifest.FileName), JsonSerializer.Serialize(PluginHost.ReadManifest(old) with { ApiVersion = PluginPackages.PreviousMajor }));
+        File.Delete(Path.Combine(Plugins, "Acme.Broken", PluginManifest.FileName));
+        var again = await catalog.InstallNamedAsync(names, first.Done.ToHashSet(), Token);
 
-        Assert.Equal("1.0.0", first["Acme.Greeting"]);
-        Assert.Empty(catalog.Pending);
-        Assert.Empty(catalog.Installed);
-        Assert.Equal("1.0.0", afterRemoving["Acme.Greeting"]);
-    }
-
-    [Fact]
-    public async Task A_newer_bundled_version_updates_one_installed_but_never_an_older_one_over_the_users_newer()
-    {
-        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0");
-        PluginPackages.Write(Feed, "Acme.Other", "3.0.0");
-        var catalog = Catalog();
-        var offered = await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
-        await catalog.InstallAsync("Acme.Other", cancellationToken: Token);
-        PluginCatalog.ApplyPending(Plugins);
-
-        // A newer Naqel brings a newer version of one, and an older version of one the user installed
-        PluginPackages.Write(Bundled, "Acme.Greeting", "2.0.0");
-        PluginPackages.Write(Bundled, "Acme.Other", "2.0.0");
-        offered = await catalog.InstallBundledAsync(Bundled, offered, Token);
-        PluginCatalog.ApplyPending(Plugins);
-
-        var installed = catalog.Installed.ToDictionary(manifest => manifest.Id, manifest => manifest.Version);
-        Assert.Equal("2.0.0", installed["Acme.Greeting"]);
-        Assert.Equal("3.0.0", installed["Acme.Other"]);
-        Assert.Equal(("2.0.0", "2.0.0"), (offered["Acme.Greeting"], offered["Acme.Other"]));
-    }
-
-    [Fact]
-    public async Task A_bundled_plugin_built_anew_in_the_same_version_is_installed_again_but_never_over_the_users_choice()
-    {
-        static Dictionary<string, byte[]> Readme(string text) => new() { ["plugin/readme.txt"] = System.Text.Encoding.UTF8.GetBytes(text) };
-        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0", extraFiles: Readme("first"));
-        PluginPackages.Write(Bundled, "Acme.Other", "1.0.0");
-        PluginPackages.Write(Feed, "Acme.Other", "2.0.0");
-        var catalog = Catalog();
-        var offered = await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
-        PluginCatalog.ApplyPending(Plugins);
-        var readme = Path.Combine(Plugins, "Acme.Greeting", "readme.txt");
-
-        // The same package again changes nothing
-        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0", extraFiles: Readme("first"));
-        offered = await catalog.InstallBundledAsync(Bundled, offered, Token);
-        Assert.Empty(catalog.Pending);
-
-        // Built anew in the same version, such as on a server that follows the code: a file changed, then one went
-        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0", extraFiles: Readme("second"));
-        offered = await catalog.InstallBundledAsync(Bundled, offered, Token);
-        Assert.Equal([new PendingPluginChange("Acme.Greeting", "1.0.0")], catalog.Pending);
-        PluginCatalog.ApplyPending(Plugins);
-        Assert.Equal("second", File.ReadAllText(readme));
-        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0");
-        offered = await catalog.InstallBundledAsync(Bundled, offered, Token);
-        PluginCatalog.ApplyPending(Plugins);
-        Assert.False(File.Exists(readme));
-
-        // Never over the user's newer version, nor one the user removed
-        await catalog.InstallAsync("Acme.Other", "2.0.0", Feed, Token);
-        catalog.Remove("Acme.Greeting");
-        PluginCatalog.ApplyPending(Plugins);
-        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0", extraFiles: Readme("third"));
-        PluginPackages.Write(Bundled, "Acme.Other", "1.0.0", extraFiles: Readme("other"));
-        await catalog.InstallBundledAsync(Bundled, offered, Token);
-        Assert.Empty(catalog.Pending);
-        Assert.Equal([("Acme.Other", "2.0.0")], catalog.Installed.Select(manifest => (manifest.Id, manifest.Version)));
-    }
-
-    [Fact]
-    public async Task A_bundled_plugin_replaces_one_installed_for_other_contracts_even_in_the_same_version()
-    {
-        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0");
-        var catalog = Catalog();
-        var offered = await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
-        PluginCatalog.ApplyPending(Plugins);
-        // Installed by an older Naqel, whose plugins were built for other contracts
-        var manifestPath = Path.Combine(Plugins, "Acme.Greeting", PluginManifest.FileName);
-        var old = PluginHost.ReadManifest(Path.GetDirectoryName(manifestPath)!) with { ApiVersion = PluginPackages.PreviousMajor };
-        File.WriteAllText(manifestPath, JsonSerializer.Serialize(old));
-
-        await catalog.InstallBundledAsync(Bundled, offered, Token);
-        PluginCatalog.ApplyPending(Plugins);
-
-        var installed = Assert.Single(catalog.Installed);
-        Assert.Equal(("1.0.0", PluginPackages.Current), (installed.Version, installed.ApiVersion));
-    }
-
-    [Fact]
-    public async Task One_that_comes_with_naqel_replaces_its_folder_when_that_cant_be_read_but_isnt_installed_again_once_removed()
-    {
-        var folder = Path.Combine(_temp, "bundled");
-        PluginPackages.Write(folder, "Naqel.Plugin.Broken", "1.0.0");
-        PluginPackages.Write(folder, "Naqel.Plugin.Removed", "1.0.0");
-        var catalog = Catalog();
-        var offered = await catalog.InstallBundledAsync(folder, new Dictionary<string, string>(), Token);
-        PluginCatalog.ApplyPending(Plugins);
-        File.Delete(Path.Combine(Plugins, "Naqel.Plugin.Broken", PluginManifest.FileName));
-        Directory.Delete(Path.Combine(Plugins, "Naqel.Plugin.Removed"), recursive: true);
-
-        await catalog.InstallBundledAsync(folder, offered, Token);
-        PluginCatalog.ApplyPending(Plugins);
-
-        Assert.Equal(["Naqel.Plugin.Broken"], catalog.Installed.Select(manifest => manifest.Id));
+        Assert.Equal(["Acme.Broken", "Acme.Greeting", "Acme.Old", "Acme.Removed"], installed);
+        Assert.Equal(["Acme.Greeting", "Acme.Removed", "Acme.Old", "acme.broken"], first.Done);
+        Assert.Equal(["../evil", "Acme.Missing"], first.Problems.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(first.Done, again.Done);
+        Assert.Equal(["Acme.Broken", "Acme.Old"], catalog.Pending.Select(change => change.Id).Order(StringComparer.Ordinal));
     }
 
     // A folder that stands in for nuget.org, whose packages say who owns them as nuget.org itself does
     private string NuGetOrg => Path.Combine(_temp, "nuget.org");
 
-    private PluginCatalog WithNuGetOrg(string? bundled = null) => new(Plugins, [Feed, NuGetOrg], bundled) { IsNuGetOrg = source => source == NuGetOrg };
+    private PluginCatalog WithNuGetOrg() => new(Plugins, [Feed, NuGetOrg]) { IsNuGetOrg = source => source == NuGetOrg };
 
     [Theory]
     [InlineData("signed", null)]
@@ -665,18 +574,17 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
-    public async Task One_installed_from_a_file_is_left_to_the_user_by_updates_and_by_what_comes_with_naqel()
+    public async Task One_installed_from_a_file_is_left_to_the_user_by_updates_and_by_the_plugins_named()
     {
-        PluginPackages.Write(Bundled, "My.Plugin", "2.0.0");
         PluginPackages.Write(Feed, "My.Plugin", "3.0.0");
-        var catalog = new PluginCatalog(Plugins, [Feed], Bundled);
+        var catalog = new PluginCatalog(Plugins, [Feed]);
         using (var file = await catalog.OpenAsync(PluginPackages.Zip("My.Plugin"), Token))
         {
             await catalog.InstallAsync(file, Token);
         }
         PluginCatalog.ApplyPending(Plugins);
 
-        await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
+        await catalog.InstallNamedAsync(["My.Plugin"], new HashSet<string>(), Token);
 
         Assert.Null(await catalog.FindUpdateAsync("My.Plugin", "1.0.0", Token));
         Assert.Empty(catalog.Pending);

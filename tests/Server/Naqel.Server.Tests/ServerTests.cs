@@ -383,7 +383,7 @@ public sealed class ServerTests : IAsyncLifetime
             "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationDetails", "UseLocationWithoutMount", "RemoveLocation", "BrowseLocation",
             "ReadLocationContent", "CreateLocationArchive", "ReadLocationArchive", "CreateLocationUpload", "GetLocationUpload", "WriteLocationUpload", "CompleteLocationUpload", "CancelLocationUpload",
             "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListPrompts", "RespondToPrompt",
-            "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "InstallPluginFile", "RemovePlugin", "EnablePlugin", "DisablePlugin",
+            "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "InstallPluginFile", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ShowPluginPage", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "GetWorkFolder", "TestWorkFolder", "UseWorkFolderWithoutMount", "ListEngines",
             "GetAccess", "SignInToServer", "SignOutOfServer", "SetServerPassword", "ListApiKeys", "CreateApiKey", "RemoveApiKey",
             "CreateSignInLink", "AddDeviceFiles", "GetDeviceFiles", "GetNextDeviceRange", "SendDeviceRange", "RefuseDeviceFile"

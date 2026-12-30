@@ -57,3 +57,11 @@ public sealed record CatalogSearch(IReadOnlyList<CatalogEntry> Entries, IReadOnl
 /// <param name="Manifest">Its manifest</param>
 /// <param name="Publishers">Who it's from (<see cref="CatalogEntry.Publishers"/>)</param>
 public sealed record InstalledPackage(Naqel.Plugins.PluginManifest Manifest, IReadOnlyList<string> Publishers);
+
+/// <summary>
+/// How installing the plugins named went (<see cref="PluginCatalog.InstallNamedAsync"/>).
+/// </summary>
+/// <param name="Done">The ids of those installed now or before, to keep for the next start</param>
+/// <param name="Installed">Those installed now</param>
+/// <param name="Problems">Why each of the others couldn't be, by id</param>
+public sealed record NamedPlugins(IReadOnlyList<string> Done, IReadOnlyList<InstalledPackage> Installed, IReadOnlyDictionary<string, Exception> Problems);

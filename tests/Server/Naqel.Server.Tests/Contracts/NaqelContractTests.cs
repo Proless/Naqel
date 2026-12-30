@@ -77,20 +77,20 @@ public sealed partial class NaqelContractTests : IAsyncLifetime
         }
     }
 
-    private Task<INaqel> StartAsync(bool localFiles = true, string? bundled = null, string? defaultLocation = null, params BuiltInPlugin[] builtIns) =>
-        StartAsync(workFolder: null, workFolderLimit: null, localFiles, bundled, defaultLocation, builtIns);
+    private Task<INaqel> StartAsync(bool localFiles = true, IReadOnlyList<PluginSource>? sources = null, IReadOnlyList<string>? plugins = null, string? defaultLocation = null, params BuiltInPlugin[] builtIns) =>
+        StartAsync(workFolder: null, workFolderLimit: null, localFiles, sources, plugins, defaultLocation, builtIns);
 
-    private async Task<INaqel> StartAsync(string? workFolder, long? workFolderLimit, bool localFiles = true, string? bundled = null, string? defaultLocation = null, params BuiltInPlugin[] builtIns)
+    private async Task<INaqel> StartAsync(string? workFolder, long? workFolderLimit, bool localFiles = true, IReadOnlyList<PluginSource>? sources = null, IReadOnlyList<string>? plugins = null, string? defaultLocation = null, params BuiltInPlugin[] builtIns)
     {
         var options = new NaqelAppOptions
         {
             DataDirectory = Data,
             LocalFiles = localFiles,
-            BundledPlugins = bundled,
+            Plugins = plugins ?? [],
             DefaultLocation = defaultLocation,
             WorkFolder = workFolder,
             WorkFolderLimit = workFolderLimit,
-            DefaultPluginSources = [],
+            DefaultPluginSources = sources ?? [],
             ProgressInterval = TimeSpan.FromMilliseconds(20),
             Version = "1.2.3-test",
             Web = _web,

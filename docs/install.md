@@ -94,7 +94,7 @@ Pause or finish what's running if you like; what isn't finished goes on after th
 | The server on Linux | Unpack the new archive and run its `install-server.sh`. Settings and data stay |
 | Docker | `docker compose pull`, then `docker compose up -d` |
 
-The plugins that come with Naqel are updated with it. [Back up a server's data](server.md#backing-up) before.
+Plugins have updates of their own, [offered in their rows](plugins/README.md#installing-them). [Back up a server's data](server.md#backing-up) before.
 
 ## Removing it
 

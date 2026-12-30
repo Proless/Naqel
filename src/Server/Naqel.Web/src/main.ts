@@ -8,6 +8,7 @@ import { i18n } from './i18n'
 import { createNaqelRouter } from './router'
 import { useDesktop } from './stores/desktop'
 import { useServer } from './stores/server'
+import { useSettings } from './stores/settings'
 
 // Every icon is bundled; Iconify must never fetch one from its servers, as Naqel sends nothing anywhere unasked
 iconify.setFetch(() => Promise.reject(new Error('Icons are bundled with the UI')))
@@ -22,6 +23,7 @@ const server = useServer(pinia)
 const started = server.start(router)
 // In the desktop app's window, the page connects to the app too; it needn't wait for that
 void started.then(() => (server.access?.desktop ? useDesktop(pinia).start() : undefined)).catch(() => undefined)
+let offers = true
 router.beforeEach(async (to) => {
   await started.catch(() => undefined)
   const allowed = server.access?.allowed ?? false
@@ -30,6 +32,13 @@ router.beforeEach(async (to) => {
   }
   if (allowed && to.name === 'sign-in') {
     return typeof to.query.next === 'string' ? to.query.next : '/'
+  }
+  // The first page of a new Naqel is its plugins to choose from
+  if (allowed && offers) {
+    offers = false
+    if (to.name !== 'choose-plugins' && (await useSettings(pinia).offersPlugins())) {
+      return { name: 'choose-plugins', query: to.fullPath === '/transfers' ? {} : { next: to.fullPath } }
+    }
   }
   return true
 })

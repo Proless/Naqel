@@ -2,7 +2,7 @@ import { cp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { itemIn, newOf, pasteLinks } from './new'
-import { feedOnly, screenshots, servers, settled } from './servers'
+import { screenshots, servers, settled } from './servers'
 
 const torrents = 'Naqel.Plugin.BitTorrent'
 const magnet = 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=e2e'
@@ -18,7 +18,7 @@ async function port(request: APIRequestContext): Promise<{ value: string | null;
   return settings.find((setting) => setting.definition.key === 'port')!
 }
 
-// Every server starts with the plugins that come with Naqel; this one is changed only here
+// Every server is told to install every plugin, from a folder that's its only source; this one is changed only here
 test.describe.serial('on a server with the BitTorrent plugin', () => {
   test.use({ baseURL: servers.plugins })
 
@@ -72,15 +72,13 @@ test.describe.serial('on a server with the BitTorrent plugin', () => {
     await expect(row.getByRole('link', { name: 'Settings' })).toBeVisible()
   })
 
-  test('the catalog says what is installed, a plugin is removed at once after asking, and added again', async ({ page, request }) => {
-    await feedOnly(request)
+  test('the catalog says what is installed, a plugin is removed at once after asking, and added again', async ({ page }) => {
     await page.goto('/settings/plugins')
-    // Add plugin opens the catalog, searched for everything; the plugins that come with Naqel are its first source, so
-    // a removed one can come back without the internet
+    // Add plugin opens the catalog, searched for everything
     await page.getByTestId('add-plugin').click()
     const adding = page.getByRole('dialog', { name: 'Add a plugin' })
     const found = adding.getByTestId('catalog').locator(`[data-package="${torrents}"]`)
-    await expect(found).toContainText('Built-in')
+    await expect(found).toContainText('from plugins')
     await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
     await expect(adding.getByTestId('catalog').getByRole('list', { name: 'Storage' }).locator('[data-package]')).toHaveCount(3)
     await settled(page)
@@ -93,7 +91,7 @@ test.describe.serial('on a server with the BitTorrent plugin', () => {
     await page.getByRole('menuitem', { name: 'Remove' }).click()
     await page.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Remove' }).click()
     await expect(row).toHaveCount(0)
-    // The others that come with Naqel stay
+    // The others stay
     // Each in its category, in the same order everywhere, and no category without a plugin
     await expect(page.getByTestId('plugins').getByRole('heading')).toHaveText(['Media', 'File hosts', 'Storage', 'Notifications'])
     await expect(page.getByTestId('plugins').getByRole('region', { name: 'Storage' }).locator('[data-plugin]')).toHaveCount(3)
@@ -119,7 +117,7 @@ test.describe.serial('on a server with the BitTorrent plugin', () => {
   test("a newer version the catalog has shows on its plugin's row, which updates to it", async ({ page }) => {
     // The server has no newer version of a plugin, so the catalog's answer is made up, and the update it offers fails
     await page.route('**/api/v1/plugins/updates', (route) =>
-      route.fulfill({ json: [{ id: torrents, version: '9.0.0', title: 'BitTorrent', description: null, authors: 'Proless', source: '/app/plugins', compatible: true, official: true, owners: [], newPublisher: false }] }),
+      route.fulfill({ json: [{ id: torrents, version: '9.0.0', title: 'BitTorrent', description: null, authors: 'Proless', source: '/plugins', compatible: true, official: true, owners: [], newPublisher: false }] }),
     )
     await page.goto('/settings/plugins')
     const row = page.getByTestId('plugins').locator(`[data-plugin="${torrents}"]`)
@@ -164,7 +162,6 @@ test.describe.serial('on a server with the BitTorrent plugin', () => {
   })
 
   test('a link nothing handles finds its plugin from New, which adds it once the plugin is installed', async ({ page, request }) => {
-    await feedOnly(request)
     expect((await request.delete(`/api/v1/plugins/${torrents}`)).ok()).toBeTruthy()
     await page.goto('/transfers')
     await pasteLinks(page, magnet)

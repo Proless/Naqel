@@ -1731,30 +1731,6 @@
         }
       }
     },
-    "/api/v1/plugins/sources": {
-      "get": {
-        "tags": [
-          "Plugins"
-        ],
-        "summary": "The sources the catalog searches, in order: the plugins that come with Naqel first, then the settings' own, those turned off included.",
-        "operationId": "ListPluginSources",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PluginSource"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/plugins/catalog": {
       "get": {
         "tags": [
@@ -4559,7 +4535,11 @@
             "items": {
               "$ref": "#/components/schemas/PluginSource"
             },
-            "description": "Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or\nfolders of packages, each with a name and turned on or off."
+            "description": "Where the catalog finds plugins, searched in this order: NuGet feeds or folders of packages, each with a name\nand turned on or off."
+          },
+          "pluginsOffered": {
+            "type": "boolean",
+            "description": "Whether the user has been offered plugins to choose from, which the UI does once, as Naqel comes without any."
           },
           "scheme": {
             "description": "Whether the UI is light, dark, or as the system it's shown on is.",
@@ -5123,7 +5103,7 @@
           },
           "official": {
             "type": "boolean",
-            "description": "Whether it comes with Naqel, or is another of Naqel's own plugins, from Naqel's account on nuget.org."
+            "description": "Whether it's one of Naqel's own plugins, from Naqel's account on nuget.org."
           },
           "owners": {
             "type": "array",
@@ -5252,10 +5232,6 @@
           "enabled": {
             "type": "boolean",
             "description": "Whether the catalog searches it, and looks for updates in it."
-          },
-          "builtIn": {
-            "type": "boolean",
-            "description": "Whether it's the folder of plugins that come with Naqel, which the catalog always searches first; it isn't one of\nthe settings' sources, and can't be changed."
           }
         },
         "description": "A place the catalog finds plugins: a NuGet feed or a folder of packages."

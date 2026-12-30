@@ -103,7 +103,7 @@ export interface SourceRow {
 }
 
 export function sourceRows(sources: readonly PluginSource[]): SourceRow[] {
-  return sources.filter((source) => !source.builtIn).map((source) => ({ name: source.name, address: source.address, enabled: source.enabled }))
+  return sources.map((source) => ({ name: source.name, address: source.address, enabled: source.enabled }))
 }
 
 /**
@@ -136,7 +136,7 @@ export function sourceErrors(rows: readonly SourceRow[]): { name?: string; addre
 
 /** The rows as the settings keep them. */
 export function sourcesFrom(rows: readonly SourceRow[]): PluginSource[] {
-  return rows.map((row) => ({ name: row.name.trim(), address: row.address.trim(), enabled: row.enabled, builtIn: false }))
+  return rows.map((row) => ({ name: row.name.trim(), address: row.address.trim(), enabled: row.enabled }))
 }
 
 /** Whether two lists of fields or sources say the same. */

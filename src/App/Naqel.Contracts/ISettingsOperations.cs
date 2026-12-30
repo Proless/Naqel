@@ -140,10 +140,15 @@ public sealed record NaqelSettings
     public string? UserAgent { get; init; }
 
     /// <summary>
-    /// Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
-    /// folders of packages, each with a name and turned on or off.
+    /// Where the catalog finds plugins, searched in this order: NuGet feeds or folders of packages, each with a name
+    /// and turned on or off.
     /// </summary>
     public IReadOnlyList<PluginSource> PluginSources { get; init; } = [];
+
+    /// <summary>
+    /// Whether the user has been offered plugins to choose from, which the UI does once, as Naqel comes without any.
+    /// </summary>
+    public bool PluginsOffered { get; init; }
 
     /// <summary>Whether the UI is light, dark, or as the system it's shown on is.</summary>
     public ColorScheme Scheme { get; init; } = ColorScheme.System;
@@ -296,10 +301,4 @@ public sealed record PluginSource(string Name, string Address)
 {
     /// <summary>Whether the catalog searches it, and looks for updates in it.</summary>
     public bool Enabled { get; init; } = true;
-
-    /// <summary>
-    /// Whether it's the folder of plugins that come with Naqel, which the catalog always searches first; it isn't one of
-    /// the settings' sources, and can't be changed.
-    /// </summary>
-    public bool BuiltIn { get; init; }
 }

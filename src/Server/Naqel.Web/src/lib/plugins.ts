@@ -42,6 +42,14 @@ export function byCategory<T extends { category: string | null }>(plugins: reado
   ].filter((group) => group.plugins.length > 0)
 }
 
+/**
+ * What to offer at the first start: Naqel's own plugins, and those in folders of packages someone gave this Naqel, that it can
+ * use and doesn't have yet. What strangers publish is only in the catalog, where the user looks for it.
+ */
+export function pluginsToOffer(found: readonly PluginPackage[], installed: readonly PluginInfo[]): PluginPackage[] {
+  return found.filter((each) => (each.official || !/^https?:/i.test(each.source)) && packageAction(each, installed).enabled)
+}
+
 /** What the user should know a plugin can use of theirs, such as their website accounts, each as a line. */
 export function usesOf(plugin: { uses: readonly string[] }): string[] {
   return plugin.uses.includes('website-accounts') ? [t('plugins.uses.websiteAccounts')] : []

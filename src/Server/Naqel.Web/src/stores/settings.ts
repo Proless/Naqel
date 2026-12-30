@@ -41,6 +41,16 @@ export const useSettings = defineStore('settings', () => {
     async save(settings: NaqelSettings): Promise<void> {
       await api.PUT('/api/v1/settings', { body: settings })
     },
+    /** Whether the user hasn't been offered plugins yet; no while the server doesn't say. */
+    async offersPlugins(): Promise<boolean> {
+      if (!current.value) await load().catch(() => undefined)
+      return current.value?.pluginsOffered === false
+    },
+    /** Has the user not offered plugins again. */
+    async pluginsOffered(): Promise<void> {
+      if (!current.value || current.value.pluginsOffered) return
+      await api.PUT('/api/v1/settings', { body: { ...current.value, pluginsOffered: true } })
+    },
     /** The folder transfers work in, and what's in it, as it was when it was last asked for */
     workFolder,
     loadWorkFolder,

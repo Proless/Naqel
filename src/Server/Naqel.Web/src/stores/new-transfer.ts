@@ -84,7 +84,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     if (resolver.value && known.value && !resolverNames.value.includes(resolver.value)) resolver.value = undefined
   })
   // Each link's resolver looks at it, and asks for its transfer with a form of its own, such as a video's qualities
-  const { stateOf, look, offerOf, ask, transfersOf, unchosen } = useLinkInspections(links, resolver, takersOf, (link) => items.value.find((item) => item.reference === link)?.resolver)
+  const { stateOf, look, isPage, offerOf, ask, transfersOf, unchosen } = useLinkInspections(links, resolver, { takersOf, automaticOf }, (link) => items.value.find((item) => item.reference === link)?.resolver)
 
   // One chosen for all is for those handed over for another, too
   watch(resolver, () => (items.value = items.value.map((item) => ({ ...item, resolver: undefined }))), { flush: 'sync' })
@@ -344,7 +344,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
 
   return {
     open, started, text, items, problem, to, uploadTo, folders, hasRules, writeMode, labels, canMove, move,
-    resolver, resolverNames, takersOf, automaticOf, stateOf, look, offerOf, ask,
+    resolver, resolverNames, takersOf, automaticOf, stateOf, look, isPage, offerOf, ask,
     storing, adding, count, size, missing, inOrder, tooLargeForWorkFolder, fromDevice,
     start, take, addFiles, addFromDevice, switchOpening, remove, typeFor, sizeOf, add, close,
   }

@@ -72,7 +72,7 @@ The Playwright tests in `src/Server/Naqel.Web/e2e` run against the server's Dock
 
 ```bash
 docker build -f deploy/docker/Dockerfile -t naqel:dev .
-deploy/docker/e2e-web.sh naqel:dev                    # all of them
+deploy/docker/e2e-web.sh naqel:dev                    # all of them, with the plugins in artifacts/plugins
 deploy/docker/e2e-web.sh naqel:dev files.spec.ts      # or one file
 ```
 

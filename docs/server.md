@@ -28,7 +28,8 @@ Most settings are in the web UI. These are for how the server itself runs. They'
 | `NAQEL_WORKFOLDER` | The [work folder](using.md#the-work-folder), until it's changed in the web UI |
 | `NAQEL_WORKFOLDERLIMIT` | The most the work folder may hold, such as `500GB`; `0` for no limit |
 | `NAQEL_WORKFOLDERUSE` | `when-needed`, or `when-there-is-room` to collect torrents and uploads there first |
-| `NAQEL_PLUGINSOURCES__0`, `__1`, … | Where the plugin catalog looks, until it's changed in the web UI |
+| `NAQEL_PLUGINS` | The [plugins](plugins/README.md) to install as it starts, by their ids, separated by commas: `Naqel.Plugin.BitTorrent,Naqel.Plugin.YtDlp`. One you remove in the web UI stays removed |
+| `NAQEL_PLUGINSOURCES__0`, `__1`, … | Where it looks for plugins, until it's changed in the web UI: a NuGet feed, or a folder of packages |
 | `ASPNETCORE_URLS` | Where it listens, such as `http://127.0.0.1:8080` for this computer alone. In Docker, change the port that's published instead |
 
 On the command line they're options without the prefix, such as `--data`, `--password` and, for where it listens, `--urls`.
@@ -74,7 +75,7 @@ Have the server listen only where the proxy reaches it: `ASPNETCORE_URLS=http://
 
 ## Torrents
 
-BitTorrent works without any port open, but better with one: other peers then reach the server too. It's 6881, over TCP and UDP. The plugin's *Port forwarding* asks a home router to open it, which doesn't work from inside Docker; forward it in the router there. If you change the port in the plugin's settings, change it in Docker and in the router too.
+These need the [BitTorrent plugin](../plugins/bittorrent/README.md). It works without any port open, but better with one: other peers then reach the server too. It's 6881, over TCP and UDP. The plugin's *Port forwarding* asks a home router to open it, which doesn't work from inside Docker; forward it in the router there. If you change the port in the plugin's settings, change it in Docker and in the router too.
 
 ## Backing up
 

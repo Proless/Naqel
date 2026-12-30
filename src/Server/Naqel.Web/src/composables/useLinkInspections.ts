@@ -47,7 +47,7 @@ const AT_ONCE = 3
 export function useLinkInspections(
   links: Ref<string[]>,
   resolver: Ref<string | undefined>,
-  takersOf: ReturnType<typeof useLinkResolvers>['takersOf'],
+  { takersOf, automaticOf }: Pick<ReturnType<typeof useLinkResolvers>, 'takersOf' | 'automaticOf'>,
   handedTo: (link: string) => string | undefined,
 ) {
   const resolvers = useResolvers()
@@ -138,10 +138,15 @@ export function useLinkInspections(
     }
   }
 
-  // The resolver that can look at a link for videos, where Naqel's own, which takes it, knows nothing of what may be a web page
-  function offerOf(state: InspectedLinkState): string | null {
+  // Whether a link may be a web page of which Naqel's own resolver, which takes it, knows nothing more
+  function isPage(state: InspectedLinkState): boolean {
     const direct = resolver.value === undefined && !state.asked && !state.looking && !state.error && !state.view && resolvers.all.some((each) => each.name === state.resolver && each.pluginId === null)
-    return direct && mayBePage(state.link) ? (resolvers.all.find((each) => each.acceptsAnyLink)?.name ?? null) : null
+    return direct && mayBePage(state.link)
+  }
+
+  // The resolver that can look at such a link for videos
+  function offerOf(state: InspectedLinkState): string | null {
+    return isPage(state) ? (resolvers.all.find((each) => each.acceptsAnyLink)?.name ?? null) : null
   }
 
   function ask(link: string, name: string | null): void {
@@ -154,6 +159,17 @@ export function useLinkInspections(
   // New can open with links before the resolvers and the plugins' translations are here, and the language can change
   watch([pluginMessages, () => resolvers.all.map((each) => each.name).join()], () => [...byLink.values()].filter((state) => state.resolver).forEach(draft))
   watch(resolver, () => [...byLink.keys()].forEach(forget))
+  // One that goes to another by itself now, such as a plugin's just installed, is looked at by that; until the resolvers are
+  // found anew, none is known
+  const automatic = new Map<string, string>()
+  watch(() => links.value.map((link) => [link, automaticOf(link)] as const), (now) => {
+    for (const [link, name] of now) {
+      const before = automatic.get(link)
+      if (!name || before === name) continue
+      automatic.set(link, name)
+      if (before && resolver.value === undefined && byLink.get(link)?.asked === null) ask(link, null)
+    }
+  }, { immediate: true })
   watch([links, resolver], () => {
     const now = new Set(links.value)
     ;[...byLink.keys()].filter((link) => !now.has(link)).forEach(forget)
@@ -166,7 +182,9 @@ export function useLinkInspections(
     stateOf: (link: string): InspectedLinkState | undefined => byLink.get(link),
     /** Has a link looked at again, with what's chosen for it now */
     look,
-    /** The resolver that can look for videos on a link that may be a web page none knows */
+    /** Whether a link may be a web page of which only the page itself would be downloaded */
+    isPage,
+    /** The resolver that can look for videos on such a link, or null for none */
     offerOf,
     /** Has another resolver look at a link, which it then goes to, or, for null, the one it goes to by itself again */
     ask,

@@ -13,11 +13,12 @@ import FieldGroup from '../common/FieldGroup.vue'
 import SettingField from '../settings/SettingField.vue'
 import PluginBlocks from '../views/PluginBlocks.vue'
 import NewItemRow from './NewItemRow.vue'
+import NewPluginOffer from './NewPluginOffer.vue'
 
 // A link in New as its resolver sees it: what it is, such as a video's picture, title and length, and the resolver's view of
 // it below, such as what to choose of it, its fields a line of chips; that it's being looked at, or why it couldn't be. Where
 // several resolvers take it, another can be chosen for it alone. One that may be a web page none knows says so, with the
-// resolver that can look for videos on it, and one that can't be read without an account has the sign-in to it beside why.
+// resolver that can look for videos on it, or the catalog to find a plugin that can, and one that can't be read without an account has the sign-in to it beside why.
 // What most leave as it is, such as a video's file name, is behind More options, laid out as a dialog's fields, with what each
 // does. What holds several things, each with a link of its own, such as a playlist, says whether it's added as one transfer or
 // one for each
@@ -35,6 +36,8 @@ const pluginId = computed(() => (state.value?.resolver ? resolvers.wordsOf(state
 const image = computed(() => (view.value?.image && view.value.imageType ? `data:${view.value.imageType};base64,${String(view.value.image)}` : null))
 const facts = computed(() => factsLine(view.value?.facts, pluginId.value))
 const offer = computed(() => (state.value ? draft.offerOf(state.value) : null))
+// A page, with nothing installed that could look for videos on it
+const pageOnly = computed(() => !offer.value && state.value !== undefined && draft.isPage(state.value))
 
 // The resolver it goes to: chosen here where several take it, or said where it isn't Naqel's own
 const takers = computed(() => draft.takersOf(link.value))
@@ -104,7 +107,7 @@ function chooseItems(key: string, chosen: string[]): void {
       <span v-else-if="other">{{ other }}</span>
       <span v-if="state?.slow" role="status"><UIcon name="i-lucide-loader-circle" class="link__looking animate-spin" aria-hidden="true" />{{ t('transfers.adding.analyzing') }}</span>
     </template>
-    <template v-if="item.device || (state && (state.error || offer || (tried && view) || separable || looks))" #default>
+    <template v-if="item.device || (state && (state.error || offer || pageOnly || (tried && view) || separable || looks))" #default>
       <AppButton v-if="item.device" kind="accent-link" class="self-start p-0" @click="draft.switchOpening(item)">{{ t('transfers.adding.transferItself') }}</AppButton>
       <template v-if="state">
         <div v-if="state.error" class="link__error">
@@ -115,6 +118,10 @@ function chooseItems(key: string, chosen: string[]): void {
         <div v-if="offer" class="link__offer" data-testid="offer">
           <p>{{ state.nothing ? t('transfers.adding.noResults', { resolver: resolvers.titleOf(state.nothing.resolver), reason: state.nothing.reason }) : t('transfers.adding.mayBePage') }}</p>
           <AppButton v-if="!state.nothing" kind="accent-link" icon="i-lucide-search" class="p-0" @click="draft.ask(link, offer)">{{ t('transfers.adding.lookWith', { resolver: resolvers.titleOf(offer) }) }}</AppButton>
+        </div>
+        <div v-else-if="pageOnly" class="link__offer" data-testid="page-only">
+          <p>{{ t('transfers.adding.mayBePage') }}</p>
+          <NewPluginOffer link query="video" :label="t('transfers.adding.findVideoPlugin')" :description="t('transfers.adding.videoPlugins')" />
         </div>
         <div v-else-if="tried && view" class="link__offer">
           <AppButton kind="accent-link" class="p-0" @click="draft.ask(link, null)">{{ t('transfers.adding.pageItself') }}</AppButton>

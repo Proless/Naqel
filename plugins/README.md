@@ -1,6 +1,6 @@
 # Naqel's plugins
 
-The plugins Naqel's makers keep. Each is built, tested and released on its own, whatever Naqel's version is, in the way anyone else's is: on the contracts in [`Naqel.Plugins`](../src/Libraries/Naqel.Plugins), the only part of Naqel it shares with the app. [Writing a plugin](../docs/plugins/writing.md) says how to make one of your own, which needs nothing from here.
+The plugins Naqel's makers keep. Each is built, tested and released on its own, whatever Naqel's version is, in the way anyone else's is: on the contracts in [`Naqel.Plugins`](../src/Libraries/Naqel.Plugins), the only part of Naqel it shares with the app. [Writing a plugin](../docs/plugins/writing.md) says how to make one of your own, which needs nothing from here. None of them comes with Naqel: users choose them, at its first start or later.
 
 | Plugin | What it adds |
 |---|---|
@@ -31,7 +31,3 @@ dotnet pack plugins/yt-dlp/src/Naqel.Plugin.YtDlp --output feed        # its pac
 To try a change, install the folder it's built into with *Settings* › *Plugins* › *Add plugin* › *Install from folder*. A folder of packages, such as `feed`, can also be a plugin source in Naqel's settings.
 
 A new one starts as a copy of the smallest one like it, goes into `Plugins.slnx`, and is found by the scripts and workflows by its folder. [Releasing](../docs/contributing/releasing.md#a-plugins-release) says how one is published.
-
-## Coming with Naqel
-
-`Bundled.targets` packs the plugins listed in it into `plugins` next to the desktop app and the server whenever they're built or published, and their first start installs them.

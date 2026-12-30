@@ -4,6 +4,7 @@ import TransfersView from './views/TransfersView.vue'
 import SignInView from './views/SignInView.vue'
 import LocationsView from './views/LocationsView.vue'
 import LocationFilesView from './views/LocationFilesView.vue'
+import ChoosePluginsView from './views/ChoosePluginsView.vue'
 import PluginPageView from './views/PluginPageView.vue'
 import SettingsView from './views/SettingsView.vue'
 import AccessView from './views/settings/AccessView.vue'
@@ -35,6 +36,8 @@ const plugins = { to: '/settings/plugins', title: 'nav.plugins', always: true }
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/transfers' },
   { path: '/sign-in', name: 'sign-in', component: SignInView, meta: { bare: true, title: 'nav.signIn' } },
+  // The plugins to choose from, once, as Naqel comes without any; it leads on to ?next=
+  { path: '/choose-plugins', name: 'choose-plugins', component: ChoosePluginsView, meta: { bare: true, title: 'plugins.choose.title' } },
   // Every transfer; what's shown is in the query: ?group=, ?type=, ?location=, and links to add as ?add=
   { path: '/transfers', name: 'transfers', component: TransfersView, meta: { title: 'nav.transfers' } },
   // A plugin's page, such as Real-Debrid's of the account, titled as the plugin calls it

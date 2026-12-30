@@ -42,9 +42,6 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         return Task.FromResult<IReadOnlyList<PluginInfo>>(plugins);
     }
 
-    public Task<IReadOnlyList<PluginSource>> ListSourcesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<PluginSource>>(app.PluginSources.Bundled is { } bundled ? [bundled, .. app.AppSettings.Current.PluginSources] : app.AppSettings.Current.PluginSources);
-
     public Task<PluginSearch> SearchAsync(string query = "", CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         var search = await app.PluginSources.Catalog.SearchAsync(query, cancellationToken).ConfigureAwait(false);
@@ -99,11 +96,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     {
         var loaded = CheckReplaceable(pluginId);
         var installed = await app.PluginSources.Catalog.InstallAsync(pluginId, version, source, cancellationToken).ConfigureAwait(false);
-        var known = await app.AppSettings.LoadPluginPublishersAsync(cancellationToken).ConfigureAwait(false);
-        if (!installed.Publishers.All(known.Contains))
-        {
-            await app.AppSettings.SavePluginPublishersAsync(known.Concat(installed.Publishers).ToHashSet(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
-        }
+        await app.PluginSources.AddPublishersAsync(installed.Publishers, cancellationToken).ConfigureAwait(false);
         await PutInPlaceAsync(installed.Manifest.Id, loaded, cancellationToken).ConfigureAwait(false);
     }, cancellationToken);
 

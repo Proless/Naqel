@@ -16,7 +16,7 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
 {
     private const string Scope = "naqel";
     private const string DisabledPlugins = "disabledPlugins";
-    private const string BundledPlugins = "bundledPlugins";
+    private const string NamedPlugins = "namedPlugins";
     private const string PluginPublishers = "pluginPublishers";
     private const string DefaultLocationMade = "defaultLocationMade";
     private const string Instance = "instance";
@@ -55,6 +55,8 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             (settings, text) => AppHttp.IsUserAgent(text) ? settings with { UserAgent = text } : settings),
         new("pluginSources", settings => Json(settings.PluginSources),
             (settings, text) => ReadList<PluginSource>(text) is { } sources ? settings with { PluginSources = sources } : settings),
+        new("pluginsOffered", settings => settings.PluginsOffered ? "true" : "false",
+            (settings, text) => bool.TryParse(text, out var offered) ? settings with { PluginsOffered = offered } : settings),
         new("scheme", settings => settings.Scheme.ToString(),
             (settings, text) => TryEnum<ColorScheme>(text, out var scheme) ? settings with { Scheme = scheme } : settings),
         new("language", settings => settings.Language,
@@ -87,11 +89,11 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
     public Task SaveDisabledPluginsAsync(IEnumerable<string> ids, CancellationToken cancellationToken) =>
         WriteAsync(DisabledPlugins, ids.Order(StringComparer.Ordinal).ToList(), cancellationToken);
 
-    /// <summary>The version of each plugin that comes with Naqel it has offered already, by the plugin's id.</summary>
-    public async Task<IReadOnlyDictionary<string, string>> LoadBundledPluginsAsync(CancellationToken cancellationToken) =>
-        await ReadAsync<Dictionary<string, string>>(BundledPlugins, cancellationToken).ConfigureAwait(false) ?? [];
+    /// <summary>The ids of the plugins the host names that have been installed since they're named.</summary>
+    public async Task<IReadOnlySet<string>> LoadNamedPluginsAsync(CancellationToken cancellationToken) =>
+        await ReadAsync<HashSet<string>>(NamedPlugins, cancellationToken).ConfigureAwait(false) ?? [];
 
-    public Task SaveBundledPluginsAsync(IReadOnlyDictionary<string, string> offered, CancellationToken cancellationToken) => WriteAsync(BundledPlugins, offered, cancellationToken);
+    public Task SaveNamedPluginsAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken) => WriteAsync(NamedPlugins, ids, cancellationToken);
 
     /// <summary>Who the user has installed plugins from, as the catalog names them.</summary>
     public async Task<IReadOnlySet<string>> LoadPluginPublishersAsync(CancellationToken cancellationToken) =>

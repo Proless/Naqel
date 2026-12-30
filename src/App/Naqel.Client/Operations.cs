@@ -175,9 +175,6 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     public Task<IReadOnlyList<PluginInfo>> ListAsync(CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<PluginInfo>>("plugins", cancellationToken);
 
-    public Task<IReadOnlyList<PluginSource>> ListSourcesAsync(CancellationToken cancellationToken = default) =>
-        api.GetAsync<IReadOnlyList<PluginSource>>("plugins/sources", cancellationToken);
-
     public Task<PluginSearch> SearchAsync(string query = "", CancellationToken cancellationToken = default) =>
         api.GetAsync<PluginSearch>($"plugins/catalog?query={Value(query)}", cancellationToken);
 

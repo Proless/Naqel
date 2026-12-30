@@ -5,7 +5,8 @@
 #
 # Its data (the database, plugins, keys and access) is in the /data volume. Transfers save only to the locations set up
 # on the server: /downloads is one from the first start, the default, so mount a folder there, which the image's user
-# (1654) can write to. BitTorrent's peers reach it on 6881, over TCP and UDP (its Port setting).
+# (1654) can write to. It comes without plugins: NAQEL_PLUGINS names those to install as it starts, or they're added in the
+# web UI. With BitTorrent's, peers reach it on 6881, over TCP and UDP (its Port setting).
 
 # The web UI, built where the image is built; it's the same files on every platform
 FROM --platform=$BUILDPLATFORM node:24-alpine AS web
@@ -23,11 +24,9 @@ ARG VERSION_SUFFIX=dev
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/ src/
-COPY plugins/ plugins/
 COPY --from=web /src/src/Server/Naqel.Server/wwwroot/ src/Server/Naqel.Server/wwwroot/
-# For the image's platform only, so it brings only that platform's native SQLite; publishing packs the plugins that come
-# with Naqel into /app/plugins. Each platform has a package cache of its own: both are built at once, and NuGet's locks
-# don't reach from one into the other
+# For the image's platform only, so it brings only that platform's native SQLite. Each platform has a package cache of its
+# own: both are built at once, and NuGet's locks don't reach from one into the other
 RUN --mount=type=cache,id=naqel-nuget-$TARGETARCH,target=/root/.nuget/packages \
     dotnet publish src/Server/Naqel.Server --configuration Release --framework net10.0 \
         --runtime "linux-$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)" --self-contained false \

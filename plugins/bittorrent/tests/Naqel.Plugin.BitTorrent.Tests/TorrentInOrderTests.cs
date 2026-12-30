@@ -644,9 +644,9 @@ public sealed class TorrentInOrderTests : TorrentTests
             // Each asked itself, as on Windows its folder says how large one is only once it's closed
             return Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Sum(file => new FileInfo(file).Length) : 0;
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Something was deleted meanwhile
+            // Something was deleted meanwhile, which Windows calls access denied until it's gone
             return 0;
         }
     }

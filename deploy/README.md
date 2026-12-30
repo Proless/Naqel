@@ -10,6 +10,7 @@ What installs Naqel. [Releasing](../docs/contributing/releasing.md) says how it'
 
 ```bash
 docker build -f deploy/docker/Dockerfile -t naqel:dev .
+dotnet pack plugins/Plugins.slnx --output artifacts/plugins   # which both tests install
 deploy/docker/smoke-test.sh naqel:dev
 deploy/docker/e2e-web.sh naqel:dev                      # all browser tests
 deploy/docker/e2e-web.sh naqel:dev files.spec.ts:20     # what follows the image is Playwright's

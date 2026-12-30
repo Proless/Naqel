@@ -7,7 +7,7 @@
 | [Installing](install.md) | The desktop app on Windows and Linux, the server on Linux, in Docker and on Windows, updating and removing them |
 | [Running a server](server.md) | Its password and API keys, its settings, HTTPS through a reverse proxy, backups and the REST API |
 | [Transfers and locations](using.md) | Downloading, uploading, copying, where files go, and the settings |
-| [Plugins](plugins/README.md) | What comes with Naqel, installing more, and who a plugin is from |
+| [Plugins](plugins/README.md) | Naqel's own, installing them and others, and who a plugin is from |
 | [When something goes wrong](troubleshooting.md) | What to look at, and what to do about it |
 
 ## Building on it

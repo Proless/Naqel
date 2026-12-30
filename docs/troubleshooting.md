@@ -29,8 +29,8 @@ Look at the transfer first: *Details* says what went wrong, and whether Naqel tr
 | *Not mounted* or *Not responding* at a location | The disk or share isn't there. Its transfers wait, and go on once it's back |
 | *Unauthorized*, though the link opens in your browser | You're signed in there, and Naqel isn't. [Sign in to the site](using.md#sign-in-to-websites) |
 | *Not enough space*, or *Waiting for disk space* | Make room. For *Waiting for the work folder*, see [the work folder](using.md#the-work-folder) |
-| *links aren't supported* | No plugin takes them. [Install one](plugins/README.md#installing-more) |
-| Only a web page was downloaded | The link leads to a page, not to the file. Copy the link of the download itself, or for a video choose *Search for videos with yt-dlp* in its row |
+| *links aren't supported* | No plugin takes them. [Install one](plugins/README.md#installing-them) |
+| Only a web page was downloaded | The link leads to a page, not to the file. Copy the link of the download itself, or for a video choose *Search for videos with yt-dlp* in its row, or *Find a plugin for videos* while yt-dlp isn't installed |
 | *Source changed* | The file on the server is another one than when the transfer began. Retry it to start over |
 | *Too many requests*, or a transfer that says when it's tried again | The site wants you to wait. Lower *Simultaneous transfers per site* if it happens often |
 | A file already there is numbered, such as `report (1).pdf` | *If the file exists* is *Keep both*. Change it in the settings |
@@ -55,8 +55,10 @@ Look at the transfer first: *Details* says what went wrong, and whether Naqel tr
 
 | What you see | What to do |
 |---|---|
+| *Couldn't search for plugins* | Naqel can't reach nuget.org. Try again, or [install one from a file](plugins/README.md#installing-them) |
+| A plugin named in `NAQEL_PLUGINS` isn't there | The server's log says why. It tries again at its next start |
 | *Failed to load* | Its row says why, such as a library it doesn't include. Install it again, or a newer version. If it still fails, its author has to fix it |
-| *Not loaded, as Naqel failed to start twice in a row* | Naqel left out the plugins that don't come with it, as one of them may be why. Turn them off and on again one at a time |
+| *Not loaded, as Naqel failed to start twice in a row* | Naqel left out the plugins that aren't its own, as one of them may be why. Turn them off and on again one at a time |
 | *Not responding* | It didn't answer in time, so Naqel goes on without it until it does. If it stays that way, restart Naqel, or turn it off |
 | *Incompatible* | It's built for other plugin contracts than this Naqel has. Update the older of the two |
 | *Restart Naqel to finish* | A file of the plugin was in use. The change is made at the next start |

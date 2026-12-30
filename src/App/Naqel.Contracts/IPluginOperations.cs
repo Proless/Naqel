@@ -15,12 +15,6 @@ public interface IPluginOperations
     Task<IReadOnlyList<PluginInfo>> ListAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The sources the catalog searches, in order: the folder of plugins that come with Naqel first, where there is one
-    /// (<see cref="PluginSource.BuiltIn"/>), then <see cref="NaqelSettings.PluginSources"/>, those turned off included.
-    /// </summary>
-    Task<IReadOnlyList<PluginSource>> ListSourcesAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Searches the catalog's sources that are turned on for plugins. One that can't be reached doesn't fail the search, unless
     /// none can.
     /// </summary>
@@ -305,7 +299,7 @@ public sealed record PluginPackage(string Id, string Version, string Title)
     /// <summary>Whether it's built for this Naqel, so it can be installed.</summary>
     public bool Compatible { get; init; }
 
-    /// <summary>Whether it comes with Naqel, or is another of Naqel's own plugins, from Naqel's account on nuget.org.</summary>
+    /// <summary>Whether it's one of Naqel's own plugins, from Naqel's account on nuget.org.</summary>
     public bool Official { get; init; }
 
     /// <summary>

@@ -37,10 +37,6 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             throw Errors.Invalid("settings.unnamedSource");
         }
-        if (settings.PluginSources.Any(source => source.BuiltIn))
-        {
-            throw Errors.Invalid("settings.builtInSource");
-        }
         if (settings.PluginSources.GroupBy(source => source.Address.Trim(), StringComparer.OrdinalIgnoreCase).FirstOrDefault(same => same.Count() > 1) is { } twice)
         {
             throw Errors.Invalid("settings.sameSource", ("address", twice.Key));

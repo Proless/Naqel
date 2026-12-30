@@ -13,7 +13,7 @@ public sealed record PluginOrigin
     /// </summary>
     internal const string FileName = ".origin.json";
 
-    /// <summary>Whether it came with Naqel, or from Naqel's own account on nuget.org.</summary>
+    /// <summary>Whether it's from Naqel's own account on nuget.org.</summary>
     public bool Official { get; init; }
 
     /// <summary>Whether the user installed it from a file or a folder, so no source has newer versions of it.</summary>
