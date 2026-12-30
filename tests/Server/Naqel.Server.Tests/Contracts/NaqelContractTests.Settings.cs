@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Naqel.Application;
+using Naqel.Application.Tests.Fakes;
 using Naqel.Client;
 using Naqel.Contracts;
 using Naqel.Files;
@@ -54,6 +55,28 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
+    public async Task Links_over_http_are_downloaded_with_no_plugin_and_the_user_agent_set_from_the_next_request_on()
+    {
+        _web = new FakeWeb(request => FakeWeb.File(request, "hello"));
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        async Task<string?> SentWithAsync(string name)
+        {
+            var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri($"https://files.test/{name}")) { Destination = ToDownloads }, Token);
+            await CompletedAsync(naqel, job.Id);
+            Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(Downloads, name), Token));
+            return Assert.Single(_web.Requests.Where(request => request.Link.EndsWith(name, StringComparison.Ordinal)).Select(request => request.UserAgent).Distinct());
+        }
+
+        Assert.StartsWith("Naqel", await SentWithAsync("a.txt"), StringComparison.Ordinal);
+        Assert.Equal("Mine/1.0", (await naqel.Settings.SetAsync(new NaqelSettings { UserAgent = " Mine/1.0 " }, Token)).UserAgent);
+        Assert.Equal("Mine/1.0", await SentWithAsync("b.txt"));
+        // Nothing typed is Naqel's own again, and what no request can carry is refused
+        Assert.Null((await naqel.Settings.SetAsync(new NaqelSettings { UserAgent = " " }, Token)).UserAgent);
+        Assert.Equal("settings.userAgent", await KeyOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { UserAgent = "Mine\r\nCookie: a" }, Token)));
+    }
+
+    [Fact]
     public async Task Jobs_locations_and_settings_survive_a_restart()
     {
         var naqel = await StartAsync();
@@ -77,6 +100,7 @@ public sealed partial class NaqelContractTests
             StartFollowUps = false,
             CheckSavedFiles = true,
             WriteMode = WriteMode.Overwrite,
+            UserAgent = "Mine/1.0 (Naqel)",
             Scheme = ColorScheme.Dark,
             Language = "ar",
         };

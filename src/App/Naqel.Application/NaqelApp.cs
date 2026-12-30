@@ -13,7 +13,7 @@ namespace Naqel.Application;
 /// </summary>
 public sealed class NaqelApp : INaqel, IAsyncDisposable
 {
-    /// <summary>The id of what Naqel builds in: local folders as storage, local files, and the storage locations.</summary>
+    /// <summary>The id of what Naqel builds in: HTTP, local folders as storage, local files, and the storage locations.</summary>
     public const string BuiltInId = "naqel.builtin";
 
     /// <summary>The kind of storage location that's a folder of this computer.</summary>
@@ -38,6 +38,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private readonly LocationOperations _locations;
     private readonly PromptOperations _prompts;
     private readonly FailedStarts _starts;
+    private readonly AppHttp _http;
 
     private NaqelApp(NaqelAppOptions options, string data, NaqelDatabase database)
     {
@@ -46,6 +47,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Database = database;
         _starts = new FailedStarts(data, options.TimeProvider);
         AppSettings = new AppSettingsStore(database.Settings, options.DefaultPluginSources);
+        _http = new AppHttp(() => AppSettings.Current.UserAgent, options.Web);
         PluginSources = new PluginSources(PluginsDirectory, options.BundledPlugins, AppSettings);
         Events = new EventHub(capacity: 10_000);
         Speeds = new SpeedHistory(options.TimeProvider);
@@ -224,6 +226,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             await _host.DisposeAsync().ConfigureAwait(false);
         }
+        _http.Dispose();
         Events.Complete();
         await Database.DisposeAsync().ConfigureAwait(false);
         _stopping.Dispose();
@@ -280,6 +283,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             DataDirectory = Path.Combine(_data, "plugin-data"),
             Settings = Database.Settings,
             Entries = Database.PluginEntries,
+            Downloads = _http.Downloads,
             Environment = _environment,
             TimeProvider = _options.TimeProvider
         });
@@ -382,6 +386,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             registry.AddResolver(new TransferResolver { Sources = new FileSourceResolver(), Targets = new FileTargetResolver(), Role = ResolverRole.Protocol });
         }
+        registry.AddResolver(_http.Resolver);
     }
 
     // The plugin that registered something, whose catalogs word what it says; null for Naqel's own

@@ -2191,6 +2191,11 @@ export interface components {
             workFolderLimit?: null | number;
             workFolderUse?: null | components["schemas"]["WorkFolderUse"];
             /**
+             * @description The `User-Agent` sent with every request over HTTP, which some sites decide by, or `null` for Naqel's own. It takes
+             *     effect with the next request.
+             */
+            userAgent?: null | string;
+            /**
              * @description Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
              *     folders of packages, each with a name and turned on or off.
              */

@@ -4543,6 +4543,13 @@
               }
             ]
           },
+          "userAgent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `User-Agent` sent with every request over HTTP, which some sites decide by, or `null` for Naqel's own. It takes\neffect with the next request."
+          },
           "pluginSources": {
             "type": "array",
             "items": {

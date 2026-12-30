@@ -60,7 +60,7 @@ dotnet run --project src/Desktop/Naqel.Desktop    # or the desktop app
 
 On Linux the desktop app also needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu, `webkit2gtk4.1` on Fedora). [Development](docs/contributing/development.md) says more, and what to do when something doesn't work.
 
-The first start installs the plugins that come with Naqel: HTTP, BitTorrent, WebDAV, SFTP, SMB, yt-dlp, Real-Debrid, ntfy, Gotify and Webhook. The desktop app saves to your Downloads folder unless told otherwise.
+The first start installs the plugins that come with Naqel: BitTorrent, WebDAV, SFTP, SMB, yt-dlp, Real-Debrid, ntfy, Gotify and Webhook. The desktop app saves to your Downloads folder unless told otherwise.
 
 ### The libraries
 

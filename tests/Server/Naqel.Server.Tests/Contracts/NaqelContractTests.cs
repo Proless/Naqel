@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Naqel.Application;
+using Naqel.Application.Tests.Fakes;
 using Naqel.Client;
 using Naqel.Contracts;
 using Naqel.Files;
@@ -24,6 +25,9 @@ public sealed partial class NaqelContractTests : IAsyncLifetime
     private readonly List<INaqel> _running = [];
 
     private readonly Dictionary<INaqel, ServerFactory> _servers = [];
+
+    // What HTTP links lead to, where a test has some
+    private FakeWeb? _web;
 
     private INaqel StartNaqel(NaqelAppOptions options)
     {
@@ -88,7 +92,8 @@ public sealed partial class NaqelContractTests : IAsyncLifetime
             WorkFolderLimit = workFolderLimit,
             DefaultPluginSources = [],
             ProgressInterval = TimeSpan.FromMilliseconds(20),
-            Version = "1.2.3-test"
+            Version = "1.2.3-test",
+            Web = _web
         };
         foreach (var builtIn in builtIns)
         {

@@ -1,9 +1,0 @@
-{
-  "description": "Downloads und Uploads über HTTP und HTTPS, mit parallelen Teilen und Fortsetzen.",
-  "settings": {
-    "userAgent": {
-      "title": "User-Agent",
-      "description": "Wird mit jeder Anfrage gesendet."
-    }
-  }
-}

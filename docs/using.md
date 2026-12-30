@@ -55,6 +55,7 @@ Under *Settings* › *Transfers*:
 | If the file exists | What *New transfer* starts with |
 | Automatically open downloaded torrent files | Starts the torrent, in the same location |
 | Check files after saving | Reads each file back and compares it. Slower, for storage you don't fully trust |
+| User-Agent | What Naqel says it is to every site, for one that lets only browsers download |
 
 The others are *Plugins*, *Accounts* for services you sign in to, *Appearance*, *Language* (English, Arabic and German), and *Access* on a server or *Desktop* in the desktop app.
 

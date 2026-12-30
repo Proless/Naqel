@@ -1,9 +1,0 @@
-{
-  "description": "التنزيل والرفع عبر HTTP وHTTPS، بأجزاء متوازية واستئناف.",
-  "settings": {
-    "userAgent": {
-      "title": "User-Agent",
-      "description": "يُرسَل مع كل طلب."
-    }
-  }
-}

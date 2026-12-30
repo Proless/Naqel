@@ -96,6 +96,11 @@ public sealed class NaqelAppOptions
     /// The clock; tests replace it.
     /// </summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    /// <summary>
+    /// What sends Naqel's requests over HTTP, or <c>null</c> for the network; tests replace it.
+    /// </summary>
+    internal HttpMessageHandler? Web { get; init; }
 }
 
 /// <summary>

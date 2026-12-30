@@ -876,3 +876,5 @@ Naqel.Contracts.IPluginOperations.InstallAsync(string! pluginId, string? version
 Naqel.Contracts.IPluginOperations.InstallFileAsync(System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.PluginInfo!>!
 Naqel.Contracts.PluginInfo.Unresponsive.get -> bool
 Naqel.Contracts.PluginInfo.Unresponsive.init -> void
+Naqel.Contracts.NaqelSettings.UserAgent.init -> void
+Naqel.Contracts.NaqelSettings.UserAgent.get -> string?

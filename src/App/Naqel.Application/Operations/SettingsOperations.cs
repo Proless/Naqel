@@ -57,6 +57,11 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             throw Errors.Invalid("settings.scheme");
         }
+        settings = settings with { UserAgent = string.IsNullOrWhiteSpace(settings.UserAgent) ? null : settings.UserAgent.Trim() };
+        if (settings.UserAgent != null && !AppHttp.IsUserAgent(settings.UserAgent))
+        {
+            throw Errors.Invalid("settings.userAgent");
+        }
         if (settings.WorkFolderUse is { } use && !Enum.IsDefined(use))
         {
             throw Errors.Invalid("settings.workFolderUse");

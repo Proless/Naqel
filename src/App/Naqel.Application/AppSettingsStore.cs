@@ -51,6 +51,8 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             (settings, text) => TryNumber(text, out var number) && number >= 0 ? settings with { WorkFolderLimit = number } : settings),
         new("workFolderUse", settings => settings.WorkFolderUse?.ToString(),
             (settings, text) => TryEnum<WorkFolderUse>(text, out var use) ? settings with { WorkFolderUse = use } : settings),
+        new("userAgent", settings => settings.UserAgent,
+            (settings, text) => AppHttp.IsUserAgent(text) ? settings with { UserAgent = text } : settings),
         new("pluginSources", settings => Json(settings.PluginSources),
             (settings, text) => ReadList<PluginSource>(text) is { } sources ? settings with { PluginSources = sources } : settings),
         new("scheme", settings => settings.Scheme.ToString(),

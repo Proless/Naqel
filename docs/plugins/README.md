@@ -6,7 +6,6 @@ Plugins add protocols, sites, kinds of storage and services to Naqel. They're un
 
 | Plugin | What it does |
 |---|---|
-| HTTP | Downloads from web addresses, and uploads to them |
 | BitTorrent | `magnet:` links and torrent files, with the files you choose, into any location, and seeding until a ratio you set |
 | yt-dlp | [Videos and their sound](yt-dlp.md) from YouTube, Vimeo and more than 1,600 other sites |
 | Real-Debrid | [File hosts and torrents](real-debrid.md) through your Real-Debrid account |
