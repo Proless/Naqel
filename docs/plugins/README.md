@@ -6,11 +6,11 @@ Plugins add protocols, sites, kinds of storage and services to Naqel. They're un
 
 | Plugin | What it does |
 |---|---|
-| BitTorrent | `magnet:` links and torrent files, with the files you choose, into any location, and seeding until a ratio you set |
-| yt-dlp | [Videos and their sound](yt-dlp.md) from YouTube, Vimeo and more than 1,600 other sites |
-| Real-Debrid | [File hosts and torrents](real-debrid.md) through your Real-Debrid account |
-| WebDAV, SFTP, SMB | [Locations](../using.md#locations) on a NAS, a server or a cloud such as Nextcloud |
-| ntfy, Gotify, Webhook | [Notifications](notifications.md) when a transfer completes or fails |
+| [BitTorrent](../../plugins/bittorrent/README.md) | `magnet:` links and torrent files, with the files you choose, into any location, and seeding until a ratio you set |
+| yt-dlp | [Videos and their sound](../../plugins/yt-dlp/README.md) from YouTube, Vimeo and more than 1,600 other sites |
+| Real-Debrid | [File hosts and torrents](../../plugins/real-debrid/README.md) through your Real-Debrid account |
+| [WebDAV](../../plugins/webdav/README.md), [SFTP](../../plugins/sftp/README.md), [SMB](../../plugins/smb/README.md) | [Locations](../using.md#locations) on a NAS, a server or a cloud such as Nextcloud |
+| [ntfy](../../plugins/ntfy/README.md), [Gotify](../../plugins/gotify/README.md), [Webhook](../../plugins/webhook/README.md) | Notifications when a transfer completes or fails |
 
 ## Installing more
 

@@ -16,8 +16,8 @@ needed() {
 
 # build/test-storage-servers.sh: the storages, and what saves torrents to them
 needed storages \
-    src/Libraries src/Plugins/Naqel.Plugin.{BitTorrent,Sftp,Smb,WebDav} src/App/Naqel.Manager \
-    tests/Libraries tests/Plugins/Naqel.Plugin.BitTorrent.Tests \
+    src/Libraries src/App/Naqel.Manager plugins/bittorrent \
+    tests/Libraries plugins/shared plugins/*.props plugins/*.targets \
     build/dotnet.sh build/sdk.Dockerfile build/storage-servers build/test-storage-servers.sh \
     Directory.Packages.props global.json .github/workflows/ci.yml
 

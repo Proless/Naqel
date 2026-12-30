@@ -86,7 +86,8 @@ A download, an upload or a copy between two servers is the same operation, with 
 
 | Folder | What |
 |---|---|
-| [src](src/README.md) | Everything that ships: [Libraries](src/Libraries/README.md), the app's core ([App](src/App/README.md)), [Desktop](src/Desktop/README.md), [Server](src/Server/README.md) with the web UI, and [Plugins](src/Plugins/README.md) |
+| [src](src/README.md) | Everything that ships: [Libraries](src/Libraries/README.md), the app's core ([App](src/App/README.md)), [Desktop](src/Desktop/README.md), and [Server](src/Server/README.md) with the web UI |
+| [plugins](plugins/README.md) | Naqel's own plugins, each with releases of its own |
 | [tests](tests/README.md) | The tests, in the same groups |
 | [build](build/README.md) | Build tooling, including building without the .NET SDK |
 | [deploy](deploy/README.md) | The server's Docker image and service, and the desktop app's installer |

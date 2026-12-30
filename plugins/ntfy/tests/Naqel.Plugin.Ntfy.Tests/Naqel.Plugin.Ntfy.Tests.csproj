@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The Ntfy plugin: what it sends goes through a fake HttpMessageHandler, so nothing leaves the machine -->
+	<ItemGroup>
+		<Compile Include="..\..\..\shared\tests\NotificationFakes.cs" Link="Shared\NotificationFakes.cs" />
+		<Using Include="Naqel.Plugin.Notifications.Tests" />
+		<Using Include="Naqel.Plugins.Testing" />
+	</ItemGroup>
+
+</Project>

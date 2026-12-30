@@ -1,0 +1,163 @@
+# Naqel's own plugins, apart from Naqel: built and tested on Linux and Windows when one of them changes, or what they're
+# made of or tested in. Naqel's own runs (ci.yml) only see that the released ones still load.
+#
+# A tag <folder>-v<version>, such as yt-dlp-v1.2.0, releases that plugin alone (build/release.py): to nuget.org, where
+# Naqel finds it, and as a file on GitHub.
+name: Plugins
+
+on:
+  push:
+    branches: [main]
+    # Naqel's own tags, v<version>, have nothing before the v. A tag runs whatever it changes
+    tags: ['*-v[0-9]*']
+    paths: &paths
+      - plugins/**
+      - src/Libraries/**
+      - src/App/Naqel.Manager/**
+      - tests/App/Naqel.Manager.Tests/Fakes/**
+      - tests/Libraries/Naqel.Core.Tests/Fakes/**
+      - Directory.*.props
+      - src/Directory.Build.props
+      - global.json
+      - build/release.py
+      - .github/workflows/plugins.yml
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  # What's built: every plugin as an edge build, or the one a tag releases
+  which:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.which.outputs.build }}
+      pack: ${{ steps.which.outputs.pack }}
+      suffix: ${{ steps.which.outputs.suffix }}
+      folder: ${{ steps.which.outputs.folder }}
+      id: ${{ steps.which.outputs.id }}
+      title: ${{ steps.which.outputs.title }}
+      version: ${{ steps.which.outputs.version }}
+      last: ${{ steps.which.outputs.last }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Every tag, to compare with the plugin's last release
+          fetch-depth: 0
+
+      - id: which
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            python3 build/release.py plugin "$GITHUB_REF_NAME" | tee release.txt
+            cat release.txt >> "$GITHUB_OUTPUT"
+            . <(grep -E '^(folder|id)=' release.txt)
+            echo "build=plugins/$folder/tests/$id.Tests" >> "$GITHUB_OUTPUT"
+            echo "pack=plugins/$folder/src/$id" >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo "build=plugins/Plugins.slnx"
+              echo "pack=plugins/Plugins.slnx"
+              echo "suffix=edge.$GITHUB_RUN_NUMBER"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: which
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      BUILD: ${{ needs.which.outputs.build }}
+      PACK: ${{ needs.which.outputs.pack }}
+      SUFFIX: ${{ needs.which.outputs.suffix }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build "$BUILD" --configuration Release "-p:VersionSuffix=$SUFFIX"
+
+      - name: Check how the code is written
+        if: matrix.os == 'ubuntu-latest' && github.ref_type == 'branch'
+        run: |
+          dotnet format whitespace plugins/Plugins.slnx --no-restore --verify-no-changes
+          dotnet format style plugins/Plugins.slnx --no-restore --verify-no-changes --severity warn
+
+      - name: Test
+        run: dotnet test "$([[ $BUILD == *.slnx ]] && echo --solution || echo --project)" "$BUILD" --configuration Release --no-build
+
+      - name: Pack
+        if: matrix.os == 'ubuntu-latest'
+        run: dotnet pack "$PACK" --configuration Release --no-build --output artifacts "-p:VersionSuffix=$SUFFIX"
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: plugins
+          path: artifacts/*.nupkg
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [which, build]
+    runs-on: ubuntu-latest
+    environment: nuget
+    # nuget.org's trusted publishing: GitHub's token for this job is traded for a key that lasts an hour, which only
+    # works for the repository, workflow and environment that nuget.org's policy names
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FOLDER: ${{ needs.which.outputs.folder }}
+      TITLE: ${{ needs.which.outputs.title }}
+      VERSION: ${{ needs.which.outputs.version }}
+      SUFFIX: ${{ needs.which.outputs.suffix }}
+      LAST: ${{ needs.which.outputs.last }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugins
+          path: release
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Just before the push, since the key expires; the user is the owner of nuget.org's policy, by profile name
+      - name: Sign in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: Proless
+
+      # --skip-duplicate, so that a run that failed halfway can be run again
+      - name: Publish to nuget.org
+        run: dotnet nuget push "release/*.nupkg" --skip-duplicate --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+
+      # What changed is what was committed to the plugin's folder since its last release. Never the latest release, which is Naqel's
+      - name: Publish on GitHub
+        run: |
+          {
+            echo "The plugin *$TITLE* for Naqel. *Add plugin* in Naqel lists it; to install it without the internet, download the file and choose *Install from file*."
+            if [ -n "$LAST" ]; then
+              printf '\nSince `%s`:\n\n' "$LAST"
+              git log --no-merges --format='- %s' "$LAST..$GITHUB_SHA" -- "plugins/$FOLDER"
+            fi
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" release/*.nupkg --verify-tag --latest=false --title "$TITLE $VERSION" --notes-file notes.md ${SUFFIX:+--prerelease}

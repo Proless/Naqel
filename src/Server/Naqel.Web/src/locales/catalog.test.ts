@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { IntlMessageFormat } from 'intl-messageformat'
 import { describe, expect, it } from 'vitest'
@@ -11,6 +11,9 @@ import en from './en.json'
 // MessageFormat with the same arguments in every language, and the English has none of the words that are never in the UI.
 const src = join(__dirname, '..')
 const repository = join(src, '../../../..')
+const pluginCatalogs = readdirSync(join(repository, 'plugins'), { recursive: true, encoding: 'utf8' })
+  .filter((path) => /^[^\\/]+[\\/]src[\\/][^\\/]+[\\/]locales[\\/][^\\/]+\.json$/.test(path))
+  .map((path) => join(repository, 'plugins', path))
 
 // Words that mean nothing to someone using Naqel, always mean something the UI has another word for, or are said the usual
 // way instead
@@ -155,16 +158,9 @@ describe('the catalogs', () => {
     }
   })
 
-  it("parse as ICU in the plugins that come with Naqel, whose catalogs the server serves", () => {
-    const plugins = join(repository, 'src/Plugins')
-    const catalogs = readdirSync(plugins, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .flatMap((entry) => {
-        const folder = join(plugins, entry.name, 'locales')
-        return existsSync(folder) ? readdirSync(folder).map((name) => join(folder, name)) : []
-      })
-    expect(catalogs.length).toBeGreaterThan(0)
-    const broken = catalogs.flatMap((path) =>
+  it("parse as ICU in Naqel's own plugins, whose catalogs the server serves", () => {
+    expect(pluginCatalogs.length).toBeGreaterThan(0)
+    const broken = pluginCatalogs.flatMap((path) =>
       [...flatten(JSON.parse(readFileSync(path, 'utf8')) as Catalog)].flatMap(([key, message]) => {
         try {
           argumentsOf(message)
@@ -178,15 +174,11 @@ describe('the catalogs', () => {
   })
 
   it("name nothing to fill in where a plugin's settings are worded, which are never given any: a {name} to show is quoted", () => {
-    const plugins = join(repository, 'src/Plugins')
-    const found = readdirSync(plugins, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(join(plugins, entry.name, 'locales')))
-      .flatMap((entry) => readdirSync(join(plugins, entry.name, 'locales')).map((name) => join(plugins, entry.name, 'locales', name)))
-      .flatMap((path) =>
-        [...flatten(JSON.parse(readFileSync(path, 'utf8')) as Catalog)]
-          .filter(([key, message]) => /^(settings|jobSettings|entryKinds|storageKinds)\./.test(key) && argumentsOf(message).length > 0)
-          .map(([key]) => `${relative(repository, path)}: ${key}`),
-      )
+    const found = pluginCatalogs.flatMap((path) =>
+      [...flatten(JSON.parse(readFileSync(path, 'utf8')) as Catalog)]
+        .filter(([key, message]) => /^(settings|jobSettings|entryKinds|storageKinds)\./.test(key) && argumentsOf(message).length > 0)
+        .map(([key]) => `${relative(repository, path)}: ${key}`),
+    )
     expect(found).toEqual([])
   })
 

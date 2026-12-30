@@ -20,7 +20,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from release import CONTRACTS_VERSION, PLUGINS, ROOT, current
+from release import CONTRACTS_VERSION, ROOT, current, plugin_projects
 
 NUGET = "https://api.nuget.org/v3-flatcontainer"
 
@@ -59,7 +59,7 @@ def main():
     options.add_argument("--from", dest="folder", type=Path)
     given = options.parse_args()
     contracts = current(CONTRACTS_VERSION)
-    plugins = sorted(path.stem for path in (ROOT / PLUGINS).glob("*/*.csproj"))
+    plugins = sorted(path.stem for path in plugin_projects().values())
     with tempfile.TemporaryDirectory() as work:
         for plugin in plugins:
             if given.folder:

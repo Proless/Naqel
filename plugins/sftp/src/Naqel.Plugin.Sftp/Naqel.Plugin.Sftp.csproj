@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Naqel.Sftp as a plugin for the Naqel app: a folder on an SSH server as a kind of location. Its build output,
+		with the manifest, is a plugin folder the host loads; its package, is what the
+		plugin catalog installs, with its own Naqel.Sftp and SSH.NET.
+	-->
+	<PropertyGroup>
+		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->
+		<VersionPrefix>0.4.0</VersionPrefix>
+		<Title>SFTP</Title>
+		<Description>Folders on SSH servers, such as a NAS, a VPS or any Linux machine, as locations, through SFTP.</Description>
+		<NaqelPluginCategory>storage</NaqelPluginCategory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" />
+	</ItemGroup>
+
+</Project>

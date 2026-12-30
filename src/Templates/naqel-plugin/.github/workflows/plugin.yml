@@ -1,0 +1,52 @@
+# Builds and tests every push. A tag with the project's version, such as v1.0.0, also releases it: as a file on GitHub
+# and, once this repository has the variable NUGET_USER, on nuget.org, where Naqel finds it.
+# https://github.com/Proless/Naqel/blob/main/docs/plugins/writing.md#sharing-it
+name: Plugin
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build --configuration Release -warnaserror
+      - run: dotnet test --configuration Release --no-build
+      - run: dotnet pack --configuration Release --no-build --output artifacts
+      - name: Check that a tag is the project's version
+        if: github.ref_type == 'tag'
+        run: test -e "artifacts/Company.NaqelPlugin.${GITHUB_REF_NAME#v}.nupkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: artifacts/*.nupkg
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin
+      - run: gh release create "$GITHUB_REF_NAME" *.nupkg --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      # Trusted publishing: nuget.org lets this workflow in by a policy you make there, so there's no key to keep
+      - uses: NuGet/login@v1
+        if: vars.NUGET_USER != ''
+        id: nuget
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - run: dotnet nuget push "*.nupkg" --skip-duplicate --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+        if: vars.NUGET_USER != ''

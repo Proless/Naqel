@@ -11,4 +11,4 @@ What to test and what makes a good test is in the [testing guide](../docs/contri
 - **Ports:** let the system pick one as the test starts to listen (port 0). In CI all test projects share one machine, so a free port looked up first may be taken before it's used, which never shows in `build/dotnet.sh`'s container; where a listener can't have port 0, try another (`Swarm.StartTracker`).
 - **Temporary files** go in a folder of the test's own under the system's temp folder, deleted after.
 - **Races** show on Linux under load: run the tests in a loop with `NAQEL_DOCKER_ARGS="--cpus=2" build/dotnet.sh test …` before fixing.
-- **Language:** the tests expect English and must pass on a computer in any language: a plugin's test project links `Fakes/EnglishTests.cs`, which has it run in English. `dotnet test` itself reports in German on the Windows machine ("gesamt", "fehlgeschlagen").
+- **Language:** the tests expect English and must pass on a computer in any language: `Fakes/EnglishTests.cs`, linked into the plugins' test projects, has them run in English. `dotnet test` itself reports in German on the Windows machine ("gesamt", "fehlgeschlagen").

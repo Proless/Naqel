@@ -34,25 +34,10 @@
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Plugins.Testing\Naqel.Plugins.Testing.csproj" />
 		<!-- Built first, but not referenced: the tests copy it into a plugins folder and load it from there -->
 		<ProjectReference Include="..\Naqel.TestPlugin\Naqel.TestPlugin.csproj" ReferenceOutputAssembly="false" Private="false" />
-		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.WebDav\Naqel.Plugin.WebDav.csproj" ReferenceOutputAssembly="false" Private="false" />
-		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.Sftp\Naqel.Plugin.Sftp.csproj" ReferenceOutputAssembly="false" Private="false" />
-		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.Smb\Naqel.Plugin.Smb.csproj" ReferenceOutputAssembly="false" Private="false" />
 	</ItemGroup>
 
 	<Target Name="CopyTestPlugin" AfterTargets="Build">
 		<Copy SourceFiles="..\Naqel.TestPlugin\bin\$(Configuration)\net10.0\Naqel.TestPlugin.dll" DestinationFolder="$(OutDir)test-plugin" SkipUnchangedFiles="true" />
-		<ItemGroup>
-			<WebDavPluginFiles Include="..\..\..\src\Plugins\Naqel.Plugin.WebDav\bin\$(Configuration)\net10.0\**\*.*" />
-		</ItemGroup>
-		<Copy SourceFiles="@(WebDavPluginFiles)" DestinationFolder="$(OutDir)webdav-plugin\%(RecursiveDir)" SkipUnchangedFiles="true" />
-		<ItemGroup>
-			<SftpPluginFiles Include="..\..\..\src\Plugins\Naqel.Plugin.Sftp\bin\$(Configuration)\net10.0\**\*.*" />
-		</ItemGroup>
-		<Copy SourceFiles="@(SftpPluginFiles)" DestinationFolder="$(OutDir)sftp-plugin\%(RecursiveDir)" SkipUnchangedFiles="true" />
-		<ItemGroup>
-			<SmbPluginFiles Include="..\..\..\src\Plugins\Naqel.Plugin.Smb\bin\$(Configuration)\net10.0\**\*.*" />
-		</ItemGroup>
-		<Copy SourceFiles="@(SmbPluginFiles)" DestinationFolder="$(OutDir)smb-plugin\%(RecursiveDir)" SkipUnchangedFiles="true" />
 	</Target>
 
 </Project>

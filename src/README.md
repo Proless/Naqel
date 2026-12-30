@@ -9,12 +9,11 @@ Everything that ships, grouped by what it's part of. `tests/` mirrors the same g
 | [Desktop](Desktop) | The desktop app for Windows and Linux: the web UI in a window, the tray and the system integration | [README](Desktop/README.md) |
 | [Server](Server) | The server: REST API, events, access, and its Vue web UI | [README](Server/README.md) |
 | [Templates](Templates) | `dotnet new naqel-plugin`, for plugins outside this repository | [README](Templates/README.md) |
-| [Plugins](Plugins) | The plugins that come with Naqel | [README](Plugins/README.md) |
 
 How they depend on each other:
 
 ```
-Desktop ──► App ◄── Server          Plugins ──► Libraries, App/Naqel.Plugins
+Desktop ──► App ◄── Server          plugins (../plugins) ──► Libraries
              │
              ▼
          Libraries

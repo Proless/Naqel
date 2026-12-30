@@ -9,7 +9,7 @@
 | `test-plugin-template.sh` | Makes a plugin from the template with the packages in a folder, builds, tests and packs it, and has a server load it; CI runs it on Linux |
 | `check-released-plugins.py` | Gets the last version of each plugin from nuget.org and has the plugin host load those for this major version of the contracts; CI runs it on Linux |
 | `update-ytdlp-sites.py` | Renews what the yt-dlp plugin knows of yt-dlp, the sites and the options, from the newest yt-dlp, which it downloads and checks; before a release of the plugin |
-| `release.py` | Naqel's version, and whether it's high enough for what changed; CI runs it |
+| `release.py` | Naqel's version, and whether it's high enough for what changed; and what a plugin's release needs, from its tag. The workflows run it |
 | `package.py` | Makes the packages people install, into `artifacts` ([which](../docs/contributing/releasing.md#the-packages)) |
 | `test-packages.sh`, `Test-Packages.ps1` | Install those for Linux, in containers, and for Windows, and check they work; CI runs them where `slow-checks.sh` says so |
 | `slow-checks.sh` | Says which of CI's two slow checks, the storages on real servers and installing the packages, are needed for what changed since a commit |

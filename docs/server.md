@@ -116,4 +116,4 @@ curl -X POST http://nas:8080/api/v1/jobs \
   -d '{"reference": "https://example.com/file.zip"}'
 ```
 
-That adds a download to the default location. `GET /api/v1/jobs` lists the transfers, and `/api/v1/events` tells what happens to them as it does, as a SignalR stream. To be told only when one completes or fails, a [webhook](plugins/notifications.md#webhooks) is simpler. [The server's readme](../src/Server/README.md#the-api) has more. Until the first stable release, the API may change.
+That adds a download to the default location. `GET /api/v1/jobs` lists the transfers, and `/api/v1/events` tells what happens to them as it does, as a SignalR stream. To be told only when one completes or fails, a [webhook](../plugins/webhook/README.md) is simpler. [The server's readme](../src/Server/README.md#the-api) has more. Until the first stable release, the API may change.
