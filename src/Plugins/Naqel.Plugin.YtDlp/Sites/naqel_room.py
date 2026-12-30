@@ -22,16 +22,22 @@ class NaqelRoomPP(PostProcessor):
         self._asked += 1
         answer = os.path.join(folder, str(self._asked))
         self._downloader.to_stdout('[naqel-room] ' + json.dumps({'answer': self._asked, 'needs': self._needs(info)}))
-        while not os.path.exists(answer):
-            if not os.path.isdir(folder):
-                # Naqel is gone, or began anew
-                raise SystemExit(1)
-            time.sleep(0.1)
-        with open(answer, encoding='utf-8') as file:
-            refusal = file.read()
+        refusal = self._read(answer, folder)
         if refusal:
             raise ExtractorError(refusal, expected=True)
         return [], info
+
+    def _read(self, answer, folder):
+        while True:
+            try:
+                with open(answer, encoding='utf-8') as file:
+                    return file.read()
+            except (FileNotFoundError, PermissionError):
+                # Not there yet, or only just: Windows lets nobody read it for a moment
+                if not os.path.isdir(folder):
+                    # Naqel is gone, or began anew
+                    raise SystemExit(1)
+                time.sleep(0.1)
 
     # How many bytes the video has in the folder at most, or None where nothing says how large it is
     def _needs(self, info):
