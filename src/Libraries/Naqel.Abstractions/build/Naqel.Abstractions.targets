@@ -88,6 +88,20 @@
 		<Error Condition="'$(_NaqelKnownCategory)' != 'true'" Text="$(NaqelPluginCategory) isn't a plugin category. NaqelPluginCategory is one of $(NaqelPluginCategories.Replace(';', ', ')), or left out" />
 	</Target>
 
+	<!--
+		A plugin gets the contracts from the app and brings everything else, so whatever else it used of the app would be a
+		copy of the app's insides that nobody keeps working for it. Libraries on the contracts alone, such as Naqel.Http, are
+		as good as anyone's.
+	-->
+	<Target Name="NaqelCheckPluginReferences" AfterTargets="ResolveAssemblyReferences" Condition="'$(NaqelPlugin)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+		<ItemGroup>
+			<_NaqelAppPart Include="Naqel.Core;Naqel.Manager;Naqel.Application;Naqel.Data;Naqel.Contracts;Naqel.Client;Naqel.Server;Naqel.Desktop" />
+			<_NaqelUnusedAppPart Include="@(_NaqelAppPart)" Exclude="@(ReferencePath->'%(Filename)')" />
+			<_NaqelAppPart Remove="@(_NaqelUnusedAppPart)" />
+		</ItemGroup>
+		<Error Condition="'@(_NaqelAppPart)' != ''" Text="A plugin can't use @(_NaqelAppPart, ', '), which is Naqel's own. Of Naqel, a plugin uses only the plugin contracts, Naqel.Abstractions" />
+	</Target>
+
 	<!-- Written once the references are known, for the version of Naqel.Abstractions among them.
 	     Not in the builds an editor runs to learn the references, which come before Naqel.Abstractions is built -->
 	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" DependsOnTargets="NaqelCheckPluginCategory" Condition="'$(NaqelPlugin)' == 'true' and '$(DesignTimeBuild)' != 'true'">

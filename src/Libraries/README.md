@@ -28,10 +28,11 @@ The packages run on .NET 10 and later. None has dependencies outside Naqel, exce
 The first release is a preview, so install it with `--prerelease`:
 
 ```bash
+dotnet add package Naqel.Core --prerelease
 dotnet add package Naqel.Http --prerelease
 ```
 
-`Naqel.WebDav` brings in `Naqel.Http`, which brings in `Naqel.Core`, as `Naqel.Sftp` and `Naqel.Smb` do, which brings in `Naqel.Abstractions`; install only `Naqel.Core` for file and stream transfers, and only `Naqel.Abstractions` to implement the contracts without the engine. The packages' namespaces start with `Naqel`: `Naqel`, `Naqel.Files`, `Naqel.Streams`, `Naqel.Http`, `Naqel.WebDav`, `Naqel.Sftp` and `Naqel.Smb`.
+`Naqel.Core` has the engine, and is all that file and stream transfers need. Each protocol is a package beside it, built on the contracts in `Naqel.Abstractions` alone; `Naqel.WebDav` brings in `Naqel.Http`. Install only `Naqel.Abstractions` to implement the contracts. The packages' namespaces start with `Naqel`: `Naqel`, `Naqel.Files`, `Naqel.Streams`, `Naqel.Http`, `Naqel.WebDav`, `Naqel.Sftp` and `Naqel.Smb`.
 
 ## Usage
 

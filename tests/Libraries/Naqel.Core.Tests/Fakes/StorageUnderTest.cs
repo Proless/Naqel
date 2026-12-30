@@ -1,9 +1,11 @@
+extern alias sftp;
 extern alias smb;
+
 using Naqel.Files;
 using Naqel.Http;
-using Naqel.Sftp;
 using Naqel.Storage;
 using Naqel.WebDav;
+using sftp::Naqel.Sftp;
 using smb::Naqel.Smb;
 
 namespace Naqel.Core.Tests.Fakes;

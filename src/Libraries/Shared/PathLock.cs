@@ -14,7 +14,7 @@ namespace Naqel.Storage;
 /// Others that write to the storage, such as another computer, aren't kept out: between them, it's up to the server or the system. Whoever
 /// has a path needs whatever it takes to finish already, such as a connection of a few, or two could wait for each other.
 /// </remarks>
-public static class PathLock
+internal static class PathLock
 {
     // One case for all: that two names a server tells apart wait for each other does no harm
     private static readonly Dictionary<string, Entry> Held = new(StringComparer.OrdinalIgnoreCase);

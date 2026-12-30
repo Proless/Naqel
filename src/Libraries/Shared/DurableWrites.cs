@@ -10,7 +10,7 @@ namespace Naqel.Storage;
 /// Which bytes a session wrote and flushed to its target's disk, for an <see cref="IDurableSession"/> to answer with: each
 /// part it writes says how far it got, and is flushed every other second and when it ends.
 /// </summary>
-public sealed class DurableWrites
+internal sealed class DurableWrites
 {
     /// <summary>How long flushing may take once the part failed or was canceled, as nobody waits for more of it.</summary>
     private static readonly TimeSpan LongestLastFlush = TimeSpan.FromSeconds(5);

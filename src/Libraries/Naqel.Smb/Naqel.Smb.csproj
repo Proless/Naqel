@@ -12,13 +12,16 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\Naqel.Core\Naqel.Core.csproj" />
+		<ProjectReference Include="..\Naqel.Abstractions\Naqel.Abstractions.csproj" />
 		<PackageReference Include="SMBLibrary" />
 	</ItemGroup>
 
-	<!-- The names every system takes, by the rules FileStorage has, compiled in, as Naqel.Core keeps them to itself -->
+	<!-- What several libraries need and none offers, compiled into each, so a storage depends on the contracts alone -->
 	<ItemGroup>
-		<Compile Include="..\Naqel.Core\Files\FileNames.cs" Link="FileNames.cs" />
+		<Compile Include="..\Shared\DurableWrites.cs" Link="Shared\DurableWrites.cs" />
+		<Compile Include="..\Shared\FileNames.cs" Link="Shared\FileNames.cs" />
+		<Compile Include="..\Shared\PartialFile.cs" Link="Shared\PartialFile.cs" />
+		<Compile Include="..\Shared\PathLock.cs" Link="Shared\PathLock.cs" />
 	</ItemGroup>
 
 </Project>

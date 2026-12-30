@@ -3,7 +3,7 @@
 	<!--
 		Naqel.Http as a plugin for the Naqel app. Its build output, with the manifest, is a plugin folder the host loads;
 		its package, made with -p:PackPlugins=true, is what the plugin catalog installs: the manifest at the root and
-		the assemblies in plugin/, with its own Naqel.Http and Naqel.Core, and without Naqel.Abstractions, which Naqel brings itself.
+		the assemblies in plugin/, with its own Naqel.Http, and without Naqel.Abstractions, which Naqel brings itself.
 	-->
 	<PropertyGroup>
 		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->

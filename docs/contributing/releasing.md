@@ -10,7 +10,7 @@ Two kinds of project have a version of their own, in their project file.
 
 **`Naqel.Abstractions`**, the plugin contracts. It says which plugins fit: a change that breaks a plugin raises the major version, an addition the minor one. It's published with the rest when it's new.
 
-**Each plugin.** Its version is raised only when the plugin changes: its own code, a library it carries, such as `Naqel.Core`, or a package it uses, or when the contracts have a new major version, for which it's built anew. A release publishes only the plugins that are new, always without a suffix, also with a preview of Naqel, and a new version of Naqel leaves the others as they are. Whether a plugin fits a Naqel is never read from its version, but from the version of the contracts it's built against ([more](../plugins/writing.md#versions)).
+**Each plugin.** Its version is raised only when the plugin changes: its own code, a library it carries, such as `Naqel.Http`, or a package it uses, or when the contracts have a new major version, for which it's built anew. A release publishes only the plugins that are new, always without a suffix, also with a preview of Naqel, and a new version of Naqel leaves the others as they are. Whether a plugin fits a Naqel is never read from its version, but from the version of the contracts it's built against ([more](../plugins/writing.md#versions)).
 
 The version of the app and the libraries, by build; a plugin's has the suffix only in the last two:
 

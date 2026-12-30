@@ -14,7 +14,7 @@ internal static class FileNames
 {
     /// <summary>
     /// The most UTF-8 bytes in a safe name. File systems allow 255; this leaves room for what's added to a name, such as
-    /// <see cref="FileCheckpointStore.Extension"/> or the <c>" (n)"</c> of <see cref="FileConflict.KeepBoth"/>.
+    /// a checkpoint's extension, or the <c>" (n)"</c> of a file that's kept beside another of its name.
     /// </summary>
     public const int MaxBytes = 255 - 18;
 
