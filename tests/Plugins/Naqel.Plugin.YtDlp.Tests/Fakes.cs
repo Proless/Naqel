@@ -340,15 +340,24 @@ internal sealed class FakeYtDlp : IToolRunner
         }
         output("[naqel-room] " + JsonSerializer.Serialize(new { answer = number, needs = Needs == null ? Content.Length : Needs(place) }));
         var answer = Path.Combine(answers, number.ToString(CultureInfo.InvariantCulture));
+        string? refusal = null;
         try
         {
-            while (!File.Exists(answer))
+            while (refusal == null)
             {
-                if (!Directory.Exists(answers))
+                try
+                {
+                    refusal = await File.ReadAllTextAsync(answer, cancellationToken);
+                }
+                catch (IOException) when (Directory.Exists(answers))
+                {
+                    // Not there yet, or only just: Windows lets nobody read it for a moment
+                    await Task.Delay(5, cancellationToken);
+                }
+                catch (IOException)
                 {
                     return "";
                 }
-                await Task.Delay(5, cancellationToken);
             }
         }
         catch (OperationCanceledException)
@@ -359,7 +368,6 @@ internal sealed class FakeYtDlp : IToolRunner
             }
             throw;
         }
-        var refusal = await File.ReadAllTextAsync(answer, cancellationToken);
         if (refusal.Length == 0)
         {
             return null;
