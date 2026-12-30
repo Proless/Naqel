@@ -1,0 +1,39 @@
+# Plugins
+
+Plugins add protocols, sites, kinds of storage and services to Naqel. They're under *Settings* › *Plugins*, where each can be turned off, removed and set up.
+
+## What comes with Naqel
+
+| Plugin | What it does |
+|---|---|
+| HTTP | Downloads from web addresses, and uploads to them |
+| BitTorrent | `magnet:` links and torrent files, with the files you choose, into any location, and seeding until a ratio you set |
+| yt-dlp | [Videos and their sound](yt-dlp.md) from YouTube, Vimeo and more than 1,600 other sites |
+| Real-Debrid | [File hosts and torrents](real-debrid.md) through your Real-Debrid account |
+| WebDAV, SFTP, SMB | [Locations](../using.md#locations) on a NAS, a server or a cloud such as Nextcloud |
+| ntfy, Gotify, Webhook | [Notifications](notifications.md) when a transfer completes or fails |
+
+## Installing more
+
+*Add plugin* lists the plugins on nuget.org that fit your Naqel, and those of any other source you add under *Plugin sources*: a NuGet feed or a folder with packages.
+
+A plugin you have yourself, or [wrote](writing.md), is installed there too, with *Install from file* or *Install from folder*. It can be a NuGet package, a ZIP file, or a folder with its files. It's then marked *Local*: nothing updates it, and installing it again replaces it.
+
+Updates are offered in the plugin's row. Plugins that come with Naqel are also updated with it.
+
+## Who a plugin is from
+
+**A plugin can do whatever Naqel can,** such as reading your files and using your accounts, and its name says nothing about who made it. So install only those from people you trust. The list says who offers each:
+
+| Mark | What it means |
+|---|---|
+| *Official* | It comes with Naqel, or Naqel's own account on nuget.org owns it |
+| *Verified* | nuget.org keeps the beginning of its id for its owner |
+| *by …* | On nuget.org, the accounts that own it. In any other source nobody checks that |
+| *Local* | You installed it from a file or a folder |
+
+Naqel asks before it installs the first plugin of an owner or a source you haven't used, and before another's plugin takes the place of one with the same id. Updates come only from where the plugin came from. A package that nuget.org didn't sign, or that was changed since, isn't installed.
+
+## Whether a plugin fits
+
+A plugin has its own version, which says nothing about which Naqel it's for. What counts is the version of the plugin contracts it's built against: it runs with every Naqel whose contracts have the same major version and are no older. Naqel checks that itself and marks one that doesn't fit *Incompatible*. *About* says which version yours has under *API versions*.

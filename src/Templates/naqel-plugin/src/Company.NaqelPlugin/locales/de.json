@@ -1,0 +1,12 @@
+{
+  "description": "Lädt Dateien und Repositorys von ihren Seiten auf GitHub herunter.",
+  "settings": {
+    "repositories": {
+      "title": "Repositorys herunterladen",
+      "description": "Lädt einen Link zu einem Repository als ZIP-Datei herunter."
+    }
+  },
+  "messages": {
+    "folder": "GitHub kann keinen Ordner herunterladen. Verwenden Sie den Link zum Repository oder zu einer Datei."
+  }
+}

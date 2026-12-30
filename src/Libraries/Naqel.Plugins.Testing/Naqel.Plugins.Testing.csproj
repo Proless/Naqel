@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- What the tests of a plugin for the Naqel app need: Naqel as the plugin sees it, faked. For any test framework -->
+	<PropertyGroup>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Description>Tests plugins for the Naqel app: a fake Naqel that a plugin registers with, whose settings, entries, accounts, jobs and language a test sets, and a check of the plugin's translations. For any test framework.</Description>
+		<PackageTags>naqel;plugin;testing</PackageTags>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Naqel.Abstractions\Naqel.Abstractions.csproj" />
+		<!-- ICU MessageFormat, as the app has it, so a message reads in a test as it does there -->
+		<PackageReference Include="MessageFormat" />
+	</ItemGroup>
+
+	<!-- How the app words a plugin's messages, compiled in, as the app isn't a package -->
+	<ItemGroup>
+		<Compile Include="..\..\App\Naqel.Manager\Plugins\PluginLocalizer.cs" Link="PluginLocalizer.cs" />
+	</ItemGroup>
+
+</Project>

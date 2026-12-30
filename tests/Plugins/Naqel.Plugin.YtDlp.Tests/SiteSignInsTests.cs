@@ -2,6 +2,7 @@ using System.Text.Json;
 using Naqel.Files;
 using Naqel.Manager;
 using Naqel.Plugins;
+using Naqel.Plugins.Testing;
 using Naqel.Storage;
 
 namespace Naqel.Plugin.YtDlp.Tests;
@@ -20,7 +21,7 @@ public sealed class SiteSignInsTests : IAsyncLifetime
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelSiteSignInsTests", Guid.NewGuid().ToString("N"));
     private readonly FakeYtDlp _ytDlp = new();
     private readonly ManualTime _time = new(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000));
-    private readonly Localizer _localizer = new();
+    private readonly FakeNaqel _naqel = new();
     private readonly MemorySecretStore _secrets = new();
     private YtDlpEngine _engine = null!;
     private JobManager _manager = null!;
@@ -38,7 +39,7 @@ public sealed class SiteSignInsTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(SignInFolder, "old", "cookies.txt"), "old", Token);
         var tools = new YtDlpTools(Path.Combine(_temp, "plugin", "tools"), new HttpClient(new FakeReleases(ToolPlatform.Current)), _ytDlp, sources: FakeReleases.Sources);
         var accounts = new LateAccounts();
-        _engine = new YtDlpEngine(key => key == YtDlpPlugin.AutoUpdateSetting ? "false" : null, tools, _ytDlp, Path.Combine(_temp, "plugin"), new HttpClient(new FakePictures()), accounts, new FakeEntries(), _localizer,
+        _engine = new YtDlpEngine(key => key == YtDlpPlugin.AutoUpdateSetting ? "false" : null, tools, _ytDlp, Path.Combine(_temp, "plugin"), new HttpClient(new FakePictures()), accounts, new FakeEntries(), _naqel.Localizer,
             new Browsers(new Dictionary<string, IReadOnlyList<string>> { ["chrome"] = [Path.Combine(_temp, "chrome")], ["firefox"] = [Path.Combine(_temp, "none"), Path.Combine(_temp, "firefox")] }), _time);
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Path.Combine(_temp, "downloads")));
@@ -329,10 +330,10 @@ public sealed class SiteSignInsTests : IAsyncLifetime
     public async Task Where_a_sign_in_is_missing_its_said_so_and_where_theres_one_that_it_ended(string error, string reason)
     {
         _ytDlp.Error = error;
-        _localizer.Messages["signIn"] = "{reason} Bitte anmelden.";
+        _naqel.Environment.Language = "de";
 
         var looked = await Assert.ThrowsAsync<TransferException>(() => _engine.InspectAsync(Clip, new Dictionary<string, string>(), Token));
-        Assert.Equal((TransferErrorKind.Unauthorized, $"{reason} Bitte anmelden."), (looked.Kind, looked.Message));
+        Assert.Equal((TransferErrorKind.Unauthorized, $"{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut."), (looked.Kind, looked.Message));
         var failed = await FailedAsync();
         Assert.Equal((TransferErrorKind.Unauthorized, "errors.signIn", reason, $"{reason} Sign in to the site under Accounts, then retry.", false),
             (failed.Kind, failed.Key, failed.Arguments["reason"], failed.Message, failed.IsTransient));

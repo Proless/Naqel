@@ -6,7 +6,11 @@
     <Project Path="src/Libraries/Naqel.Http/Naqel.Http.csproj" />
     <Project Path="src/Libraries/Naqel.WebDav/Naqel.WebDav.csproj" />
     <Project Path="src/Libraries/Naqel.Sftp/Naqel.Sftp.csproj" />
+    <Project Path="src/Libraries/Naqel.Plugins.Testing/Naqel.Plugins.Testing.csproj" />
     <Project Path="src/Libraries/Naqel.Smb/Naqel.Smb.csproj" />
+  </Folder>
+  <Folder Name="/src/Templates/">
+    <Project Path="src/Templates/Naqel.Templates.csproj" />
   </Folder>
   <Folder Name="/src/App/">
     <Project Path="src/App/Naqel.Application/Naqel.Application.csproj" />

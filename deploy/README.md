@@ -1,6 +1,6 @@
 # Deploy
 
-What installs Naqel. [Releasing](../docs/contributing/releasing.md) says how it's built and published; a guide for users comes later ([roadmap](../ROADMAP.md)).
+What installs Naqel. [Releasing](../docs/contributing/releasing.md) says how it's built and published; [installing](../docs/install.md) is the guide for users.
 
 | Folder | What |
 |---|---|

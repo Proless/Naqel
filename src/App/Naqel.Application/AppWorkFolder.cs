@@ -177,14 +177,17 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
         }
         try
         {
-            var trying = Task.Run(async () =>
+            var start = new Task<Task<LocationDetails>>(async () =>
             {
                 Try(folder);
                 var details = await StorageOf(folder).GetDetailsAsync(CancellationToken.None).ConfigureAwait(false);
                 return new LocationDetails { Path = folder, Backend = details.Backend, BackendType = details.BackendType, Available = details.Available, Total = details.Total };
-            }, CancellationToken.None);
+            });
+            var trying = start.Unwrap();
+            // Before it starts, so whoever disposes of this meanwhile waits for it
             _trying[trying] = true;
             _ = trying.ContinueWith(done => _trying.TryRemove(done, out _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            start.Start(TaskScheduler.Default);
             return await trying.WaitAsync(AnswersWithin, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException)

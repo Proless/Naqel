@@ -136,6 +136,6 @@ public sealed class HttpPluginTests : IDisposable
 
         var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
 
-        Fakes.PluginTranslationAssert.Complete(set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Plugin.Http"), ["ar", "de"]);
+        await Fakes.PluginTranslationAssert.CompleteAsync(set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Plugin.Http"));
     }
 }

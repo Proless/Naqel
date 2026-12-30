@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Company.NaqelPlugin/Company.NaqelPlugin.csproj" />
+  <Project Path="tests/Company.NaqelPlugin.Tests/Company.NaqelPlugin.Tests.csproj" />
+</Solution>

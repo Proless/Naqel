@@ -31,6 +31,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\src\App\Naqel.Manager\Naqel.Manager.csproj" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Plugins.Testing\Naqel.Plugins.Testing.csproj" />
 		<!-- Built first, but not referenced: the tests copy it into a plugins folder and load it from there -->
 		<ProjectReference Include="..\Naqel.TestPlugin\Naqel.TestPlugin.csproj" ReferenceOutputAssembly="false" Private="false" />
 		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.Http\Naqel.Plugin.Http.csproj" ReferenceOutputAssembly="false" Private="false" />

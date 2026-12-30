@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Naqel.Manager;
 using Naqel.Plugins;
+using Naqel.Plugins.Testing;
 
 namespace Naqel.Plugin.YtDlp.Tests;
 
@@ -139,7 +140,14 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.True(engine.CanHandle(new Uri("https://www.arte.tv/en/videos/088501-000-A/mexico/")));
         Assert.False(engine.CanHandle(new Uri("https://drive.google.com/file/d/0ByeS4oOUV-49Zzh4R1J6R09zazQ/view")));
 
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages, Texts, ("version", []), ("duration", []), ("videos", []), ("channel", []), ("leftOut", []));
+        await using var naqel = new FakeNaqel();
+        naqel.Register(new YtDlpPlugin());
+        Assert.Empty(naqel.FindTranslationProblems(["ar", "de"], new PluginTexts
+        {
+            Messages = Messages.ToDictionary(),
+            Others = Texts.ToDictionary(),
+            Facts = new Dictionary<string, IReadOnlyList<string>> { ["version"] = [], ["duration"] = [], ["videos"] = [], ["channel"] = [], ["leftOut"] = [] }
+        }));
     }
 
     [Fact]

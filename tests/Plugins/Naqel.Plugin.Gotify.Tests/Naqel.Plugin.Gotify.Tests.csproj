@@ -18,16 +18,17 @@
 	<ItemGroup>
 		<Using Include="Xunit" />
 		<Using Include="Naqel.Plugin.Notifications.Tests" />
+		<Using Include="Naqel.Plugins.Testing" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\EnglishTests.cs" Link="Fakes\EnglishTests.cs" />
-		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\PluginTranslationAssert.cs" Link="Fakes\PluginTranslationAssert.cs" />
 		<Compile Include="..\Notifications\NotificationFakes.cs" Link="Fakes\NotificationFakes.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\src\App\Naqel.Manager\Naqel.Manager.csproj" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Plugins.Testing\Naqel.Plugins.Testing.csproj" />
 		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.Gotify\Naqel.Plugin.Gotify.csproj" />
 	</ItemGroup>
 

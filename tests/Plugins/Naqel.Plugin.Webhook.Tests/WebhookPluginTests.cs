@@ -15,7 +15,7 @@ public sealed class WebhookPluginTests : IDisposable
 {
     private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "webhook-plugin");
 
-    // What a webhook gets for a transfer that failed, word for word as src/Plugins/README.md shows it
+    // What a webhook gets for a transfer that failed, word for word as docs/plugins/notifications.md shows it
     private const string FailedPayload = """
         {
           "event": "failed",
@@ -51,9 +51,10 @@ public sealed class WebhookPluginTests : IDisposable
         """;
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelWebhookPluginTests", Guid.NewGuid().ToString("N"));
-    private readonly Entries _webhooks = new("webhook");
-    private readonly Localizer _localizer = new();
+    private readonly FakeNaqel _naqel = new();
     private readonly Services _services = new();
+
+    public WebhookPluginTests() => _naqel.Register(new WebhookPlugin());
 
     public void Dispose()
     {
@@ -68,9 +69,7 @@ public sealed class WebhookPluginTests : IDisposable
         }
     }
 
-    private WebhookNotifier Notifier() => new(_services.Client, _webhooks, _localizer, new AppEnvironment("1.2.3"));
-
-    private static PluginEntry Webhook(string name, params (string Key, string Value)[] values) => Entry(name, [("authentication", "none"), .. values]);
+    private WebhookNotifier Notifier() => new(_services.Client, _naqel.Entries, _naqel.Localizer, new FakeEnvironment { Version = "1.2.3" });
 
     private static string Hook(string name) => $"https://{name}.example.com/naqel";
 
@@ -92,7 +91,7 @@ public sealed class WebhookPluginTests : IDisposable
         // Each webhook can be tried from its settings
         var test = Assert.Single(plugin.Actions);
         Assert.Equal(("test", "webhook"), (test.Key, test.EntryKind));
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Messages, ("notAHeader", "“{header}” isn't a valid header name")]);
+        Assert.Empty(_naqel.TranslationProblems(("notAHeader", "“{header}” isn't a valid header name")));
     }
 
     [Fact]
@@ -145,6 +144,8 @@ public sealed class WebhookPluginTests : IDisposable
             ["failed"] = "true"
         }, values);
         plugin.CheckEntry("webhook", values);
+        // And the fake Naqel gives a plugin the same
+        Assert.Equal(values, _naqel.Entries.Add("webhook", "Same", new Dictionary<string, string> { ["url"] = "https://hooks.example.com/naqel", ["authentication"] = "bearer", ["token"] = "t0ken", ["user"] = "left over from basic" }).Values);
         Assert.Equal("ftp://example.com/ isn't an http or https URL",
             Assert.Throws<ArgumentException>(() => plugin.CheckEntry("webhook", new Dictionary<string, string> { ["url"] = "ftp://example.com/" })).Message);
         Assert.Equal("“Content-Type” isn't a valid header name",
@@ -155,7 +156,7 @@ public sealed class WebhookPluginTests : IDisposable
     [Fact]
     public async Task A_failed_transfer_is_posted_as_the_docs_show_it()
     {
-        _webhooks.Add(Webhook("Home Assistant", ("url", "http://hooks.example.com/naqel?secret=1")));
+        _naqel.Add("Home Assistant", ("url", "http://hooks.example.com/naqel?secret=1"));
 
         await Notifier().OnEventAsync(Failed() with { Job = Failed().Job with { Id = "3f2a9c1e5b7d4e8a9c0b1d2e3f4a5b6c", Engine = "naqel" } }, Token);
 
@@ -171,10 +172,10 @@ public sealed class WebhookPluginTests : IDisposable
     [Fact]
     public async Task Each_webhook_signs_in_its_own_way_and_gets_only_what_it_wants()
     {
-        _webhooks.Add(Webhook("Bearer", ("url", "https://one.example.com/"), ("authentication", "bearer"), ("token", "t0ken")));
-        _webhooks.Add(Webhook("Basic", ("url", "https://two.example.com/"), ("authentication", "basic"), ("user", "naqel"), ("password", "pässwort")));
-        _webhooks.Add(Webhook("Header", ("url", "https://three.example.com/"), ("authentication", "header"), ("header", "X-Api-Key"), ("headerValue", "k3y"),
-            ("completed", "false")));
+        _naqel.Add("Bearer", ("url", "https://one.example.com/"), ("authentication", "bearer"), ("token", "t0ken"));
+        _naqel.Add("Basic", ("url", "https://two.example.com/"), ("authentication", "basic"), ("user", "naqel"), ("password", "pässwort"));
+        _naqel.Add("Header", ("url", "https://three.example.com/"), ("authentication", "header"), ("header", "X-Api-Key"), ("headerValue", "k3y"),
+            ("completed", "false"));
 
         await Notifier().OnEventAsync(Completed(), Token);
         await Notifier().OnEventAsync(Failed(), Token);
@@ -197,7 +198,7 @@ public sealed class WebhookPluginTests : IDisposable
     [Fact]
     public async Task A_completed_transfer_is_named_as_the_web_ui_names_it()
     {
-        _webhooks.Add(Webhook("Hook", ("url", "https://hooks.example.com/")));
+        _naqel.Add("Hook", ("url", "https://hooks.example.com/"));
         var notifier = Notifier();
 
         await notifier.OnEventAsync(Completed(), Token);
@@ -212,6 +213,6 @@ public sealed class WebhookPluginTests : IDisposable
 
     [Fact]
     public Task A_webhook_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
-        AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _webhooks, _services, Hook,
+        AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _naqel, _services, Hook,
             "The webhook Refusing responded with 403 Forbidden; The webhook Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
 }

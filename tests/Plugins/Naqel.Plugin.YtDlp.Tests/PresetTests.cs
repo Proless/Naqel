@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Naqel.Plugins;
+using Naqel.Plugins.Testing;
 
 namespace Naqel.Plugin.YtDlp.Tests;
 
@@ -8,7 +9,7 @@ namespace Naqel.Plugin.YtDlp.Tests;
 /// </summary>
 public sealed class PresetTests
 {
-    private readonly Localizer _localizer = new();
+    private readonly IPluginLocalizer _localizer = new FakeNaqel().Localizer;
 
     [Fact]
     public void Naqels_own_can_all_be_downloaded_with()

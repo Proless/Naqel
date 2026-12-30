@@ -1,0 +1,76 @@
+#nullable enable
+Naqel.Plugins.Testing.FakeAccounts
+Naqel.Plugins.Testing.FakeAccounts.FakeAccounts() -> void
+Naqel.Plugins.Testing.FakeEnvironment.LanguageChanged -> System.Action?
+Naqel.Plugins.Testing.FakeEnvironment
+Naqel.Plugins.Testing.FakeEnvironment.FakeEnvironment() -> void
+Naqel.Plugins.Testing.FakeEntries
+Naqel.Plugins.Testing.FakeEntries.FakeEntries() -> void
+Naqel.Plugins.Testing.FakeJobs
+Naqel.Plugins.Testing.FakeJobs.FakeJobs() -> void
+Naqel.Plugins.Testing.FakeEntries.Changed -> System.Action<string!>?
+Naqel.Plugins.Testing.FakeSettings.Changed -> System.Action<string!>?
+Naqel.Plugins.Testing.FakeSettings
+Naqel.Plugins.Testing.FakeSettings.FakeSettings() -> void
+Naqel.Plugins.Testing.PluginTexts
+override Naqel.Plugins.Testing.PluginTexts.ToString() -> string!
+static Naqel.Plugins.Testing.PluginTexts.operator !=(Naqel.Plugins.Testing.PluginTexts? left, Naqel.Plugins.Testing.PluginTexts? right) -> bool
+static Naqel.Plugins.Testing.PluginTexts.operator ==(Naqel.Plugins.Testing.PluginTexts? left, Naqel.Plugins.Testing.PluginTexts? right) -> bool
+override Naqel.Plugins.Testing.PluginTexts.GetHashCode() -> int
+override Naqel.Plugins.Testing.PluginTexts.Equals(object? obj) -> bool
+Naqel.Plugins.Testing.PluginTexts.Equals(Naqel.Plugins.Testing.PluginTexts? other) -> bool
+Naqel.Plugins.Testing.PluginTexts.<Clone>$() -> Naqel.Plugins.Testing.PluginTexts!
+Naqel.Plugins.Testing.PluginTexts.PluginTexts() -> void
+Naqel.Plugins.Testing.FakeNaqel
+Naqel.Plugins.Testing.FakeEnvironment.Version.get -> string!
+Naqel.Plugins.Testing.FakeJobs.All.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.JobInfo!>!
+Naqel.Plugins.Testing.FakeEnvironment.Version.set -> void
+Naqel.Plugins.Testing.FakeEnvironment.Language.get -> string!
+Naqel.Plugins.Testing.PluginTexts.Messages.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.Testing.FakeSettings.Definitions.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Plugins.Testing.FakeEnvironment.Language.set -> void
+Naqel.Plugins.Testing.FakeAccounts.Add(Naqel.Plugins.AccountInfo! account, string! token, string? refreshed = null) -> void
+Naqel.Plugins.Testing.PluginTexts.Messages.init -> void
+Naqel.Plugins.Testing.FakeAccounts.Clear() -> void
+Naqel.Plugins.Testing.PluginTexts.Facts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+Naqel.Plugins.Testing.PluginTexts.Others.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.Testing.PluginTexts.Others.init -> void
+Naqel.Plugins.Testing.FakeEnvironment.Culture.get -> System.Globalization.CultureInfo!
+Naqel.Plugins.Testing.PluginTexts.Facts.init -> void
+Naqel.Plugins.Testing.FakeSettings.Groups.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingGroup!>!
+Naqel.Plugins.Testing.FakeNaqel.FakeNaqel(string? pluginDirectory = null) -> void
+Naqel.Plugins.Testing.FakeNaqel.Manifest.get -> Naqel.Plugins.PluginManifest!
+Naqel.Plugins.Testing.FakeNaqel.Settings.get -> Naqel.Plugins.Testing.FakeSettings!
+Naqel.Plugins.Testing.FakeSettings.this[string! key].get -> string?
+Naqel.Plugins.Testing.FakeJobs.Added.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.NewJob!>!
+Naqel.Plugins.Testing.FakeEntries.Add(string! kind, string! name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! values) -> Naqel.Plugins.PluginEntry!
+Naqel.Plugins.Testing.FakeNaqel.Environment.get -> Naqel.Plugins.Testing.FakeEnvironment!
+Naqel.Plugins.Testing.FakeJobs.Set(Naqel.Plugins.JobInfo! job) -> void
+Naqel.Plugins.Testing.FakeNaqel.Entries.get -> Naqel.Plugins.Testing.FakeEntries!
+Naqel.Plugins.Testing.FakeNaqel.Jobs.get -> Naqel.Plugins.Testing.FakeJobs!
+Naqel.Plugins.Testing.FakeNaqel.Accounts.get -> Naqel.Plugins.Testing.FakeAccounts!
+Naqel.Plugins.Testing.FakeAccounts.OfService(string! service) -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.AccountInfo!>!
+Naqel.Plugins.Testing.FakeNaqel.Localizer.get -> Naqel.Plugins.IPluginLocalizer!
+Naqel.Plugins.Testing.FakeNaqel.DataDirectory.get -> string!
+Naqel.Plugins.Testing.FakeEntries.Remove(Naqel.Plugins.PluginEntry! entry) -> void
+Naqel.Plugins.Testing.FakeSettings.this[string! key].set -> void
+Naqel.Plugins.Testing.FakeSettings.GetValue(string! key) -> string?
+Naqel.Plugins.Testing.FakeNaqel.Resolvers.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TransferResolver!>!
+Naqel.Plugins.Testing.FakeNaqel.Engines.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ITransferEngine!>!
+Naqel.Plugins.Testing.FakeNaqel.Observers.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.IJobObserver!>!
+Naqel.Plugins.Testing.FakeNaqel.StorageKinds.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.StorageKind!>!
+Naqel.Plugins.Testing.FakeNaqel.AccountProviders.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.IAccountProvider!>!
+Naqel.Plugins.Testing.FakeJobs.AddAsync(Naqel.Plugins.NewJob! job, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.JobInfo!>!
+Naqel.Plugins.Testing.FakeEntries.OfKind(string! kind) -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginEntry!>!
+Naqel.Plugins.Testing.FakeNaqel.Actions.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginAction!>!
+Naqel.Plugins.Testing.FakeAccounts.GetTokenAsync(string! service, string! accountId, bool refresh, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
+Naqel.Plugins.Testing.FakeNaqel.EntryKinds.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EntryKind!>!
+Naqel.Plugins.Testing.FakeNaqel.Pages.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginPage!>!
+Naqel.Plugins.Testing.FakeNaqel.BackgroundWork.get -> System.Collections.Generic.IReadOnlyList<System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>!>!
+Naqel.Plugins.Testing.FakeNaqel.CheckSettings(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! changes) -> void
+Naqel.Plugins.Testing.FakeNaqel.Register(Naqel.Plugins.INaqelPlugin! plugin) -> void
+Naqel.Plugins.Testing.FakeNaqel.CheckEntry(string! kind, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! values) -> void
+Naqel.Plugins.Testing.FakeNaqel.ShowPageAsync(string! key, Naqel.Plugins.PageRequest? request = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.PageResponse!>!
+Naqel.Plugins.Testing.FakeNaqel.RunActionAsync(string! key, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? values = null, string? entryKind = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+Naqel.Plugins.Testing.FakeNaqel.FindTranslationProblems(System.Collections.Generic.IEnumerable<string!>! languages, Naqel.Plugins.Testing.PluginTexts? texts = null) -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.Testing.FakeNaqel.DisposeAsync() -> System.Threading.Tasks.ValueTask
