@@ -5,9 +5,9 @@ import { ensureLocations, screenshots, servers, settled } from './servers'
 test.use({ baseURL: servers.actions })
 
 /** A download that takes about 40 s, at 50 KB/s, so it can be paused and resumed while it runs */
-async function slowJob(request: APIRequestContext): Promise<string> {
+async function slowJob(request: APIRequestContext, labels: string[] = []): Promise<string> {
   const added = await request.post('/api/v1/jobs', {
-    data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', limits: { maxBytesPerSecond: 50_000 } },
+    data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', limits: { maxBytesPerSecond: 50_000 }, labels },
   })
   expect(added.status()).toBe(201)
   return ((await added.json()) as { id: string }).id
@@ -144,12 +144,12 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   await expect(details.getByRole('link', { name: 'e2e-out' })).toHaveAttribute('href', '/locations/e2e-out')
   await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(0)
   await expect(details.getByRole('button', { name: 'Apply limits' })).toHaveCount(0)
-  // One another transfer has is found by typing a part of it, which doesn't become one itself
-  const other = await request.post('/api/v1/jobs', { data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', labels: ['known-elsewhere'] } })
-  expect(other.ok()).toBe(true)
+  // One another transfer has is found by typing a part of it, which doesn't become one itself. That transfer is slow, as the
+  // notice of one that completes lies over the details' buttons
+  const other = await slowJob(request, ['known-elsewhere'])
   await details.getByLabel('Labels').fill('elsew')
   await details.getByTestId('known-labels').getByRole('button', { name: 'known-elsewhere' }).click()
-  await request.post('/api/v1/jobs/remove', { data: [((await other.json()) as { id: string }).id] })
+  await request.post('/api/v1/jobs/remove', { data: [other] })
   await details.getByLabel('Labels').fill('e2e-label')
   // Without Enter, too, as leaving the field adds what's typed
   await details.getByRole('button', { name: 'Save' }).click()
