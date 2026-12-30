@@ -113,6 +113,37 @@ public sealed class PluginGuardTests
         await EventuallyAsync(() => stuck.WasTold, () => "the observer was told to stop");
     }
 
+    [Fact]
+    public async Task An_engine_that_never_takes_back_its_jobs_is_waited_for_once_as_naqel_starts()
+    {
+        var store = new MemoryJobStore();
+        await using (var before = new JobManager(new JobManagerOptions { Store = store, Engines = { new FakeEngine("slow", "slow"), new FakeEngine() } }))
+        {
+            await before.StartAsync(Token);
+            foreach (var link in new[] { "slow://host/a", "slow://host/b", "fake://host/c" })
+            {
+                var job = await before.AddAsync(new Uri(link), Downloads, cancellationToken: Token);
+                await EventuallyAsync(() => before.Find(job.Id)?.State == JobState.Preparing, () => $"{link} started");
+            }
+        }
+        var time = new ManualTime();
+        var hanging = new FakeEngine("slow", "slow") { Attaching = new TaskCompletionSource<IEngineJob?>().Task };
+        await using var manager = new JobManager(new JobManagerOptions { Store = store, Engines = { hanging, new FakeEngine() }, TimeProvider = time });
+
+        var starting = manager.StartAsync(Token);
+        await EventuallyAsync(() => hanging.Attaches == 1, () => "it was asked for a job");
+        await EventuallyAsync(() =>
+        {
+            time.Advance(TimeSpan.FromMinutes(1));
+            return starting.IsCompleted;
+        }, () => "Naqel started");
+        await starting;
+
+        Assert.Equal(1, hanging.Attaches);
+        Assert.Equal([JobState.Failed, JobState.Failed], manager.Jobs.Where(job => job.Engine == "slow").Select(job => job.State));
+        Assert.NotEqual(JobState.Failed, manager.Jobs.Single(job => job.Engine != "slow").State);
+    }
+
     private sealed class BrokenResolver : ISourceResolver
     {
         public bool CanResolve(Uri reference) => Broken<bool>();

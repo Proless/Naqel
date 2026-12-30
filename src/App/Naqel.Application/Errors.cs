@@ -1,4 +1,5 @@
 using Naqel.Contracts;
+using Naqel.Manager;
 using Naqel.Plugins;
 
 namespace Naqel.Application;
@@ -67,6 +68,7 @@ internal static class Errors
     private static NaqelException? Map(Exception exception) => exception switch
     {
         NaqelException or OperationCanceledException => null,
+        PluginProblemException { Problem: var problem } => ErrorMessages.Create(NaqelErrorCode.InvalidArgument, problem.Key, exception, [.. problem.Arguments.Select(argument => (argument.Key, (object?)argument.Value))]),
         KeyNotFoundException => new(NaqelErrorCode.NotFound, exception.Message, exception),
         TransferException { Kind: TransferErrorKind.Unsupported } => new(NaqelErrorCode.UnsupportedLink, exception.Message, exception),
         TransferException { Kind: TransferErrorKind.NotFound } => new(NaqelErrorCode.NotFound, exception.Message, exception),

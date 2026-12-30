@@ -63,7 +63,7 @@ public sealed class Plugin : INaqelPlugin
 
 `context` is what Naqel gives it: its settings, its entries, the user's accounts, the transfers, a localizer, and a `DataDirectory` of its own.
 
-The resolver does the work. `CanResolve` is asked for every link the user pastes, so it only looks at the link, and never at the network. `ResolveAsync` says what a link leads to. Here that's another link, which Naqel resolves in turn, so its HTTP plugin does the download:
+The resolver does the work. `CanResolve` is asked for every link the user pastes, so it only looks at the link, and never at the network: a plugin that takes longer than ten seconds to answer is left out until it does. `ResolveAsync` says what a link leads to. Here that's another link, which Naqel resolves in turn, so its HTTP plugin does the download:
 
 ```csharp
 Resolved next = new ResolvedReference(new Uri($"https://github.com/{file}"));
@@ -223,4 +223,4 @@ The plugin's version is yours, and has nothing to do with Naqel's. Raise it with
 
 Which Naqel it runs on is decided by the version of `Naqel.Abstractions` it's built against, which the build records. It runs with the same major version that's no older: built against 3.1, with 3.1 and 3.4, but not with 3.0, which may lack something it uses, nor with 4.0. So refer to the oldest version that has what you need, and publish a new version of the plugin for each new major one.
 
-`Naqel.Abstractions` is all a plugin shares with Naqel, so its reference has `ExcludeAssets="runtime"`. Every other library, `Naqel.Core` and `Naqel.Http` too, comes along in the plugin's own folder, in the version you built and tested with. Until Naqel's first stable release, the contracts may change with any release.
+`Naqel.Abstractions` is all a plugin shares with Naqel, so its reference has `ExcludeAssets="runtime"`. Every other library, `Naqel.Core` and `Naqel.Http` too, comes along in the plugin's own folder, in the version you built and tested with. A plugin that needs a library it doesn't bring isn't loaded, even if Naqel has that library itself. Until Naqel's first stable release, the contracts may change with any release.

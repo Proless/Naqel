@@ -85,8 +85,18 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
         return job;
     }
 
+    /// <summary>What taking back a job waits for, when not for nothing.</summary>
+    public Task<IEngineJob?>? Attaching { get; init; }
+
+    public int Attaches { get; private set; }
+
     public Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
     {
+        Attaches++;
+        if (Attaching != null)
+        {
+            return Attaching;
+        }
         var job = ForgetJobs ? null : Jobs.FirstOrDefault(job => job.Id == engineJobId);
         if (job != null)
         {

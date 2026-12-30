@@ -37,12 +37,14 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private readonly JobOperations _jobs;
     private readonly LocationOperations _locations;
     private readonly PromptOperations _prompts;
+    private readonly FailedStarts _starts;
 
     private NaqelApp(NaqelAppOptions options, string data, NaqelDatabase database)
     {
         _options = options;
         _data = data;
         Database = database;
+        _starts = new FailedStarts(data, options.TimeProvider);
         AppSettings = new AppSettingsStore(database.Settings, options.DefaultPluginSources);
         PluginSources = new PluginSources(PluginsDirectory, options.BundledPlugins, AppSettings);
         Events = new EventHub(capacity: 10_000);
@@ -151,6 +153,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal DestinationRules Rules { get; }
 
     /// <summary>
+    /// Has Naqel go on when a plugin's code crashes on a thread of its own. For the whole process, so its entry point calls
+    /// it, before anything else.
+    /// </summary>
+    public static void SurvivePluginCrashes() => PluginGuard.SurviveCrashes();
+
+    /// <summary>
     /// Starts Naqel on its data folder: opens the database, loads the plugins, brings back the storage locations and
     /// the jobs, and starts the queue.
     /// </summary>
@@ -221,6 +229,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _stopping.Dispose();
         _changes.Dispose();
         await WorkFolder.DisposeAsync().ConfigureAwait(false);
+        _starts.Dispose();
     }
 
     // What a location lacks, or null where it's there, or isn't a folder of this computer
@@ -259,6 +268,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     private async Task StartCoreAsync(CancellationToken cancellationToken)
     {
+        var withoutOthers = _starts.Begin();
         await AppSettings.LoadAsync(cancellationToken).ConfigureAwait(false);
         await PluginSources.InstallBundledAsync(cancellationToken).ConfigureAwait(false);
         var settings = AppSettings.Current;
@@ -278,7 +288,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             _host.AddBuiltIn(builtIn.Id, builtIn.Register);
         }
-        var set = await _host.LoadAsync(await AppSettings.LoadDisabledPluginsAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        if (withoutOthers)
+        {
+            System.Diagnostics.Trace.TraceWarning("Naqel failed to start twice in a row, so it starts without the plugins that aren't its own");
+        }
+        var set = await _host.LoadAsync(await AppSettings.LoadDisabledPluginsAsync(cancellationToken).ConfigureAwait(false),
+            withoutOthers ? manifest => PluginSources.Catalog.OriginOf(manifest.Id)?.Official != true : null, cancellationToken).ConfigureAwait(false);
         await LocationRegistry.LoadAsync(cancellationToken).ConfigureAwait(false);
         await Mounts.LoadAsync(cancellationToken).ConfigureAwait(false);
         await WorkFolder.LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -344,6 +359,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _progress = Task.Run(() => new ProgressReporter(_manager, Events, Speeds, _options.TimeProvider, _options.ProgressInterval).RunAsync(_stopping.Token), CancellationToken.None);
         // Last, once all of Naqel is there for them
         _runtime.StartWork();
+        _starts.Started();
     }
 
     private void RegisterBuiltIn(IPluginRegistry registry)

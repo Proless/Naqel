@@ -54,6 +54,8 @@ Look at the transfer first: *Details* says what went wrong, and whether Naqel tr
 
 | What you see | What to do |
 |---|---|
-| *Failed to load* | Its row says why. Install it again, or a newer version |
+| *Failed to load* | Its row says why, such as a library it doesn't include. Install it again, or a newer version. If it still fails, its author has to fix it |
+| *Not loaded, as Naqel failed to start twice in a row* | Naqel left out the plugins that don't come with it, as one of them may be why. Turn them off and on again one at a time |
+| *Not responding* | It didn't answer in time, so Naqel goes on without it until it does. If it stays that way, restart Naqel, or turn it off |
 | *Incompatible* | It's built for other plugin contracts than this Naqel has. Update the older of the two |
 | *Restart Naqel to finish* | A file of the plugin was in use. The change is made at the next start |

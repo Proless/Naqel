@@ -1,5 +1,7 @@
+using Naqel.Application;
 using Naqel.Server;
 
+NaqelApp.SurvivePluginCrashes();
 var app = NaqelServer.Create(args);
 await app.RunAsync().ConfigureAwait(false);
 

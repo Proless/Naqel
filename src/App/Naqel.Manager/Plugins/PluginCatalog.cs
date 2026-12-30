@@ -376,7 +376,8 @@ public sealed class PluginCatalog
     /// <param name="cancellationToken">Stops installing</param>
     /// <returns>The plugin's manifest, and who it's from</returns>
     /// <exception cref="KeyNotFoundException">No source has the package, or that version of it</exception>
-    /// <exception cref="InvalidDataException">The package isn't a plugin this Naqel can load</exception>
+    /// <exception cref="InvalidDataException">The package isn't a plugin</exception>
+    /// <exception cref="PluginProblemException">It's a plugin this Naqel can't load, and why</exception>
     public async Task<InstalledPackage> InstallAsync(string id, string? version = null, string? source = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
@@ -409,7 +410,8 @@ public sealed class PluginCatalog
     /// <summary>
     /// Reads a plugin the user has as a file, to install it with <see cref="InstallAsync(PluginFile, CancellationToken)"/>.
     /// </summary>
-    /// <exception cref="InvalidDataException">It isn't a plugin this Naqel can load, and why, as the end of a sentence</exception>
+    /// <exception cref="InvalidDataException">It isn't a plugin, and why, as the end of a sentence</exception>
+    /// <exception cref="PluginProblemException">It's a plugin this Naqel can't load, and why</exception>
     public Task<PluginFile> OpenAsync(Stream content, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -420,6 +422,7 @@ public sealed class PluginCatalog
     /// Installs a plugin the user has as a file, in place of one of the same id, whoever that's from: staged, as one from a
     /// source is.
     /// </summary>
+    /// <exception cref="PluginProblemException">It's a plugin this Naqel can't load, and why</exception>
     public Task InstallAsync(PluginFile file, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -450,6 +453,8 @@ public sealed class PluginCatalog
             }
             await File.WriteAllTextAsync(Path.Combine(staging, PluginManifest.FileName), JsonSerializer.Serialize(manifest), cancellationToken).ConfigureAwait(false);
             await origin.WriteAsync(staging, cancellationToken).ConfigureAwait(false);
+            // Before it takes the place of one that works
+            PluginFit.Check(manifest, staging);
             DeleteDirectory(target);
             File.Delete(Path.Combine(pending, manifest.Id + RemovalSuffix));
             Directory.Move(staging, target);
@@ -533,9 +538,9 @@ public sealed class PluginCatalog
                 {
                     await bundled.InstallAsync(entry.Id, entry.Version, folder, cancellationToken).ConfigureAwait(false);
                 }
-                catch (InvalidDataException)
+                catch (Exception ex) when (ex is InvalidDataException or PluginProblemException or IOException or UnauthorizedAccessException)
                 {
-                    // A broken package that comes with Naqel isn't offered; the others are
+                    // A broken package that comes with Naqel isn't offered, nor one that can't be written now; the others are
                     continue;
                 }
             }
@@ -598,7 +603,7 @@ public sealed class PluginCatalog
             var id = Path.GetFileName(removal)[..^RemovalSuffix.Length];
             if (!IsId(id) || MoveAside(Path.Combine(pluginsDirectory, id), trash))
             {
-                File.Delete(removal);
+                TryDeleteFile(removal);
             }
             else
             {
@@ -614,11 +619,7 @@ public sealed class PluginCatalog
                 continue;
             }
             var id = Path.GetFileName(install);
-            if (MoveAside(Path.Combine(pluginsDirectory, id), trash))
-            {
-                Directory.Move(install, Path.Combine(pluginsDirectory, id));
-            }
-            else
+            if (!MoveAside(Path.Combine(pluginsDirectory, id), trash) || !TryMove(install, Path.Combine(pluginsDirectory, id)))
             {
                 left.Add(id);
             }
@@ -680,11 +681,7 @@ public sealed class PluginCatalog
         }
         else if (Directory.Exists(install))
         {
-            done = MoveAside(Path.Combine(pluginsDirectory, id), trash);
-            if (done)
-            {
-                Directory.Move(install, Path.Combine(pluginsDirectory, id));
-            }
+            done = MoveAside(Path.Combine(pluginsDirectory, id), trash) && TryMove(install, Path.Combine(pluginsDirectory, id));
         }
         else
         {
@@ -704,7 +701,19 @@ public sealed class PluginCatalog
         try
         {
             Directory.CreateDirectory(trash);
-            Directory.Move(directory, Path.Combine(trash, Path.GetFileName(directory) + "-" + Guid.NewGuid().ToString("N")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+        return TryMove(directory, Path.Combine(trash, Path.GetFileName(directory) + "-" + Guid.NewGuid().ToString("N")));
+    }
+
+    private static bool TryMove(string directory, string to)
+    {
+        try
+        {
+            Directory.Move(directory, to);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -772,7 +781,16 @@ public sealed class PluginCatalog
             {
                 await stream.CopyToAsync(expected, cancellationToken).ConfigureAwait(false);
             }
-            var actual = await File.ReadAllBytesAsync(Path.Combine(folder, file), cancellationToken).ConfigureAwait(false);
+            byte[] actual;
+            try
+            {
+                actual = await File.ReadAllBytesAsync(Path.Combine(folder, file), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // In use, so it couldn't be replaced now either
+                return false;
+            }
             if (!expected.GetBuffer().AsSpan(0, (int)expected.Length).SequenceEqual(actual))
             {
                 return true;
@@ -861,10 +879,7 @@ public sealed class PluginCatalog
         {
             throw new InvalidDataException($"The package {id} has a {PluginManifest.FileName} with another id, or without an assembly");
         }
-        if (!PluginContract.Supports(manifest.AbstractionsVersion))
-        {
-            throw new InvalidDataException($"{id} is incompatible with this version of Naqel (needs plugin API {manifest.AbstractionsVersion}, supported {PluginContract.Version.ToString(3)})");
-        }
+        PluginFit.CheckContract(manifest);
         // The package's version is the one installed
         return manifest with { Version = reader.NuspecReader.GetVersion().ToNormalizedString() };
     }

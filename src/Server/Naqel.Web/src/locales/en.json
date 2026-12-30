@@ -552,7 +552,8 @@
       "updatesOnRestart": "Updates to {version} on restart",
       "installsOnRestart": "Installs on restart",
       "turnedOff": "Disabled",
-      "didntLoad": "Failed to load"
+      "didntLoad": "Failed to load",
+      "notResponding": "Not responding"
     },
     "actions": {
       "install": "Install",
@@ -976,6 +977,14 @@
       "notInstalled": "Plugin {id} isn't installed",
       "notTurnedOff": "Plugin {id} isn't disabled",
       "otherContract": "Incompatible with this version of Naqel (needs plugin API {built}, supported {current})",
+      "otherNet": "Needs .NET {needed}. This version of Naqel has .NET {current}.",
+      "needsLibrary": "Needs {library}, which it doesn't include",
+      "missingApi": "Uses parts of the plugin API this version of Naqel doesn't have: {names}",
+      "folderName": "Its folder must be named {id}",
+      "taken": "{name} is already provided by {plugin}",
+      "tooSlow": "Didn't finish loading within {seconds} seconds",
+      "leftOut": "Not loaded, as Naqel failed to start twice in a row. To load it, turn it off and on again.",
+      "didntLoad": "Couldn't be loaded: {reason}",
       "builtIn": "{id} is built in",
       "fileRefused": "Can't install this plugin: {reason}",
       "noSetting": "Plugin {id} has no setting {key}",

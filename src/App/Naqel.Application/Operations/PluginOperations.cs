@@ -18,6 +18,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             SettingGroups = plugin.SettingGroups,
             Actions = plugin.Actions,
             Pages = [.. plugin.Pages.Where(page => page.Service == null || app.Manager.Accounts.OfService(page.Service).Count > 0)],
+            Unresponsive = plugin.Unresponsive,
             LastFault = plugin.LastFault is { } fault ? new PluginFaultInfo(fault.At, fault.Doing, fault.Reason) : null,
             HasSettings = plugin.SettingDefinitions.Count > 0 || plugin.EntryKinds.Count > 0 || plugin.Actions.Count > 0
         }));
@@ -25,7 +26,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         plugins.AddRange(set.Failures.Select(failure =>
             (failure.Manifest is { } manifest ? From(manifest) : new PluginInfo(Path.GetFileName(failure.Directory), Path.GetFileName(failure.Directory), ""))
             with
-            { Status = PluginStatus.Failed, Problem = failure.Reason, ProblemKey = OtherContract(failure)?.Key, ProblemArguments = OtherContract(failure)?.Arguments }));
+            { Status = PluginStatus.Failed, Problem = failure.Problem.Message, ProblemKey = failure.Problem.Key, ProblemArguments = failure.Problem.Arguments }));
         foreach (var change in app.PluginSources.Catalog.Pending)
         {
             var index = plugins.FindIndex(plugin => plugin.Id.Equals(change.Id, StringComparison.OrdinalIgnoreCase));
@@ -475,16 +476,6 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             throw Errors.Invalid("plugins.builtIn", ("id", pluginId));
         }
     }
-
-    // A plugin built for other contracts, which the UIs word themselves; other problems are the plugin's own words
-    private static (string Key, IReadOnlyDictionary<string, string> Arguments)? OtherContract(PluginFailure failure) =>
-        failure.Manifest is { } manifest && !PluginContract.Supports(manifest.AbstractionsVersion)
-            ? ("plugins.otherContract", new Dictionary<string, string>
-            {
-                ["built"] = manifest.AbstractionsVersion,
-                ["current"] = PluginContract.Version.ToString(3),
-            })
-            : null;
 
     private PluginInfo From(PluginManifest manifest)
     {

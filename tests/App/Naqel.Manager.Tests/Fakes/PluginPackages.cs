@@ -1,4 +1,7 @@
 using System.IO.Compression;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using System.Text;
 using System.Text.Json;
 using Naqel.Plugins;
@@ -24,6 +27,26 @@ public static class PluginPackages
 
     /// <summary>A version of the contracts an older Naqel had, before a change that broke plugins.</summary>
     public static string PreviousMajor => $"{PluginContract.Version.Major - 1}.0.0";
+
+    /// <summary>
+    /// The test plugin's assembly with another name in place of one its metadata has, no longer than that one, as if it had
+    /// been built against something else.
+    /// </summary>
+    public static byte[] TestPluginWith(string name, string other)
+    {
+        var bytes = File.ReadAllBytes(TestPlugin);
+        using var file = new PEReader(new MemoryStream([.. bytes]));
+        var metadata = file.GetMetadataReader();
+        var heap = file.PEHeaders.MetadataStartOffset + metadata.GetHeapMetadataOffset(HeapIndex.String);
+        var at = bytes.AsSpan(heap, metadata.GetHeapSize(HeapIndex.String)).IndexOf(Encoding.UTF8.GetBytes($"\0{name}\0"));
+        if (at < 0 || other.Length > name.Length)
+        {
+            throw new ArgumentException($"The test plugin can't have {other} for {name}");
+        }
+        bytes.AsSpan(heap + at + 1, name.Length).Clear();
+        Encoding.UTF8.GetBytes(other).CopyTo(bytes, heap + at + 1);
+        return bytes;
+    }
 
     public static string Write(string feed, string id, string version, string? abstractions = null, bool tagged = true,
         bool manifest = true, string? manifestId = null, string assembly = "Naqel.TestPlugin.dll",

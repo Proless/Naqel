@@ -110,7 +110,11 @@ internal sealed class PluginSettings(IReadOnlyDictionary<string, string> values)
         }
         foreach (var check in checks)
         {
-            check(values);
+            PluginGuard.Run(check, "Settings.Check", () =>
+            {
+                check(values);
+                return true;
+            });
         }
     }
 

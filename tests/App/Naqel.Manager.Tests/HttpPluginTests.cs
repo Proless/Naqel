@@ -58,8 +58,8 @@ public sealed class HttpPluginTests : IDisposable
     [Fact]
     public async Task It_loads_and_resolves_http_links_after_site_plugins()
     {
-        Install(Output, "http");
-        var greeting = Install(Path.GetDirectoryName(Fakes.PluginPackages.TestPlugin)!, "greeting");
+        Install(Output, "Naqel.Plugin.Http");
+        var greeting = Install(Path.GetDirectoryName(Fakes.PluginPackages.TestPlugin)!, "Naqel.TestPlugin");
         File.WriteAllText(Path.Combine(greeting, PluginManifest.FileName),
             JsonSerializer.Serialize(new PluginManifest { Id = "Naqel.TestPlugin", Name = "Test", Version = "1.0.0", AbstractionsVersion = Fakes.PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll" }));
 
@@ -76,7 +76,7 @@ public sealed class HttpPluginTests : IDisposable
     [Fact]
     public async Task The_user_agent_changed_while_it_runs_is_sent_with_the_next_request()
     {
-        Install(Output, "http");
+        Install(Output, "Naqel.Plugin.Http");
         var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") });
         var set = await host.LoadAsync(Token);
         var (server, link) = Listen();
@@ -132,7 +132,7 @@ public sealed class HttpPluginTests : IDisposable
     [Fact]
     public async Task It_translates_everything_it_says_into_arabic_and_german()
     {
-        Install(Output, "http");
+        Install(Output, "Naqel.Plugin.Http");
 
         var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
 

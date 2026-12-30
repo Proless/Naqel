@@ -75,23 +75,6 @@ public sealed class PluginRuntime
             return null;
         }
         var registrations = plugin.Registrations;
-        var names = _manager.Resolvers.All.Select(resolver => resolver.Name).ToHashSet(StringComparer.Ordinal);
-        if (registrations.Engines.FirstOrDefault(engine => names.Contains(engine.Name)) is { } taken)
-        {
-            await _host.RejectAsync(plugin, $"It brings an engine {taken.Name}, which Naqel has already").ConfigureAwait(false);
-            return null;
-        }
-        if (registrations.AddedResolvers.FirstOrDefault(resolver => names.Contains(resolver.Name)) is { } known)
-        {
-            await _host.RejectAsync(plugin, $"It brings a resolver {known.Name}, which Naqel has already").ConfigureAwait(false);
-            return null;
-        }
-        var services = _manager.Accounts.Providers.Select(provider => provider.Service).ToHashSet(StringComparer.Ordinal);
-        if (registrations.AccountProviders.FirstOrDefault(provider => services.Contains(provider.Service)) is { } signsIn)
-        {
-            await _host.RejectAsync(plugin, $"It signs in to {signsIn.Service}, which another plugin does already").ConfigureAwait(false);
-            return null;
-        }
 
         // All of it or none: the caller may stop waiting, but the plugin isn't left with half of what it brings
         foreach (var provider in registrations.AccountProviders)
@@ -153,21 +136,14 @@ public sealed class PluginRuntime
             if (_manager.Engines.Contains(engine))
             {
                 await _manager.RemoveEngineAsync(engine.Name).ConfigureAwait(false);
-                continue;
             }
-            try
+            else
             {
-                await engine.DisposeAsync().ConfigureAwait(false);
-            }
-#pragma warning disable CA1031 // It never ran, so there's nothing it could still keep
-            catch (Exception)
-#pragma warning restore CA1031
-            {
-                // As good as gone
+                await _manager.StopEngineAsync(engine, JobManager.UnloadsWithin).ConfigureAwait(false);
             }
         }
         await TakeBackAsync(plugin.Registrations, CancellationToken.None).ConfigureAwait(false);
-        await _host.RejectAsync(plugin, $"Its engine {failed.Name} couldn't start: {reason.Message}").ConfigureAwait(false);
+        await _host.RejectAsync(plugin, $"its engine {failed.Name} couldn't start: {reason.Message}").ConfigureAwait(false);
         UseCurrentResolvers();
     }
 

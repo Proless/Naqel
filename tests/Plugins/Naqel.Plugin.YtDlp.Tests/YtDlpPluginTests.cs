@@ -163,7 +163,7 @@ public sealed class YtDlpPluginTests : IDisposable
 
     private async Task<LoadedPlugin> LoadAsync()
     {
-        var directory = Path.Combine(_temp, "plugins", "ytdlp");
+        var directory = Path.Combine(_temp, "plugins", Id);
         foreach (var file in Directory.GetFiles(Output, "*", SearchOption.AllDirectories))
         {
             var to = Path.Combine(directory, Path.GetRelativePath(Output, file));
