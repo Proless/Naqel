@@ -257,16 +257,16 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 ChoiceDeclinedException => new JobError(TransferErrorKind.Unknown, ex.Message, IsTransient: false) { Key = NoQualityKey },
                 SomeMissingException missing => JobError.From(ex) with { Key = MissingKey, Arguments = missing.Arguments },
                 // To the site, not where the video goes
-                TransferException { Kind: TransferErrorKind.Unauthorized, Side: TransferSide.Source } => SignInNeeded(ex),
+                TransferException { Kind: TransferErrorKind.Unauthorized, Side: TransferSide.Source } => await SignInNeededAsync(ex).ConfigureAwait(false),
                 RefusedChoiceException refused => JobError.From(ex) with { Key = refused.Key, Arguments = refused.Arguments },
                 _ => JobError.From(ex)
             });
         }
     }
 
-    private JobError SignInNeeded(Exception exception)
+    private async Task<JobError> SignInNeededAsync(Exception exception)
     {
-        var (key, english) = _engine.SignInError(_request.Reference);
+        var (key, english) = await _engine.SignInErrorAsync(_request.Reference, CancellationToken.None).ConfigureAwait(false);
         return JobError.From(exception) with
         {
             Message = english.Replace("{reason}", exception.Message, StringComparison.Ordinal),

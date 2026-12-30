@@ -13,6 +13,9 @@ namespace Naqel.Manager;
 /// <param name="Compatible">Whether it's built for plugin contracts this Naqel supports, as its package's tags say</param>
 public sealed record CatalogEntry(string Id, string Version, string Title, string? Description, string? Authors, string? Category, string Source, bool Compatible)
 {
+    /// <summary>What it can use of the user's, each one of <see cref="Naqel.Plugins.PluginUses"/>, as its package's tags say.</summary>
+    public IReadOnlyList<string> Uses { get; init; } = [];
+
     /// <summary>The accounts on nuget.org that own it, or none from another source, which can't be trusted to say.</summary>
     public IReadOnlyList<string> Owners { get; init; } = [];
 

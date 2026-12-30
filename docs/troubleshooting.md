@@ -27,6 +27,7 @@ Look at the transfer first: *Details* says what went wrong, and whether Naqel tr
 |---|---|
 | *Access denied* as it saves | Naqel's user can't write there. On Linux the folder has to belong to `naqel`, in Docker to the id 1654 ([how](install.md#the-server-on-linux)) |
 | *Not mounted* or *Not responding* at a location | The disk or share isn't there. Its transfers wait, and go on once it's back |
+| *Unauthorized*, though the link opens in your browser | You're signed in there, and Naqel isn't. [Sign in to the site](using.md#sign-in-to-websites) |
 | *Not enough space*, or *Waiting for disk space* | Make room. For *Waiting for the work folder*, see [the work folder](using.md#the-work-folder) |
 | *links aren't supported* | No plugin takes them. [Install one](plugins/README.md#installing-more) |
 | Only a web page was downloaded | The link leads to a page, not to the file. Copy the link of the download itself, or for a video choose *Search for videos with yt-dlp* in its row |
@@ -38,7 +39,7 @@ Look at the transfer first: *Details* says what went wrong, and whether Naqel tr
 
 | What you see | What to do |
 |---|---|
-| *Sign in to confirm you're not a bot*, or a video for members only | [Sign in to the site](plugins/yt-dlp.md#signing-in-to-a-site), under *Accounts* |
+| *Sign in to confirm you're not a bot*, or a video for members only | [Sign in to the site](plugins/yt-dlp.md#signing-in-to-a-site) |
 | It worked yesterday | Sites change often. *Update yt-dlp* in the plugin's settings gets the newest |
 | *DRM* | It's protected against copying, and can't be downloaded |
 | The first video doesn't start for a while | Naqel fetches yt-dlp and what it needs first, about 500 MB |

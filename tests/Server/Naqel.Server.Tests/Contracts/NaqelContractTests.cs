@@ -93,7 +93,9 @@ public sealed partial class NaqelContractTests : IAsyncLifetime
             DefaultPluginSources = [],
             ProgressInterval = TimeSpan.FromMilliseconds(20),
             Version = "1.2.3-test",
-            Web = _web
+            Web = _web,
+            // Not the one of whoever runs the tests
+            FirefoxProfiles = []
         };
         foreach (var builtIn in builtIns)
         {

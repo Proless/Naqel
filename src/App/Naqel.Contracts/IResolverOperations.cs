@@ -33,6 +33,12 @@ public sealed record ResolverInfo(string Name, string Title, string Engine)
     public string? PluginId { get; init; }
 
     /// <summary>
+    /// The service its links may need an account at (<see cref="ServiceInfo.Service"/>), to sign in to for a job that failed for
+    /// want of one: its plugin's own, or the websites' for one that asks sites with the user's sign-ins; <c>null</c> for none.
+    /// </summary>
+    public string? Service { get; init; }
+
+    /// <summary>
     /// Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the
     /// job fails when it can't.
     /// </summary>

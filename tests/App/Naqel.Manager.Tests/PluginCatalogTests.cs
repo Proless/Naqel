@@ -79,6 +79,24 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task What_a_plugin_can_use_is_said_before_its_installed_and_one_that_hides_it_is_refused()
+    {
+        PluginPackages.Write(Feed, "Acme.Open", "1.0.0", uses: PluginUses.WebsiteAccounts);
+        PluginPackages.Write(Feed, "Acme.Sly", "1.0.0", uses: PluginUses.WebsiteAccounts, saysItUses: "");
+        var catalog = Catalog();
+
+        var found = (await catalog.SearchAsync(cancellationToken: Token)).Entries.ToDictionary(entry => entry.Id);
+        await catalog.InstallAsync("Acme.Open", cancellationToken: Token);
+        var refused = await Assert.ThrowsAsync<InvalidDataException>(() => catalog.InstallAsync("Acme.Sly", cancellationToken: Token));
+        PluginCatalog.ApplyPending(Plugins);
+
+        Assert.Equal([PluginUses.WebsiteAccounts], found["Acme.Open"].Uses);
+        Assert.Empty(found["Acme.Sly"].Uses);
+        Assert.Contains(PluginUses.WebsiteAccounts, refused.Message, StringComparison.Ordinal);
+        Assert.Equal([PluginUses.WebsiteAccounts], Assert.Single(catalog.Installed).Uses);
+    }
+
+    [Fact]
     public async Task An_installed_plugin_loads_on_the_next_start()
     {
         PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");

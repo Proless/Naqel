@@ -107,7 +107,7 @@ public sealed class TestPlugin : INaqelPlugin, IAsyncDisposable
         });
         registry.AddAction(new PluginAction("try", "Try it") { EntryKind = "greeter" }, (values, _) =>
             Task.FromResult($"{values["words"]}{(values.TryGetValue("signature", out var signature) ? $" ({signature.Length} signed)" : "")}"));
-        registry.AddResolver(new TransferResolver { Sources = new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer, context.Accounts) });
+        registry.AddResolver(new TransferResolver { Sources = new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer, context.Accounts, context.Websites) });
         // Under another id, as a test installs it too, it's another resolver
         registry.AddResolver(new TransferResolver(context.Manifest.Id == "Naqel.TestPlugin" ? "courier" : $"courier-{context.Manifest.Id}", "Courier") { Sources = new CourierResolver(context.Accounts), HandlesAutomatically = link => link.AbsolutePath.StartsWith("express", StringComparison.Ordinal) });
         registry.AddAccountProvider(new FakeAccountProvider(context.Manifest.Id == "Naqel.TestPlugin" ? "cloud" : $"cloud-{context.Manifest.Id}"));
@@ -327,7 +327,7 @@ public sealed class IdleJob : IEngineJob
 /// <c>greeting:later</c> to one that asks to come back in an hour, <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
 /// greeter's name to its words, and its signature.
 /// </summary>
-public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer, IAccounts accounts) : ISourceResolver, ISiteHost
+public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer, IAccounts accounts, IWebsites websites) : ISourceResolver, ISiteHost
 {
     public JobHost? HostOf(Uri reference) => reference.AbsolutePath == "forever" ? new JobHost("forever") { MaxActiveJobs = settings.GetValue("greeting") == "all at once" ? null : 1 } : null;
 
@@ -352,6 +352,12 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
         if (reference.AbsolutePath == "nosy")
         {
             await accounts.GetTokenAsync("elsewhere", "bob", refresh: false, cancellationToken);
+        }
+        if (reference.AbsolutePath == "websites")
+        {
+            var sites = string.Join("+", (await websites.GetSignInsAsync(cancellationToken)).Select(signIn => signIn.Site)) + ".txt";
+            yield return new ResolvedSource(new StreamSource(() => new EndlessStream(), sites), "", new SourceInfo { Name = sites });
+            yield break;
         }
         if (reference.AbsolutePath == "later")
         {

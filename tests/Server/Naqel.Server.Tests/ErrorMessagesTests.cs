@@ -1,5 +1,5 @@
-using System.Text.Json;
 using Naqel.Application;
+using Naqel.Application.Tests;
 using Naqel.Contracts;
 using Naqel.Manager;
 using Naqel.Server.Access;
@@ -12,40 +12,10 @@ namespace Naqel.Server.Tests;
 /// </summary>
 public sealed class ErrorMessagesTests
 {
-    private static Dictionary<string, string> Catalog(params string[] section)
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (folder != null && !File.Exists(Path.Combine(folder.FullName, "Naqel.slnx")))
-        {
-            folder = folder.Parent;
-        }
-        Assert.NotNull(folder);
-        using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder.FullName, "src", "Server", "Naqel.Web", "src", "locales", "en.json")));
-        var messages = new Dictionary<string, string>(StringComparer.Ordinal);
-        Flatten(section.Aggregate(json.RootElement, (element, name) => element.GetProperty(name)), "", messages);
-        return messages;
-    }
-
-    private static void Flatten(JsonElement element, string prefix, Dictionary<string, string> into)
-    {
-        foreach (var property in element.EnumerateObject())
-        {
-            var key = prefix.Length == 0 ? property.Name : $"{prefix}.{property.Name}";
-            if (property.Value.ValueKind == JsonValueKind.Object)
-            {
-                Flatten(property.Value, key, into);
-            }
-            else
-            {
-                into[key] = property.Value.GetString()!;
-            }
-        }
-    }
-
     [Fact]
     public void Every_error_the_server_names_is_in_the_web_catalog_with_the_same_english()
     {
-        var catalog = Catalog("server");
+        var catalog = WebCatalog.Of("server");
         var english = ErrorMessages.Templates.Concat(AccessErrors.Templates).ToList();
 
         Assert.Empty(english.Where(message => !catalog.ContainsKey(message.Key)).Select(message => message.Key));
@@ -75,7 +45,7 @@ public sealed class ErrorMessagesTests
             ["naqel.workFolder.notFound"] = ErrorMessages.Templates["workFolder.notFound"]
         };
 
-        Assert.Equal(english.OrderBy(message => message.Key), Catalog("builtIn", "naqel").Select(message => KeyValuePair.Create("naqel." + message.Key, message.Value)).OrderBy(message => message.Key));
+        Assert.Equal(english.OrderBy(message => message.Key), WebCatalog.Of("builtIn", "naqel").Select(message => KeyValuePair.Create("naqel." + message.Key, message.Value)).OrderBy(message => message.Key));
     }
 
     [Fact]

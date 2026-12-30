@@ -101,6 +101,11 @@ public sealed class NaqelAppOptions
     /// What sends Naqel's requests over HTTP, or <c>null</c> for the network; tests replace it.
     /// </summary>
     internal HttpMessageHandler? Web { get; init; }
+
+    /// <summary>
+    /// The folders Firefox keeps its profiles in, whose cookies the user can sign in to websites with; tests replace them.
+    /// </summary>
+    internal IReadOnlyList<string> FirefoxProfiles { get; init; } = Firefox.ProfileFolders;
 }
 
 /// <summary>

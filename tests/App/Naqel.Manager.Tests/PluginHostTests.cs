@@ -39,14 +39,14 @@ public sealed class PluginHostTests : IAsyncDisposable
         }
     }
 
-    private string Install(string folder, string? abstractions = null, string id = "Naqel.TestPlugin", string assembly = "Naqel.TestPlugin.dll")
+    private string Install(string folder, string? abstractions = null, string id = "Naqel.TestPlugin", string assembly = "Naqel.TestPlugin.dll", params string[] uses)
     {
         var directory = Path.Combine(Plugins, folder);
         Directory.CreateDirectory(directory);
         File.Copy(TestPlugin, Path.Combine(directory, "Naqel.TestPlugin.dll"));
         // A careless plugin brings its own copy of the contracts, which Naqel ignores
         File.Copy(typeof(INaqelPlugin).Assembly.Location, Path.Combine(directory, "Naqel.Plugins.dll"));
-        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", ApiVersion = abstractions ?? Fakes.PluginPackages.Current, Assembly = assembly };
+        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", ApiVersion = abstractions ?? Fakes.PluginPackages.Current, Assembly = assembly, Uses = uses };
         File.WriteAllText(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.Serialize(manifest));
         return directory;
     }
@@ -104,6 +104,44 @@ public sealed class PluginHostTests : IAsyncDisposable
         Assert.Equal("alice.txt", file.Info!.Name);
         var refused = await Assert.ThrowsAsync<KeyNotFoundException>(async () => await greetings.ResolveAsync(new Uri("greeting:nosy"), new ResolveContext(), Token).FirstAsync(Token));
         Assert.Equal("The plugin doesn't sign in to elsewhere", refused.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Only_a_plugin_that_says_it_uses_the_website_accounts_gets_them(bool says)
+    {
+        Install("Naqel.TestPlugin", uses: says ? [PluginUses.WebsiteAccounts] : []);
+        var websites = new Websites();
+        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Data, Settings = new MemorySettingsStore(), Websites = websites });
+        var set = await host.LoadAsync(Token);
+        host.Bind(new FakeAccounts());
+        var greetings = Assert.Single(set.SourceResolvers, resolver => resolver.CanResolve(new Uri("greeting:websites")));
+
+        var asked = greetings.ResolveAsync(new Uri("greeting:websites"), new ResolveContext(), Token).FirstAsync(Token);
+
+        if (says)
+        {
+            Assert.Equal("site.test.txt", Assert.IsType<ResolvedSource>(await asked).Info!.Name);
+        }
+        else
+        {
+            Assert.Contains("<NaqelPluginUses>", (await Assert.ThrowsAsync<InvalidOperationException>(async () => await asked)).Message, StringComparison.Ordinal);
+        }
+        Assert.Equal(says ? 1 : 0, websites.Asked);
+    }
+
+    private sealed class Websites : IWebsites
+    {
+        public int Asked { get; private set; }
+
+        public Task<IReadOnlyList<WebsiteSignIn>> GetSignInsAsync(CancellationToken cancellationToken)
+        {
+            Asked++;
+            return Task.FromResult<IReadOnlyList<WebsiteSignIn>>([new WebsiteSignIn("site.test")]);
+        }
+
+        public Task RenewAsync(IReadOnlyList<WebsiteSignIn> given, IReadOnlyList<WebsiteCookie> cookies, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     [Fact]

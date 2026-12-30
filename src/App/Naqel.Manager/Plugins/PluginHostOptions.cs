@@ -41,6 +41,11 @@ public sealed class PluginHostOptions
     public IDownloads Downloads { get; init; } = new HttpDownloads(HttpTransport.Default);
 
     /// <summary>
+    /// The websites the user signed in to, for the plugins that say they use them; signed in nowhere by default.
+    /// </summary>
+    public IWebsites Websites { get; init; } = new NoWebsites();
+
+    /// <summary>
     /// How long a plugin has to register what it brings; one that takes longer is left out.
     /// </summary>
     public TimeSpan LoadsWithin { get; init; } = TimeSpan.FromSeconds(30);
@@ -55,4 +60,11 @@ public sealed class PluginHostOptions
     /// The clock that says when a plugin that doesn't stop is left behind.
     /// </summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    private sealed class NoWebsites : IWebsites
+    {
+        public Task<IReadOnlyList<WebsiteSignIn>> GetSignInsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<WebsiteSignIn>>([]);
+
+        public Task RenewAsync(IReadOnlyList<WebsiteSignIn> given, IReadOnlyList<WebsiteCookie> cookies, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
 }

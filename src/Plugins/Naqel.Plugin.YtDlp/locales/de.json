@@ -6,11 +6,6 @@
       "title": "yt-dlp"
     }
   },
-  "services": {
-    "ytdlp": {
-      "title": "Videowebsites (yt-dlp)"
-    }
-  },
   "settings": {
     "excluded": {
       "title": "Ausgenommene Domains",
@@ -457,16 +452,9 @@
   "messages": {
     "notADomain": "„{domain}“ ist keine gültige Domain. Beispiel: youtube.com",
     "updated": "yt-dlp {version} installiert",
-    "signInCanceled": "Die Anmeldung wurde abgebrochen",
     "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
     "signInAgain": "{reason} Die Anmeldung bei der Website ist möglicherweise abgelaufen. Melden Sie sich unter „Konten“ erneut an und versuchen Sie es dann noch einmal.",
-    "noPasswordSignIn": "yt-dlp unterstützt bei {site} keine Anmeldung mit Passwort. Verwenden Sie stattdessen Cookies.",
-    "noPassword": "Geben Sie den Benutzernamen und das Passwort ein",
-    "noBrowser": "Wählen Sie einen Browser",
-    "notInBrowser": "In {browser} wurden keine Cookies für {site} gefunden. Melden Sie sich zuerst in diesem Browser bei der Website an.",
-    "noCookies": "Ungültige Cookies. Fügen Sie einen Export im Format cookies.txt oder JSON oder den Cookie-Header einer Anfrage ein.",
-    "otherCookies": "Keine Cookies für {site} gefunden",
-    "oldCookies": "Die Cookies für {site} sind abgelaufen. Melden Sie sich erneut bei der Website an und exportieren Sie neue Cookies.",
+    "signInWithCookies": "{reason} yt-dlp kann sich bei dieser Website nicht mit Benutzername und Passwort anmelden. Melden Sie sich unter „Konten“ mit Cookies an und versuchen Sie es dann erneut.",
     "notALanguage": "„{language}“ ist kein gültiger Sprachcode. Beispiel: en",
     "notInAName": "Unbekannter Platzhalter im Dateinamen: {field}",
     "notAPath": "„{name}“ ist kein gültiger Dateiname",
@@ -512,56 +500,13 @@
           "title": "Herunterladen"
         }
       }
-    },
-    "signIn": {
-      "title": "Bei einer Videowebsite anmelden",
-      "text": "Websites können Konten mit hoher Downloadaktivität sperren. Es wird empfohlen, ein Zweitkonto zu verwenden. Um Cookies zu erhalten, melden Sie sich in einem privaten Fenster bei der Website an, exportieren Sie sie mit einer Browsererweiterung und schließen Sie das Fenster, ohne sich abzumelden.",
-      "problem": {
-        "title": "Anmeldung fehlgeschlagen",
-        "text": "{problem}"
-      },
-      "fields": {
-        "site": {
-          "title": "Website",
-          "description": "Die Domain der Website, zum Beispiel youtube.com."
-        },
-        "method": {
-          "title": "Anmelden mit",
-          "choices": {
-            "browser": "Browser auf diesem Computer",
-            "cookies": "Cookies",
-            "password": "Benutzername und Passwort"
-          }
-        },
-        "browser": {
-          "title": "Browser",
-          "description": "Der Browser, in dem Sie bei der Website angemeldet sind."
-        },
-        "cookies": {
-          "title": "Cookies",
-          "description": "Im Format cookies.txt oder JSON, oder der Cookie-Header einer Anfrage."
-        },
-        "user": {
-          "title": "Benutzername"
-        },
-        "password": {
-          "title": "Passwort"
-        }
-      },
-      "actions": {
-        "help": {
-          "title": "So erhalten Sie Cookies"
-        },
-        "signIn": {
-          "title": "Anmelden"
-        }
-      }
     }
   },
   "errors": {
     "noQuality": "Keine Videoqualität ausgewählt",
     "missing": "{count, plural, one {# Video} other {# Videos}} von {total} nicht heruntergeladen: {reason}",
     "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
-    "signInAgain": "{reason} Die Anmeldung bei der Website ist möglicherweise abgelaufen. Melden Sie sich unter „Konten“ erneut an und versuchen Sie es dann noch einmal."
+    "signInAgain": "{reason} Die Anmeldung bei der Website ist möglicherweise abgelaufen. Melden Sie sich unter „Konten“ erneut an und versuchen Sie es dann noch einmal.",
+    "signInWithCookies": "{reason} yt-dlp kann sich bei dieser Website nicht mit Benutzername und Passwort anmelden. Melden Sie sich unter „Konten“ mit Cookies an und versuchen Sie es dann erneut."
   }
 }

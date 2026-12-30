@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo, JobSnapshot, JobState } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, labelsOf, locationsOf, matches, needsSignIn, placeText, remainingSize, siteOf, typeOf, writeModes } from './jobs'
+import { activity, apply, labelsOf, locationsOf, matches, placeText, remainingSize, signInLink, siteOf, typeOf, writeModes } from './jobs'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): JobSnapshot =>
   ({ title: null, state: 'Transferring', transferred, total, rate, saved: null, checked: null, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
@@ -17,10 +17,16 @@ const changed = (kind: 'Added' | 'StateChanged' | 'Completed' | 'Failed' | 'Remo
 })
 
 describe('the jobs the UI shows', () => {
-  it('says which failed for want of an account', () => {
-    const failed = (kind: string, state: JobState = 'Failed') => ({ ...job('a', state), error: { kind, message: 'Why', isTransient: false } }) as unknown as JobInfo
+  it('says which link failed for want of an account', () => {
+    const failed = (kind: string, side = 'Source', state: JobState = 'Failed') => ({ ...job('a', state), error: { kind, side, message: 'Why', isTransient: false } }) as unknown as JobInfo
 
-    expect([failed('Unauthorized'), failed('NotFound'), failed('Unauthorized', 'Queued'), job('b', 'Failed')].map(needsSignIn)).toEqual([true, false, false, false])
+    expect([failed('Unauthorized'), failed('Unauthorized', 'Target'), failed('NotFound'), failed('Unauthorized', 'Source', 'Queued'), job('b', 'Failed')].map(signInLink)).toEqual([
+      'https://example.test/a',
+      'location://downloads/',
+      null,
+      null,
+      null,
+    ])
   })
 
   it('sums what moves now: how many, how fast, how far where it is known', () => {

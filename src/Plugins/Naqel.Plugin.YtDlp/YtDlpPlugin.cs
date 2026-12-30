@@ -96,7 +96,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
 
         var runner = new ProcessToolRunner();
         var tools = new YtDlpTools(Path.Combine(context.DataDirectory, "tools"), Client, runner);
-        var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, context.DataDirectory, Client, context.Accounts, context.Entries, localizer, Browsers.OfThisComputer);
+        var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, context.DataDirectory, Client, context.Websites, context.Entries, localizer);
         registry.AddAction(new PluginAction(UpdateAction, "Update yt-dlp")
         {
             Description = "Installs the latest versions of yt-dlp, Deno and ffmpeg."
@@ -115,7 +115,6 @@ public sealed class YtDlpPlugin : INaqelPlugin
             }, (values, cancellationToken) => engine.TryOptionsAsync(values.GetValueOrDefault(Preset.OptionsKey), cancellationToken));
         }
         registry.AddEngine(engine);
-        registry.AddAccountProvider(engine.SignIns);
     }
 
     /// <summary>What to say to one that isn't a domain, in Naqel's language.</summary>

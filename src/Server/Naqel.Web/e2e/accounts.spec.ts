@@ -59,7 +59,7 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s prom
       asked: new Date().toISOString(),
       pluginId: null,
       request: {
-        key: 'prompts.signIn',
+        key: 'prompts.example',
         title: 'Sign in to Example Video',
         arguments: {},
         jobId: null,

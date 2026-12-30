@@ -11,6 +11,7 @@
 		<Title>yt-dlp</Title>
 		<Description>Downloads videos and audio from YouTube, Vimeo and more than 1,600 other sites with yt-dlp, which is installed and updated automatically.</Description>
 		<NaqelPluginCategory>media</NaqelPluginCategory>
+		<NaqelPluginUses>website-accounts</NaqelPluginUses>
 		<PackageTags>video youtube yt-dlp audio</PackageTags>
 	</PropertyGroup>
 

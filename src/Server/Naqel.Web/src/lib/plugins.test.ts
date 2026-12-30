@@ -12,6 +12,7 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   homePage: null,
   license: null,
   category: null,
+  uses: [],
   builtIn: false,
   official: false,
   local: false,
@@ -45,6 +46,7 @@ const found = (version: string, compatible = true): PluginPackage => ({
   license: null,
   licensePage: null,
   category: null,
+  uses: [],
   source: '/app/feed',
   compatible,
 })

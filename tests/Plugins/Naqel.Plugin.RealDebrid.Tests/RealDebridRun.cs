@@ -205,6 +205,7 @@ internal sealed class RealDebridRun : IAsyncDisposable
         public IPluginSettings Settings => run.Settings;
         public IPluginEntries Entries => run._naqel.Entries;
         public IAccounts Accounts => accounts;
+        public IWebsites Websites => run._naqel.Websites;
         public IJobs Jobs => new JobList(run);
         public IDownloads Downloads => downloads;
         public string DataDirectory => run.Data;

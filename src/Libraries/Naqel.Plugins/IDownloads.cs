@@ -4,6 +4,10 @@ namespace Naqel.Plugins;
 /// Downloads over HTTP and HTTPS as Naqel does them: in parallel parts, resumed where they broke off, and noticing content
 /// that changed. For a plugin whose service hands out links to its files, which then needs no HTTP download of its own.
 /// </summary>
+/// <remarks>
+/// A link to a website the user signed in to under Accounts is asked for with that sign-in, which the plugin never sees, unless
+/// the plugin sends a <c>Cookie</c> or <c>Authorization</c> header of its own.
+/// </remarks>
 public interface IDownloads
 {
     /// <summary>
@@ -34,7 +38,7 @@ public sealed record DownloadOptions
 
     /// <summary>
     /// Headers to send with each request, such as <c>Referer</c> or <c>Authorization</c>. Where the server redirects, all
-    /// but <c>Authorization</c> go there too. Naqel sets those that ask for a part of the content or say how it's encoded.
+    /// but <c>Authorization</c>, and <c>Cookie</c> at another site, go there too. Naqel sets those that ask for a part of the content or say how it's encoded.
     /// </summary>
     public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>();
 

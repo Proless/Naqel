@@ -432,7 +432,7 @@ public sealed class PluginHost : IAsyncDisposable
         var data = Path.Combine(_options.DataDirectory, manifest.Id);
         Directory.CreateDirectory(data);
         var translations = PluginTranslations.Read(directory);
-        var given = new Context(manifest, settings, entries, new Accounts(this, registry.Registrations), new Jobs(this, manifest.Id), _options.Downloads, data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment));
+        var given = new Context(manifest, settings, entries, new Accounts(this, registry.Registrations), new Websites(_options.Websites, manifest), new Jobs(this, manifest.Id), _options.Downloads, data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment));
 
         INaqelPlugin? plugin = null;
         // On a thread of its own, on which one that never ends is left behind
@@ -546,8 +546,19 @@ public sealed class PluginHost : IAsyncDisposable
         _entries.Remove(pluginId);
     }
 
-    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, IJobs Jobs, IDownloads Downloads, string DataDirectory,
+    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, IWebsites Websites, IJobs Jobs, IDownloads Downloads, string DataDirectory,
         IAppEnvironment Environment, IPluginLocalizer Localizer) : IPluginContext;
+
+    // The user was told of a plugin that says so in its manifest, before they installed it
+    private sealed class Websites(IWebsites all, PluginManifest manifest) : IWebsites
+    {
+        private IWebsites Allowed => manifest.Uses.Contains(PluginUses.WebsiteAccounts) ? all
+            : throw new InvalidOperationException($"{manifest.Id} doesn't say that it uses the user's website accounts. Its project needs <NaqelPluginUses>{PluginUses.WebsiteAccounts}</NaqelPluginUses>");
+
+        public Task<IReadOnlyList<WebsiteSignIn>> GetSignInsAsync(CancellationToken cancellationToken) => Allowed.GetSignInsAsync(cancellationToken);
+
+        public Task RenewAsync(IReadOnlyList<WebsiteSignIn> given, IReadOnlyList<WebsiteCookie> cookies, CancellationToken cancellationToken) => Allowed.RenewAsync(given, cookies, cancellationToken);
+    }
 
     // The jobs and the accounts exist once the manager does, which needs the plugins first
     private sealed class Jobs(PluginHost host, string pluginId) : IJobs

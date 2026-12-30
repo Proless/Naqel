@@ -28,7 +28,7 @@ internal sealed class GitHubResolver(IPluginSettings settings, IPluginLocalizer 
                 localizer.Format("folder", "GitHub can't download a folder. Use the link to the repository or to a file."),
                 TransferErrorKind.Unsupported, isTransient: false)
         };
-        // Naqel's HTTP plugin takes it from here
+        // Naqel's own HTTP takes it from here
         Resolved next = new ResolvedReference(new Uri($"https://github.com/{file}"));
         return AsyncEnumerable.Repeat(next, 1);
     }

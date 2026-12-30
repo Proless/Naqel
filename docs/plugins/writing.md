@@ -63,7 +63,7 @@ public sealed class Plugin : INaqelPlugin
 
 `context` is what Naqel gives it: its settings, its entries, the user's accounts, the transfers, a localizer, and a `DataDirectory` of its own.
 
-The resolver does the work. `CanResolve` is asked for every link the user pastes, so it only looks at the link, and never at the network: a plugin that takes longer than ten seconds to answer is left out until it does. `ResolveAsync` says what a link leads to. Here that's another link, which Naqel resolves in turn, so its HTTP plugin does the download:
+The resolver does the work. `CanResolve` is asked for every link the user pastes, so it only looks at the link, and never at the network: a plugin that takes longer than ten seconds to answer is left out until it does. `ResolveAsync` says what a link leads to. Here that's another link, which Naqel resolves in turn, so its own HTTP does the download:
 
 ```csharp
 Resolved next = new ResolvedReference(new Uri($"https://github.com/{file}"));
@@ -84,7 +84,7 @@ The project says what Naqel shows of it:
 <NaqelPluginCategory>file-host</NaqelPluginCategory>
 ```
 
-`NaqelPlugin` has the build write the plugin's manifest, `plugin.json`, from these, and `dotnet pack` pack it as Naqel installs it. `PackageProjectUrl` and `PackageLicenseExpression` are shown too. The id is `PackageId`, which is the project's name unless you set it. Choose it well: it names the plugin for good. A plugin that runs only on Windows or only on Linux says so with `NaqelPluginOnlyOn`, `windows` or `linux`, and isn't installed on the other.
+`NaqelPlugin` has the build write the plugin's manifest, `plugin.json`, from these, and `dotnet pack` pack it as Naqel installs it. `PackageProjectUrl` and `PackageLicenseExpression` are shown too. The id is `PackageId`, which is the project's name unless you set it. Choose it well: it names the plugin for good. A plugin that runs only on Windows or only on Linux says so with `NaqelPluginOnlyOn`, `windows` or `linux`, and isn't installed on the other. One that uses [the user's website accounts](#what-a-plugin-gets) says so with `NaqelPluginUses`, which Naqel shows before it's installed.
 
 ## What a plugin can add
 
@@ -112,14 +112,15 @@ A plugin may be unloaded while Naqel runs. If its class is `IAsyncDisposable`, i
 | Of the context | What it's for |
 |---|---|
 | `Settings`, `Entries` | What the user set ([settings](#settings)) |
-| `Downloads` | Files over HTTP, for a service that hands out links to them: `Downloads.SourceOf(link, options)` is a source with Naqel's parallel parts and resuming. Its options have headers to send, a name, and a way to get a new link once one expires |
+| `Downloads` | Files over HTTP, for a service that hands out links to them: `Downloads.SourceOf(link, options)` is a source with Naqel's parallel parts and resuming. Its options have headers to send, a name, and a way to get a new link once one expires. Where the user is signed in to the link's website, Naqel signs in, and your plugin doesn't see it |
 | `Accounts` | The accounts and tokens of the services your plugin signs in to with `AddAccountProvider`, and of no others |
+| `Websites` | The websites the user is signed in to, with their cookies or a password, for a plugin that needs the sign-in itself, such as for a program it runs. Only with `<NaqelPluginUses>website-accounts</NaqelPluginUses>` in its project |
 | `Jobs` | The transfers there are, and adding one |
 | `DataDirectory` | A folder of its own, which stays when the plugin is updated |
 | `Localizer`, `Environment` | Its messages in the user's language, and Naqel's version and language |
 | `Manifest` | What it says about itself |
 
-For a service's API, use an `HttpClient` of your own. A resolver that only finds out where a file is needs no download at all: it answers with a `ResolvedReference` to the link, as the template does.
+For a service's API, use an `HttpClient` of your own. **Send a website's sign-in only to that website**: `WebsiteSignIn.IsFor(link)` says whether it's for a link, and never keep or log one. Give back the cookies a site renewed with `Websites.RenewAsync`; `CookiesFile` reads and writes them as programs do, in `cookies.txt`. A resolver that only finds out where a file is needs no download at all: it answers with a `ResolvedReference` to the link, as the template does.
 
 ## Settings
 

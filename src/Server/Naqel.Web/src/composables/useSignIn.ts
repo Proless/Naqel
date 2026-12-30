@@ -2,9 +2,9 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, ref } from 'vue'
 import { wasCutOff, type JobInfo } from '../api/client'
 import { t } from '../i18n'
-import { needsSignIn } from '../lib/jobs'
+import { signInLink } from '../lib/jobs'
 import { messageOf } from '../lib/errors'
-import { useAccounts } from '../stores/accounts'
+import { useAccounts, websites, type AccountInfo } from '../stores/accounts'
 import { usePrompts } from '../stores/prompts'
 import { useResolvers } from '../stores/resolvers'
 
@@ -22,6 +22,10 @@ export function useSignIn() {
   /** The prompt a sign-in to a service waits for a response to: its plugin's that's for no transfer */
   const promptOf = (service: string) => prompts.waiting.find((prompt) => prompt.request.jobId === null && prompt.pluginId === accounts.pluginOf(service))
 
+  /** What to say of an account signed in to: of one of a website, the site */
+  const signedInTo = (service: string, account: AccountInfo) =>
+    service === websites ? t('accounts.signedInToSite', { site: account.id }) : t('accounts.signedInTo', { service: accounts.titleOf(service), account: account.name })
+
   /**
    * Signs in to a service, for a link where it's for one; whether the account is there. While one waits for a response to
    * its prompt, which may have been put aside, it opens that again instead.
@@ -35,7 +39,7 @@ export function useSignIn() {
       // For the service's name and its plugin
       if (!accounts.loaded) await accounts.load()
       const account = await accounts.signIn(service, reference)
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('accounts.signedInTo', { service: accounts.titleOf(service), account: account.name }) })
+      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: signedInTo(service, account) })
       return true
     } catch (failure) {
       // The user can take longer on the service's page than a proxy lets a quiet request last: signing in goes on while its
@@ -58,7 +62,12 @@ export function useSignIn() {
     /** The services being signed in to where there's nothing for the user to do: not while a prompt waits, which signing in opens again */
     signingIn: computed<ReadonlySet<string>>(() => new Set([...running.value].filter((service) => !promptOf(service)))),
     signIn,
-    /** The service to sign in to for a transfer that failed for want of an account: its resolver's plugin's, once the services are listed */
-    serviceFor: (job: JobInfo | null): string | null => (job && needsSignIn(job) ? accounts.serviceOf(resolvers.pluginOf(job.resolver)) : null),
+    /** The service to sign in to for a transfer that failed for want of an account: its resolver's, a website only for a link to one */
+    serviceFor(job: JobInfo | null): string | null {
+      const link = job && signInLink(job)
+      if (!link) return null
+      const service = job.error?.side === 'Target' ? websites : resolvers.serviceOf(job.resolver)
+      return service === websites && !/^https?:/i.test(link) ? null : service
+    },
   }
 }

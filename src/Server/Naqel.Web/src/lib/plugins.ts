@@ -42,6 +42,11 @@ export function byCategory<T extends { category: string | null }>(plugins: reado
   ].filter((group) => group.plugins.length > 0)
 }
 
+/** What the user should know a plugin can use of theirs, such as their website accounts, each as a line. */
+export function usesOf(plugin: { uses: readonly string[] }): string[] {
+  return plugin.uses.includes('website-accounts') ? [t('plugins.uses.websiteAccounts')] : []
+}
+
 /** A section of a plugin's settings page: a group's settings and the actions shown with them, or null's, those in none. */
 export interface SettingsSection<T> {
   group: SettingGroup | null

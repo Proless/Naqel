@@ -630,7 +630,10 @@
       "added": "{name} hinzugefügt",
       "saved": "{name} gespeichert"
     },
-    "find": "Plugin suchen"
+    "find": "Plugin suchen",
+    "uses": {
+      "websiteAccounts": "Kann Ihre Website-Konten verwenden"
+    }
   },
   "settingField": {
     "again": "Für den neuen Server erneut eingeben",
@@ -641,6 +644,7 @@
   "accounts": {
     "signedInCount": "{count, plural, =0 {Nicht angemeldet} one {# Konto angemeldet} other {# Konten angemeldet}}",
     "signedInTo": "Bei {service} angemeldet als {account}",
+    "signedInToSite": "Bei {site} angemeldet",
     "signInFailed": "Anmeldung bei {service} fehlgeschlagen",
     "signedIn": "Angemeldet",
     "signOutOf": "Von {name} abmelden",
@@ -911,6 +915,9 @@
     "connectionClosed": "Verbindung unterbrochen"
   },
   "server": {
+    "accounts": {
+      "signInCanceled": "Die Anmeldung wurde abgebrochen"
+    },
     "events": {
       "fellBehind": "Die Verbindung ist nicht mehr synchron. Laden Sie die Seite neu."
     },
@@ -1118,6 +1125,71 @@
       "tooManyFiles": {
         "title": "Dateiauswahl nicht verfügbar",
         "text": "Der Link enthält zu viele Dateien zum Auflisten. Alle Dateien werden heruntergeladen."
+      }
+    },
+    "services": {
+      "websites": {
+        "title": "Websites"
+      }
+    },
+    "prompts": {
+      "signIn": {
+        "title": "Bei einer Website anmelden",
+        "text": "Websites können Konten mit hoher Downloadaktivität sperren. Es wird empfohlen, ein Zweitkonto zu verwenden.",
+        "notASite": {
+          "title": "Ungültige Domain: {site}"
+        },
+        "noPassword": {
+          "title": "Geben Sie den Benutzernamen und das Passwort ein"
+        },
+        "notInFirefox": {
+          "title": "In Firefox wurden keine Cookies für {site} gefunden. Melden Sie sich zuerst in Firefox bei der Website an und wählen Sie dabei, angemeldet zu bleiben."
+        },
+        "firefoxFailed": {
+          "title": "Die Cookies von Firefox konnten nicht gelesen werden. Verwenden Sie eine andere Methode."
+        },
+        "noCookies": {
+          "title": "Ungültige Cookies. Fügen Sie einen Export im Format cookies.txt oder JSON oder den Cookie-Header einer Anfrage ein."
+        },
+        "otherCookies": {
+          "title": "Keine Cookies für {site} gefunden"
+        },
+        "oldCookies": {
+          "title": "Die Cookies für {site} sind abgelaufen. Melden Sie sich erneut bei der Website an und exportieren Sie neue Cookies."
+        },
+        "fields": {
+          "site": {
+            "title": "Website",
+            "description": "Die Domain der Website, zum Beispiel example.com. Bei einer Website ohne Verschlüsselung die Adresse mit http://."
+          },
+          "method": {
+            "title": "Anmelden mit",
+            "description": "Benutzername und Passwort funktionieren nur bei Websites, die sie in einem Dialog des Browsers abfragen, und in einigen Plugins.",
+            "choices": {
+              "firefox": "Firefox auf diesem Computer",
+              "cookies": "Cookies",
+              "password": "Benutzername und Passwort"
+            }
+          },
+          "cookies": {
+            "title": "Cookies",
+            "description": "Im Format cookies.txt oder JSON, oder der Cookie-Header einer Anfrage."
+          },
+          "user": {
+            "title": "Benutzername"
+          },
+          "password": {
+            "title": "Passwort"
+          }
+        },
+        "actions": {
+          "help": {
+            "title": "So erhalten Sie Cookies"
+          },
+          "signIn": {
+            "title": "Anmelden"
+          }
+        }
       }
     },
     "naqel": {

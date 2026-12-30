@@ -184,6 +184,9 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// </summary>
     public string? Category { get; init; }
 
+    /// <summary>What it can use of the user's, each one of <see cref="PluginUses"/>, such as their website accounts.</summary>
+    public IReadOnlyList<string> Uses { get; init; } = [];
+
     /// <summary>Whether it's part of Naqel, rather than installed.</summary>
     public bool BuiltIn { get; init; }
 
@@ -292,6 +295,9 @@ public sealed record PluginPackage(string Id, string Version, string Title)
 
     /// <summary>What it's mostly for, one of <see cref="PluginCategories"/>, or <c>null</c>.</summary>
     public string? Category { get; init; }
+
+    /// <summary>What it can use of the user's, each one of <see cref="PluginUses"/>, for the UIs to say before it's installed.</summary>
+    public IReadOnlyList<string> Uses { get; init; } = [];
 
     /// <summary>The source it's from.</summary>
     public string Source { get; init; } = "";

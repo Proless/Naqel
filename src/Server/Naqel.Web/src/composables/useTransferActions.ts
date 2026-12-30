@@ -7,9 +7,8 @@ import { copyText } from '../lib/clipboard'
 import { deviceIdOf, entriesOfFiles, pickFiles } from '../lib/device-files'
 import { messageOf } from '../lib/errors'
 import { jobName } from '../lib/format'
-import { needsSignIn } from '../lib/jobs'
+import { signInLink } from '../lib/jobs'
 import { linksOf, type LinkGroup } from '../lib/links'
-import { useAccounts } from '../stores/accounts'
 import { useDeviceFiles } from '../stores/device-files'
 import { usePrompts } from '../stores/prompts'
 import { useTransfers } from '../stores/transfers'
@@ -23,7 +22,6 @@ import { useSignIn } from './useSignIn'
 function makeTransferActions() {
   const transfers = useTransfers()
   const prompts = usePrompts()
-  const accounts = useAccounts()
   const deviceFiles = useDeviceFiles()
   const { signIn: signInTo, serviceFor } = useSignIn()
   const toast = useToast()
@@ -68,15 +66,6 @@ function makeTransferActions() {
     }
   }
 
-  // One that failed for want of an account goes on once it's signed in to; the services say which has one
-  watch(
-    () => transfers.all.some(needsSignIn),
-    (some) => {
-      if (some && !accounts.loaded) void accounts.load().catch(() => undefined)
-    },
-    { immediate: true },
-  )
-
   return {
     shown,
     open: (id: string): void => void (shownId.value = id),
@@ -94,7 +83,7 @@ function makeTransferActions() {
     /** Signs in to the service transfers need an account at, the same for all, and tries them again. */
     async signIn(jobs: readonly JobInfo[]): Promise<void> {
       const service = jobs[0] ? serviceFor(jobs[0]) : null
-      if (service && (await signInTo(service, jobs[0]!.reference))) await resume(jobs)
+      if (service && (await signInTo(service, signInLink(jobs[0]!)))) await resume(jobs)
     },
     /** Has the files of a transfer from this device chosen again, as the page that had them was closed, and goes on with it. */
     async chooseAgain(job: JobInfo): Promise<void> {
