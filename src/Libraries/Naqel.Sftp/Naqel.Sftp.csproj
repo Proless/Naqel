@@ -12,8 +12,14 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\Naqel.Core\Naqel.Core.csproj" />
+		<ProjectReference Include="..\Naqel.Abstractions\Naqel.Abstractions.csproj" />
 		<PackageReference Include="SSH.NET" />
+	</ItemGroup>
+
+	<!-- What several libraries need and none offers, compiled into each, so a storage depends on the contracts alone -->
+	<ItemGroup>
+		<Compile Include="..\Shared\PartialFile.cs" Link="Shared\PartialFile.cs" />
+		<Compile Include="..\Shared\PathLock.cs" Link="Shared\PathLock.cs" />
 	</ItemGroup>
 
 </Project>

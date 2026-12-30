@@ -3,7 +3,7 @@
 	<!--
 		Naqel.Smb as a plugin for the Naqel app: a folder in a share on an SMB server as a kind of location. Its build
 		output, with the manifest, is a plugin folder the host loads; its package, made with -p:PackPlugins=true, is what
-		the plugin catalog installs, with its own Naqel.Smb, Naqel.Core and SMBLibrary, and SMBLibrary's licence.
+		the plugin catalog installs, with its own Naqel.Smb and SMBLibrary, and SMBLibrary's licence.
 	-->
 	<PropertyGroup>
 		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->

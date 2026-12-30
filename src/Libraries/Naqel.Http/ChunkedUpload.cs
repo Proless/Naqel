@@ -41,14 +41,13 @@ public sealed class ChunkedUpload
     }
 
     /// <summary>
-    /// Where the content is once the upload completed, such as the file's URL, for
-    /// <see cref="TransferResult.Location"/>. Any step can set it, such as from the answer to the last chunk.
+    /// Where the content is once the upload completed, such as the file's URL, for the transfer's result. Any step can set
+    /// it, such as from the answer to the last chunk.
     /// </summary>
     public string? Location { get; set; }
 
     /// <summary>
-    /// What the service created, such as a file id, for <see cref="TransferResult.TargetMetadata"/>. Any step can add
-    /// to it.
+    /// What the service created, such as a file id, for the transfer's result. Any step can add to it.
     /// </summary>
     public IDictionary<string, string> Metadata { get; } = new Dictionary<string, string>();
 }

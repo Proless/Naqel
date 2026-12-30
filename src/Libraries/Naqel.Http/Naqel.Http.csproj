@@ -6,7 +6,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\Naqel.Core\Naqel.Core.csproj" />
+		<ProjectReference Include="..\Naqel.Abstractions\Naqel.Abstractions.csproj" />
 	</ItemGroup>
 
 </Project>

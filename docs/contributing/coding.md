@@ -21,9 +21,9 @@ How Naqel's code is written. Tools check what they can: the compiler, the analyz
 Each layer uses only those below it.
 
 - **Behaviour goes below the UIs,** so the desktop app, the server and the API all have it. The web UI only shows it, and an endpoint only translates HTTP.
-- **A site or a service is a plugin.** Nothing outside a plugin knows about one, and a plugin uses only what `Naqel.Abstractions` offers. If that's too little, the contract grows for every plugin, not for one.
+- **A site or a service is a plugin.** Nothing outside a plugin knows about one, and a plugin uses only what `Naqel.Abstractions` offers, never the app's own parts, which the build checks. If that's too little, the contract grows for every plugin, not for one.
 - **A protocol is a library** of its own, with a plugin that brings it into the app.
-- **`Naqel.Core` depends only on `Naqel.Abstractions`** and does only local work.
+- **`Naqel.Core` depends only on `Naqel.Abstractions`** and does only local work. So does each protocol's library, never on `Naqel.Core`, as a plugin carries it; what several of them need is in `src/Libraries/Shared`, compiled into each.
 - **What differs between Windows and Linux stays in one place,** a method or a small interface that reads the same for both, so the code around it needn't ask which system it runs on. There's no code for Apple's systems.
 
 ## Simple first

@@ -1,6 +1,6 @@
 # Plugins
 
-The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds, engines, observers or account providers to the app, through the contracts in [`Naqel.Abstractions`](../Libraries/Naqel.Abstractions) (namespace `Naqel.Plugins`), the only part of Naqel it shares with the app; any library it uses, `Naqel.Core` included, it carries in its package.
+The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds, engines, observers or account providers to the app, through the contracts in [`Naqel.Abstractions`](../Libraries/Naqel.Abstractions) (namespace `Naqel.Plugins`), the only part of Naqel it shares with the app; any library it uses it carries in its package, and it can't use the app's own parts, such as `Naqel.Core`.
 
 [Plugins](../../docs/plugins/README.md) is the guide to using them, and [Writing a plugin](../../docs/plugins/writing.md) to making one, here or anywhere else.
 

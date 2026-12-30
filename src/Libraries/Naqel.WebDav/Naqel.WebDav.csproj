@@ -9,4 +9,10 @@
 		<ProjectReference Include="..\Naqel.Http\Naqel.Http.csproj" />
 	</ItemGroup>
 
+	<!-- What several libraries need and none offers, compiled into each, so a storage depends on the contracts alone -->
+	<ItemGroup>
+		<Compile Include="..\Shared\PartialFile.cs" Link="Shared\PartialFile.cs" />
+		<Compile Include="..\Shared\PathLock.cs" Link="Shared\PathLock.cs" />
+	</ItemGroup>
+
 </Project>

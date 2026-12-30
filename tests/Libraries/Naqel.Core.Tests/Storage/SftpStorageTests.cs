@@ -1,8 +1,10 @@
+extern alias sftp;
+
 using Naqel.Core.Tests.Fakes;
 using Naqel.Files;
-using Naqel.Sftp;
 using Naqel.Storage;
 using Renci.SshNet.Common;
+using sftp::Naqel.Sftp;
 
 namespace Naqel.Core.Tests.Storage;
 

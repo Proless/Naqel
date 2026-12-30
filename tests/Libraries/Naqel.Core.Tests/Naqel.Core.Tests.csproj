@@ -22,8 +22,8 @@
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Core\Naqel.Core.csproj" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.WebDav\Naqel.WebDav.csproj" />
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" />
-		<!-- Apart by an alias, as it has FileNames compiled in, which Naqel.Core has too, and both show the tests their internals -->
+		<!-- Apart by an alias, as they have the same code compiled in as Naqel.Core (src/Libraries/Shared), and all show the tests their internals -->
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" Aliases="sftp" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Smb\Naqel.Smb.csproj" Aliases="smb" />
 	</ItemGroup>
 

@@ -8,6 +8,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Core\Naqel.Core.csproj" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" />
 	</ItemGroup>
 

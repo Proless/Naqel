@@ -8,7 +8,7 @@ namespace Naqel.Storage;
 /// A file on a server while a transfer writes it, under a name of its own (<see cref="StorageFileNames"/>), and how it takes
 /// the name asked for once it's whole, or the next free one, for a storage's session to complete with.
 /// </summary>
-public sealed class PartialFile
+internal sealed class PartialFile
 {
     private readonly string _root;
     private readonly string _wanted;
