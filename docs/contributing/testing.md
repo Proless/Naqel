@@ -9,7 +9,7 @@ Every change comes with tests. CI runs them on Linux and Windows for every pull 
 | a rule, a calculation, a parser | a unit test, or a property-based one (CsCheck) where many inputs matter | the project's tests under `tests` |
 | something the app does, whatever the UI | a contract test in `NaqelContractTests`, which runs through the server's API, on the same app the desktop app is | `tests/Server/Naqel.Server.Tests/Contracts` |
 | an endpoint, an error, access | a server test, on the server as it runs in production | `tests/Server/Naqel.Server.Tests` |
-| a plugin | a test that loads it the way Naqel does, against a fake of its service | `tests/Plugins` |
+| a plugin | a test on `FakeNaqel` ([how](../plugins/writing.md#testing)), against a fake of its service | `tests/Plugins` |
 | the desktop app's window and system integration | a headless window test | `tests/Desktop/Naqel.Desktop.Tests` |
 | the web UI's logic | a Vitest test beside the file | `src/Server/Naqel.Web/src` |
 | what only a browser shows | a check in a Playwright test that's on that page already | `src/Server/Naqel.Web/e2e` |
@@ -103,7 +103,7 @@ Some things no test here can see. After a change that touches them, try them on 
 [ci.yml](../../.github/workflows/ci.yml) runs on each push and pull request and weekly, and so does [codeql.yml](../../.github/workflows/codeql.yml):
 
 - **version**: checks the versions, and names the one the others build.
-- **build**, on Linux and Windows: builds everything, runs every .NET test, and on Linux checks the generated files and the links, tests and builds the web UI, and packs the packages.
+- **build**, on Linux and Windows: builds everything, runs every .NET test, and on Linux checks the generated files and the links, tests and builds the web UI, packs the packages, and makes a plugin from the [template](../plugins/writing.md) with them, which a server then has to load.
 - **format**: checks that the C# code is written as `.editorconfig` says.
 - **storages**: the tests against real storage servers, where the code of the storages or of what saves to them changed.
 - **packages**: makes what people install, on Linux and Windows, and, where what makes or installs it changed, installs and starts it.

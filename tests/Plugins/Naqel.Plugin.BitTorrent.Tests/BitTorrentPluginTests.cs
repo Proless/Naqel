@@ -4,6 +4,7 @@ using Naqel.Http;
 using Naqel.Manager;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
+using Naqel.Plugins.Testing;
 using Naqel.Storage;
 
 namespace Naqel.Plugin.BitTorrent.Tests;
@@ -92,7 +93,10 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Assert.Equal(BitTorrentEngine.EngineName, engine.Name);
         Assert.True(engine.Capabilities.Seeding);
         // Everything it says, in Arabic and German
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], texts: ViewTexts, facts: Facts);
+        await using var naqel = new FakeNaqel();
+        naqel.Register(new BitTorrentPlugin());
+        Assert.Empty(naqel.FindTranslationProblems(["ar", "de"],
+            new PluginTexts { Others = ViewTexts.ToDictionary(), Facts = Facts.ToDictionary(fact => fact.Key, fact => (IReadOnlyList<string>)fact.Values) }));
     }
 
     [Fact]
@@ -174,14 +178,14 @@ public sealed class BitTorrentPluginTests : TorrentTests
     [Fact]
     public void Its_options_follow_the_settings_with_adr_0023s_defaults()
     {
-        var defaults = BitTorrentOptions.From(new Settings());
+        var defaults = BitTorrentOptions.From(Settings());
         Assert.Equal(new BitTorrentOptions { SeedRatio = 1, Port = BitTorrentPlugin.DefaultPort, Dht = true, PortForwarding = true, LocalPeerDiscovery = true, BufferSize = 512 * 1024 * 1024 }, defaults);
 
-        var set = BitTorrentOptions.From(new Settings(("seedRatio", "2.5"), ("port", "51413"), ("dht", "false"), ("portForwarding", "False"), ("localPeerDiscovery", "false"), ("bufferSize", "64")));
+        var set = BitTorrentOptions.From(Settings(("seedRatio", "2.5"), ("port", "51413"), ("dht", "false"), ("portForwarding", "False"), ("localPeerDiscovery", "false"), ("bufferSize", "64")));
         Assert.Equal(new BitTorrentOptions { SeedRatio = 2.5, Port = 51413, Dht = false, PortForwarding = false, LocalPeerDiscovery = false, BufferSize = 64 * 1024 * 1024 }, set);
 
         // What can't be read is the default
-        Assert.Equal(defaults, BitTorrentOptions.From(new Settings(("seedRatio", "-1"), ("port", "70000"), ("dht", "maybe"), ("bufferSize", "0"))));
+        Assert.Equal(defaults, BitTorrentOptions.From(Settings(("seedRatio", "-1"), ("port", "70000"), ("dht", "maybe"), ("bufferSize", "0"))));
     }
 
     [Theory]
@@ -724,10 +728,13 @@ public sealed class BitTorrentPluginTests : TorrentTests
     private static TableBlock Table(PluginView view, string key) =>
         view.Blocks.OfType<GroupBlock>().SelectMany(group => group.Blocks).OfType<TableBlock>().Single(table => table.Key == key);
 
-    private sealed class Settings(params (string Key, string Value)[] values) : IPluginSettings
+    private static FakeSettings Settings(params (string Key, string Value)[] values)
     {
-        public string? GetValue(string key) => values.FirstOrDefault(value => value.Key == key).Value;
-
-        public event Action<string>? Changed { add { } remove { } }
+        var settings = new FakeSettings();
+        foreach (var (key, value) in values)
+        {
+            settings[key] = value;
+        }
+        return settings;
     }
 }

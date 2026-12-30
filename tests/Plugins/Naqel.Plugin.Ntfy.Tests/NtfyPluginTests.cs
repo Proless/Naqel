@@ -12,9 +12,10 @@ public sealed class NtfyPluginTests : IDisposable
     private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "ntfy-plugin");
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelNtfyPluginTests", Guid.NewGuid().ToString("N"));
-    private readonly Entries _topics = new("topic");
-    private readonly Localizer _localizer = new();
+    private readonly FakeNaqel _naqel = new();
     private readonly Services _services = new();
+
+    public NtfyPluginTests() => _naqel.Register(new NtfyPlugin());
 
     public void Dispose()
     {
@@ -29,7 +30,7 @@ public sealed class NtfyPluginTests : IDisposable
         }
     }
 
-    private NtfyNotifier Notifier() => new(_services.Client, _topics, _localizer);
+    private NtfyNotifier Notifier() => new(_services.Client, _naqel.Entries, _naqel.Localizer);
 
     private static string Topic(string name) => $"https://{name}.example.com/downloads";
 
@@ -47,7 +48,7 @@ public sealed class NtfyPluginTests : IDisposable
         plugin.CheckEntry("topic", new Dictionary<string, string> { ["url"] = "https://ntfy.sh/downloads" });
         Assert.Equal("https://ntfy.sh/ doesn't contain a topic",
             Assert.Throws<ArgumentException>(() => plugin.CheckEntry("topic", new Dictionary<string, string> { ["url"] = "https://ntfy.sh/" })).Message);
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Messages, ("noTopic", "{url} doesn't contain a topic")]);
+        Assert.Empty(_naqel.TranslationProblems(("noTopic", "{url} doesn't contain a topic")));
     }
 
     [Fact]
@@ -69,8 +70,8 @@ public sealed class NtfyPluginTests : IDisposable
     [Fact]
     public async Task A_completed_transfer_is_published_as_json_to_each_topics_server_with_its_token()
     {
-        _topics.Add(Entry("Phone", ("url", " https://ntfy.example.com/naqel/downloads "), ("token", "tk_secret")));
-        _topics.Add(Entry("Public", ("url", "https://ntfy.sh/naqel-public")));
+        _naqel.Add("Phone", ("url", " https://ntfy.example.com/naqel/downloads "), ("token", "tk_secret"));
+        _naqel.Add("Public", ("url", "https://ntfy.sh/naqel-public"));
 
         await Notifier().OnEventAsync(Completed(), Token);
 
@@ -89,25 +90,24 @@ public sealed class NtfyPluginTests : IDisposable
     [Fact]
     public async Task A_failed_transfer_says_why_in_naqels_language()
     {
-        _topics.Add(Entry("Downloads", ("url", "https://ntfy.sh/downloads")));
-        _localizer.Messages["failed.title"] = "Übertragung fehlgeschlagen";
-        _localizer.Messages["failed.message"] = "{name} – {reason}";
+        _naqel.Add("Downloads", ("url", "https://ntfy.sh/downloads"));
+        _naqel.Environment.Language = "de";
 
         await Notifier().OnEventAsync(Failed(), Token);
 
         var request = Assert.Single(_services.Requests);
         Assert.Null(request.Authorization);
         Assert.Equal("Übertragung fehlgeschlagen", request.Body.GetProperty("title").GetString());
-        Assert.Equal("Große Datei.iso – The server has no such file", request.Body.GetProperty("message").GetString());
+        Assert.Equal("Große Datei.iso: The server has no such file", request.Body.GetProperty("message").GetString());
         Assert.Equal(4, request.Body.GetProperty("priority").GetInt32());
     }
 
     [Fact]
     public Task Each_topic_is_told_only_of_what_it_wants() =>
-        TellsEachOnlyWhatItWantsAsync(Notifier(), _topics, _services, Topic);
+        TellsEachOnlyWhatItWantsAsync(Notifier(), _naqel, _services, Topic);
 
     [Fact]
     public Task A_topic_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
-        AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _topics, _services, Topic,
+        AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _naqel, _services, Topic,
             "The ntfy topic Refusing responded with 403 Forbidden; The ntfy topic Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
 }

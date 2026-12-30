@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<!-- Makes its build output a plugin, with its manifest, and its package one that Naqel installs -->
+		<NaqelPlugin>true</NaqelPlugin>
+	</PropertyGroup>
+
+	<!-- What Naqel shows. The plugin's id is the project's name, or PackageId, and never changes once others have it -->
+	<PropertyGroup>
+		<Version>1.0.0</Version>
+		<Title>PLUGIN_TITLE</Title>
+		<Description>Downloads files and repositories from their pages on GitHub.</Description>
+		<Authors>PLUGIN_AUTHORS</Authors>
+		<NaqelPluginCategory>file-host</NaqelPluginCategory>
+		<!-- <PackageProjectUrl>https://example.com</PackageProjectUrl> -->
+		<!-- <PackageLicenseExpression>MIT</PackageLicenseExpression> -->
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- The plugin contracts, which Naqel brings itself -->
+		<PackageReference Include="Naqel.Abstractions" Version="ABSTRACTIONS_VERSION" ExcludeAssets="runtime" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="Company.NaqelPlugin.Tests" />
+	</ItemGroup>
+
+</Project>

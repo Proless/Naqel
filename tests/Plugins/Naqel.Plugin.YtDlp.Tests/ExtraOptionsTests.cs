@@ -1,3 +1,4 @@
+using Naqel.Plugins.Testing;
 namespace Naqel.Plugin.YtDlp.Tests;
 
 /// <summary>
@@ -112,7 +113,7 @@ public sealed class ExtraOptionsTests
     [Fact]
     public void What_is_left_out_is_explained_by_why()
     {
-        var localizer = new Localizer();
+        var localizer = new FakeNaqel().Localizer;
         Assert.Equal("", ExtraOptions.Parse("--retries 5").Explain(localizer));
         Assert.Equal("--exec, --alias: can run other programs. -N: managed by Naqel. x: unknown option or missing value.",
             ExtraOptions.Parse("--exec a -N 5 --alias b c --exec d x").Explain(localizer));

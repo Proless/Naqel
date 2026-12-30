@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Proless",
+  "classifications": ["Naqel", "Plugin"],
+  "identity": "Naqel.Templates.Plugin",
+  "name": "Naqel plugin",
+  "description": "A plugin for Naqel, the download and upload manager, with its tests",
+  "shortName": "naqel-plugin",
+  "tags": { "language": "C#", "type": "solution" },
+  "defaultName": "Company.NaqelPlugin",
+  "preferNameDirectory": true,
+  "symbols": {
+    "project": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "identity",
+      "replaces": "Company.NaqelPlugin",
+      "fileRename": "Company.NaqelPlugin"
+    },
+    "namespace": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "safe_namespace",
+      "replaces": "PLUGIN_NAMESPACE"
+    },
+    "title": {
+      "type": "parameter",
+      "datatype": "text",
+      "description": "The plugin's name, as Naqel shows it",
+      "defaultValue": "GitHub files",
+      "replaces": "PLUGIN_TITLE",
+      "forms": { "global": ["xmlEncode"] }
+    },
+    "authors": {
+      "type": "parameter",
+      "datatype": "text",
+      "description": "Who makes it, as Naqel shows it",
+      "defaultValue": "Me",
+      "replaces": "PLUGIN_AUTHORS",
+      "forms": { "global": ["xmlEncode"] }
+    }
+  }
+}

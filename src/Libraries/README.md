@@ -21,8 +21,9 @@ The .NET libraries behind [Naqel](https://github.com/Proless/Naqel), a download 
 | `Naqel.WebDav` | A folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a storage (`WebDavStorage`) to list, read, write, delete, move and copy |
 | `Naqel.Sftp` | A folder on an SSH server, such as a NAS, a VPS or any Linux machine, as a storage (`SftpStorage`) to list, read, write, delete and move, signing in with a password or a private key, the server's host key checked, on [SSH.NET](https://github.com/sshnet/SSH.NET) |
 | `Naqel.Smb` | A folder in a share on an SMB server, such as a NAS or a Windows computer, as a storage (`SmbStorage`) to list, read, write, delete and move without mounting it, over SMB 2 and 3, on [SMBLibrary](https://github.com/TalAloni/SMBLibrary), which is LGPL-3.0 |
+| `Naqel.Plugins.Testing` | A Naqel for the tests of a plugin for the app, in memory ([how](../../docs/plugins/writing.md#testing)) |
 
-The packages run on .NET 10 and later. None has dependencies outside Naqel, except `Naqel.Sftp`, which brings SSH.NET, and `Naqel.Smb`, which brings SMBLibrary.
+The packages run on .NET 10 and later. None has dependencies outside Naqel, except `Naqel.Sftp`, which brings SSH.NET, `Naqel.Smb`, which brings SMBLibrary, and `Naqel.Plugins.Testing`, which brings MessageFormat.NET.
 
 The first release is a preview, so install it with `--prerelease`:
 

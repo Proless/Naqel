@@ -9,7 +9,7 @@ namespace Naqel.Manager;
 /// gives, formatted as ICU MessageFormat with CLDR's plurals. A translation that doesn't format is passed over for the
 /// English, so a mistake in a catalog never keeps a plugin from saying something.
 /// </summary>
-internal sealed class PluginLocalizer(PluginTranslations translations, IAppEnvironment environment) : IPluginLocalizer
+internal sealed class PluginLocalizer(Func<string, IReadOnlyDictionary<string, string>> translations, IAppEnvironment environment) : IPluginLocalizer
 {
     private const string Family = "messages.";
 
@@ -27,7 +27,7 @@ internal sealed class PluginLocalizer(PluginTranslations translations, IAppEnvir
             // In a language written right to left, a text argument, such as a file's name, keeps its own direction
             values[name] = value is string text && culture.TextInfo.IsRightToLeft ? $"⁨{text}⁩" : value;
         }
-        if (translations.ForLanguage(environment.Language).TryGetValue(Family + key, out var translated))
+        if (translations(environment.Language).TryGetValue(Family + key, out var translated))
         {
             try
             {

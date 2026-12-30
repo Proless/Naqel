@@ -2,6 +2,7 @@ using System.Text.Json;
 using Naqel.Manager;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
+using Naqel.Plugins.Testing;
 
 namespace Naqel.Plugin.RealDebrid.Tests;
 
@@ -62,7 +63,10 @@ public sealed class RealDebridPluginTests : IDisposable
         Assert.False(resolver.HandlesAutomatically!(new Uri("magnet:?xt=urn:btih:abc")));
         var page = Assert.Single(plugin.Pages);
         Assert.Equal(("account", "Real-Debrid", "real-debrid", true), (page.Key, page.Title, page.Service, page.Live));
-        PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Texts.English.Select(text => (text.Key, text.Value))], [.. Prompt, .. AccountPage.Words.Select(text => (text.Key, text.Value))]);
+        await using var naqel = new FakeNaqel();
+        naqel.Register(new RealDebridPlugin());
+        Assert.Empty(naqel.FindTranslationProblems(["ar", "de"],
+            new PluginTexts { Messages = Texts.English, Others = Prompt.Select(text => KeyValuePair.Create(text.Key, text.English)).Concat(AccountPage.Words).ToDictionary() }));
         Assert.False(File.Exists(Path.Combine(Output, "Naqel.Abstractions.dll")));
     }
 

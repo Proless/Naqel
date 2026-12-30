@@ -54,7 +54,7 @@ public sealed class AppEnvironmentTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_temp, "locales"));
         File.WriteAllText(Path.Combine(_temp, "locales", "de.json"), """{ "messages": { "broken": "Kaputt {name", "done": "Fertig: {name}" } }""");
-        var localizer = new PluginLocalizer(PluginTranslations.Read(_temp), new AppEnvironment("1.0.0", "de"));
+        var localizer = new PluginLocalizer(PluginTranslations.Read(_temp).ForLanguage, new AppEnvironment("1.0.0", "de"));
         var name = new Dictionary<string, object?> { ["name"] = "a.iso" };
 
         Assert.Equal("Fertig: a.iso", localizer.Format("done", "Done: {name}", name));

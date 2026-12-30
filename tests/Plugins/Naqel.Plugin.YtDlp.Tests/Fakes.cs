@@ -629,16 +629,6 @@ internal sealed class FakePictures : HttpMessageHandler
     }
 }
 
-/// <summary>Naqel's language as the tests have it: a message by its key where they give one, or else its English, each {argument} put in.</summary>
-internal sealed class Localizer : IPluginLocalizer
-{
-    public Dictionary<string, string> Messages { get; } = [];
-
-    public string Format(string key, string english, IReadOnlyDictionary<string, object?>? arguments = null) =>
-        (arguments ?? new Dictionary<string, object?>()).Aggregate(Messages.GetValueOrDefault(key, english),
-            (text, argument) => text.Replace($"{{{argument.Key}}}", argument.Value?.ToString(), StringComparison.Ordinal));
-}
-
 /// <summary>A clock the test moves.</summary>
 internal sealed class ManualTime(DateTimeOffset now) : TimeProvider
 {

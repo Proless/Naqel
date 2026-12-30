@@ -12,9 +12,10 @@ public sealed class GotifyPluginTests : IDisposable
     private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "gotify-plugin");
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelGotifyPluginTests", Guid.NewGuid().ToString("N"));
-    private readonly Entries _servers = new("server");
-    private readonly Localizer _localizer = new();
+    private readonly FakeNaqel _naqel = new();
     private readonly Services _services = new();
+
+    public GotifyPluginTests() => _naqel.Register(new GotifyPlugin());
 
     public void Dispose()
     {
@@ -29,7 +30,7 @@ public sealed class GotifyPluginTests : IDisposable
         }
     }
 
-    private GotifyNotifier Notifier() => new(_services.Client, _servers, _localizer);
+    private GotifyNotifier Notifier() => new(_services.Client, _naqel.Entries, _naqel.Localizer);
 
     private static string Server(string name) => $"https://{name}.example.com";
 
@@ -43,7 +44,7 @@ public sealed class GotifyPluginTests : IDisposable
         // Gotify takes no message without an app's token
         Assert.True(plugin.EntryKinds[0].Settings[1].Required);
         plugin.CheckEntry("server", new Dictionary<string, string> { ["url"] = "https://gotify.example.com" });
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages);
+        Assert.Empty(_naqel.TranslationProblems());
     }
 
     [Fact]
@@ -67,8 +68,8 @@ public sealed class GotifyPluginTests : IDisposable
     [Fact]
     public async Task A_failed_transfer_goes_to_each_servers_message_api_with_its_apps_token_and_why()
     {
-        _servers.Add(Entry("Home", ("url", "https://gotify.example.com/"), ("token", "app-token")));
-        _servers.Add(Entry("Work", ("url", "https://work.example.com/gotify"), ("token", "work-token")));
+        _naqel.Add("Home", ("url", "https://gotify.example.com/"), ("token", "app-token"));
+        _naqel.Add("Work", ("url", "https://work.example.com/gotify"), ("token", "work-token"));
 
         await Notifier().OnEventAsync(Failed(), Token);
 
@@ -86,8 +87,8 @@ public sealed class GotifyPluginTests : IDisposable
     [Fact]
     public async Task A_completed_transfer_is_in_naqels_language()
     {
-        _servers.Add(Entry("Home", ("url", "https://gotify.example.com"), ("token", "app-token")));
-        _localizer.Messages["completed.title"] = "اكتملت عملية النقل";
+        _naqel.Add("Home", ("url", "https://gotify.example.com"), ("token", "app-token"));
+        _naqel.Environment.Language = "ar";
 
         await Notifier().OnEventAsync(Completed(), Token);
 
@@ -98,6 +99,6 @@ public sealed class GotifyPluginTests : IDisposable
 
     [Fact]
     public Task A_server_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
-        AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _servers, _services, Server,
+        AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _naqel, _services, Server,
             "The Gotify server Refusing responded with 403 Forbidden; The Gotify server Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
 }

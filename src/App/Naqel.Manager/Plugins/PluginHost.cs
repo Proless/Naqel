@@ -412,7 +412,7 @@ public sealed class PluginHost : IAsyncDisposable
         var translations = PluginTranslations.Read(directory);
         try
         {
-            plugin.Register(registry, new Context(manifest, settings, entries, _accounts, new Jobs(this, manifest.Id), data, _options.Environment, new PluginLocalizer(translations, _options.Environment)));
+            plugin.Register(registry, new Context(manifest, settings, entries, _accounts, new Jobs(this, manifest.Id), data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment)));
         }
 #pragma warning disable CA1031 // A plugin's failure is reported, whatever it is, and the others still load
         catch (Exception ex)

@@ -44,6 +44,8 @@ The [edge build](https://github.com/Proless/Naqel/releases/tag/edge) is what's o
   docker run -d -p 8080:8080 -v naqel-data:/data -e NAQEL_PASSWORD='a long password' ghcr.io/proless/naqel:edge
   ```
 
+[Installing](docs/install.md) says more, also how to update and remove them.
+
 To run both from source, you need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [Node.js](https://nodejs.org/en/download) 24 or later:
 
 ```bash
@@ -76,6 +78,10 @@ var result = await Transfer
 
 A download, an upload or a copy between two servers is the same operation, with parallel parts, retries that continue, timeouts, speed limits, progress, checkpoints and checksums. They run on .NET 10 and later. They're on NuGet as previews ([Naqel.Core](https://www.nuget.org/packages/Naqel.Core), [Naqel.Http](https://www.nuget.org/packages/Naqel.Http)), and [their readme](src/Libraries/README.md) shows how to use them.
 
+## Documentation
+
+[Installing](docs/install.md) · [Running a server](docs/server.md) · [Transfers and locations](docs/using.md) · [Plugins](docs/plugins/README.md) · [Writing a plugin](docs/plugins/writing.md) · [When something goes wrong](docs/troubleshooting.md)
+
 ## The repository
 
 | Folder | What |
@@ -84,7 +90,7 @@ A download, an upload or a copy between two servers is the same operation, with 
 | [tests](tests/README.md) | The tests, in the same groups |
 | [build](build/README.md) | Build tooling, including building without the .NET SDK |
 | [deploy](deploy/README.md) | The server's Docker image and service, and the desktop app's installer |
-| [docs](docs/contributing/development.md) | The guides for contributing: development, [coding](docs/contributing/coding.md), [UI design](docs/contributing/ui-design.md), [testing](docs/contributing/testing.md) and [releasing](docs/contributing/releasing.md) |
+| [docs](docs/README.md) | The guides for using Naqel and for writing plugins, and those for contributing: [development](docs/contributing/development.md), [coding](docs/contributing/coding.md), [UI design](docs/contributing/ui-design.md), [testing](docs/contributing/testing.md) and [releasing](docs/contributing/releasing.md) |
 
 ## Contributing
 

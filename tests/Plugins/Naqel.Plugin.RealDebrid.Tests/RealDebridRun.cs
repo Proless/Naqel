@@ -4,6 +4,7 @@ using Naqel.Http;
 using Naqel.Manager;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
+using Naqel.Plugins.Testing;
 
 namespace Naqel.Plugin.RealDebrid.Tests;
 
@@ -13,7 +14,8 @@ namespace Naqel.Plugin.RealDebrid.Tests;
 /// </summary>
 internal sealed class RealDebridRun : IAsyncDisposable
 {
-    private readonly Dictionary<string, string> _settings = [];
+    // English as it writes dates in Britain
+    private readonly FakeNaqel _naqel = new() { Environment = { Language = "en-GB" } };
     private readonly MemoryJobStore _jobs = new();
     private readonly MemorySecretStore _secrets = new();
     private JobManager? _manager;
@@ -37,15 +39,13 @@ internal sealed class RealDebridRun : IAsyncDisposable
 
     public HttpClient Client { get; }
 
-    public Dictionary<string, string> Settings => _settings;
+    public FakeSettings Settings => _naqel.Settings;
 
     public PluginRegistrations Plugin => _plugin!.Registrations;
 
     public NaqelEngine Engine { get; private set; } = null!;
 
     public JobManager Manager => _manager!;
-
-    public Localizer Words { get; } = new();
 
     public static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -190,13 +190,6 @@ internal sealed class RealDebridRun : IAsyncDisposable
             Accounts!.GetTokenAsync(service, accountId, refresh, cancellationToken);
     }
 
-    /// <summary>The English as the plugin has it, with its arguments put in, keeping what was said.</summary>
-    internal sealed class Localizer : IPluginLocalizer
-    {
-        public string Format(string key, string english, IReadOnlyDictionary<string, object?>? arguments = null) =>
-            (arguments ?? new Dictionary<string, object?>()).Aggregate(english, (text, argument) => text.Replace($"{{{argument.Key}}}", argument.Value?.ToString(), StringComparison.Ordinal));
-    }
-
     // The manager's, which exists after the plugin registered
     private sealed class JobList(RealDebridRun run) : IJobs
     {
@@ -205,32 +198,16 @@ internal sealed class RealDebridRun : IAsyncDisposable
         public Task<JobInfo> AddAsync(NewJob job, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private sealed class Context(RealDebridRun run, IAccounts accounts) : IPluginContext, IPluginSettings, IAppEnvironment
+    // Naqel as a test has it, but for what's the manager's
+    private sealed class Context(RealDebridRun run, IAccounts accounts) : IPluginContext
     {
         public PluginManifest Manifest { get; } = new() { Id = "Naqel.Plugin.RealDebrid" };
-        public IPluginSettings Settings => this;
-        public IPluginEntries Entries => throw new NotSupportedException();
+        public IPluginSettings Settings => run.Settings;
+        public IPluginEntries Entries => run._naqel.Entries;
         public IAccounts Accounts => accounts;
         public IJobs Jobs => new JobList(run);
         public string DataDirectory => run.Data;
-        public IAppEnvironment Environment => this;
-        public IPluginLocalizer Localizer => run.Words;
-        public string Version => "1.0.0";
-        public string Language => "en";
-        public CultureInfo Culture { get; } = CultureInfo.GetCultureInfo("en-GB");
-
-        public event Action? LanguageChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public event Action<string>? Changed
-        {
-            add { }
-            remove { }
-        }
-
-        public string? GetValue(string key) => run.Settings.GetValueOrDefault(key);
+        public IAppEnvironment Environment => run._naqel.Environment;
+        public IPluginLocalizer Localizer => run._naqel.Localizer;
     }
 }

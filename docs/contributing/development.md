@@ -142,7 +142,7 @@ A data folder from before then no longer opens; delete it.
 
 ### A plugin
 
-The plugins in `src/Plugins` are built and installed with the server and the desktop app. To try a change to one, or a plugin of your own, build it, and install the folder it's built into, such as `src/Plugins/Naqel.Plugin.Http/bin/Debug/net10.0`, with *Settings* › *Plugins* › *Add plugin* › *Install from folder*. It replaces the one with the same id, and stays until you remove it. [More about it](../../src/Plugins/README.md#installing-your-own).
+The plugins in `src/Plugins` are built and installed with the server and the desktop app. To try a change to one, or a plugin of your own, build it, and install the folder it's built into, such as `src/Plugins/Naqel.Plugin.Http/bin/Debug/net10.0`, with *Settings* › *Plugins* › *Add plugin* › *Install from folder*. It replaces the one with the same id, and stays until you remove it. [More about it](../plugins/writing.md#try-it).
 
 ### A dependency
 

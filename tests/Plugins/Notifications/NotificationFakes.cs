@@ -4,12 +4,13 @@ using System.Text;
 using System.Text.Json;
 using Naqel.Manager;
 using Naqel.Plugins;
+using Naqel.Plugins.Testing;
 
 namespace Naqel.Plugin.Notifications.Tests;
 
 /// <summary>
 /// What the notification plugins' tests share, linked into each: a plugin loaded from its build output as the host
-/// loads it, transfers that complete and fail, the entries of its list, a localizer, and the services as a fake handler.
+/// loads it, transfers that complete and fail, the entries of its list, and the services as a fake handler.
 /// </summary>
 internal static class NotificationFakes
 {
@@ -44,16 +45,13 @@ internal static class NotificationFakes
             Assert.Throws<ArgumentException>(() => plugin.CheckEntry(kind, new Dictionary<string, string> { ["url"] = "ftp://example.com/naqel" })).Message);
     }
 
-    /// <summary>An entry of a list, telling of both kinds of transfer unless its values say otherwise.</summary>
-    public static PluginEntry Entry(string name, params (string Key, string Value)[] values)
-    {
-        var all = new Dictionary<string, string> { ["completed"] = "true", ["failed"] = "true" };
-        foreach (var (key, value) in values)
-        {
-            all[key] = value;
-        }
-        return new PluginEntry(name.ToLowerInvariant(), name, all);
-    }
+    /// <summary>Adds an entry to the plugin's list.</summary>
+    public static void Add(this FakeNaqel naqel, string name, params (string Key, string Value)[] values) =>
+        naqel.Entries.Add(naqel.EntryKinds[0].Kind, name, values.ToDictionary());
+
+    /// <summary>What's wrong with its translations, with <see cref="Messages"/> and <paramref name="more"/> of its own.</summary>
+    public static IReadOnlyList<string> TranslationProblems(this FakeNaqel naqel, params (string Key, string English)[] more) =>
+        naqel.FindTranslationProblems(["ar", "de"], new PluginTexts { Messages = Messages.Concat(more).ToDictionary() });
 
     public static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -92,14 +90,14 @@ internal static class NotificationFakes
     /// completed and failed transfers until each is turned off, as the entries are now. <paramref name="url"/> makes an
     /// entry's URL from its name, the first part of its host.
     /// </summary>
-    public static async Task TellsEachOnlyWhatItWantsAsync(IJobObserver observer, Entries entries, Services services, Func<string, string> url)
+    public static async Task TellsEachOnlyWhatItWantsAsync(IJobObserver observer, FakeNaqel naqel, Services services, Func<string, string> url)
     {
         await observer.OnEventAsync(Completed(), Token);
         Assert.Empty(services.Requests);
 
-        entries.Add(Entry("All", ("url", url("all"))));
-        entries.Add(Entry("Failures", ("url", url("failures")), ("completed", "false")));
-        entries.Add(Entry("None", ("url", url("none")), ("completed", "false"), ("failed", "false")));
+        naqel.Add("All", ("url", url("all")));
+        naqel.Add("Failures", ("url", url("failures")), ("completed", "false"));
+        naqel.Add("None", ("url", url("none")), ("completed", "false"), ("failed", "false"));
         await observer.OnEventAsync(new JobEvent(JobEventKind.Started, Job(), Time), Token);
         await observer.OnEventAsync(new JobEvent(JobEventKind.StateChanged, Job(), Time), Token);
         Assert.Empty(services.Requests);
@@ -148,12 +146,12 @@ internal static class NotificationFakes
     /// <summary>
     /// That an entry that refuses or isn't one fails the event, named, while the others still get it.
     /// </summary>
-    public static async Task AFailureNamesItsEntryAndTheOthersStillGetItAsync(IJobObserver observer, Entries entries, Services services, Func<string, string> url,
+    public static async Task AFailureNamesItsEntryAndTheOthersStillGetItAsync(IJobObserver observer, FakeNaqel naqel, Services services, Func<string, string> url,
         string refusedFailure)
     {
-        entries.Add(Entry("Refusing", ("url", url("refusing"))));
-        entries.Add(Entry("Broken", ("url", "ftp://example.com/broken")));
-        entries.Add(Entry("Taking", ("url", url("taking"))));
+        naqel.Add("Refusing", ("url", url("refusing")));
+        naqel.Add("Broken", ("url", "ftp://example.com/broken"));
+        naqel.Add("Taking", ("url", url("taking")));
         services.AnswerFor = request => request.RequestUri!.Host.StartsWith("refusing.", StringComparison.Ordinal) ? HttpStatusCode.Forbidden : HttpStatusCode.OK;
 
         var failed = await Assert.ThrowsAsync<HttpRequestException>(() => observer.OnEventAsync(Failed(), Token));
@@ -161,32 +159,6 @@ internal static class NotificationFakes
         Assert.Equal(refusedFailure, failed.Message);
         Assert.Equal(2, services.Requests.Count);
     }
-}
-
-// The entries of a plugin's list as the host would give them, of one kind
-internal sealed class Entries(string kind) : IPluginEntries
-{
-    private readonly List<PluginEntry> _entries = [];
-
-    public event Action<string>? Changed;
-
-    public void Add(PluginEntry entry)
-    {
-        _entries.Add(entry);
-        Changed?.Invoke(kind);
-    }
-
-    public IReadOnlyList<PluginEntry> OfKind(string asked) => asked == kind ? [.. _entries] : [];
-}
-
-// Its messages by key, or the English, with each {argument} put in
-internal sealed class Localizer : IPluginLocalizer
-{
-    public Dictionary<string, string> Messages { get; } = [];
-
-    public string Format(string key, string english, IReadOnlyDictionary<string, object?>? arguments = null) =>
-        (arguments ?? new Dictionary<string, object?>()).Aggregate(Messages.GetValueOrDefault(key, english),
-            (text, argument) => text.Replace($"{{{argument.Key}}}", argument.Value?.ToString(), StringComparison.Ordinal));
 }
 
 internal sealed record Request(HttpMethod Method, Uri Uri, string? Authorization, string? GotifyKey, JsonElement Body)

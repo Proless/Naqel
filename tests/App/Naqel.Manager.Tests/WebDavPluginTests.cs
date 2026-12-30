@@ -71,7 +71,7 @@ public sealed class WebDavPluginTests : IDisposable
 
         var set = await LoadAsync();
 
-        Fakes.PluginTranslationAssert.Complete(set.Plugins.Single(plugin => plugin.Manifest.Id == Id), ["ar", "de"]);
+        await Fakes.PluginTranslationAssert.CompleteAsync(set.Plugins.Single(plugin => plugin.Manifest.Id == Id));
     }
 
     [Fact]

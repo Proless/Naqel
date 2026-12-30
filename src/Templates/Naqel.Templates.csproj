@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		dotnet new naqel-plugin: a plugin for the Naqel app with its tests, which is also the example of the plugin guide
+		(docs/plugins/writing.md). build/test-plugin-template.sh makes a plugin from the package and installs it in a server.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<PackageType>Template</PackageType>
+		<Title>Naqel templates</Title>
+		<Description>The template for plugins for the Naqel app: dotnet new naqel-plugin.</Description>
+		<PackageTags>dotnet-new;templates;naqel;plugin</PackageTags>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<IncludeBuildOutput>false</IncludeBuildOutput>
+		<IncludeContentInPack>true</IncludeContentInPack>
+		<EnableDefaultItems>false</EnableDefaultItems>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+		<TrackPublicApi>false</TrackPublicApi>
+		<!-- Its .gitignore and .template.config count, and there's no assembly -->
+		<NoDefaultExcludes>true</NoDefaultExcludes>
+		<NoWarn>$(NoWarn);NU5128</NoWarn>
+		<TemplateFiles>$(MSBuildThisFileDirectory)naqel-plugin/</TemplateFiles>
+		<TemplateOutput>$(MSBuildThisFileDirectory)obj/template/</TemplateOutput>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="\" />
+	</ItemGroup>
+
+	<!-- The plugins it makes use the packages of the same build, so it can't fall behind them -->
+	<Target Name="FillInVersions" BeforeTargets="GenerateNuspec;_GetPackageFiles">
+		<XmlPeek XmlInputPath="../Libraries/Naqel.Abstractions/Naqel.Abstractions.csproj" Query="//VersionPrefix/text()">
+			<Output TaskParameter="Result" PropertyName="AbstractionsVersion" />
+		</XmlPeek>
+		<XmlPeek XmlInputPath="../../Directory.Packages.props" Query="//PackageVersion[@Include='xunit.v3']/@Version">
+			<Output TaskParameter="Result" PropertyName="XunitVersion" />
+		</XmlPeek>
+		<PropertyGroup>
+			<AbstractionsVersion Condition="'$(VersionSuffix)' != ''">$(AbstractionsVersion)-$(VersionSuffix)</AbstractionsVersion>
+		</PropertyGroup>
+		<ItemGroup>
+			<TemplateFile Include="$(TemplateFiles)**/*" Exclude="$(TemplateFiles)**/bin/**;$(TemplateFiles)**/obj/**" />
+			<TemplateProject Include="$(TemplateFiles)**/*.csproj" />
+		</ItemGroup>
+		<RemoveDir Directories="$(TemplateOutput)" />
+		<Copy SourceFiles="@(TemplateFile)" DestinationFolder="$(TemplateOutput)%(RecursiveDir)" />
+		<WriteLinesToFile File="$(TemplateOutput)%(TemplateProject.RecursiveDir)%(TemplateProject.Filename)%(TemplateProject.Extension)" Overwrite="true"
+			Lines="$([System.IO.File]::ReadAllText('%(TemplateProject.FullPath)').Replace('ABSTRACTIONS_VERSION', '$(AbstractionsVersion)').Replace('NAQEL_VERSION', '$(PackageVersion)').Replace('XUNIT_VERSION', '$(XunitVersion)').TrimEnd().Replace(';', '%3B'))" />
+		<ItemGroup>
+			<FilledIn Include="$(TemplateOutput)**/*" />
+			<None Include="@(FilledIn)" Pack="true" PackagePath="content/naqel-plugin/%(RecursiveDir)%(Filename)%(Extension)" />
+		</ItemGroup>
+	</Target>
+
+</Project>
