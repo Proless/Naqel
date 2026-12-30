@@ -106,7 +106,8 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal(PluginContract.Version.ToString(3), manifest.ApiVersion);
         Assert.Equal((Id, "yt-dlp"), (manifest.Id, manifest.Name));
         Assert.True(File.Exists(Path.Combine(Output, "SharpCompress.dll")));
-        Assert.True(File.Exists(Path.Combine(Output, "Naqel.Core.dll")));
+        // Nothing of Naqel's but itself
+        Assert.Equal([$"{Id}.dll"], Directory.GetFiles(Output, "Naqel.*.dll").Select(Path.GetFileName));
     }
 
     [Fact]

@@ -3,14 +3,16 @@
 	<!--
 		Building a plugin for the Naqel app. A project that sets NaqelPlugin to true gets, from its own properties:
 		the manifest, plugin.json, in its build output (a plugin folder the app loads) and at its package's root;
-		and a package the app's catalog installs, of the package type NaqelPlugin, tagged naqel-plugin and naqel-api-<version>, with its assemblies, every
-		library it uses among them, and its locales/ in plugin/, without the contracts, Naqel.Plugins and Naqel.Abstractions, which the app has itself.
+		and a package the app's catalog installs, of the package type NaqelPlugin, tagged naqel-plugin and
+		naqel-api-<version>, with its assemblies, every library it uses among them, and its locales/ in plugin/, without
+		the contracts, Naqel.Plugins and Naqel.Abstractions, which the app has itself.
 		A plugin that runs only on Windows or only on Linux says so with NaqelPluginOnlyOn, windows or linux.
 		With NaqelPluginCategory, what it's mostly for, one of NaqelPluginCategories below, the manifest has it and the
 		package the tag naqel-category-<category>, by which the app groups plugins.
 		The manifest's id is the PackageId, its name the Title (or the AssemblyName), and its version, description,
-		authors, home page (PackageProjectUrl) and licence (PackageLicenseExpression) the package's, and the version of Naqel.Plugins it's built against the one it references: the oldest
-		the plugin needs, which Naqel compares with its own. Without NaqelPlugin, this file does nothing.
+		authors, home page (PackageProjectUrl) and licence (PackageLicenseExpression) the package's. Its apiVersion is
+		that of the Naqel.Plugins it references: the oldest the plugin needs, which Naqel compares with its own. Without
+		NaqelPlugin, this file does nothing.
 	-->
 
 	<PropertyGroup Condition="'$(NaqelPlugin)' == 'true'">
