@@ -15,6 +15,8 @@ export const servers = {
   fresh: process.env.NAQEL_FRESH ?? 'http://localhost:8082',
   // A server without a password, whose plugins only the plugin tests change
   plugins: process.env.NAQEL_PLUGINS ?? 'http://localhost:8084',
+  // The folder of a plugin that loads, to install as the user's own
+  ownPlugin: process.env.NAQEL_OWN_PLUGIN ?? 'own-plugin',
   password: process.env.NAQEL_PASSWORD ?? 'e2e-password',
   // An SSH server with SFTP, its user me signing in with the password secret or this private key, its host key's fingerprint this
   sftp: process.env.NAQEL_SFTP ?? 'localhost',
