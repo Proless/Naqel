@@ -19,6 +19,8 @@ export interface TransferFields {
   startFollowUps: boolean
   /** Whether what's saved is read back and compared. */
   checkSavedFiles: boolean
+  /** What Naqel sends sites as its User-Agent, empty for its own. */
+  userAgent: string
 }
 
 export function transferFields(settings: NaqelSettings): TransferFields {
@@ -31,6 +33,7 @@ export function transferFields(settings: NaqelSettings): TransferFields {
     writeMode: settings.writeMode,
     startFollowUps: settings.startFollowUps,
     checkSavedFiles: settings.checkSavedFiles,
+    userAgent: settings.userAgent ?? '',
   }
 }
 
@@ -56,6 +59,7 @@ export function withTransfers(settings: NaqelSettings, fields: TransferFields): 
     writeMode: fields.writeMode,
     startFollowUps: fields.startFollowUps,
     checkSavedFiles: fields.checkSavedFiles,
+    userAgent: fields.userAgent.trim() || null,
   }
 }
 

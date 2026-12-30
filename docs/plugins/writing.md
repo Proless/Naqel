@@ -92,7 +92,7 @@ Everything is in the package `Naqel.Plugins`, whose XML docs say the details. Wh
 
 | To add | Use | Example |
 |---|---|---|
-| A site or a protocol | `AddResolver` with a `TransferResolver` without a name. Its `Role` says when it's asked: sites before protocols | [HTTP](../../src/Plugins/Naqel.Plugin.Http) |
+| A site or a protocol | `AddResolver` with a `TransferResolver` without a name. Its `Role` says when it's asked: sites before protocols | [Real-Debrid](../../src/Plugins/Naqel.Plugin.RealDebrid) |
 | A service the user chooses for a link | `AddResolver` with a name, for links, destinations or both | [Real-Debrid](../../src/Plugins/Naqel.Plugin.RealDebrid) |
 | A kind of storage for locations | `AddStorageKind`. Its `Prepare` can have the user confirm a value first (`SettingConfirmationException`), such as a host key | [SFTP](../../src/Plugins/Naqel.Plugin.Sftp) |
 | A program or library that transfers by itself | `AddEngine` with an `ITransferEngine` | [BitTorrent](../../src/Plugins/Naqel.Plugin.BitTorrent), [yt-dlp](../../src/Plugins/Naqel.Plugin.YtDlp) |

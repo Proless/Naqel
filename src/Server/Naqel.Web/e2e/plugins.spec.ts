@@ -4,65 +4,66 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { itemIn, newOf, pasteLinks } from './new'
 import { feedOnly, screenshots, servers, settled } from './servers'
 
-const http = 'Naqel.Plugin.Http'
+const torrents = 'Naqel.Plugin.BitTorrent'
+const magnet = 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=e2e'
 // A toast's title, not the copy its live region reads out
 const toast = (page: Page, text: string) => page.locator('[data-slot="title"]', { hasText: text })
 
-async function userAgent(request: APIRequestContext): Promise<{ value: string | null; isSet: boolean }> {
-  const settings = (await (await request.get(`/api/v1/plugins/${http}/settings`)).json()) as {
+async function port(request: APIRequestContext): Promise<{ value: string | null; isSet: boolean }> {
+  const settings = (await (await request.get(`/api/v1/plugins/${torrents}/settings`)).json()) as {
     definition: { key: string }
     value: string | null
     isSet: boolean
   }[]
-  return settings.find((setting) => setting.definition.key === 'userAgent')!
+  return settings.find((setting) => setting.definition.key === 'port')!
 }
 
-// Every server starts with the HTTP plugin, which comes with Naqel; this one is changed only here
-test.describe.serial('on a server with the HTTP plugin', () => {
+// Every server starts with the plugins that come with Naqel; this one is changed only here
+test.describe.serial('on a server with the BitTorrent plugin', () => {
   test.use({ baseURL: servers.plugins })
 
   test("a plugin's settings are changed on its page in Settings, and cleared back to their default", async ({ page, request }) => {
     await page.goto('/settings/plugins')
-    const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
+    const row = page.getByTestId('plugins').locator(`[data-plugin="${torrents}"]`)
     await expect(row).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)
     // WebDAV has nothing to set but its locations', so no page
     await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.WebDav"]').getByRole('link', { name: 'Settings' })).toHaveCount(0)
 
     await row.getByRole('link', { name: 'Settings' }).click()
-    await expect(page).toHaveURL(`/settings/plugins/http`)
+    await expect(page).toHaveURL(`/settings/plugins/bittorrent`)
     const panel = page.getByTestId('plugin-settings')
-    await expect(page.getByRole('heading', { name: 'HTTP', level: 1 })).toBeVisible()
-    const field = panel.getByLabel('User-Agent')
+    await expect(page.getByRole('heading', { name: 'BitTorrent', level: 1 })).toBeVisible()
+    const field = panel.getByLabel('Port', { exact: true })
     await expect(field).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled()
-    await field.fill('Naqel-e2e/1.0')
+    await field.fill('50123')
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugin-settings.png` })
     await page.getByRole('button', { name: 'Save settings' }).click()
     await expect(toast(page, 'settings saved')).toBeVisible()
-    expect(await userAgent(request)).toMatchObject({ value: 'Naqel-e2e/1.0', isSet: true })
+    expect(await port(request)).toMatchObject({ value: '50123', isSet: true })
 
     await field.fill('')
     await page.getByRole('button', { name: 'Save settings' }).click()
-    await expect.poll(async () => (await userAgent(request)).isSet).toBe(false)
+    await expect.poll(async () => (await port(request)).isSet).toBe(false)
   })
 
   test('a plugin is turned off and on again at once', async ({ page, request }) => {
     await page.goto('/settings/plugins')
-    const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
-    const use = row.getByRole('switch', { name: 'Enable HTTP' })
+    const row = page.getByTestId('plugins').locator(`[data-plugin="${torrents}"]`)
+    const use = row.getByRole('switch', { name: 'Enable BitTorrent' })
 
     await use.click()
     await expect(row).toContainText('Disabled')
     await expect(use).not.toBeChecked()
     await expect(row.getByRole('link', { name: 'Settings' })).toHaveCount(0)
     const off = (await (await request.get('/api/v1/plugins')).json()) as { id: string; status: string }[]
-    expect(off.find((plugin) => plugin.id === http)?.status).toBe('Disabled')
+    expect(off.find((plugin) => plugin.id === torrents)?.status).toBe('Disabled')
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugins-turned-off.png`, fullPage: true })
     // Its page is gone from Settings while it's off
-    await page.goto(`/settings/plugins/http`)
+    await page.goto(`/settings/plugins/bittorrent`)
     await expect(page).toHaveURL('/settings/plugins')
 
     await use.click()
@@ -78,25 +79,25 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     // a removed one can come back without the internet
     await page.getByTestId('add-plugin').click()
     const adding = page.getByRole('dialog', { name: 'Add a plugin' })
-    const found = adding.getByTestId('catalog').locator(`[data-package="${http}"]`)
+    const found = adding.getByTestId('catalog').locator(`[data-package="${torrents}"]`)
     await expect(found).toContainText('Built-in')
     await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
-    await expect(adding.getByTestId('catalog').getByRole('list', { name: 'Protocols' }).locator('[data-package]')).toHaveCount(2)
+    await expect(adding.getByTestId('catalog').getByRole('list', { name: 'Storage' }).locator('[data-package]')).toHaveCount(3)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/add-a-plugin.png` })
     await adding.getByRole('button', { name: 'Done' }).click()
     await expect(adding).toHaveCount(0)
 
-    const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
+    const row = page.getByTestId('plugins').locator(`[data-plugin="${torrents}"]`)
     await row.getByRole('button', { name: /^More for / }).click()
     await page.getByRole('menuitem', { name: 'Remove' }).click()
     await page.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Remove' }).click()
     await expect(row).toHaveCount(0)
     // The others that come with Naqel stay
     // Each in its category, in the same order everywhere, and no category without a plugin
-    await expect(page.getByTestId('plugins').getByRole('heading')).toHaveText(['Protocols', 'Media', 'File hosts', 'Storage', 'Notifications'])
+    await expect(page.getByTestId('plugins').getByRole('heading')).toHaveText(['Media', 'File hosts', 'Storage', 'Notifications'])
     await expect(page.getByTestId('plugins').getByRole('region', { name: 'Storage' }).locator('[data-plugin]')).toHaveCount(3)
-    const others = ['Naqel.Plugin.BitTorrent', 'Naqel.Plugin.WebDav', 'Naqel.Plugin.Sftp', 'Naqel.Plugin.Smb', 'Naqel.Plugin.Ntfy', 'Naqel.Plugin.Gotify', 'Naqel.Plugin.Webhook', 'Naqel.Plugin.YtDlp', 'Naqel.Plugin.RealDebrid']
+    const others = ['Naqel.Plugin.WebDav', 'Naqel.Plugin.Sftp', 'Naqel.Plugin.Smb', 'Naqel.Plugin.Ntfy', 'Naqel.Plugin.Gotify', 'Naqel.Plugin.Webhook', 'Naqel.Plugin.YtDlp', 'Naqel.Plugin.RealDebrid']
     await expect(page.getByTestId('plugins').locator('[data-plugin]')).toHaveCount(others.length)
     for (const other of others) await expect(page.getByTestId('plugins').locator(`[data-plugin="${other}"]`)).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)
@@ -109,7 +110,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await settled(page)
     await page.screenshot({ path: `${screenshots}/toast-over-a-dialog.png` })
     await adding.getByRole('button', { name: 'Done' }).click()
-    await expect(row.getByRole('switch', { name: 'Enable HTTP' })).toBeChecked()
+    await expect(row.getByRole('switch', { name: 'Enable BitTorrent' })).toBeChecked()
     await expect(row.getByRole('link', { name: 'Settings' })).toBeVisible()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugins.png`, fullPage: true })
@@ -118,18 +119,18 @@ test.describe.serial('on a server with the HTTP plugin', () => {
   test("a newer version the catalog has shows on its plugin's row, which updates to it", async ({ page }) => {
     // The server has no newer version of a plugin, so the catalog's answer is made up, and the update it offers fails
     await page.route('**/api/v1/plugins/updates', (route) =>
-      route.fulfill({ json: [{ id: http, version: '9.0.0', title: 'HTTP', description: null, authors: 'Proless', source: '/app/plugins', compatible: true, official: true, owners: [], newPublisher: false }] }),
+      route.fulfill({ json: [{ id: torrents, version: '9.0.0', title: 'BitTorrent', description: null, authors: 'Proless', source: '/app/plugins', compatible: true, official: true, owners: [], newPublisher: false }] }),
     )
     await page.goto('/settings/plugins')
-    const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
-    const update = row.getByRole('button', { name: 'Update HTTP to 9.0.0' })
+    const row = page.getByTestId('plugins').locator(`[data-plugin="${torrents}"]`)
+    const update = row.getByRole('button', { name: 'Update BitTorrent to 9.0.0' })
     await expect(update).toHaveText('Update to 9.0.0')
-    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.BitTorrent"]').getByTestId('plugin-update')).toHaveCount(0)
+    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.WebDav"]').getByTestId('plugin-update')).toHaveCount(0)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugin-update.png` })
 
     await update.click()
-    await expect(toast(page, "Couldn't install HTTP")).toBeVisible()
+    await expect(toast(page, "Couldn't install BitTorrent")).toBeVisible()
   })
 
   test("a plugin of the user's own is installed from its folder or its package", async ({ page, request }, info) => {
@@ -164,17 +165,17 @@ test.describe.serial('on a server with the HTTP plugin', () => {
 
   test('a link nothing handles finds its plugin from New, which adds it once the plugin is installed', async ({ page, request }) => {
     await feedOnly(request)
-    expect((await request.delete(`/api/v1/plugins/${http}`)).ok()).toBeTruthy()
+    expect((await request.delete(`/api/v1/plugins/${torrents}`)).ok()).toBeTruthy()
     await page.goto('/transfers')
-    await pasteLinks(page, 'https://example.test/a.iso')
+    await pasteLinks(page, magnet)
     const adding = newOf(page)
     await adding.getByRole('button', { name: 'Add transfer' }).click()
-    await expect(itemIn(page, 'https://example.test/a.iso').getByRole('alert')).toBeVisible()
+    await expect(itemIn(page, magnet).getByRole('alert')).toBeVisible()
 
-    await adding.getByRole('button', { name: 'Find a plugin for http links' }).click()
+    await adding.getByRole('button', { name: 'Find a plugin for magnet links' }).click()
     const finding = page.getByRole('dialog', { name: 'Find a plugin' })
-    await expect(finding.getByLabel('Search plugins')).toHaveValue('http')
-    const found = finding.getByTestId('catalog').locator(`[data-package="${http}"]`)
+    await expect(finding.getByLabel('Search plugins')).toHaveValue('magnet')
+    const found = finding.getByTestId('catalog').locator(`[data-package="${torrents}"]`)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/find-a-plugin.png` })
     await found.getByRole('button', { name: /^Install / }).click()

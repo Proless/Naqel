@@ -12,6 +12,7 @@ const settings: NaqelSettings = {
   resolverOrder: [],
   startFollowUps: true,
   checkSavedFiles: false,
+  userAgent: null,
   workFolder: null,
   workFolderLimit: null, workFolderUse: null,
   pluginSources: [
@@ -41,7 +42,7 @@ describe("Naqel's settings", () => {
   })
 
   it('send the fields with the rest kept as it was', () => {
-    const fields = { maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', writeMode: 'Fail' as const, startFollowUps: false, checkSavedFiles: true }
+    const fields = { maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', writeMode: 'Fail' as const, startFollowUps: false, checkSavedFiles: true, userAgent: 'Mine/1.0' }
     expect(withTransfers(settings, fields)).toEqual({
       ...settings,
       maxActiveJobs: 5,
@@ -52,6 +53,7 @@ describe("Naqel's settings", () => {
       writeMode: 'Fail',
       startFollowUps: false,
       checkSavedFiles: true,
+      userAgent: 'Mine/1.0',
     })
     expect(withTransfers(settings, { ...fields, speedLimit: null }).maxBytesPerSecond).toBe(0)
     expect(withTransfers(settings, { ...fields, maxActiveJobsPerHost: null }).maxActiveJobsPerHost).toBe(0)

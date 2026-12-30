@@ -6,7 +6,6 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 
 | Plugin | What |
 |---|---|
-| `Naqel.Plugin.Http` | HTTP and HTTPS downloads and uploads, from `Naqel.Http`, with a User-Agent setting, which applies to the next request |
 | `Naqel.Plugin.WebDav` | WebDAV, from `Naqel.WebDav`: a folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a kind of location, with its URL, user name and password |
 | `Naqel.Plugin.Sftp` | SFTP, from `Naqel.Sftp`: a folder on an SSH server, such as a NAS, a VPS or any Linux machine, as a kind of location, signed in to with a password or a private key, the server's host key shown for you to confirm before anything is signed in with, and checked from then on |
 | `Naqel.Plugin.Smb` | SMB, from `Naqel.Smb`: a folder in a share on a NAS, a Windows computer or a Samba server as a kind of location, without mounting it, with the server, the share, a user name and a password, over SMB 2 and 3. Torrents are saved and seeded there directly. It carries [SMBLibrary](https://github.com/TalAloni/SMBLibrary) under the LGPL-3.0, whose text is in its `licenses` folder |
@@ -24,7 +23,7 @@ Every plugin package has the NuGet package type `NaqelPlugin`, which the build t
 ## Packing one
 
 ```bash
-dotnet pack src/Plugins/Naqel.Plugin.Http -c Release -p:PackPlugins=true -o feed
+dotnet pack src/Plugins/Naqel.Plugin.WebDav -c Release -p:PackPlugins=true -o feed
 ```
 
 A folder of packages, such as `feed`, can be a plugin source in the app's settings, for the catalog to list.

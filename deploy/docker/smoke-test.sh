@@ -66,8 +66,8 @@ api=(-sf -H "authorization: Bearer $key" -H 'content-type: application/json')
 echo "keeps others out, and made an API key"
 
 # The plugins that come with the image, as their ids and states
-plugins() { curl "${api[@]}" "$base/api/v1/plugins" | json 'sorted((p["id"], p["status"]) for p in v if p["id"] in ("Naqel.Plugin.Http", "Naqel.Plugin.BitTorrent", "Naqel.Plugin.WebDav", "Naqel.Plugin.Sftp", "Naqel.Plugin.Smb", "Naqel.Plugin.Ntfy", "Naqel.Plugin.Gotify", "Naqel.Plugin.Webhook", "Naqel.Plugin.YtDlp", "Naqel.Plugin.RealDebrid"))'; }
-loaded="[('Naqel.Plugin.BitTorrent', 'Loaded'), ('Naqel.Plugin.Gotify', 'Loaded'), ('Naqel.Plugin.Http', 'Loaded'), ('Naqel.Plugin.Ntfy', 'Loaded'), ('Naqel.Plugin.RealDebrid', 'Loaded'), ('Naqel.Plugin.Sftp', 'Loaded'), ('Naqel.Plugin.Smb', 'Loaded'), ('Naqel.Plugin.WebDav', 'Loaded'), ('Naqel.Plugin.Webhook', 'Loaded'), ('Naqel.Plugin.YtDlp', 'Loaded')]"
+plugins() { curl "${api[@]}" "$base/api/v1/plugins" | json 'sorted((p["id"], p["status"]) for p in v if p["id"] in ("Naqel.Plugin.BitTorrent", "Naqel.Plugin.WebDav", "Naqel.Plugin.Sftp", "Naqel.Plugin.Smb", "Naqel.Plugin.Ntfy", "Naqel.Plugin.Gotify", "Naqel.Plugin.Webhook", "Naqel.Plugin.YtDlp", "Naqel.Plugin.RealDebrid"))'; }
+loaded="[('Naqel.Plugin.BitTorrent', 'Loaded'), ('Naqel.Plugin.Gotify', 'Loaded'), ('Naqel.Plugin.Ntfy', 'Loaded'), ('Naqel.Plugin.RealDebrid', 'Loaded'), ('Naqel.Plugin.Sftp', 'Loaded'), ('Naqel.Plugin.Smb', 'Loaded'), ('Naqel.Plugin.WebDav', 'Loaded'), ('Naqel.Plugin.Webhook', 'Loaded'), ('Naqel.Plugin.YtDlp', 'Loaded')]"
 status="$(plugins)"
 [ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded on the first start: $status"
 location="$(curl "${api[@]}" "$base/api/v1/locations" | json '[(l["name"], l["settings"]["path"]) for l in v]')"
@@ -86,7 +86,7 @@ kinds="$(curl "${api[@]}" "$base/api/v1/storage-kinds" | json 'sorted(k["kind"] 
 [ "$kinds" = "['folder', 'sftp', 'smb', 'webdav']" ] || fail "the kinds of storage aren't a folder, SFTP, SMB and WebDAV: $kinds"
 services="$(curl "${api[@]}" "$base/api/v1/accounts/services" | json 'sorted(s["service"] for s in v)')"
 [ "$services" = "['real-debrid', 'ytdlp']" ] || fail "Real-Debrid and yt-dlp's sites aren't the services to sign in to: $services"
-echo "HTTP, BitTorrent, WebDAV, SFTP, SMB, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid were loaded and /downloads the default location from the first start, and after a restart"
+echo "BitTorrent, WebDAV, SFTP, SMB, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid were loaded and /downloads the default location from the first start, and after a restart"
 
 # A magnet link goes to BitTorrent, into the default location; it's removed before it finds any peers
 magnet='magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=smoke'

@@ -6,7 +6,6 @@
 		publishing copies them along.
 	-->
 	<ItemGroup>
-		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Http/Naqel.Plugin.Http.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.BitTorrent/Naqel.Plugin.BitTorrent.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.WebDav/Naqel.Plugin.WebDav.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Sftp/Naqel.Plugin.Sftp.csproj" />

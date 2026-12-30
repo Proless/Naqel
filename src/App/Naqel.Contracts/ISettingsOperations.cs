@@ -134,6 +134,12 @@ public sealed record NaqelSettings
     public WorkFolderUse? WorkFolderUse { get; init; }
 
     /// <summary>
+    /// The <c>User-Agent</c> sent with every request over HTTP, which some sites decide by, or <c>null</c> for Naqel's own. It takes
+    /// effect with the next request.
+    /// </summary>
+    public string? UserAgent { get; init; }
+
+    /// <summary>
     /// Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
     /// folders of packages, each with a name and turned on or off.
     /// </summary>

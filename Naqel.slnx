@@ -28,7 +28,6 @@
   </Folder>
   <Folder Name="/src/Plugins/">
     <Project Path="src/Plugins/Naqel.Plugin.BitTorrent/Naqel.Plugin.BitTorrent.csproj" />
-    <Project Path="src/Plugins/Naqel.Plugin.Http/Naqel.Plugin.Http.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.WebDav/Naqel.Plugin.WebDav.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Sftp/Naqel.Plugin.Sftp.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Smb/Naqel.Plugin.Smb.csproj" />

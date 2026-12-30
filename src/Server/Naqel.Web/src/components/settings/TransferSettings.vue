@@ -119,6 +119,9 @@ async function save(): Promise<void> {
         :label="t('settings.transfers.checkFiles')"
         :description="t('settings.transfers.checkFilesDescription')"
       />
+      <UFormField class="field" :label="t('settings.transfers.userAgent')" :description="t('settings.transfers.userAgentDescription')">
+        <UInput v-model="fields.userAgent" :placeholder="t('settings.transfers.userAgentDefault')" dir="ltr" autocomplete="off" spellcheck="false" class="w-full" />
+      </UFormField>
     </FieldGroup>
     <LocationDialog v-model:open="makingLocation" @added="locationAdded" />
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
