@@ -5,11 +5,11 @@ import { appLibraries, desktopLibraries, webLibraries } from './about'
 
 const web = join(__dirname, '../..')
 const src = join(web, '../..')
-/** The project files under a folder, leaving out packages and build output. */
+/** The project files under a folder, leaving out packages, build output, and the template, whose plugins aren't the app's. */
 function projectFiles(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
     const path = join(folder, entry.name)
-    if (entry.isDirectory()) return ['node_modules', 'bin', 'obj', 'wwwroot'].includes(entry.name) ? [] : projectFiles(path)
+    if (entry.isDirectory()) return ['node_modules', 'bin', 'obj', 'wwwroot', 'Templates'].includes(entry.name) ? [] : projectFiles(path)
     return /\.(csproj|props|targets)$/.test(entry.name) ? [path] : []
   })
 }
