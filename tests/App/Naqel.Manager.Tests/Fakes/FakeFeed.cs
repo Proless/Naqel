@@ -20,7 +20,7 @@ internal sealed class FakeFeed : IDisposable
         _knowsTypes = knowsTypes;
         // Others' libraries come first, more than a search answers at once
         _packages = [.. Enumerable.Range(0, 300).Select(i => ($"Some.Library{i}", "library", (string?)null)),
-            .. plugins.Select(id => (id, $"{PluginCatalog.PackageTag} {PluginCatalog.AbstractionsTagPrefix}{PluginPackages.Current}", (string?)PluginCatalog.PackageType))];
+            .. plugins.Select(id => (id, $"{PluginCatalog.PackageTag} {PluginCatalog.ApiTagPrefix}{PluginPackages.Current}", (string?)PluginCatalog.PackageType))];
         // A listener can't have the system pick its port, so another is tried where one is taken
         for (var attempt = 0; ; attempt++)
         {

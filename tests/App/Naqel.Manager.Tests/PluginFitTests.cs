@@ -18,7 +18,7 @@ public sealed class PluginFitTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private static PluginManifest Manifest => new() { Id = "Naqel.TestPlugin", AbstractionsVersion = Fakes.PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll" };
+    private static PluginManifest Manifest => new() { Id = "Naqel.TestPlugin", ApiVersion = Fakes.PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll" };
 
     private void Write(byte[] assembly) => File.WriteAllBytes(Path.Combine(_folder, "Naqel.TestPlugin.dll"), assembly);
 
@@ -61,12 +61,30 @@ public sealed class PluginFitTests : IDisposable
         Assert.StartsWith("Needs .NET 99.0.", ProblemOf(bytes), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("windows", "Runs only on Windows")]
+    [InlineData("linux", "Runs only on Linux")]
+    public void One_for_one_system_doesnt_fit_on_the_other(string system, string refused)
+    {
+        var manifest = Manifest with { OnlyOn = system };
+
+        if (OperatingSystem.IsOSPlatform(system))
+        {
+            PluginFit.Check(manifest);
+        }
+        else
+        {
+            Assert.Equal(refused, Assert.Throws<PluginProblemException>(() => PluginFit.Check(manifest)).Problem.Message);
+        }
+    }
+
     [Fact]
     public void A_plugin_gets_net_and_the_contracts_from_naqel_and_nothing_else()
     {
         var context = new PluginLoadContext("Naqel.TestPlugin", Fakes.PluginPackages.TestPlugin);
 
-        Assert.Same(typeof(INaqelPlugin).Assembly, context.LoadFromAssemblyName(new AssemblyName("Naqel.Abstractions")));
+        Assert.Same(typeof(INaqelPlugin).Assembly, context.LoadFromAssemblyName(new AssemblyName("Naqel.Plugins")));
+        Assert.Same(typeof(ITransferSource).Assembly, context.LoadFromAssemblyName(new AssemblyName("Naqel.Abstractions")));
         Assert.Same(typeof(Enumerable).Assembly, context.LoadFromAssemblyName(new AssemblyName("System.Linq")));
         Assert.Throws<FileNotFoundException>(() => context.LoadFromAssemblyName(typeof(PluginHost).Assembly.GetName()));
         // One that asks whether something is there hears that it isn't

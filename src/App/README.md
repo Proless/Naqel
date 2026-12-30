@@ -1,6 +1,6 @@
 # App
 
-The core of the Naqel app, shared by the desktop app and the server, below their UIs. The plugin contracts aren't here: they're in [`Naqel.Abstractions`](../Libraries/Naqel.Abstractions), the only assembly the app shares with its plugins.
+The core of the Naqel app, shared by the desktop app and the server, below their UIs. The plugin contracts aren't here: they're in [`Naqel.Plugins`](../Libraries/Naqel.Plugins), which with [`Naqel.Abstractions`](../Libraries/Naqel.Abstractions) is all the app shares with its plugins.
 
 | Project | What |
 |---|---|
@@ -11,8 +11,8 @@ The core of the Naqel app, shared by the desktop app and the server, below their
 | `Naqel.Client` | `NaqelClient`: the contracts over a Naqel Server's REST API and events; `DeviceFileSender`: this computer's files as sources of a server's transfers |
 
 ```
-Naqel.Contracts ◄── Naqel.Application ──► Naqel.Data ──► Naqel.Manager ──► Naqel.Core ──► Naqel.Abstractions
-       ▲
+Naqel.Contracts ◄── Naqel.Application ──► Naqel.Data ──► Naqel.Manager ──► Naqel.Core, Naqel.Http ──► Naqel.Abstractions
+       ▲                                                       └──► Naqel.Plugins ──► Naqel.Abstractions
 Naqel.Client (over the API)
 ```
 

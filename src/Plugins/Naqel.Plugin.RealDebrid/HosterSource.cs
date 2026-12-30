@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using Naqel.Http;
+using Naqel.Plugins;
 
 namespace Naqel.Plugin.RealDebrid;
 
@@ -16,7 +16,7 @@ namespace Naqel.Plugin.RealDebrid;
 /// the list of the account's downloads since.
 /// </remarks>
 [SuppressMessage("Design", "CA1001", Justification = "The lock never creates a wait handle, so it holds nothing to release, and a source is a description that isn't disposed")]
-internal sealed class HosterSource(Uri link, CheckedFile? known, RealDebridApi api, HttpTransport transport, Func<bool> remote, Action<ReadyFile>? handedOut = null) : ILinkedSource
+internal sealed class HosterSource(Uri link, CheckedFile? known, RealDebridApi api, IDownloads downloads, Func<bool> remote, Action<ReadyFile>? handedOut = null) : ILinkedSource
 {
     private readonly SemaphoreSlim _asking = new(1, 1);
     private volatile Fetched? _fetched;
@@ -68,7 +68,7 @@ internal sealed class HosterSource(Uri link, CheckedFile? known, RealDebridApi a
                 return fetched;
             }
             var file = await AskAsync(cancellationToken).ConfigureAwait(false);
-            return _fetched = new Fetched(file, transport.Get(file.Download, new HttpSourceOptions
+            return _fetched = new Fetched(file, downloads.SourceOf(file.Download, new DownloadOptions
             {
                 Refresh = async token => (await AskAsync(token).ConfigureAwait(false)).Download
             }));
@@ -86,5 +86,5 @@ internal sealed class HosterSource(Uri link, CheckedFile? known, RealDebridApi a
         return file;
     }
 
-    private sealed record Fetched(ReadyFile File, HttpSource Source);
+    private sealed record Fetched(ReadyFile File, ILinkedSource Source);
 }

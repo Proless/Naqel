@@ -22,10 +22,15 @@ public sealed record PluginManifest
     public string Version { get; init; } = "";
 
     /// <summary>
-    /// The version of <c>Naqel.Abstractions</c>, the plugin contracts, the plugin was built against, such as <c>1.0.0</c>:
+    /// The version of the plugin contracts, <c>Naqel.Plugins</c>, the plugin was built against, such as <c>1.0.0</c>:
     /// the oldest it needs. Naqel loads it if <see cref="PluginContract.Supports(string)"/> says so.
     /// </summary>
-    public string AbstractionsVersion { get; init; } = "";
+    public string ApiVersion { get; init; } = "";
+
+    /// <summary>
+    /// The one system the plugin runs on, <c>windows</c> or <c>linux</c>, or <c>null</c> where it runs on both.
+    /// </summary>
+    public string? OnlyOn { get; init; }
 
     /// <summary>The file name of the plugin's main assembly, such as <c>Naqel.Plugin.Http.dll</c>.</summary>
     public string Assembly { get; init; } = "";

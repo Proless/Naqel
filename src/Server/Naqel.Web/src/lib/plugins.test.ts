@@ -67,7 +67,7 @@ describe('plugins', () => {
   })
 
   it('have the categories a plugin can be built with', () => {
-    const targets = readFileSync(join(__dirname, '../../../../Libraries/Naqel.Abstractions/build/Naqel.Abstractions.targets'), 'utf8')
+    const targets = readFileSync(join(__dirname, '../../../../Libraries/Naqel.Plugins/build/Naqel.Plugins.targets'), 'utf8')
     expect(pluginCategories.join(';')).toBe(/<NaqelPluginCategories>(.+)<\/NaqelPluginCategories>/.exec(targets)?.[1])
   })
 

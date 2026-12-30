@@ -19,14 +19,14 @@ namespace Naqel.Manager;
 /// <list type="bullet">
 /// <item>has the package type <see cref="PackageType"/>, by which the catalog asks a source for plugins alone, whatever
 /// they're called;</item>
-/// <item>has the tags <see cref="PackageTag"/> and <see cref="AbstractionsTagPrefix"/> followed by the version of
-/// <c>Naqel.Abstractions</c> it's built against, so a search can tell which fit (<see cref="PluginContract.Supports(string)"/>)
+/// <item>has the tags <see cref="PackageTag"/> and <see cref="ApiTagPrefix"/> followed by the version of
+/// <c>Naqel.Plugins</c> it's built against, so a search can tell which fit (<see cref="PluginContract.Supports(string)"/>)
 /// without downloading them. That's a tag rather than a dependency, as a plugin package has none: the catalog installs
 /// it alone. One in a category (<see cref="PluginCategories"/>) has the tag <see cref="CategoryTagPrefix"/> followed by
 /// it too;</item>
 /// <item>has its <see cref="PluginManifest.FileName"/> at the package's root, whose id is the package's id;</item>
 /// <item>has its assemblies in a <c>plugin/</c> folder: its own, and those of every library it uses, since the catalog
-/// installs one package, not its dependencies. Naqel brings <c>Naqel.Abstractions</c> itself.</item>
+/// installs one package, not its dependencies. Naqel brings <c>Naqel.Plugins</c> itself.</item>
 /// </list>
 /// </remarks>
 public sealed class PluginCatalog
@@ -42,10 +42,10 @@ public sealed class PluginCatalog
     public const string PackageTag = "naqel-plugin";
 
     /// <summary>
-    /// The start of the tag that says which version of <c>Naqel.Abstractions</c> a plugin package is built against,
-    /// such as <c>naqel-abstractions-1.0.0</c>.
+    /// The start of the tag that says which version of <c>Naqel.Plugins</c> a plugin package is built against,
+    /// such as <c>naqel-api-1.0.0</c>.
     /// </summary>
-    public const string AbstractionsTagPrefix = "naqel-abstractions-";
+    public const string ApiTagPrefix = "naqel-api-";
 
     /// <summary>
     /// The start of the tag that says which category a plugin package is in, such as <c>naqel-category-storage</c>.
@@ -320,9 +320,9 @@ public sealed class PluginCatalog
     }
 
     /// <summary>
-    /// The version of <c>Naqel.Abstractions</c> a package's tags say it's built against, or <c>null</c>.
+    /// The version of <c>Naqel.Plugins</c> a package's tags say it's built against, or <c>null</c>.
     /// </summary>
-    public static string? AbstractionsVersionOf(string? tags) => AfterPrefix(tags, AbstractionsTagPrefix);
+    public static string? ApiVersionOf(string? tags) => AfterPrefix(tags, ApiTagPrefix);
 
     /// <summary>
     /// The category a package's tags say it's in, or <c>null</c>; it may be one this Naqel doesn't know.
@@ -335,7 +335,7 @@ public sealed class PluginCatalog
 
     private static string[] TagsOf(string? tags) => (tags ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries);
 
-    private static bool Fits(IPackageSearchMetadata package) => PluginContract.Supports(AbstractionsVersionOf(package.Tags));
+    private static bool Fits(IPackageSearchMetadata package) => PluginContract.Supports(ApiVersionOf(package.Tags));
 
     private CatalogEntry EntryOf(IPackageSearchMetadata package, string source, PackageOwner owner) =>
         new(package.Identity.Id, package.Identity.Version.ToNormalizedString(), package.Title is { Length: > 0 } title ? title : package.Identity.Id,
@@ -491,7 +491,7 @@ public sealed class PluginCatalog
         var bundled = new PluginCatalog(_plugins, [], folder);
         var installed = Installed.ToDictionary(manifest => manifest.Id, manifest => manifest.Version, StringComparer.OrdinalIgnoreCase);
         // One built for other contracts can't load, whatever its version: the one that comes with Naqel replaces it
-        var unloadable = Installed.Where(manifest => !PluginContract.Supports(manifest.AbstractionsVersion))
+        var unloadable = Installed.Where(manifest => !PluginContract.Supports(manifest.ApiVersion))
             .Select(manifest => manifest.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Nor can one whose folder is there without a manifest that can be read
         unloadable.UnionWith(Unreadable);
@@ -879,7 +879,7 @@ public sealed class PluginCatalog
         {
             throw new InvalidDataException($"The package {id} has a {PluginManifest.FileName} with another id, or without an assembly");
         }
-        PluginFit.CheckContract(manifest);
+        PluginFit.Check(manifest);
         // The package's version is the one installed
         return manifest with { Version = reader.NuspecReader.GetVersion().ToNormalizedString() };
     }

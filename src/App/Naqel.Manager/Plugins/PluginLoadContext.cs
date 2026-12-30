@@ -15,9 +15,9 @@ namespace Naqel.Manager;
 /// </remarks>
 internal sealed class PluginLoadContext : AssemblyLoadContext
 {
-    // The only assembly of Naqel's whose types cross between a plugin and Naqel: a plugin's own copy of it would make its
+    // The only assemblies of Naqel's whose types cross between a plugin and Naqel: a plugin's own copy of one would make its
     // resolvers and engines types Naqel doesn't know
-    private const string Shared = "Naqel.Abstractions";
+    private static readonly string[] Shared = ["Naqel.Plugins", "Naqel.Abstractions"];
 
     private readonly AssemblyDependencyResolver _resolver;
     private PluginFault? _lastFault;
@@ -63,8 +63,8 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
     /// <summary>Whether a native library of the plugin loaded, whose file stays in use until the process ends.</summary>
     public bool UsesNativeFiles { get; private set; }
 
-    /// <summary>Whether an assembly is the contracts, which a plugin shares with Naqel.</summary>
-    public static bool IsShared(string? assembly) => string.Equals(assembly, Shared, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether an assembly is one of the contracts', which a plugin shares with Naqel.</summary>
+    public static bool IsShared(string? assembly) => Shared.Contains(assembly, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Loads an assembly of the plugin's from its file, read into memory first.

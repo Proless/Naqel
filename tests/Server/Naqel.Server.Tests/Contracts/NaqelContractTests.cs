@@ -142,7 +142,7 @@ public sealed partial class NaqelContractTests : IAsyncLifetime
         var directory = Path.Combine(Data, "plugins", id);
         Directory.CreateDirectory(directory);
         File.Copy(PluginPackages.TestPlugin, Path.Combine(directory, "Naqel.TestPlugin.dll"));
-        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", AbstractionsVersion = abstractions ?? PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll", HomePage = homePage, License = "MIT" };
+        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", ApiVersion = abstractions ?? PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll", HomePage = homePage, License = "MIT" };
         File.WriteAllText(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.Serialize(manifest));
     }
 

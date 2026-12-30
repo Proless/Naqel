@@ -559,7 +559,7 @@ public sealed partial class NaqelContractTests
     public async Task A_plugins_page_about_an_account_is_there_only_while_signed_in_and_knows_the_transfers_there_are()
     {
         InstallTestPlugin();
-        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.cloud", registry => registry.AddAccountProvider(new FakeAccountProvider())));
+        var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
         const string Plugin = "Naqel.TestPlugin";
         async Task<IEnumerable<string>> PagesAsync() => Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == Plugin).Pages.Select(page => page.Key);

@@ -4,7 +4,8 @@ using Naqel.Plugins.Testing;
 namespace Naqel.Manager.Tests;
 
 /// <summary>
-/// <c>Naqel.Plugins.Testing</c>, where the plugins' own tests don't show it: what it finds wrong in translations.
+/// <c>Naqel.Plugins.Testing</c>, where the plugins' own tests don't show it: what it finds wrong in translations, and its
+/// downloads.
 /// </summary>
 public sealed class PluginTestingTests : IDisposable
 {
@@ -30,6 +31,26 @@ public sealed class PluginTestingTests : IDisposable
                 "de: messages.found has other arguments than its English"
             ],
             naqel.FindTranslationProblems(["ar", "de"], new PluginTexts { Messages = new Dictionary<string, string> { ["found"] = "{count} found" } }));
+    }
+
+    [Fact]
+    public async Task A_link_leads_to_what_the_test_says_and_any_other_to_nothing()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var naqel = new FakeNaqel(_folder);
+        naqel.Downloads.Add(new Uri("https://files.test/a.bin"), [1, 2, 3, 4]);
+        var options = new DownloadOptions { Name = "Film.mkv" };
+
+        var source = ((IPluginContext)naqel).Downloads.SourceOf(new Uri("https://files.test/a.bin"), options);
+        using var read = await source.OpenReadAsync(new ReadRequest(new ByteRange(1, 2)), token);
+        var content = new MemoryStream();
+        await read.Content.CopyToAsync(content, token);
+
+        Assert.Equal(("Film.mkv", 4), (read.Info.Name, read.Info.Length));
+        Assert.Equal([2, 3], content.ToArray());
+        Assert.Equal([(new Uri("https://files.test/a.bin"), options)], naqel.Downloads.Asked);
+        var gone = await Assert.ThrowsAsync<TransferException>(() => naqel.Downloads.SourceOf(new Uri("https://files.test/b.bin")).GetInfoAsync(token));
+        Assert.Equal(TransferErrorKind.NotFound, gone.Kind);
     }
 
     private sealed class Plugin : INaqelPlugin

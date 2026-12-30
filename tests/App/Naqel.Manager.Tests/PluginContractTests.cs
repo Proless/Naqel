@@ -4,7 +4,7 @@ namespace Naqel.Manager.Tests;
 
 /// <summary>
 /// Which plugins a version of the plugin contracts supports: semantic versioning, as a plugin records the version of
-/// Naqel.Abstractions it's built against, the oldest it needs.
+/// contracts it's built against, the oldest it needs.
 /// </summary>
 public sealed class PluginContractTests
 {
@@ -27,7 +27,7 @@ public sealed class PluginContractTests
     }
 
     [Fact]
-    public void The_contracts_version_is_naqel_abstractions_own()
+    public void The_contracts_version_is_their_assemblys()
     {
         Assert.Equal(typeof(PluginContract).Assembly.GetName().Version!.ToString(3), PluginContract.Version.ToString());
         Assert.True(PluginContract.Supports(PluginContract.Version.ToString()));

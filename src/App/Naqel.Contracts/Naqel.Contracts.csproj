@@ -14,7 +14,7 @@
 
 	<ItemGroup>
 		<!-- The data the plugin contracts already describe, such as jobs and prompts, is the same here -->
-		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" />
+		<ProjectReference Include="..\..\Libraries\Naqel.Plugins\Naqel.Plugins.csproj" />
 	</ItemGroup>
 
 </Project>

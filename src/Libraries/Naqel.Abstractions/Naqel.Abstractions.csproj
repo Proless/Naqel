@@ -1,28 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<!--
-		What Naqel's parts agree on, with no implementation: the transfer contracts (sources, targets, resolvers,
-		storage, progress, errors) that Naqel.Core and the protocol packages implement, and the plugin contracts the
-		Naqel app loads plugins by. It's the only assembly the app shares with its plugins, so its version is the one
-		a plugin is built for.
+		What a transfer is, with no implementation: sources, targets, resolvers, storage, progress and errors, which
+		Naqel.Core and the protocol packages implement. Naqel.Plugins builds on it.
 	-->
-	<PropertyGroup>
-		<!--
-			The plugin contracts' version, by semantic versioning: a change that breaks a plugin or a library built on
-			the contracts raises the major version, an addition the minor one. A plugin records the version it's built
-			against, and Naqel loads it if it has the same major version and no older (PluginContract.Supports).
-		-->
-		<VersionPrefix>3.0.0</VersionPrefix>
-		<RootNamespace>Naqel</RootNamespace>
-		<!-- The plugin contracts were written for the app, with its implicit usings -->
-		<ImplicitUsings>enable</ImplicitUsings>
-		<Description>The contracts of Naqel: sources, targets, resolvers and storage for transfers, which Naqel.Core and the protocol packages implement, and what plugins for the Naqel app implement.</Description>
-		<PackageTags>naqel;transfer;download;upload;plugin</PackageTags>
-	</PropertyGroup>
+	<Import Project="../Contracts.props" />
 
-	<!-- What builds and packs a plugin, for a project that references the package and sets NaqelPlugin to true -->
-	<ItemGroup>
-		<None Include="build/Naqel.Abstractions.targets" Pack="true" PackagePath="build/" />
-	</ItemGroup>
+	<PropertyGroup>
+		<RootNamespace>Naqel</RootNamespace>
+		<Description>The contracts of Naqel: sources, targets, resolvers and storage for transfers, which Naqel.Core and the protocol packages implement.</Description>
+		<PackageTags>naqel;transfer;download;upload</PackageTags>
+	</PropertyGroup>
 
 </Project>

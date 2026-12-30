@@ -30,8 +30,4 @@
 		<InternalsVisibleTo Include="Naqel.Plugin.YtDlp.Tests" />
 	</ItemGroup>
 
-	<ItemGroup>
-		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
-	</ItemGroup>
-
 </Project>

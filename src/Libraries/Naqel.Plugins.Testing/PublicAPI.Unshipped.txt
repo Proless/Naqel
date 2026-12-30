@@ -74,3 +74,9 @@ Naqel.Plugins.Testing.FakeNaqel.ShowPageAsync(string! key, Naqel.Plugins.PageReq
 Naqel.Plugins.Testing.FakeNaqel.RunActionAsync(string! key, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? values = null, string? entryKind = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
 Naqel.Plugins.Testing.FakeNaqel.FindTranslationProblems(System.Collections.Generic.IEnumerable<string!>! languages, Naqel.Plugins.Testing.PluginTexts? texts = null) -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Plugins.Testing.FakeNaqel.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Naqel.Plugins.Testing.FakeDownloads
+Naqel.Plugins.Testing.FakeDownloads.FakeDownloads() -> void
+Naqel.Plugins.Testing.FakeDownloads.Asked.get -> System.Collections.Generic.IReadOnlyList<(System.Uri! Link, Naqel.Plugins.DownloadOptions! Options)>!
+Naqel.Plugins.Testing.FakeDownloads.Add(System.Uri! link, byte[]! content) -> void
+Naqel.Plugins.Testing.FakeDownloads.SourceOf(System.Uri! link, Naqel.Plugins.DownloadOptions? options = null) -> Naqel.ILinkedSource!
+Naqel.Plugins.Testing.FakeNaqel.Downloads.get -> Naqel.Plugins.Testing.FakeDownloads!

@@ -2,6 +2,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using Naqel.Files;
 using Naqel.Plugins;
+using Naqel.Plugins.Testing;
 
 namespace Naqel.Manager.Tests;
 
@@ -44,8 +45,8 @@ public sealed class PluginHostTests : IAsyncDisposable
         Directory.CreateDirectory(directory);
         File.Copy(TestPlugin, Path.Combine(directory, "Naqel.TestPlugin.dll"));
         // A careless plugin brings its own copy of the contracts, which Naqel ignores
-        File.Copy(typeof(INaqelPlugin).Assembly.Location, Path.Combine(directory, "Naqel.Abstractions.dll"));
-        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", AbstractionsVersion = abstractions ?? Fakes.PluginPackages.Current, Assembly = assembly };
+        File.Copy(typeof(INaqelPlugin).Assembly.Location, Path.Combine(directory, "Naqel.Plugins.dll"));
+        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", ApiVersion = abstractions ?? Fakes.PluginPackages.Current, Assembly = assembly };
         File.WriteAllText(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.Serialize(manifest));
         return directory;
     }
@@ -85,6 +86,25 @@ public sealed class PluginHostTests : IAsyncDisposable
     }
 
     private Uri Output => new(Path.Combine(_temp, "out") + Path.DirectorySeparatorChar);
+
+    [Fact]
+    public async Task A_plugin_gets_the_accounts_of_the_services_it_signs_in_to_and_no_others()
+    {
+        Install("Naqel.TestPlugin");
+        var host = Host();
+        var set = await host.LoadAsync(Token);
+        var accounts = new FakeAccounts();
+        accounts.Add(new AccountInfo("cloud", "alice", "Alice"), "alices");
+        accounts.Add(new AccountInfo("elsewhere", "bob", "Bob"), "bobs");
+        host.Bind(accounts);
+        var greetings = Assert.Single(set.SourceResolvers, resolver => resolver.CanResolve(new Uri("greeting:whoami")));
+
+        var file = Assert.IsType<ResolvedSource>(await greetings.ResolveAsync(new Uri("greeting:whoami"), new ResolveContext(), Token).FirstAsync(Token));
+
+        Assert.Equal("alice.txt", file.Info!.Name);
+        var refused = await Assert.ThrowsAsync<KeyNotFoundException>(async () => await greetings.ResolveAsync(new Uri("greeting:nosy"), new ResolveContext(), Token).FirstAsync(Token));
+        Assert.Equal("The plugin doesn't sign in to elsewhere", refused.Message);
+    }
 
     [Fact]
     public async Task A_plugin_learns_naqels_version_and_language_and_speaks_it_from_its_catalogs_as_it_changes()

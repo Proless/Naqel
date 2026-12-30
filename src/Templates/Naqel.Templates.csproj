@@ -29,14 +29,14 @@
 
 	<!-- The plugins it makes use the packages of the same build, so it can't fall behind them -->
 	<Target Name="FillInVersions" BeforeTargets="GenerateNuspec;_GetPackageFiles">
-		<XmlPeek XmlInputPath="../Libraries/Naqel.Abstractions/Naqel.Abstractions.csproj" Query="//VersionPrefix/text()">
-			<Output TaskParameter="Result" PropertyName="AbstractionsVersion" />
+		<XmlPeek XmlInputPath="../Libraries/Contracts.props" Query="//VersionPrefix/text()">
+			<Output TaskParameter="Result" PropertyName="ContractsVersion" />
 		</XmlPeek>
 		<XmlPeek XmlInputPath="../../Directory.Packages.props" Query="//PackageVersion[@Include='xunit.v3']/@Version">
 			<Output TaskParameter="Result" PropertyName="XunitVersion" />
 		</XmlPeek>
 		<PropertyGroup>
-			<AbstractionsVersion Condition="'$(VersionSuffix)' != ''">$(AbstractionsVersion)-$(VersionSuffix)</AbstractionsVersion>
+			<ContractsVersion Condition="'$(VersionSuffix)' != ''">$(ContractsVersion)-$(VersionSuffix)</ContractsVersion>
 		</PropertyGroup>
 		<ItemGroup>
 			<TemplateFile Include="$(TemplateFiles)**/*" Exclude="$(TemplateFiles)**/bin/**;$(TemplateFiles)**/obj/**" />
@@ -45,7 +45,7 @@
 		<RemoveDir Directories="$(TemplateOutput)" />
 		<Copy SourceFiles="@(TemplateFile)" DestinationFolder="$(TemplateOutput)%(RecursiveDir)" />
 		<WriteLinesToFile File="$(TemplateOutput)%(TemplateProject.RecursiveDir)%(TemplateProject.Filename)%(TemplateProject.Extension)" Overwrite="true"
-			Lines="$([System.IO.File]::ReadAllText('%(TemplateProject.FullPath)').Replace('ABSTRACTIONS_VERSION', '$(AbstractionsVersion)').Replace('NAQEL_VERSION', '$(PackageVersion)').Replace('XUNIT_VERSION', '$(XunitVersion)').TrimEnd().Replace(';', '%3B'))" />
+			Lines="$([System.IO.File]::ReadAllText('%(TemplateProject.FullPath)').Replace('CONTRACTS_VERSION', '$(ContractsVersion)').Replace('NAQEL_VERSION', '$(PackageVersion)').Replace('XUNIT_VERSION', '$(XunitVersion)').TrimEnd().Replace(';', '%3B'))" />
 		<ItemGroup>
 			<FilledIn Include="$(TemplateOutput)**/*" />
 			<None Include="@(FilledIn)" Pack="true" PackagePath="content/naqel-plugin/%(RecursiveDir)%(Filename)%(Extension)" />

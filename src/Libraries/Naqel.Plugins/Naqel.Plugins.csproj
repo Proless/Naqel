@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		What a plugin for the Naqel app is: what it adds, and what it gets of the app. This and Naqel.Abstractions are the only
+		assemblies the app shares with its plugins.
+	-->
+	<Import Project="../Contracts.props" />
+
+	<PropertyGroup>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Description>The plugin contracts of the Naqel app: what a plugin adds, such as a site, a protocol or a kind of storage, and what it gets of the app. Its build targets make a project a plugin.</Description>
+		<PackageTags>naqel;plugin;download;upload</PackageTags>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Naqel.Abstractions\Naqel.Abstractions.csproj" />
+	</ItemGroup>
+
+	<!-- What builds and packs a plugin, for a project that references the package and sets NaqelPlugin to true -->
+	<ItemGroup>
+		<None Include="build/Naqel.Plugins.targets" Pack="true" PackagePath="build/" />
+	</ItemGroup>
+
+</Project>

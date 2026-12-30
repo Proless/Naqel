@@ -1,6 +1,6 @@
 # Plugins
 
-The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds, engines, observers or account providers to the app, through the contracts in [`Naqel.Abstractions`](../Libraries/Naqel.Abstractions) (namespace `Naqel.Plugins`), the only part of Naqel it shares with the app; any library it uses it carries in its package, and it can't use the app's own parts, such as `Naqel.Core`.
+The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds, engines, observers or account providers to the app, through the contracts in [`Naqel.Plugins`](../Libraries/Naqel.Plugins), the only part of Naqel it shares with the app; any library it uses it carries in its package, and it can't use the app's own parts, such as `Naqel.Core`.
 
 [Plugins](../../docs/plugins/README.md) is the guide to using them, and [Writing a plugin](../../docs/plugins/writing.md) to making one, here or anywhere else.
 
@@ -19,7 +19,7 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 
 ## How the catalog finds plugins
 
-Every plugin package has the NuGet package type `NaqelPlugin`, which the build targets of `Naqel.Abstractions` give it. The catalog asks nuget.org, and any other feed that knows package types, for that type alone, so a plugin is found whatever its id. Tags say the rest, without downloading anything: `naqel-plugin`, which finds plugins in feeds that don't know package types, `naqel-abstractions-<version>` for the contracts it's built against, and `naqel-category-<category>`. A source that doesn't answer within ten seconds is said, and the others are searched all the same.
+Every plugin package has the NuGet package type `NaqelPlugin`, which the build targets of `Naqel.Plugins` give it. The catalog asks nuget.org, and any other feed that knows package types, for that type alone, so a plugin is found whatever its id. Tags say the rest, without downloading anything: `naqel-plugin`, which finds plugins in feeds that don't know package types, `naqel-api-<version>` for the contracts it's built against, and `naqel-category-<category>`. A source that doesn't answer within ten seconds is said, and the others are searched all the same.
 
 ## Packing one
 

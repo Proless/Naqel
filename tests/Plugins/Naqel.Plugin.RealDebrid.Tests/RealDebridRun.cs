@@ -83,7 +83,7 @@ internal sealed class RealDebridRun : IAsyncDisposable
         var accounts = new LateAccounts();
         var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(Folder, "plugins"), DataDirectory = Path.Combine(Folder, "plugin-data") });
         var transport = new HttpTransport(Client);
-        host.AddBuiltIn("real-debrid", registry => RealDebridPlugin.Register(registry, new Context(this, accounts), Client, transport, Time));
+        host.AddBuiltIn("real-debrid", registry => RealDebridPlugin.Register(registry, new Context(this, accounts, new HttpDownloads(transport)), Client, Time));
         // What takes the links where the plugin doesn't
         host.AddBuiltIn("http", registry => registry.AddResolver(new TransferResolver { Sources = new HttpSourceResolver(transport, describe: false), Role = ResolverRole.Protocol }));
         var set = await host.LoadAsync(Token);
@@ -199,13 +199,14 @@ internal sealed class RealDebridRun : IAsyncDisposable
     }
 
     // Naqel as a test has it, but for what's the manager's
-    private sealed class Context(RealDebridRun run, IAccounts accounts) : IPluginContext
+    private sealed class Context(RealDebridRun run, IAccounts accounts, IDownloads downloads) : IPluginContext
     {
         public PluginManifest Manifest { get; } = new() { Id = "Naqel.Plugin.RealDebrid" };
         public IPluginSettings Settings => run.Settings;
         public IPluginEntries Entries => run._naqel.Entries;
         public IAccounts Accounts => accounts;
         public IJobs Jobs => new JobList(run);
+        public IDownloads Downloads => downloads;
         public string DataDirectory => run.Data;
         public IAppEnvironment Environment => run._naqel.Environment;
         public IPluginLocalizer Localizer => run._naqel.Localizer;

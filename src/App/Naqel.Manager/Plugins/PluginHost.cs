@@ -28,7 +28,7 @@ public sealed class PluginHost : IAsyncDisposable
 
     private readonly PluginHostOptions _options;
     private readonly List<(PluginManifest Manifest, Action<IPluginRegistry> Register)> _builtIn = [];
-    private readonly AccountsProxy _accounts = new();
+    private volatile IAccounts? _accounts;
     private volatile Func<string, NewJob, CancellationToken, Task<JobInfo>>? _addJob;
     private volatile Func<IReadOnlyList<JobInfo>>? _allJobs;
     private readonly Dictionary<string, PluginSettings> _settings = new(StringComparer.OrdinalIgnoreCase);
@@ -79,14 +79,14 @@ public sealed class PluginHost : IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentNullException.ThrowIfNull(register);
-        _builtIn.Add((new PluginManifest { Id = id, Name = id, Version = "", AbstractionsVersion = PluginContract.Version.ToString(3) }, register));
+        _builtIn.Add((new PluginManifest { Id = id, Name = id, Version = "", ApiVersion = PluginContract.Version.ToString(3) }, register));
     }
 
     /// <summary>
-    /// Gives the plugins the user's accounts, once the manager that keeps them exists. Until then, a plugin that asks
-    /// for an account while it registers gets none.
+    /// Gives the plugins the user's accounts, once the manager that keeps them exists: each plugin those of the services it
+    /// signs in to. Until then, a plugin that asks for an account while it registers gets none.
     /// </summary>
-    public void Bind(IAccounts accounts) => _accounts.Bind(accounts ?? throw new ArgumentNullException(nameof(accounts)));
+    public void Bind(IAccounts accounts) => _accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
 
     /// <summary>
     /// Gives the plugins the jobs (<see cref="IPluginContext.Jobs"/>), once there's a manager of them: those there are from
@@ -376,7 +376,7 @@ public sealed class PluginHost : IAsyncDisposable
             {
                 throw new PluginProblemException(PluginProblem.Of("plugins.leftOut"));
             }
-            PluginFit.CheckContract(manifest);
+            PluginFit.Check(manifest);
             var context = new PluginLoadContext(manifest.Id, PluginFit.MainAssemblyOf(manifest, directory), _options.AnswersWithin);
             try
             {
@@ -432,7 +432,7 @@ public sealed class PluginHost : IAsyncDisposable
         var data = Path.Combine(_options.DataDirectory, manifest.Id);
         Directory.CreateDirectory(data);
         var translations = PluginTranslations.Read(directory);
-        var given = new Context(manifest, settings, entries, _accounts, new Jobs(this, manifest.Id), data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment));
+        var given = new Context(manifest, settings, entries, new Accounts(this, registry.Registrations), new Jobs(this, manifest.Id), _options.Downloads, data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment));
 
         INaqelPlugin? plugin = null;
         // On a thread of its own, on which one that never ends is left behind
@@ -546,10 +546,10 @@ public sealed class PluginHost : IAsyncDisposable
         _entries.Remove(pluginId);
     }
 
-    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, IJobs Jobs, string DataDirectory,
+    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, IJobs Jobs, IDownloads Downloads, string DataDirectory,
         IAppEnvironment Environment, IPluginLocalizer Localizer) : IPluginContext;
 
-    // The accounts exist once the manager does, which needs the plugins first
+    // The jobs and the accounts exist once the manager does, which needs the plugins first
     private sealed class Jobs(PluginHost host, string pluginId) : IJobs
     {
         public IReadOnlyList<JobInfo> All => host._allJobs?.Invoke() ?? [];
@@ -561,15 +561,15 @@ public sealed class PluginHost : IAsyncDisposable
         }
     }
 
-    private sealed class AccountsProxy : IAccounts
+    // A plugin that could ask for any service's account would get the tokens of all the others'
+    private sealed class Accounts(PluginHost host, PluginRegistrations brings) : IAccounts
     {
-        private volatile IAccounts? _accounts;
-
-        public void Bind(IAccounts accounts) => _accounts = accounts;
-
-        public IReadOnlyList<AccountInfo> OfService(string service) => _accounts?.OfService(service) ?? [];
+        public IReadOnlyList<AccountInfo> OfService(string service) => SignsInTo(service) ? host._accounts?.OfService(service) ?? [] : [];
 
         public Task<string> GetTokenAsync(string service, string accountId, bool refresh, CancellationToken cancellationToken) =>
-            (_accounts ?? throw new InvalidOperationException("The accounts aren't available yet")).GetTokenAsync(service, accountId, refresh, cancellationToken);
+            !SignsInTo(service) ? throw new KeyNotFoundException($"The plugin doesn't sign in to {service}")
+            : (host._accounts ?? throw new InvalidOperationException("Naqel is still starting")).GetTokenAsync(service, accountId, refresh, cancellationToken);
+
+        private bool SignsInTo(string service) => brings.AccountProviders.Any(provider => provider.Service == service);
     }
 }

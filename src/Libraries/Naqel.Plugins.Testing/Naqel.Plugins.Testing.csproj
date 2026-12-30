@@ -8,7 +8,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\Naqel.Abstractions\Naqel.Abstractions.csproj" />
+		<ProjectReference Include="..\Naqel.Plugins\Naqel.Plugins.csproj" />
 		<!-- ICU MessageFormat, as the app has it, so a message reads in a test as it does there -->
 		<PackageReference Include="MessageFormat" />
 	</ItemGroup>

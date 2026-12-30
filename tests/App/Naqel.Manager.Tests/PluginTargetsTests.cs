@@ -5,12 +5,12 @@ using Naqel.Plugins;
 namespace Naqel.Manager.Tests;
 
 /// <summary>
-/// What the build targets of <c>Naqel.Abstractions</c> check of a plugin, evaluated by MSBuild for a project that has
+/// What the build targets of <c>Naqel.Plugins</c> check of a plugin, evaluated by MSBuild for a project that has
 /// nothing but its category and its references.
 /// </summary>
 public sealed class PluginTargetsTests : IDisposable
 {
-    private static readonly string Targets = Path.Combine(AppContext.BaseDirectory, "plugin-targets", "Naqel.Abstractions.targets");
+    private static readonly string Targets = Path.Combine(AppContext.BaseDirectory, "plugin-targets", "Naqel.Plugins.targets");
 
     private readonly string _temp = Directory.CreateTempSubdirectory("NaqelTargetsTests").FullName;
 
@@ -43,7 +43,7 @@ public sealed class PluginTargetsTests : IDisposable
     [Fact]
     public async Task The_build_targets_have_the_categories_of_the_contracts_and_tag_a_package_with_its_own()
     {
-        var (exitCode, output) = await RunAsync(PluginCategories.FileHost, "Naqel.Abstractions.dll", "-getProperty:NaqelPluginCategories", "-getProperty:PackageTags");
+        var (exitCode, output) = await RunAsync(PluginCategories.FileHost, "Naqel.Plugins.dll", "-getProperty:NaqelPluginCategories", "-getProperty:PackageTags");
 
         Assert.True(exitCode == 0, output);
         var properties = JsonDocument.Parse(output).RootElement.GetProperty("Properties");
@@ -58,7 +58,7 @@ public sealed class PluginTargetsTests : IDisposable
     [InlineData("Storage", false)]
     public async Task A_category_that_isnt_one_fails_the_build_which_names_those_that_are(string? category, bool builds)
     {
-        var (exitCode, output) = await RunAsync(category, "Naqel.Abstractions.dll", "-t:NaqelCheckPluginCategory");
+        var (exitCode, output) = await RunAsync(category, "Naqel.Plugins.dll", "-t:NaqelCheckPluginCategory");
 
         Assert.True(exitCode == 0 == builds, output);
         if (!builds)
@@ -69,8 +69,19 @@ public sealed class PluginTargetsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Naqel.Abstractions.dll;Naqel.Http.dll;Acme.Naqel.Core.dll", null)]
-    [InlineData("Naqel.Abstractions.dll;Naqel.Core.dll;Naqel.Data.dll", "Naqel.Core, Naqel.Data")]
+    [InlineData("linux", true)]
+    [InlineData("macos", false)]
+    public async Task A_system_naqel_doesnt_run_on_fails_the_build(string system, bool builds)
+    {
+        var (exitCode, output) = await RunAsync(null, "Naqel.Plugins.dll", "-t:NaqelCheckPluginSystem", $"-p:NaqelPluginOnlyOn={system}");
+
+        Assert.True(exitCode == 0 == builds, output);
+        Assert.Equal(!builds, output.Contains($"{system} isn't a system Naqel runs on", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Naqel.Plugins.dll;Naqel.Abstractions.dll;Naqel.Http.dll;Acme.Naqel.Core.dll", null)]
+    [InlineData("Naqel.Plugins.dll;Naqel.Abstractions.dll;Naqel.Core.dll;Naqel.Data.dll", "Naqel.Core, Naqel.Data")]
     public async Task A_plugin_that_references_the_apps_own_parts_fails_the_build_which_names_them(string references, string? refused)
     {
         var (exitCode, output) = await RunAsync(null, references, "-t:NaqelCheckPluginReferences");

@@ -44,8 +44,8 @@ public sealed class HttpPluginTests : IDisposable
     {
         var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(Output, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
-        // The contract from Naqel.Abstractions' build targets, the rest from the project's own properties
-        Assert.Equal(Fakes.PluginPackages.Current, manifest.AbstractionsVersion);
+        // The contract from Naqel.Plugins' build targets, the rest from the project's own properties
+        Assert.Equal(Fakes.PluginPackages.Current, manifest.ApiVersion);
         Assert.Equal(("Naqel.Plugin.Http", "HTTP", "Proless"), (manifest.Id, manifest.Name, manifest.Authors));
         // Its version is its own, as its assembly has it
         Assert.StartsWith(System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(Output, manifest.Assembly)).Version!.ToString(3), manifest.Version, StringComparison.Ordinal);
@@ -61,7 +61,7 @@ public sealed class HttpPluginTests : IDisposable
         Install(Output, "Naqel.Plugin.Http");
         var greeting = Install(Path.GetDirectoryName(Fakes.PluginPackages.TestPlugin)!, "Naqel.TestPlugin");
         File.WriteAllText(Path.Combine(greeting, PluginManifest.FileName),
-            JsonSerializer.Serialize(new PluginManifest { Id = "Naqel.TestPlugin", Name = "Test", Version = "1.0.0", AbstractionsVersion = Fakes.PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll" }));
+            JsonSerializer.Serialize(new PluginManifest { Id = "Naqel.TestPlugin", Name = "Test", Version = "1.0.0", ApiVersion = Fakes.PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll" }));
 
         var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
 

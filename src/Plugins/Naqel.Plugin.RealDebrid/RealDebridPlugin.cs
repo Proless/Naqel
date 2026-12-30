@@ -1,4 +1,3 @@
-using Naqel.Http;
 using Naqel.Plugins;
 
 namespace Naqel.Plugin.RealDebrid;
@@ -25,13 +24,12 @@ public sealed class RealDebridPlugin : INaqelPlugin
 
     /// <inheritdoc />
     public void Register(IPluginRegistry registry, IPluginContext context) =>
-        Register(registry, context, new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = Timeout },
-            HttpTransport.Default, TimeProvider.System);
+        Register(registry, context, new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = Timeout }, TimeProvider.System);
 
     /// <summary>
-    /// Registers it with the client it asks Real-Debrid with, what it downloads with, and its clock, as the tests do.
+    /// Registers it with the client it asks Real-Debrid with, and its clock, as the tests do.
     /// </summary>
-    internal static void Register(IPluginRegistry registry, IPluginContext context, HttpClient client, HttpTransport transport, TimeProvider time)
+    internal static void Register(IPluginRegistry registry, IPluginContext context, HttpClient client, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
@@ -68,7 +66,7 @@ public sealed class RealDebridPlugin : INaqelPlugin
         registry.AddAccountProvider(new RealDebridAccounts(client, hosters, texts, time));
         var torrents = new Torrents(api, Path.Combine(context.DataDirectory, "torrents.json"), texts, time);
         var handedOut = new HandedOut(Path.Combine(context.DataDirectory, "handed-out.txt"), () => [.. context.Jobs.All.Where(job => job.Resolver == RealDebridApi.Service)]);
-        var resolver = new RealDebridResolver(api, hosters, torrents, handedOut, transport, context.Accounts, context.Settings, texts);
+        var resolver = new RealDebridResolver(api, hosters, torrents, handedOut, context.Downloads, context.Accounts, context.Settings, texts);
         registry.AddResolver(new TransferResolver(RealDebridApi.Service, "Real-Debrid") { Sources = resolver, HandlesAutomatically = resolver.HandlesAutomatically });
         registry.AddObserver(torrents);
         registry.AddObserver(handedOut);

@@ -13,10 +13,6 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
-	</ItemGroup>
-
-	<ItemGroup>
 		<!-- What the notification plugins share, compiled into each -->
 		<Compile Include="..\Notifications\TransferNotification.cs" Link="TransferNotification.cs" />
 	</ItemGroup>

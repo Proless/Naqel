@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Naqel.Http;
 using Naqel.Plugins;
 
 namespace Naqel.Plugin.RealDebrid;
@@ -10,7 +9,7 @@ namespace Naqel.Plugin.RealDebrid;
 /// Real-Debrid downloads first. It checks each host's link for its name and size, which costs nothing, and leaves fetching
 /// the file to its source.
 /// </summary>
-internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Torrents torrents, HandedOut handedOut, HttpTransport transport, IAccounts accounts, IPluginSettings settings, Texts texts)
+internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Torrents torrents, HandedOut handedOut, IDownloads downloads, IAccounts accounts, IPluginSettings settings, Texts texts)
     : ISourceResolver, ISiteHost
 {
     // How many links are checked at once: a folder's one after another would take a while
@@ -203,7 +202,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
     private bool Remote => settings.GetBoolean(RealDebridPlugin.RemoteSetting) ?? false;
 
     private HosterSource SourceOf(Uri link, CheckedFile? file, string? jobId) =>
-        new(link, file, api, transport, () => Remote, jobId == null ? null : ready => handedOut.Add(jobId, ready));
+        new(link, file, api, downloads, () => Remote, jobId == null ? null : ready => handedOut.Add(jobId, ready));
 
     private static SourceInfo? InfoOf(CheckedFile? file) => file == null ? null : new SourceInfo { Name = file.Name, Length = file.Length };
 

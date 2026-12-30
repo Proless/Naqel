@@ -47,6 +47,9 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
     /// <summary>The jobs, with those the plugin added.</summary>
     public FakeJobs Jobs { get; } = new();
 
+    /// <summary>The downloads over HTTP, for a test to say what links lead to.</summary>
+    public FakeDownloads Downloads { get; } = new();
+
     /// <summary>Naqel's version and language, for a test to change.</summary>
     public FakeEnvironment Environment { get; } = new();
 
@@ -63,6 +66,8 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
     IAccounts IPluginContext.Accounts => Accounts;
 
     IJobs IPluginContext.Jobs => Jobs;
+
+    IDownloads IPluginContext.Downloads => Downloads;
 
     IAppEnvironment IPluginContext.Environment => Environment;
 
