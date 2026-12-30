@@ -46,11 +46,10 @@ public sealed class NaqelAppOptions
     }
 
     /// <summary>
-    /// A folder of plugin packages that comes with the host, such as <c>plugins</c> next to the app: installed as Naqel
-    /// starts, each once, and a newer version of one still installed, and the catalog's first source.
-    /// <c>null</c> for none.
+    /// The ids of plugins Naqel installs from the catalog's sources as it starts, each once: one the user removes stays
+    /// removed for as long as it's named here.
     /// </summary>
-    public string? BundledPlugins { get; init; }
+    public IReadOnlyList<string> Plugins { get; init; } = [];
 
     /// <summary>
     /// A folder made a storage location named <c>downloads</c> on the first start, and where downloads go unless told

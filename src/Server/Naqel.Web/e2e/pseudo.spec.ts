@@ -14,7 +14,7 @@ async function untranslated(request: APIRequestContext): Promise<string[]> {
   const get = async (path: string) => (await (await request.get(path)).json()) as unknown
   const strings = (value: unknown): string[] =>
     typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []
-  const data = await Promise.all(['/api/v1/locations', '/api/v1/locations/downloads/details', '/api/v1/settings/work-folder', '/api/v1/storage-kinds', '/api/v1/plugins', '/api/v1/plugins/sources', '/api/v1/plugins/Naqel.Plugin.BitTorrent/settings', '/api/v1/engines', '/api/v1/resolvers', '/api/v1/accounts', '/api/v1/accounts/services', '/api/info'].map(get))
+  const data = await Promise.all(['/api/v1/locations', '/api/v1/locations/downloads/details', '/api/v1/settings/work-folder', '/api/v1/storage-kinds', '/api/v1/plugins', '/api/v1/plugins/Naqel.Plugin.BitTorrent/settings', '/api/v1/engines', '/api/v1/resolvers', '/api/v1/accounts', '/api/v1/accounts/services', '/api/info'].map(get))
   const libraries = [...webLibraries, ...appLibraries, ...desktopLibraries].flatMap((library) => [library.name, library.licence])
   return [...data.flatMap(strings), ...strings(accountView()), ...galleryJobs().flatMap(strings), ...libraries]
 }
@@ -39,7 +39,7 @@ test('every word on every page comes from the catalog', async ({ page, request }
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
   await answerAccountPage(page)
   const found: string[] = []
-  for (const path of ['/transfers', '/locations', '/locations/downloads', '/locations/downloads/trash', '/settings/transfers', '/settings/plugins', '/settings/plugins/bittorrent', '/settings/plugin-sources', '/settings/accounts', '/settings/access', '/settings/appearance', '/settings/language', '/about', accountPage]) {
+  for (const path of ['/choose-plugins', '/transfers', '/locations', '/locations/downloads', '/locations/downloads/trash', '/settings/transfers', '/settings/plugins', '/settings/plugins/bittorrent', '/settings/plugin-sources', '/settings/accounts', '/settings/access', '/settings/appearance', '/settings/language', '/about', accountPage]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.locator('body')).toContainText('⟦')

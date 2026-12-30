@@ -15,9 +15,10 @@ const settings: NaqelSettings = {
   userAgent: null,
   workFolder: null,
   workFolderLimit: null, workFolderUse: null,
+  pluginsOffered: true,
   pluginSources: [
-    { name: 'feed', address: '/app/feed', enabled: true, builtIn: false },
-    { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false, builtIn: false },
+    { name: 'feed', address: '/app/feed', enabled: true },
+    { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false },
   ],
   scheme: 'System',
   language: null,
@@ -61,13 +62,13 @@ describe("Naqel's settings", () => {
     expect(same(transferFields(withTransfers(settings, fields)), fields)).toBe(true)
   })
 
-  it('edit plugin sources as rows, without the one that comes with Naqel, and keep them trimmed', () => {
-    const rows = sourceRows([{ name: 'Naqel', address: '/app/plugins', enabled: true, builtIn: true }, ...settings.pluginSources])
+  it('edit plugin sources as rows, and keep them trimmed', () => {
+    const rows = sourceRows(settings.pluginSources)
     expect(rows).toEqual([
       { name: 'feed', address: '/app/feed', enabled: true },
       { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false },
     ])
-    expect(sourcesFrom([{ name: ' Mine ', address: ' /srv/feed ', enabled: true }])).toEqual([{ name: 'Mine', address: '/srv/feed', enabled: true, builtIn: false }])
+    expect(sourcesFrom([{ name: ' Mine ', address: ' /srv/feed ', enabled: true }])).toEqual([{ name: 'Mine', address: '/srv/feed', enabled: true }])
   })
 
   it('name a plugin source after its address, as the server does', () => {

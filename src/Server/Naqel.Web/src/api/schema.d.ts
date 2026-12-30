@@ -759,23 +759,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The sources the catalog searches, in order: the plugins that come with Naqel first, then the settings' own, those turned off included. */
-        get: operations["ListPluginSources"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/plugins/catalog": {
         parameters: {
             query?: never;
@@ -2201,10 +2184,12 @@ export interface components {
              */
             userAgent?: null | string;
             /**
-             * @description Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
-             *     folders of packages, each with a name and turned on or off.
+             * @description Where the catalog finds plugins, searched in this order: NuGet feeds or folders of packages, each with a name
+             *     and turned on or off.
              */
             pluginSources?: components["schemas"]["PluginSource"][];
+            /** @description Whether the user has been offered plugins to choose from, which the UI does once, as Naqel comes without any. */
+            pluginsOffered?: boolean;
             /** @description Whether the UI is light, dark, or as the system it's shown on is. */
             scheme?: components["schemas"]["ColorScheme"];
             /**
@@ -2453,7 +2438,7 @@ export interface components {
             source?: string;
             /** @description Whether it's built for this Naqel, so it can be installed. */
             compatible?: boolean;
-            /** @description Whether it comes with Naqel, or is another of Naqel's own plugins, from Naqel's account on nuget.org. */
+            /** @description Whether it's one of Naqel's own plugins, from Naqel's account on nuget.org. */
             official?: boolean;
             /** @description The accounts on nuget.org that own it; none from another source, where nobody checks who made what. */
             owners?: string[];
@@ -2527,11 +2512,6 @@ export interface components {
             address: string;
             /** @description Whether the catalog searches it, and looks for updates in it. */
             enabled?: boolean;
-            /**
-             * @description Whether it's the folder of plugins that come with Naqel, which the catalog always searches first; it isn't one of
-             *     the settings' sources, and can't be changed.
-             */
-            builtIn?: boolean;
         };
         /**
          * @description Whether a plugin is loaded.
@@ -4445,26 +4425,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginInfo"][];
-                };
-            };
-        };
-    };
-    ListPluginSources: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PluginSource"][];
                 };
             };
         };

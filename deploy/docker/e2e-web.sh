@@ -2,9 +2,12 @@
 # Runs the web UI's browser tests (src/Server/Naqel.Web/e2e) against the server's Docker image, several at once, with
 # Playwright's own image to drive Chromium. Each worker has two servers of its own without a password: one, and one for
 # the tests that change downloads, with folders to copy between. The others are one spec's each: a server with a password,
-# one a test gives a password, one whose plugins the tests change, an OpenSSH server for SFTP locations, a Samba server
-# for SMB locations and Apache for WebDAV. Screenshots and failures go to src/Server/Naqel.Web/test-results. Needs only docker.
+# one a test gives a password, one whose plugins the tests change, one as it's first started, without any, an OpenSSH server for SFTP locations, a Samba server
+# for SMB locations and Apache for WebDAV. Screenshots and failures go to src/Server/Naqel.Web/test-results. Needs only docker,
+# and the plugins' packages, in artifacts/plugins unless NAQEL_PLUGIN_PACKAGES names another folder, the only source of plugins
+# the servers have.
 #
+#   dotnet pack plugins/Plugins.slnx --output artifacts/plugins
 #   docker build -f deploy/docker/Dockerfile -t naqel:dev . && deploy/docker/e2e-web.sh naqel:dev
 #
 # What follows the image is Playwright's, such as the specs to run: deploy/docker/e2e-web.sh naqel:dev rules files.spec.ts:20
@@ -33,12 +36,17 @@ cleanup() {
 trap cleanup EXIT
 
 rm -rf "$results" && mkdir -p "$results"
+mkdir "$files/packages"
+cp "${NAQEL_PLUGIN_PACKAGES:-$repo/artifacts/plugins}"/*.nupkg "$files/packages"
+chmod -R a+rX "$files/packages"
 docker network create "$run" >/dev/null
 
+# Every plugin, for all the servers but the one as it's first started
+all="Naqel.Plugin.BitTorrent,Naqel.Plugin.WebDav,Naqel.Plugin.Sftp,Naqel.Plugin.Smb,Naqel.Plugin.Ntfy,Naqel.Plugin.Gotify,Naqel.Plugin.Webhook,Naqel.Plugin.YtDlp,Naqel.Plugin.RealDebrid"
 serve() {
     local name="$1"
     shift
-    docker run -d --name "$run-$name" --network "$run" "$@" "$image" >/dev/null
+    docker run -d --name "$run-$name" --network "$run" -v "$files/packages:/plugins:ro" -e NAQEL_PLUGINSOURCES__0=/plugins -e NAQEL_PLUGINS="$all" "$@" "$image" >/dev/null
 }
 
 for ((worker = 0; worker < workers; worker++)); do
@@ -52,8 +60,9 @@ done
 serve protected -e NAQEL_PASSWORD=e2e-password
 serve fresh
 serve plugins
+serve new -e NAQEL_PLUGINS=
 
-# A plugin to install as the user's own: one that server has installed itself by the time it answers
+# A plugin to install as the user's own: one that server has installed by the time it answers
 for _ in $(seq 60); do
     docker cp "$run-plugins:/data/plugins/Naqel.Plugin.Ntfy" "$files/own-plugin" >/dev/null 2>&1 && break
     sleep 1
@@ -81,7 +90,7 @@ packages="$(docker run --rm -v "$web/package-lock.json:/lock.json:ro" "$playwrig
 status=0
 docker run --rm --network "$run" --ipc=host \
     -e NAQEL_WORKERS="$workers" -e NAQEL_OPEN="http://$run-open-{worker}:8080" -e NAQEL_ACTIONS="http://$run-actions-{worker}:8080" \
-    -e NAQEL_PROTECTED="http://$run-protected:8080" -e NAQEL_FRESH="http://$run-fresh:8080" -e NAQEL_PLUGINS="http://$run-plugins:8080" -e NAQEL_PASSWORD=e2e-password \
+    -e NAQEL_PROTECTED="http://$run-protected:8080" -e NAQEL_FRESH="http://$run-fresh:8080" -e NAQEL_PLUGINS="http://$run-plugins:8080" -e NAQEL_NEW="http://$run-new:8080" -e NAQEL_PASSWORD=e2e-password \
     -e NAQEL_SFTP="$run-sftp" -e NAQEL_SFTP_KEY="$sftp_key" -e NAQEL_SFTP_HOST_KEY="$sftp_host_key" -e NAQEL_SMB="$run-smb" -e NAQEL_WEBDAV="http://$run-webdav" \
     -e NAQEL_OWN_PLUGIN=/own-plugin -v "$files/own-plugin:/own-plugin:ro" -e NAQEL_RESULTS=/results -v "$web:/web:ro" -v "$results:/results" "$playwright" \
     bash -c 'mkdir -p /e2e/src/lib && cd /e2e && cp -r /web/e2e /web/playwright.config.ts . && cp /web/src/lib/about.ts src/lib/ \

@@ -35,10 +35,7 @@ async function search(): Promise<void> {
     searching.value = false
   }
 }
-onMounted(() => {
-  void search()
-  void plugins.loadSources().catch(() => undefined)
-})
+onMounted(() => void search())
 
 // Who nuget.org says owns it, where it does, rather than who the package says made it
 const madeBy = (found: PluginPackage) => found.owners.join(', ') || found.authors

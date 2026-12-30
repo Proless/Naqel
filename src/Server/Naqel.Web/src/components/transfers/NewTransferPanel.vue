@@ -112,7 +112,12 @@ async function add(): Promise<void> {
           </ul>
           <p v-else class="new__nothing"><UIcon name="i-lucide-files" class="new__nothing-icon" aria-hidden="true" />{{ t('transfers.adding.nothingYet') }}</p>
           <AppButton v-if="shown.length < draft.items.length" kind="accent-link" class="self-start p-0" @click="all = true">{{ t('transfers.group.showAll', { count: draft.items.length }) }}</AppButton>
-          <NewPluginOffer v-if="draft.missing" v-bind="draft.missing" />
+          <NewPluginOffer
+            v-if="draft.missing"
+            :query="draft.missing.scheme"
+            :label="t('transfers.adding.findPlugin', { scheme: draft.missing.scheme })"
+            :description="t(draft.missing.upload ? 'transfers.adding.unhandledUpload' : 'transfers.adding.unhandledLinks', { scheme: draft.missing.scheme })"
+          />
         </div>
         <div class="new__to">
           <NewOptions />

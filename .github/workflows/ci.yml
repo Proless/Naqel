@@ -247,6 +247,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Naqel comes without them, and its tests install them from this folder
+      - name: Pack the plugins
+        run: dotnet pack plugins/Plugins.slnx --configuration Release --output artifacts/plugins
+
       - name: Build the server's image
         run: docker build -f deploy/docker/Dockerfile --build-arg "VERSION_SUFFIX=${{ needs.version.outputs.suffix }}" --tag naqel:ci .
 

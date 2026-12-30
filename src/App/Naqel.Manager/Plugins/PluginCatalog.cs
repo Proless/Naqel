@@ -64,23 +64,21 @@ public sealed class PluginCatalog
     private const string PluginFolder = "plugin/";
     private static readonly JsonSerializerOptions ManifestJson = new() { PropertyNameCaseInsensitive = true };
 
-    // Naqel's account on nuget.org: with the folder that comes with Naqel, all that makes a plugin one of Naqel's own
+    // Naqel's account on nuget.org, which alone makes a plugin one of Naqel's own
     private const string OwnAccount = "Proless";
 
     private readonly string _plugins;
-    private readonly string? _bundled;
 
     /// <summary>
-    /// A catalog over the folder of plugins that come with Naqel, if any, and then <paramref name="sources"/>, such as
-    /// <c>https://api.nuget.org/v3/index.json</c> or a folder, installing into <paramref name="pluginsDirectory"/>.
+    /// A catalog over <paramref name="sources"/>, such as <c>https://api.nuget.org/v3/index.json</c> or a folder, installing
+    /// into <paramref name="pluginsDirectory"/>.
     /// </summary>
-    public PluginCatalog(string pluginsDirectory, IEnumerable<string> sources, string? bundled = null)
+    public PluginCatalog(string pluginsDirectory, IEnumerable<string> sources)
     {
         ArgumentException.ThrowIfNullOrEmpty(pluginsDirectory);
         ArgumentNullException.ThrowIfNull(sources);
         _plugins = Path.GetFullPath(pluginsDirectory);
-        _bundled = bundled;
-        Sources = bundled == null ? [.. sources] : [bundled, .. sources];
+        Sources = [.. sources];
     }
 
     // Who owns a package is known only where the source itself says it, not the package, as anyone can write one
@@ -140,10 +138,6 @@ public sealed class PluginCatalog
         var pending = Path.Combine(_plugins, PendingFolder, id);
         return PluginOrigin.Read(Directory.Exists(pending) ? pending : Path.Combine(_plugins, id));
     }
-
-    // The folders of plugins whose manifests can't be read, which are named by their ids
-    private IEnumerable<string> Unreadable =>
-        !Directory.Exists(_plugins) ? [] : Directory.GetDirectories(_plugins).Select(path => Path.GetFileName(path)).Where(id => !id.StartsWith('.')).Except(Installed.Select(manifest => manifest.Id), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The changes that take effect when Naqel starts next.
@@ -297,7 +291,7 @@ public sealed class PluginCatalog
 
     private PluginOrigin From(string source, PackageOwner owner) => new()
     {
-        Official = source == _bundled || owner.Accounts.Contains(OwnAccount, StringComparer.OrdinalIgnoreCase),
+        Official = owner.Accounts.Contains(OwnAccount, StringComparer.OrdinalIgnoreCase),
         Publishers = CatalogEntry.PublishersOf(source, IsNuGetOrg(source), owner.Accounts)
     };
 
@@ -485,86 +479,46 @@ public sealed class PluginCatalog
     }
 
     /// <summary>
-    /// Installs the plugins that come with Naqel, from a folder of their packages, as it starts: each the
-    /// catalog hasn't offered before, a newer version of one installed in an older version, and the version installed
-    /// again where its files differ from those Naqel brings now, as a plugin built anew before its version was raised,
-    /// such as on a server that follows the code as it changes. One the user removed isn't installed again, nor is one replaced
-    /// that has the same id and is from elsewhere, such as a build of the user's own, unless it can't load. The changes
-    /// are staged, to be carried out before the plugins load.
+    /// Installs the plugins named, such as in a server's configuration, as Naqel starts: the newest version of each built for
+    /// this Naqel, where it isn't installed, or can't load as it's installed. One installed this way before and then removed
+    /// stays removed. The changes are staged, to be carried out before the plugins load; one that can't be installed keeps
+    /// none of the others from it, nor waits longer than a minute.
     /// </summary>
-    /// <param name="folder">The folder of plugin packages that comes with Naqel</param>
-    /// <param name="offered">The version of each bundled plugin offered before, by id</param>
+    /// <param name="ids">The plugins' package ids</param>
+    /// <param name="before">Those that were installed already when this was last done</param>
     /// <param name="cancellationToken">Stops installing</param>
-    /// <returns>The versions offered now, to keep for the next start</returns>
-    public async Task<IReadOnlyDictionary<string, string>> InstallBundledAsync(string folder, IReadOnlyDictionary<string, string> offered,
-        CancellationToken cancellationToken = default)
+    public async Task<NamedPlugins> InstallNamedAsync(IReadOnlyList<string> ids, IReadOnlySet<string> before, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrEmpty(folder);
-        ArgumentNullException.ThrowIfNull(offered);
-        var now = new Dictionary<string, string>(offered, StringComparer.OrdinalIgnoreCase);
-        if (!Directory.Exists(folder))
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(before);
+        var loadable = Installed.Where(manifest => PluginContract.Supports(manifest.ApiVersion)).Select(manifest => manifest.Id)
+            .Concat(Pending.Where(change => !change.IsRemoval).Select(change => change.Id)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // By name whatever its case, as an id is, also where folders' names aren't
+        var there = (Directory.Exists(_plugins) ? Directory.EnumerateDirectories(_plugins).Select(folder => Path.GetFileName(folder)) : []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        patience.CancelAfter(TimeSpan.FromMinutes(1));
+        var results = await Task.WhenAll(ids.Distinct(StringComparer.OrdinalIgnoreCase).Select(async id =>
         {
-            return now;
-        }
-        var bundled = new PluginCatalog(_plugins, [], folder);
-        var installed = Installed.ToDictionary(manifest => manifest.Id, manifest => manifest.Version, StringComparer.OrdinalIgnoreCase);
-        // One built for other contracts can't load, whatever its version: the one that comes with Naqel replaces it
-        var unloadable = Installed.Where(manifest => !PluginContract.Supports(manifest.ApiVersion))
-            .Select(manifest => manifest.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // Nor can one whose folder is there without a manifest that can be read
-        unloadable.UnionWith(Unreadable);
-        var pending = Pending.Select(change => change.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var change in Pending)
-        {
-            if (change.IsRemoval)
+            var removed = before.Contains(id, StringComparer.OrdinalIgnoreCase) && !there.Contains(id);
+            if (loadable.Contains(id) || removed)
             {
-                installed.Remove(change.Id);
+                return (Id: id, Installed: (InstalledPackage?)null, Problem: (Exception?)null);
             }
-            else if (change.Version != null)
+            try
             {
-                installed[change.Id] = change.Version;
-                unloadable.Remove(change.Id);
+                return (id, await InstallAsync(id, cancellationToken: patience.Token).ConfigureAwait(false), null);
             }
-        }
-        foreach (var entry in (await bundled.SearchAsync(cancellationToken: cancellationToken).ConfigureAwait(false)).Entries)
-        {
-            if (!entry.Compatible)
+#pragma warning disable CA1031 // One can fail in any way; Naqel starts without it, and tries again on its next start
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
             {
-                continue;
+                return (id, null, ex);
             }
-            var origin = OriginOf(entry.Id);
-            if (!unloadable.Contains(entry.Id) && origin is { Official: false })
-            {
-                now[entry.Id] = entry.Version;
-                continue;
-            }
-            var version = NuGetVersion.Parse(entry.Version);
-            var isInstalled = installed.TryGetValue(entry.Id, out var current);
-            var newer = !isInstalled || !NuGetVersion.TryParse(current, out var installedVersion) || version > installedVersion;
-            var install = unloadable.Contains(entry.Id) || (now.TryGetValue(entry.Id, out var before)
-                // Offered before: only a newer version, of one that's still installed
-                ? NuGetVersion.TryParse(before, out var beforeVersion) && version > beforeVersion && isInstalled && newer
-                // Never offered: unless the user installed it, in this version or a newer one
-                : newer);
-            // The version offered before and installed, built anew: what Naqel brings now is what runs
-            install = install || (isInstalled && !pending.Contains(entry.Id) && NuGetVersion.TryParse(current, out var same) && same == version
-                && now.TryGetValue(entry.Id, out var offeredBefore) && NuGetVersion.TryParse(offeredBefore, out var offeredVersion) && offeredVersion == version
-                && (origin == null || await bundled.DiffersFromInstalledAsync(entry.Id, entry.Version, Path.Combine(_plugins, entry.Id), cancellationToken).ConfigureAwait(false)));
-            if (install)
-            {
-                try
-                {
-                    await bundled.InstallAsync(entry.Id, entry.Version, folder, cancellationToken).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is InvalidDataException or PluginProblemException or IOException or UnauthorizedAccessException)
-                {
-                    // A broken package that comes with Naqel isn't offered, nor one that can't be written now; the others are
-                    continue;
-                }
-            }
-            now[entry.Id] = entry.Version;
-        }
-        return now;
+        })).ConfigureAwait(false);
+        return new NamedPlugins(
+            [.. results.Where(result => result.Problem == null).Select(result => result.Id)],
+            [.. results.Select(result => result.Installed).OfType<InstalledPackage>()],
+            results.Where(result => result.Problem != null).ToDictionary(result => result.Id, result => result.Problem!, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -757,64 +711,6 @@ public sealed class PluginCatalog
                 // Still in use; deleted on a later start
             }
         }
-    }
-
-    // Whether a package's plugin files differ from those installed in a folder: a file more or fewer, or other bytes;
-    // the manifest and the origin, which installing writes anew, don't count. A package that can't be read doesn't differ
-    private async Task<bool> DiffersFromInstalledAsync(string id, string version, string folder, CancellationToken cancellationToken)
-    {
-        if (!Directory.Exists(folder))
-        {
-            return false;
-        }
-        using var cache = new SourceCacheContext { NoCache = true };
-        using var package = new MemoryStream();
-        try
-        {
-            await DownloadAsync(id, version, null, package, cache, cancellationToken).ConfigureAwait(false);
-        }
-        catch (KeyNotFoundException)
-        {
-            return false;
-        }
-        package.Position = 0;
-        using var reader = new PackageArchiveReader(package);
-        var packed = reader.GetFiles()
-            .Where(file => file.StartsWith(PluginFolder, StringComparison.OrdinalIgnoreCase) && !file.EndsWith('/'))
-            .ToDictionary(file => file[PluginFolder.Length..], StringComparer.Ordinal);
-        packed.Remove(PluginManifest.FileName);
-        packed.Remove(PluginOrigin.FileName);
-        var installed = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
-            .Select(file => Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/'))
-            .Where(file => file is not (PluginManifest.FileName or PluginOrigin.FileName))
-            .ToList();
-        if (installed.Count != packed.Count || installed.Any(file => !packed.ContainsKey(file)))
-        {
-            return true;
-        }
-        foreach (var file in installed)
-        {
-            using var expected = new MemoryStream();
-            using (var stream = reader.GetStream(packed[file]))
-            {
-                await stream.CopyToAsync(expected, cancellationToken).ConfigureAwait(false);
-            }
-            byte[] actual;
-            try
-            {
-                actual = await File.ReadAllBytesAsync(Path.Combine(folder, file), cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // In use, so it couldn't be replaced now either
-                return false;
-            }
-            if (!expected.GetBuffer().AsSpan(0, (int)expected.Length).SequenceEqual(actual))
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     // The package from the source given, or else the first that has it from who the one installed is from, and where it's from

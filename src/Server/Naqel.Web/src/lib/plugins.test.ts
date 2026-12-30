@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { byCategory, canSwitch, catalogQueryFor, entryActions, entrySummary, packageAction, pluginBadge, pluginCategories, restartNeeded, settingsSections, withSettingsPages, type EntryKind, type PluginAction, type PluginInfo, type PluginPackage } from './plugins'
+import { byCategory, canSwitch, catalogQueryFor, entryActions, entrySummary, packageAction, pluginBadge, pluginCategories, pluginsToOffer, restartNeeded, settingsSections, withSettingsPages, type EntryKind, type PluginAction, type PluginInfo, type PluginPackage } from './plugins'
 
 const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   id: 'Naqel.Plugin.Http',
@@ -49,6 +49,22 @@ const found = (version: string, compatible = true): PluginPackage => ({
   uses: [],
   source: '/app/feed',
   compatible,
+})
+
+describe('the plugins offered at the first start', () => {
+  it("are Naqel's own and those in a folder, that fit and aren't there, never a stranger's", () => {
+    const from = (id: string, more: Partial<PluginPackage>) => ({ ...found('1.0.0'), id, official: false, source: 'https://api.nuget.org/v3/index.json', ...more })
+    const packages = [
+      from('own', { official: true }),
+      from('stranger', {}),
+      from('folder', { source: '/plugins' }),
+      from('share', { source: 'D:\\plugins' }),
+      from('unfit', { official: true, compatible: false }),
+      from('there', { official: true }),
+    ]
+
+    expect(pluginsToOffer(packages, [plugin({ id: 'There' })]).map((each) => each.id)).toEqual(['own', 'folder', 'share'])
+  })
 })
 
 describe('plugins', () => {

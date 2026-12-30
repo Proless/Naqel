@@ -14,7 +14,8 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 ## What Naqel does
 
 - **Downloads and uploads in one place:** one queue, speed limits and connections, the same progress and errors for every kind of job, and transfers that continue after a restart.
-- **Many protocols:** HTTP first, then FTP, SFTP, WebDAV, SMB, S3 and tus, each a plugin that follows its standard.
+- **Many protocols:** HTTP built in, then FTP, SFTP, WebDAV, SMB, S3 and tus, each a plugin that follows its standard.
+- **Only what you want:** Naqel comes without plugins. You choose them, and each is updated on its own.
 - **Many sites and services:** plugins for cloud drives, file hosters, and video, audio and podcast sites, which know each site's links, sign-in and content.
 - **Other engines:** BitTorrent through MonoTorrent, managed like any other job.
 - **Storage locations:** save to local folders, network shares, FTP, SFTP, WebDAV or cloud drives, set up once.
@@ -60,7 +61,7 @@ dotnet run --project src/Desktop/Naqel.Desktop    # or the desktop app
 
 On Linux the desktop app also needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu, `webkit2gtk4.1` on Fedora). [Development](docs/contributing/development.md) says more, and what to do when something doesn't work.
 
-The first start installs the plugins that come with Naqel: BitTorrent, WebDAV, SFTP, SMB, yt-dlp, Real-Debrid, ntfy, Gotify and Webhook. The desktop app saves to your Downloads folder unless told otherwise.
+By itself Naqel downloads and uploads over HTTP. All else is a [plugin](docs/plugins/README.md), and the first start offers Naqel's own to choose from: BitTorrent, yt-dlp, Real-Debrid, WebDAV, SFTP, SMB, ntfy, Gotify and Webhook. The desktop app saves to your Downloads folder unless told otherwise.
 
 ### The libraries
 

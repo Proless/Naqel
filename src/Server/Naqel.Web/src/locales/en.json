@@ -347,6 +347,8 @@
       "analyzing": "Analyzing the link…",
       "mayBePage": "This link appears to be a web page. Only the page itself will be downloaded.",
       "lookWith": "Search for videos with {resolver}",
+      "findVideoPlugin": "Find a plugin for videos",
+      "videoPlugins": "A plugin can find the videos on this page.",
       "noResults": "No results from {resolver}: {reason}",
       "pageItself": "Download web page",
       "moreOptions": "More options",
@@ -516,13 +518,19 @@
       "title": "No plugins installed",
       "description": "Plugins add support for more sites, protocols and storage."
     },
+    "choose": {
+      "title": "Choose plugins",
+      "description": "Naqel downloads files from web links. Plugins add support for more sites, protocols and storage.",
+      "install": "{count, plural, one {Install plugin} other {Install # plugins}}",
+      "skip": "Skip",
+      "later": "You can change this at any time in Settings › Plugins."
+    },
     "catalog": "Available plugins",
     "catalogDone": "Done",
     "sources": {
       "title": "Plugin sources",
       "save": "Save",
       "saved": "Plugin sources saved",
-      "bundled": "Built-in",
       "use": "Enable {name}",
       "name": "Name",
       "address": "Address",
@@ -1022,7 +1030,6 @@
       "negativeLimit": "Limits can't be negative",
       "emptySource": "Enter an address for each plugin source",
       "unnamedSource": "Enter a name for each plugin source",
-      "builtInSource": "The built-in plugin source can't be changed",
       "sameSource": "{address} is already a plugin source",
       "scheme": "The color mode must be System, Light or Dark",
       "userAgent": "Invalid User-Agent. Use only Latin letters, digits and symbols.",

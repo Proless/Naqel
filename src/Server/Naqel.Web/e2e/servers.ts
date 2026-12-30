@@ -15,6 +15,8 @@ export const servers = {
   fresh: process.env.NAQEL_FRESH ?? 'http://localhost:8082',
   // A server without a password, whose plugins only the plugin tests change
   plugins: process.env.NAQEL_PLUGINS ?? 'http://localhost:8084',
+  // A server as it's first started, without plugins, for one test only
+  new: process.env.NAQEL_NEW ?? 'http://localhost:8086',
   // The folder of a plugin that loads, to install as the user's own
   ownPlugin: process.env.NAQEL_OWN_PLUGIN ?? 'own-plugin',
   password: process.env.NAQEL_PASSWORD ?? 'e2e-password',
@@ -37,6 +39,7 @@ export const allServers = [
   servers.protected,
   servers.fresh,
   servers.plugins,
+  servers.new,
 ]
 
 /** Where screenshots for people to look at go, as well as the failures'. */
@@ -61,15 +64,6 @@ export async function ensureLocations(request: import('@playwright/test').APIReq
     if (!added.ok() && added.status() !== 409) {
       throw new Error(`Adding ${name} failed: ${added.status()} ${await added.text()}`)
     }
-  }
-}
-
-/** Leaves the catalog only the plugins that come with Naqel, its first source, so searching needs no internet. */
-export async function feedOnly(request: import('@playwright/test').APIRequestContext): Promise<void> {
-  const settings = (await (await request.get('/api/v1/settings')).json()) as Record<string, unknown>
-  const saved = await request.put('/api/v1/settings', { data: { ...settings, pluginSources: [] } })
-  if (!saved.ok()) {
-    throw new Error(`Setting the plugin sources failed: ${saved.status()} ${await saved.text()}`)
   }
 }
 

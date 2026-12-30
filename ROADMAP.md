@@ -9,7 +9,7 @@ So far there are previews only, for trying Naqel out. Nothing made with one is k
 1. **Foundations:** guides for contributing, one format for the code, automatic dependency updates and security scanning. *Done.*
 2. **Versions and releases:** one version for the app and the libraries, and one of their own for the plugin contracts and each plugin. An *edge* build of every change that passes CI, and *stable* releases made on purpose. Packages for Windows and Linux, a server that runs without Docker, a new Docker image, and the browser tests running again. *Done.*
 3. **A review of all the code,** for quality and security. The libraries drop .NET Framework and older versions of .NET. *Done.*
-4. **The plugin system:** a review of its contracts before others build on them. *Done.*
+4. **The plugin system:** a review of its contracts before others build on them. *Done.* Then plugins on their own: none comes with Naqel, each has releases of its own, and any can use the user's website accounts. *Done.*
 5. **Documentation for users:** installing, running a server, settings, plugins, what to do when something goes wrong, and writing a plugin, from a template. *Done.*
 
 It also needs:

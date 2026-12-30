@@ -188,13 +188,14 @@ public sealed partial class NaqelContractTests
     [Fact]
     public async Task After_two_starts_it_didnt_get_through_naqel_starts_without_the_plugins_that_arent_its_own()
     {
-        var bundled = Path.Combine(_temp, "bundled");
-        PluginPackages.Write(bundled, "Naqel.Plugin.Test", "1.0.0");
         InstallTestPlugin();
+        InstallTestPlugin("Naqel.Plugin.Test");
+        // As the catalog leaves one from Naqel's own account on nuget.org
+        await File.WriteAllTextAsync(Path.Combine(Data, "plugins", "Naqel.Plugin.Test", ".origin.json"), """{"Official":true}""", Token);
         // As two starts left it that a plugin ended before Naqel could do anything about it
         await File.WriteAllTextAsync(Path.Combine(Data, "starting"), "2", Token);
 
-        var naqel = await StartAsync(bundled: bundled);
+        var naqel = await StartAsync();
         var plugins = await naqel.Plugins.ListAsync(Token);
         // As it says to load it
         await naqel.Plugins.DisableAsync("Naqel.TestPlugin", Token);
@@ -207,7 +208,7 @@ public sealed partial class NaqelContractTests
         Assert.Equal((PluginStatus.Failed, "plugins.leftOut"), (left.Status, left.ProblemKey));
         Assert.Equal(PluginStatus.Loaded, turnedOn.Status);
         // It stopped in order, so the next start has everything again
-        naqel = await StartAsync(bundled: bundled);
+        naqel = await StartAsync();
         Assert.Equal(PluginStatus.Loaded, (await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Naqel.TestPlugin").Status);
     }
 
@@ -279,13 +280,12 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
-    public async Task A_source_nothing_was_installed_from_is_a_new_publisher_until_something_is_and_naqels_own_never_is()
+    public async Task A_source_nothing_was_installed_from_is_a_new_publisher_until_something_is()
     {
-        var (feed, bundled) = (Path.Combine(_temp, "feed"), Path.Combine(_temp, "bundled"));
+        var feed = Path.Combine(_temp, "feed");
         PluginPackages.Write(feed, "Other.Plugin", "1.0.0", homePage: "https://example.test/", license: "MIT");
         PluginPackages.Write(feed, "Another.Plugin", "1.0.0");
-        PluginPackages.Write(bundled, "Naqel.Plugin.Test", "1.0.0");
-        var naqel = await StartAsync(bundled: bundled);
+        var naqel = await StartAsync();
         var gone = Path.Combine(_temp, "gone");
         await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed), new PluginSource("Gone", gone)] }, Token);
 
@@ -293,15 +293,13 @@ public sealed partial class NaqelContractTests
         await naqel.Plugins.InstallAsync("Other.Plugin", cancellationToken: Token);
         var after = await naqel.Plugins.SearchAsync("", Token);
 
-        Assert.Equal([("Naqel.Plugin.Test", true, false), ("Another.Plugin", false, true), ("Other.Plugin", false, true)],
-            before.Packages.OrderBy(package => package.Source == feed).ThenBy(package => package.Id).Select(package => (package.Id, package.Official, package.NewPublisher)));
+        Assert.Equal([("Another.Plugin", false, true), ("Other.Plugin", false, true)],
+            before.Packages.OrderBy(package => package.Id).Select(package => (package.Id, package.Official, package.NewPublisher)));
         Assert.All(after.Packages, package => Assert.False(package.NewPublisher));
         Assert.Equal([gone], before.UnreachableSources);
         var other = before.Packages.Single(package => package.Id == "Other.Plugin");
         Assert.Equal(("https://example.test/", "MIT"), (other.HomePage?.OriginalString, other.License));
-        var plugins = await naqel.Plugins.ListAsync(Token);
-        Assert.True(plugins.Single(plugin => plugin.Id == "Naqel.Plugin.Test").Official);
-        Assert.False(plugins.Single(plugin => plugin.Id == "Other.Plugin").Official);
+        Assert.False((await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Other.Plugin").Official);
     }
 
     [Fact]
@@ -343,7 +341,7 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
-    public async Task A_plugin_source_turned_off_is_listed_but_not_searched()
+    public async Task A_plugin_source_turned_off_isnt_searched()
     {
         var feed = Path.Combine(_temp, "feed");
         PluginPackages.Write(feed, "Other.Plugin", "2.0.0");
@@ -352,7 +350,6 @@ public sealed partial class NaqelContractTests
 
         await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [off] }, Token);
 
-        Assert.Equal([off], await naqel.Plugins.ListSourcesAsync(Token));
         Assert.Empty((await naqel.Plugins.SearchAsync("", Token)).Packages);
         await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [off with { Enabled = true }] }, Token);
         Assert.Equal("Other.Plugin", Assert.Single((await naqel.Plugins.SearchAsync("", Token)).Packages).Id);
@@ -449,27 +446,29 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
-    public async Task The_plugins_that_come_with_naqel_load_on_its_first_start_and_one_removed_stays_removed()
+    public async Task The_plugins_the_host_names_load_on_its_first_start_and_one_removed_stays_removed()
     {
-        var bundled = Path.Combine(_temp, "bundled");
-        PluginPackages.Write(bundled, "Naqel.TestPlugin", "1.0.0");
-        var naqel = await StartAsync(bundled: bundled);
+        var feed = Path.Combine(_temp, "feed");
+        PluginPackages.Write(feed, "Naqel.TestPlugin", "1.0.0");
+        PluginPackages.Write(feed, "Other.Plugin", "1.0.0");
+        Task<INaqel> StartNamedAsync() => StartAsync(sources: [new PluginSource("Feed", feed)], plugins: ["Naqel.TestPlugin", "Gone.Plugin"]);
+        var naqel = await StartNamedAsync();
         await FolderAsync(naqel, "downloads", Downloads);
 
-        var first = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
+        var first = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => !plugin.BuiltIn);
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
         await CompletedAsync(naqel, job.Id);
-        var offered = Assert.Single((await naqel.Plugins.SearchAsync("", Token)).Packages);
+        var offered = (await naqel.Plugins.SearchAsync("", Token)).Packages;
         await naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token);
         await StopAsync(naqel);
-        naqel = await StartAsync(bundled: bundled);
+        naqel = await StartNamedAsync();
 
-        Assert.Equal((PluginStatus.Loaded, "1.0.0"), (first.Status, first.Version));
-        Assert.Equal((bundled, true), (offered.Source, offered.Compatible));
-        Assert.DoesNotContain(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
-        Assert.DoesNotContain((await naqel.Settings.GetAsync(Token)).PluginSources, source => source.Address == bundled);
-        var listed = Assert.Single(await naqel.Plugins.ListSourcesAsync(Token));
-        Assert.Equal((bundled, true, true), (listed.Address, listed.BuiltIn, listed.Enabled));
+        Assert.Equal(("Naqel.TestPlugin", PluginStatus.Loaded, "1.0.0"), (first.Id, first.Status, first.Version));
+        // Who named some isn't offered any
+        Assert.True((await naqel.Settings.GetAsync(Token)).PluginsOffered);
+        // Who it's from was the host's choice, so the user isn't asked about them
+        Assert.All(offered, package => Assert.False(package.NewPublisher));
+        Assert.All(await naqel.Plugins.ListAsync(Token), plugin => Assert.True(plugin.BuiltIn));
     }
 
     [Fact]

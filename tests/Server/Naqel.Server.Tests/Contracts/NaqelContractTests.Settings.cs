@@ -97,6 +97,7 @@ public sealed partial class NaqelContractTests
             MaxBytesPerSecond = 1_000_000,
             DefaultDestination = ToDownloads,
             PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],
+            PluginsOffered = true,
             StartFollowUps = false,
             CheckSavedFiles = true,
             WriteMode = WriteMode.Overwrite,
@@ -193,7 +194,6 @@ public sealed partial class NaqelContractTests
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxBytesPerSecond = -1 }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Empty", " ")] }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource(" ", "/srv/feed")] }, Token)));
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Naqel", "/srv/feed") { BuiltIn = true }] }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("One", "/srv/feed"), new PluginSource("Two", "/srv/feed ")] }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = new Uri("location://nowhere/") }, Token)));
 

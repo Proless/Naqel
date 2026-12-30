@@ -24,8 +24,8 @@ internal static class NaqelServer
 
     /// <summary>
     /// Naqel's options from the configuration: the data folder (<c>Data</c>), the plugin catalog's sources until the
-    /// user changes them (<c>PluginSources</c>, such as <c>NAQEL_PLUGINSOURCES__0</c>), the folder of plugins that come
-    /// with the server (<c>BundledPlugins</c>, <c>plugins</c> next to it unless set), a folder made the
+    /// user changes them (<c>PluginSources</c>, such as <c>NAQEL_PLUGINSOURCES__0</c>), the plugins installed as it
+    /// starts, by their ids separated by commas (<c>Plugins</c>), a folder made the
     /// <c>downloads</c> location on the first start (<c>DefaultLocation</c>), and the folder
     /// transfers work in, the most they may have there and what it's used for, until the user changes them (<c>WorkFolder</c>,
     /// <c>WorkFolderLimit</c>, <c>WorkFolderUse</c>). A server reaches files only through its storage locations.
@@ -34,7 +34,6 @@ internal static class NaqelServer
     public static NaqelAppOptions Options(IConfiguration configuration)
     {
         var data = configuration["Data"] is { Length: > 0 } folder ? Path.GetFullPath(folder) : DefaultDataDirectory;
-        var bundled = configuration["BundledPlugins"] is { Length: > 0 } plugins ? Path.GetFullPath(plugins) : Path.Combine(AppContext.BaseDirectory, "plugins");
         var location = configuration["DefaultLocation"] is { Length: > 0 } downloads ? downloads : null;
         var sources = configuration.GetSection("PluginSources").Get<string[]>() is { Length: > 0 } addresses ? addresses.Select(NaqelAppOptions.SourceAt) : new NaqelAppOptions { DataDirectory = data }.DefaultPluginSources;
         return new NaqelAppOptions
@@ -42,7 +41,7 @@ internal static class NaqelServer
             DataDirectory = data,
             LocalFiles = false,
             DefaultPluginSources = [.. sources],
-            BundledPlugins = bundled,
+            Plugins = (configuration["Plugins"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             DefaultLocation = location,
             WorkFolder = configuration["WorkFolder"] is { Length: > 0 } work ? Path.GetFullPath(work) : null,
             WorkFolderLimit = configuration["WorkFolderLimit"] is { Length: > 0 } limit

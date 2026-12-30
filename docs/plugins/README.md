@@ -1,8 +1,8 @@
 # Plugins
 
-Plugins add protocols, sites, kinds of storage and services to Naqel. They're under *Settings* › *Plugins*, where each can be turned off, removed and set up.
+By itself Naqel downloads and uploads over HTTP, and copies between folders. Plugins add protocols, sites, kinds of storage and services. None comes with it: you choose those you want, and find them under *Settings* › *Plugins*, where each can be turned off, removed and set up.
 
-## What comes with Naqel
+## Naqel's own
 
 | Plugin | What it does |
 |---|---|
@@ -12,13 +12,19 @@ Plugins add protocols, sites, kinds of storage and services to Naqel. They're un
 | [WebDAV](../../plugins/webdav/README.md), [SFTP](../../plugins/sftp/README.md), [SMB](../../plugins/smb/README.md) | [Locations](../using.md#locations) on a NAS, a server or a cloud such as Nextcloud |
 | [ntfy](../../plugins/ntfy/README.md), [Gotify](../../plugins/gotify/README.md), [Webhook](../../plugins/webhook/README.md) | Notifications when a transfer completes or fails |
 
-## Installing more
+## Installing them
+
+The first time you open Naqel, it offers its own plugins. Choose any, or skip it: later, *Add plugin* under *Settings* › *Plugins* has them too. *New transfer* also helps you find one: for a kind of link nothing takes, and for a web page whose videos one could find.
 
 *Add plugin* lists the plugins on nuget.org that fit your Naqel, and those of any other source you add under *Plugin sources*: a NuGet feed or a folder with packages.
 
 A plugin you have yourself, or [wrote](writing.md), is installed there too, with *Install from file* or *Install from folder*. It can be a NuGet package, a ZIP file, or a folder with its files. It's then marked *Local*: nothing updates it, and installing it again replaces it.
 
-Updates are offered in the plugin's row. Plugins that come with Naqel are also updated with it.
+Without the internet, get the plugin's package on another computer, from its [release on GitHub](https://github.com/Proless/Naqel/releases), and install it from the file.
+
+A server can install plugins [as it starts](../server.md#settings-it-starts-with), such as in Docker.
+
+Updates are offered in the plugin's row, whenever there's one.
 
 ## Who a plugin is from
 
@@ -26,7 +32,7 @@ Updates are offered in the plugin's row. Plugins that come with Naqel are also u
 
 | Mark | What it means |
 |---|---|
-| *Official* | It comes with Naqel, or Naqel's own account on nuget.org owns it |
+| *Official* | Naqel's own account on nuget.org owns it |
 | *Verified* | nuget.org keeps the beginning of its id for its owner |
 | *by …* | On nuget.org, the accounts that own it. In any other source nobody checks that |
 | *Local* | You installed it from a file or a folder |

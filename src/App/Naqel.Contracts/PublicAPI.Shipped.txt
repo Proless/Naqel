@@ -438,7 +438,6 @@ Naqel.Contracts.ColorScheme.Dark = 2 -> Naqel.Contracts.ColorScheme
 Naqel.Contracts.NaqelSettings.Scheme.get -> Naqel.Contracts.ColorScheme
 Naqel.Contracts.NaqelSettings.Scheme.init -> void
 Naqel.Contracts.IPluginOperations.GetUpdatesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginPackage!>!>!
-Naqel.Contracts.IPluginOperations.ListSourcesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginSource!>!>!
 Naqel.Contracts.NaqelSettings.PluginSources.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginSource!>!
 Naqel.Contracts.PluginInfo.ProblemArguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
 Naqel.Contracts.PluginInfo.ProblemArguments.init -> void
@@ -448,8 +447,6 @@ Naqel.Contracts.PluginSource
 Naqel.Contracts.PluginSource.<Clone>$() -> Naqel.Contracts.PluginSource!
 Naqel.Contracts.PluginSource.Address.get -> string!
 Naqel.Contracts.PluginSource.Address.init -> void
-Naqel.Contracts.PluginSource.BuiltIn.get -> bool
-Naqel.Contracts.PluginSource.BuiltIn.init -> void
 Naqel.Contracts.PluginSource.Deconstruct(out string! Name, out string! Address) -> void
 Naqel.Contracts.PluginSource.Enabled.get -> bool
 Naqel.Contracts.PluginSource.Enabled.init -> void

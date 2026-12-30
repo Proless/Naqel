@@ -5,20 +5,15 @@ using Naqel.Manager;
 namespace Naqel.Application;
 
 /// <summary>
-/// Where plugins come from: the folder of those that come with Naqel, which is searched first, so a removed one can be
-/// installed again without the network, then the sources the user turned on; and the catalog that searches them all.
+/// Where plugins come from: the sources the user turned on, and the catalog that searches them all.
 /// </summary>
 /// <param name="pluginsDirectory">Where plugins are installed</param>
-/// <param name="bundled">The folder of plugins that come with Naqel, or <c>null</c> without one</param>
-/// <param name="settings">Says the user's sources, and keeps which plugins Naqel has offered already</param>
-internal sealed class PluginSources(string pluginsDirectory, string? bundled, AppSettingsStore settings)
+/// <param name="settings">Says the user's sources, and keeps what's been installed from whom</param>
+internal sealed class PluginSources(string pluginsDirectory, AppSettingsStore settings)
 {
     private readonly Lock _lock = new();
     private List<string> _searched = [];
     private PluginCatalog? _catalog;
-
-    /// <summary>The folder of plugins that come with Naqel, as a source, or <c>null</c> without one.</summary>
-    public PluginSource? Bundled => bundled != null && Directory.Exists(bundled) ? new PluginSource("Naqel", Path.GetFullPath(bundled)) { BuiltIn = true } : null;
 
     /// <summary>The catalog of the sources as they are now.</summary>
     public PluginCatalog Catalog
@@ -31,7 +26,7 @@ internal sealed class PluginSources(string pluginsDirectory, string? bundled, Ap
                 if (_catalog == null || !_searched.SequenceEqual(searched, StringComparer.Ordinal))
                 {
                     _searched = searched;
-                    _catalog = new PluginCatalog(pluginsDirectory, searched, Bundled?.Address);
+                    _catalog = new PluginCatalog(pluginsDirectory, searched);
                 }
                 return _catalog;
             }
@@ -39,24 +34,33 @@ internal sealed class PluginSources(string pluginsDirectory, string? bundled, Ap
     }
 
     /// <summary>
-    /// Installs each plugin that comes with Naqel, once, and newer versions of them; staged, so they load with the others.
+    /// Installs the plugins the host names, each once, so one the user removes stays removed for as long as it's named; staged,
+    /// so they load with the others. What can't be installed is said, and tried again on the next start.
     /// </summary>
-    public async Task InstallBundledAsync(CancellationToken cancellationToken)
+    public async Task InstallNamedAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken)
     {
-        if (bundled == null || !Directory.Exists(bundled))
+        var before = await settings.LoadNamedPluginsAsync(cancellationToken).ConfigureAwait(false);
+        if (ids.Count == 0 && before.Count == 0)
         {
             return;
         }
-        var offered = await settings.LoadBundledPluginsAsync(cancellationToken).ConfigureAwait(false);
-        try
+        var named = await Catalog.InstallNamedAsync(ids, before, cancellationToken).ConfigureAwait(false);
+        await settings.SaveNamedPluginsAsync(named.Done, cancellationToken).ConfigureAwait(false);
+        await AddPublishersAsync(named.Installed.SelectMany(package => package.Publishers), cancellationToken).ConfigureAwait(false);
+        foreach (var (id, problem) in named.Problems)
         {
-            await settings.SaveBundledPluginsAsync(await Catalog.InstallBundledAsync(bundled, offered, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+            Trace.TraceWarning($"The plugin {id} couldn't be installed, which the next start tries again: {problem.Message}");
         }
-#pragma warning disable CA1031 // Naqel starts without them rather than not at all; the catalog can install them
-        catch (Exception ex) when (ex is not OperationCanceledException)
-#pragma warning restore CA1031
+    }
+
+    /// <summary>Keeps who a plugin was installed from, whom the user isn't asked about again.</summary>
+    public async Task AddPublishersAsync(IEnumerable<string> publishers, CancellationToken cancellationToken)
+    {
+        var known = await settings.LoadPluginPublishersAsync(cancellationToken).ConfigureAwait(false);
+        var all = known.Concat(publishers).ToHashSet(StringComparer.Ordinal);
+        if (all.Count > known.Count)
         {
-            Trace.TraceWarning($"The plugins that come with Naqel couldn't be installed: {ex.Message}");
+            await settings.SavePluginPublishersAsync(all, cancellationToken).ConfigureAwait(false);
         }
     }
 }

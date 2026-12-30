@@ -347,6 +347,8 @@
       "analyzing": "Link wird analysiert …",
       "mayBePage": "Dieser Link scheint eine Webseite zu sein. Es wird nur die Seite selbst heruntergeladen.",
       "lookWith": "Mit {resolver} nach Videos suchen",
+      "findVideoPlugin": "Plugin für Videos suchen",
+      "videoPlugins": "Ein Plugin kann die Videos auf dieser Seite finden.",
       "noResults": "Keine Ergebnisse von {resolver}: {reason}",
       "pageItself": "Webseite herunterladen",
       "moreOptions": "Weitere Optionen",
@@ -516,13 +518,19 @@
       "title": "Keine Plugins installiert",
       "description": "Plugins unterstützen weitere Websites, Protokolle und Speicher."
     },
+    "choose": {
+      "title": "Plugins auswählen",
+      "description": "Naqel lädt Dateien von Weblinks herunter. Plugins unterstützen weitere Websites, Protokolle und Speicher.",
+      "install": "{count, plural, one {Plugin installieren} other {# Plugins installieren}}",
+      "skip": "Überspringen",
+      "later": "Dies können Sie jederzeit unter Einstellungen › Plugins ändern."
+    },
     "catalog": "Verfügbare Plugins",
     "catalogDone": "Fertig",
     "sources": {
       "title": "Plugin-Quellen",
       "save": "Speichern",
       "saved": "Plugin-Quellen gespeichert",
-      "bundled": "Integriert",
       "use": "{name} aktivieren",
       "name": "Name",
       "address": "Adresse",
@@ -1022,7 +1030,6 @@
       "negativeLimit": "Begrenzungen dürfen nicht negativ sein",
       "emptySource": "Geben Sie für jede Plugin-Quelle eine Adresse ein",
       "unnamedSource": "Geben Sie für jede Plugin-Quelle einen Namen ein",
-      "builtInSource": "Die integrierte Plugin-Quelle kann nicht geändert werden",
       "sameSource": "{address} ist bereits eine Plugin-Quelle",
       "scheme": "Der Farbmodus muss System, Hell oder Dunkel sein",
       "userAgent": "Ungültiger User-Agent. Verwenden Sie nur lateinische Buchstaben, Ziffern und Symbole.",

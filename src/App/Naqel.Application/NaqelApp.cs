@@ -50,7 +50,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         AppSettings = new AppSettingsStore(database.Settings, options.DefaultPluginSources);
         _websites = new WebsiteAccounts(new Firefox(options.FirefoxProfiles, Path.Combine(data, "firefox")), options.TimeProvider);
         _http = new AppHttp(() => AppSettings.Current.UserAgent, _websites, options.Web);
-        PluginSources = new PluginSources(PluginsDirectory, options.BundledPlugins, AppSettings);
+        PluginSources = new PluginSources(PluginsDirectory, AppSettings);
         Events = new EventHub(capacity: 10_000);
         Speeds = new SpeedHistory(options.TimeProvider);
         Details = new LocationDetailsCache(options.TimeProvider);
@@ -275,7 +275,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     {
         var withoutOthers = _starts.Begin();
         await AppSettings.LoadAsync(cancellationToken).ConfigureAwait(false);
-        await PluginSources.InstallBundledAsync(cancellationToken).ConfigureAwait(false);
+        await PluginSources.InstallNamedAsync(_options.Plugins, cancellationToken).ConfigureAwait(false);
+        if (!AppSettings.Current.PluginsOffered && PluginSources.Catalog is { } catalog && (catalog.Installed.Count > 0 || catalog.Pending.Count > 0))
+        {
+            // Whoever has some, or named them, doesn't need to be offered any
+            await AppSettings.SaveAsync(AppSettings.Current with { PluginsOffered = true }, cancellationToken).ConfigureAwait(false);
+        }
         var settings = AppSettings.Current;
 
         _environment = new AppEnvironment(_options.Version, settings.Language);

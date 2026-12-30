@@ -33,7 +33,7 @@ export const webLibraries: Library[] = [
   { name: 'Readex Pro', licence: 'OFL-1.1', url: 'https://github.com/ThomasJockin/readexpro', packages: ['@fontsource-variable/readex-pro'] },
 ]
 
-/** The libraries in the app and the server, and the plugins that come with them, from NuGet; those of the desktop app are only in it. */
+/** The libraries in the app and the server, from NuGet; those of the desktop app are only in it. A plugin's are its own to name. */
 export const appLibraries: Library[] = [
   {
     name: '.NET and ASP.NET Core',
@@ -51,13 +51,6 @@ export const appLibraries: Library[] = [
   { name: 'SQLitePCLRaw', licence: 'Apache-2.0', url: 'https://github.com/ericsink/SQLitePCL.raw', packages: [] },
   { name: 'SQLite', licence: 'Public domain', url: 'https://sqlite.org', packages: [] },
   { name: 'NuGet client', licence: 'Apache-2.0', url: 'https://github.com/NuGet/NuGet.Client', packages: ['NuGet.Protocol'] },
-  { name: 'SSH.NET', licence: 'MIT', url: 'https://github.com/sshnet/SSH.NET', packages: ['SSH.NET'] },
-  { name: 'SMBLibrary', licence: 'LGPL-3.0', url: 'https://github.com/TalAloni/SMBLibrary', packages: ['SMBLibrary'] },
-  { name: 'Bouncy Castle', licence: 'MIT', url: 'https://www.bouncycastle.org/csharp/', packages: [] },
-  { name: 'MonoTorrent', licence: 'MIT', url: 'https://github.com/alanmcgovern/monotorrent', packages: ['MonoTorrent'] },
-  { name: 'Mono.Nat', licence: 'MIT', url: 'https://github.com/mono/Mono.Nat', packages: [] },
-  { name: 'ReusableTasks', licence: 'MIT', url: 'https://github.com/alanmcgovern/ReusableTasks', packages: [] },
-  { name: 'SharpCompress', licence: 'MIT', url: 'https://github.com/adamhathcock/sharpcompress', packages: ['SharpCompress'] },
 ]
 
 export const desktopLibraries: Library[] = [

@@ -35,8 +35,6 @@ cd /root && tar -xf server.tar.gz
 up
 [ "$(stat -c %U "/proc/$(systemctl show -P MainPID naqel-server)")" = naqel ] || fail "it doesn't run as naqel"
 [ "$(stat -c %a:%U /var/lib/naqel)" = 700:naqel ] || fail "its data is open to others: $(stat -c %a:%U /var/lib/naqel)"
-for _ in $(seq 1 30); do [ "$(ls /var/lib/naqel/plugins 2>/dev/null | wc -l)" -ge 10 ] && break; sleep 1; done
-[ "$(ls /var/lib/naqel/plugins | wc -l)" -ge 10 ] || fail "the plugins that come with it aren't installed: $(ls /var/lib/naqel/plugins)"
 echo 'NAQEL_PASSWORD=kept' > /etc/naqel-server.conf
 ./naqel-server-linux-x64/install-server.sh >/dev/null 2>&1 || fail "updating it failed"
 up

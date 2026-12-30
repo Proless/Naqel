@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Runs the server's Docker image as a user would, and checks it works: it answers, its password keeps others out, an
-# API key lets an app in, the plugins that come with it are loaded and /downloads is the default location from the
+# API key lets an app in, the plugins it's told to install are loaded and /downloads is the default location from the
 # first start, a folder mounted as the work folder is used from then on too, the web UI's files are sent compressed, a magnet link goes to BitTorrent, yt-dlp takes any link chosen for it, and a job downloads over HTTP into
 # the folder mounted there. The download is the server's own OpenAPI description, so nothing outside is needed. Needs
-# docker, curl and python3.
+# docker, curl and python3, and the plugins' packages, in artifacts/plugins unless NAQEL_PLUGIN_PACKAGES names another folder.
 #
+#   dotnet pack plugins/Plugins.slnx --output artifacts/plugins
 #   docker build -f deploy/docker/Dockerfile -t naqel:dev . && deploy/docker/smoke-test.sh naqel:dev
 set -euo pipefail
 
@@ -14,14 +15,18 @@ password="smoke-password"
 downloads="$(mktemp -d)"
 work="$(mktemp -d)"
 cookies="$(mktemp)"
+packages="$(mktemp -d)"
+cp "${NAQEL_PLUGIN_PACKAGES:-$(dirname "${BASH_SOURCE[0]}")/../../artifacts/plugins}"/*.nupkg "$packages"
 chmod 777 "$downloads" "$work"
+chmod -R a+rX "$packages"
+all="Naqel.Plugin.BitTorrent,Naqel.Plugin.WebDav,Naqel.Plugin.Sftp,Naqel.Plugin.Smb,Naqel.Plugin.Ntfy,Naqel.Plugin.Gotify,Naqel.Plugin.Webhook,Naqel.Plugin.YtDlp,Naqel.Plugin.RealDebrid"
 
 cleanup() {
     docker rm -f "$name" >/dev/null 2>&1 || true
     docker volume rm "$name" >/dev/null 2>&1 || true
     # What Naqel made in the work folder is its own user's, whom only root can delete it for
     docker run --rm --user 0 --entrypoint rm -v "$work:/work" "$image" -rf /work/.naqel-work >/dev/null 2>&1 || true
-    rm -rf "$downloads" "$work" "$cookies"
+    rm -rf "$downloads" "$work" "$cookies" "$packages"
 }
 trap cleanup EXIT
 
@@ -34,7 +39,7 @@ fail() {
 json() { python3 -c "import json,sys; v=json.load(sys.stdin); print($1)"; }
 
 docker run -d --name "$name" -p 127.0.0.1::8080 -v "$name:/data" -v "$downloads:/downloads" -v "$work:/work" \
-    -e NAQEL_PASSWORD="$password" -e NAQEL_WORKFOLDER=/work -e NAQEL_WORKFOLDERLIMIT=500GB "$image" >/dev/null
+    -v "$packages:/plugins:ro" -e NAQEL_PLUGINSOURCES__0=/plugins -e NAQEL_PLUGINS="$all" -e NAQEL_PASSWORD="$password" -e NAQEL_WORKFOLDER=/work -e NAQEL_WORKFOLDERLIMIT=500GB "$image" >/dev/null
 wait_until_up() {
     # The port on this side is picked anew at every start
     base="http://$(docker port "$name" 8080/tcp | head -1)"
@@ -65,11 +70,11 @@ key="$(curl -sf -b "$cookies" -X POST "$base/api/v1/auth/keys" -H 'content-type:
 api=(-sf -H "authorization: Bearer $key" -H 'content-type: application/json')
 echo "keeps others out, and made an API key"
 
-# The plugins that come with the image, as their ids and states
-plugins() { curl "${api[@]}" "$base/api/v1/plugins" | json 'sorted((p["id"], p["status"]) for p in v if p["id"] in ("Naqel.Plugin.BitTorrent", "Naqel.Plugin.WebDav", "Naqel.Plugin.Sftp", "Naqel.Plugin.Smb", "Naqel.Plugin.Ntfy", "Naqel.Plugin.Gotify", "Naqel.Plugin.Webhook", "Naqel.Plugin.YtDlp", "Naqel.Plugin.RealDebrid"))'; }
+# The plugins it was told to install, as their ids and states
+plugins() { curl "${api[@]}" "$base/api/v1/plugins" | json 'sorted((p["id"], p["status"]) for p in v if not p["builtIn"])'; }
 loaded="[('Naqel.Plugin.BitTorrent', 'Loaded'), ('Naqel.Plugin.Gotify', 'Loaded'), ('Naqel.Plugin.Ntfy', 'Loaded'), ('Naqel.Plugin.RealDebrid', 'Loaded'), ('Naqel.Plugin.Sftp', 'Loaded'), ('Naqel.Plugin.Smb', 'Loaded'), ('Naqel.Plugin.WebDav', 'Loaded'), ('Naqel.Plugin.Webhook', 'Loaded'), ('Naqel.Plugin.YtDlp', 'Loaded')]"
 status="$(plugins)"
-[ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded on the first start: $status"
+[ "$status" = "$loaded" ] || fail "the plugins it was told to install aren't loaded on the first start: $status"
 location="$(curl "${api[@]}" "$base/api/v1/locations" | json '[(l["name"], l["settings"]["path"]) for l in v]')"
 [ "$location" = "[('downloads', '/downloads')]" ] || fail "the first start didn't make /downloads the downloads location: $location"
 default="$(curl "${api[@]}" "$base/api/v1/settings" | json 'v["defaultDestination"]')"
@@ -81,7 +86,7 @@ echo "works in the folder mounted at /work"
 docker restart "$name" >/dev/null
 wait_until_up
 status="$(plugins)"
-[ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded after a restart: $status"
+[ "$status" = "$loaded" ] || fail "the plugins it was told to install aren't loaded after a restart: $status"
 kinds="$(curl "${api[@]}" "$base/api/v1/storage-kinds" | json 'sorted(k["kind"] for k in v)')"
 [ "$kinds" = "['folder', 'sftp', 'smb', 'webdav']" ] || fail "the kinds of storage aren't a folder, SFTP, SMB and WebDAV: $kinds"
 services="$(curl "${api[@]}" "$base/api/v1/accounts/services" | json 'sorted(s["service"] for s in v)')"

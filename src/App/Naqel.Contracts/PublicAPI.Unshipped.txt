@@ -884,3 +884,5 @@ Naqel.Contracts.PluginPackage.Uses.get -> System.Collections.Generic.IReadOnlyLi
 Naqel.Contracts.PluginPackage.Uses.init -> void
 Naqel.Contracts.ResolverInfo.Service.init -> void
 Naqel.Contracts.ResolverInfo.Service.get -> string?
+Naqel.Contracts.NaqelSettings.PluginsOffered.get -> bool
+Naqel.Contracts.NaqelSettings.PluginsOffered.init -> void

@@ -42,7 +42,7 @@ const files = [
 const trash = [{ id: 't', name: 'old.txt', path: 'notes/old.txt', isFolder: false, deleted: new Date().toISOString(), size: 900 }]
 
 // What a page is opened with and does first; within is the part to look at, where the rest of the page is hidden for now
-type Screen = { url: string; jobs?: unknown[]; prompts?: unknown[]; signedOut?: boolean; accountPage?: boolean; open?: (page: Page) => Promise<void>; within?: string; phoneOnly?: boolean; everyLook?: boolean }
+type Screen = { url: string; jobs?: unknown[]; prompts?: unknown[]; signedOut?: boolean; noPlugins?: boolean; accountPage?: boolean; open?: (page: Page) => Promise<void>; within?: string; phoneOnly?: boolean; everyLook?: boolean }
 const button = (name: string) => (page: Page) => page.getByRole('main').getByRole('button', { name, exact: true }).first().click()
 const screens: Record<string, Screen> = {
   'the transfers': { url: '/transfers', everyLook: true },
@@ -57,6 +57,7 @@ const screens: Record<string, Screen> = {
   'the settings of transfers': { url: '/settings/transfers' },
   'the plugins': { url: '/settings/plugins' },
   "a plugin's settings": { url: '/settings/plugins/yt-dlp' },
+  'choosing plugins': { url: '/choose-plugins', noPlugins: true, open: (page) => expect(page.getByRole('checkbox')).toHaveCount(9) },
   'the access': { url: '/settings/access' },
   'signing in': { url: '/sign-in', signedOut: true },
 }
@@ -78,6 +79,7 @@ for (const [name, screen] of Object.entries(screens)) {
     await page.route('**/api/v1/locations/downloads/items*', (route) => route.fulfill({ json: files }))
     await page.route('**/api/v1/locations/downloads/trash', (route) => route.fulfill({ json: trash }))
     await page.route('**/api/v1/prompts', (route) => route.fulfill({ json: screen.prompts ?? [] }))
+    if (screen.noPlugins) await page.route('**/api/v1/plugins', (route) => route.fulfill({ json: [] }))
     if (screen.accountPage) await answerAccountPage(page)
     if (screen.signedOut) await page.route('**/api/v1/auth', (route) => route.fulfill({ json: { passwordSet: true, allowed: false, desktop: false, ui: { scheme: 'System', language: null } } }))
 

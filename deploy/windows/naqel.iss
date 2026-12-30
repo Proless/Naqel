@@ -36,8 +36,7 @@ Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [InstallDelete]
-; What another version left, such as its plugins' packages, which carry its version in their names
-Type: filesandordirs; Name: "{app}\plugins"
+; What another version left
 Type: filesandordirs; Name: "{app}\wwwroot"
 Type: files; Name: "{app}\*.dll"
 

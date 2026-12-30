@@ -83,14 +83,13 @@ internal sealed partial class App : Avalonia.Application
                 ShowProblem(Localizer.Format("app.alreadyRunning", ("folder", command.DataDirectory)));
                 return;
             }
-            // The plugins that come with the app, and the user's Downloads folder as the first location. The transfers go on as
+            // The user's Downloads folder is the first location. The transfers go on as
             // Naqel starts, and those from servers once the app has their keys
             var connectorReady = new TaskCompletionSource<ServerConnector>(TaskCreationOptions.RunContinuationsAsynchronously);
             var serverFiles = _serverFiles = new ServerFiles(connectorReady.Task);
             var options = new NaqelAppOptions
             {
                 DataDirectory = command.DataDirectory,
-                BundledPlugins = Path.Combine(AppContext.BaseDirectory, "plugins"),
                 DefaultLocation = KnownFolders.Downloads(),
                 BuiltIns = { new BuiltInPlugin("servers", registry => registry.AddResolver(new TransferResolver { Sources = serverFiles, Role = ResolverRole.Protocol })) }
             };
