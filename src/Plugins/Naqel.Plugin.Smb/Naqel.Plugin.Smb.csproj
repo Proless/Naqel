@@ -15,7 +15,6 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\Libraries\Naqel.Smb\Naqel.Smb.csproj" />
-		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
 	</ItemGroup>
 
 	<!-- SMBLibrary is LGPL: whoever gets it gets its licence -->

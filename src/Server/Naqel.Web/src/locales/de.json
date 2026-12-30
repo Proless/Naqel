@@ -978,6 +978,7 @@
       "notTurnedOff": "Plugin {id} ist nicht deaktiviert",
       "otherContract": "Nicht kompatibel mit dieser Version von Naqel (benötigt Plugin-API {built}, unterstützt {current})",
       "otherNet": "Benötigt .NET {needed}. Diese Version von Naqel hat .NET {current}.",
+      "otherSystem": "Läuft nur unter {system}",
       "needsLibrary": "Benötigt {library}, das nicht enthalten ist",
       "missingApi": "Verwendet Teile der Plugin-API, die diese Version von Naqel nicht hat: {names}",
       "folderName": "Der Ordner muss {id} heißen",

@@ -978,6 +978,7 @@
       "notTurnedOff": "Plugin {id} isn't disabled",
       "otherContract": "Incompatible with this version of Naqel (needs plugin API {built}, supported {current})",
       "otherNet": "Needs .NET {needed}. This version of Naqel has .NET {current}.",
+      "otherSystem": "Runs only on {system}",
       "needsLibrary": "Needs {library}, which it doesn't include",
       "missingApi": "Uses parts of the plugin API this version of Naqel doesn't have: {names}",
       "folderName": "Its folder must be named {id}",

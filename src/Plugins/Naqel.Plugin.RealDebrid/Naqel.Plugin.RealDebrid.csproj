@@ -18,9 +18,4 @@
 		<InternalsVisibleTo Include="Naqel.Plugin.RealDebrid.Tests" />
 	</ItemGroup>
 
-	<ItemGroup>
-		<ProjectReference Include="..\..\Libraries\Naqel.Http\Naqel.Http.csproj" />
-		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
-	</ItemGroup>
-
 </Project>

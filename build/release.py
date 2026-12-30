@@ -2,9 +2,9 @@
 """Naqel's versions, and what a release has to keep to.
 
 Naqel has one version, for the apps and the libraries (src/Directory.Build.props), and a release is the tag
-v<version>, or v<version>-<suffix>, such as v1.2.0-preview.1, for a preview of it. Naqel.Abstractions, the plugin
-contracts, and each plugin have a version of their own (their projects), released with the rest when it's new; a
-plugin's has no suffix in any release.
+v<version>, or v<version>-<suffix>, such as v1.2.0-preview.1, for a preview of it. The contracts, Naqel.Abstractions
+and Naqel.Plugins, have a version of their own (src/Libraries/Contracts.props), and so has each plugin (its project),
+released with the rest when it's new; a plugin's has no suffix in any release.
 
 Commands:
 
@@ -22,8 +22,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = "src/Directory.Build.props"
-CONTRACTS = "src/Libraries/Naqel.Abstractions"
-CONTRACTS_VERSION = f"{CONTRACTS}/Naqel.Abstractions.csproj"
+CONTRACTS = ("src/Libraries/Naqel.Abstractions", "src/Libraries/Naqel.Plugins")
+CONTRACTS_VERSION = "src/Libraries/Contracts.props"
+# Where the releases before there were two packages have it
+CONTRACTS_VERSION_BEFORE = "src/Libraries/Naqel.Abstractions/Naqel.Abstractions.csproj"
 PLUGINS = "src/Plugins"
 PACKAGES = "Directory.Packages.props"
 
@@ -74,7 +76,7 @@ def contents_of(project):
     while waiting:
         file = waiting.pop()
         folder = file.parent.relative_to(ROOT).as_posix()
-        if folder in folders or folder == CONTRACTS:
+        if folder in folders or folder in CONTRACTS:
             continue
         folders.append(folder)
         text = file.read_text(encoding="utf-8")
@@ -88,11 +90,15 @@ def package_versions(text):
     return dict(re.findall(r'<PackageVersion Include="([^"]+)" Version="([^"]+)"', text or ""))
 
 
+def released_contracts(tag):
+    text = released_file(tag, CONTRACTS_VERSION) or released_file(tag, CONTRACTS_VERSION_BEFORE)
+    return prefix(text or "", f"The contracts in {tag}")
+
+
 def plugin_problems(tag):
     versions, released_versions = package_versions((ROOT / PACKAGES).read_text(encoding="utf-8")), package_versions(released_file(tag, PACKAGES))
     # A plugin runs only on the major version of the contracts it's built against
-    released_contracts = released_file(tag, CONTRACTS_VERSION)
-    rebuilt = released_contracts is not None and current(CONTRACTS_VERSION).split(".")[0] != prefix(released_contracts, CONTRACTS_VERSION).split(".")[0]
+    rebuilt = current(CONTRACTS_VERSION).split(".")[0] != released_contracts(tag).split(".")[0]
     for path in sorted((ROOT / PLUGINS).glob("*/*.csproj")):
         project = path.relative_to(ROOT).as_posix()
         # Every plugin says its own: without one, it would quietly have Naqel's
@@ -119,9 +125,9 @@ def problems():
         return
     if changed_since(tag, "src") and key(current()) <= key(tag[1:]):
         yield f"src changed since {tag}, but the version is {current()}: raise VersionPrefix in {VERSION}"
-    if changed_since(tag, CONTRACTS):
+    if any(changed_since(tag, folder) for folder in CONTRACTS):
         # A preview's suffix is the contracts' too
-        released = prefix(git("show", f"{tag}:{CONTRACTS_VERSION}"), f"{CONTRACTS_VERSION} in {tag}") + "".join(tag.partition("-")[1:])
+        released = released_contracts(tag) + "".join(tag.partition("-")[1:])
         if key(current(CONTRACTS_VERSION)) <= key(released):
             yield (f"The plugin contracts changed since {tag}, which has {released}, but their version is "
                    f"{current(CONTRACTS_VERSION)}: raise VersionPrefix in {CONTRACTS_VERSION}")

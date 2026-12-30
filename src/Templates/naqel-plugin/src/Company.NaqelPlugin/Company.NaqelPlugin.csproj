@@ -21,7 +21,7 @@
 
 	<ItemGroup>
 		<!-- The plugin contracts, which Naqel brings itself -->
-		<PackageReference Include="Naqel.Abstractions" Version="ABSTRACTIONS_VERSION" ExcludeAssets="runtime" />
+		<PackageReference Include="Naqel.Plugins" Version="CONTRACTS_VERSION" ExcludeAssets="runtime" />
 	</ItemGroup>
 
 	<ItemGroup>

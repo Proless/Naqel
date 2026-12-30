@@ -24,9 +24,9 @@
 		<Compile Include="..\..\Libraries\Naqel.Core.Tests\Fakes\MemoryTarget.cs" Link="Fakes\MemoryTarget.cs" />
 	</ItemGroup>
 
-	<!-- What Naqel.Abstractions' package brings a plugin's build -->
+	<!-- What Naqel.Plugins' package brings a plugin's build -->
 	<ItemGroup>
-		<None Include="..\..\..\src\Libraries\Naqel.Abstractions\build\Naqel.Abstractions.targets" Link="plugin-targets\Naqel.Abstractions.targets" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\..\..\src\Libraries\Naqel.Plugins\build\Naqel.Plugins.targets" Link="plugin-targets\Naqel.Plugins.targets" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 	<ItemGroup>

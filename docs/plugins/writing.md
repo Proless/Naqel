@@ -20,7 +20,7 @@ cd Acme.GitHub
 dotnet test
 ```
 
-> `Naqel.Templates`, `Naqel.Plugins.Testing` and version 3 of `Naqel.Abstractions` come to nuget.org with Naqel's next release. Until then, make them from a clone of the repository, and have NuGet look there:
+> `Naqel.Templates`, `Naqel.Plugins.Testing` and `Naqel.Plugins` come to nuget.org with Naqel's next release. Until then, make them from a clone of the repository, and have NuGet look there:
 >
 > ```bash
 > dotnet build Naqel.slnx
@@ -84,11 +84,11 @@ The project says what Naqel shows of it:
 <NaqelPluginCategory>file-host</NaqelPluginCategory>
 ```
 
-`NaqelPlugin` has the build write the plugin's manifest, `plugin.json`, from these, and `dotnet pack` pack it as Naqel installs it. `PackageProjectUrl` and `PackageLicenseExpression` are shown too. The id is `PackageId`, which is the project's name unless you set it. Choose it well: it names the plugin for good.
+`NaqelPlugin` has the build write the plugin's manifest, `plugin.json`, from these, and `dotnet pack` pack it as Naqel installs it. `PackageProjectUrl` and `PackageLicenseExpression` are shown too. The id is `PackageId`, which is the project's name unless you set it. Choose it well: it names the plugin for good. A plugin that runs only on Windows or only on Linux says so with `NaqelPluginOnlyOn`, `windows` or `linux`, and isn't installed on the other.
 
 ## What a plugin can add
 
-Everything is in the package `Naqel.Abstractions`, namespace `Naqel.Plugins`, and its XML docs say the details. Register it with:
+Everything is in the package `Naqel.Plugins`, whose XML docs say the details. What a transfer is, such as a source or a resolver, is in `Naqel.Abstractions`, which comes with it. Register with:
 
 | To add | Use | Example |
 |---|---|---|
@@ -104,6 +104,22 @@ Everything is in the package `Naqel.Abstractions`, namespace `Naqel.Plugins`, an
 Prefer a resolver to an engine wherever the content comes over a protocol Naqel knows: then Naqel's own engine does the parallel parts, the retries, the speed limits and going on after a restart.
 
 A plugin may be unloaded while Naqel runs. If its class is `IAsyncDisposable`, it's disposed then. Close what you opened, and keep nothing in static fields.
+
+## What a plugin gets
+
+`Register` gets an `IPluginContext`, which is all of Naqel a plugin can use:
+
+| Of the context | What it's for |
+|---|---|
+| `Settings`, `Entries` | What the user set ([settings](#settings)) |
+| `Downloads` | Files over HTTP, for a service that hands out links to them: `Downloads.SourceOf(link, options)` is a source with Naqel's parallel parts and resuming. Its options have headers to send, a name, and a way to get a new link once one expires |
+| `Accounts` | The accounts and tokens of the services your plugin signs in to with `AddAccountProvider`, and of no others |
+| `Jobs` | The transfers there are, and adding one |
+| `DataDirectory` | A folder of its own, which stays when the plugin is updated |
+| `Localizer`, `Environment` | Its messages in the user's language, and Naqel's version and language |
+| `Manifest` | What it says about itself |
+
+For a service's API, use an `HttpClient` of your own. A resolver that only finds out where a file is needs no download at all: it answers with a `ResolvedReference` to the link, as the template does.
 
 ## Settings
 
@@ -176,7 +192,7 @@ Assert.False(naqel.Resolvers[0].Sources!.CanResolve(new Uri("https://github.com/
 
 | Of `FakeNaqel` | What it's for |
 |---|---|
-| `Settings`, `Entries`, `Accounts`, `Jobs`, `Environment` | What the plugin finds in Naqel, for the test to set |
+| `Settings`, `Entries`, `Accounts`, `Jobs`, `Downloads`, `Environment` | What the plugin finds in Naqel, for the test to set |
 | `Resolvers`, `Engines`, `StorageKinds`, `Observers`, `Pages`, … | What the plugin registered |
 | `CheckSettings`, `CheckEntry` | Whether values would be accepted |
 | `RunActionAsync`, `ShowPageAsync` | Pressing its buttons and opening its pages |
@@ -221,6 +237,6 @@ Without one it's listed as *Uncategorized*.
 
 The plugin's version is yours, and has nothing to do with Naqel's. Raise it with each release, so Naqel offers the update.
 
-Which Naqel it runs on is decided by the version of `Naqel.Abstractions` it's built against, which the build records. It runs with the same major version that's no older: built against 3.1, with 3.1 and 3.4, but not with 3.0, which may lack something it uses, nor with 4.0. So refer to the oldest version that has what you need, and publish a new version of the plugin for each new major one.
+Which Naqel it runs on is decided by the version of `Naqel.Plugins` it's built against, which the build records. It runs with the same major version that's no older: built against 3.1, with 3.1 and 3.4, but not with 3.0, which may lack something it uses, nor with 4.0. So refer to the oldest version that has what you need, and publish a new version of the plugin for each new major one.
 
-`Naqel.Abstractions` is all a plugin shares with Naqel, so its reference has `ExcludeAssets="runtime"`. Every other library comes along in the plugin's own folder, in the version you built and tested with. A plugin that needs a library it doesn't bring isn't loaded, even if Naqel has that library itself. The app's own parts, such as `Naqel.Core`, aren't for plugins, and a plugin that references one doesn't build. Until Naqel's first stable release, the contracts may change with any release.
+`Naqel.Plugins`, with `Naqel.Abstractions`, is all a plugin shares with Naqel, so its reference has `ExcludeAssets="runtime"`. Every other library comes along in the plugin's own folder, in the version you built and tested with. A plugin that needs a library it doesn't bring isn't loaded, even if Naqel has that library itself. The app's own parts, such as `Naqel.Core`, aren't for plugins, and a plugin that references one doesn't build. Until Naqel's first stable release, the contracts may change with any release.

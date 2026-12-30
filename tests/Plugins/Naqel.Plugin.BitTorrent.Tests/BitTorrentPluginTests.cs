@@ -61,7 +61,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
     {
         var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(Output, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
-        Assert.Equal(PluginContract.Version.ToString(3), manifest.AbstractionsVersion);
+        Assert.Equal(PluginContract.Version.ToString(3), manifest.ApiVersion);
         Assert.Equal("Naqel.Plugin.BitTorrent", manifest.Id);
         Assert.True(File.Exists(Path.Combine(Output, manifest.Assembly)));
         Assert.True(File.Exists(Path.Combine(Output, "MonoTorrent.Client.dll")));

@@ -15,7 +15,8 @@ The .NET libraries behind [Naqel](https://github.com/Proless/Naqel), a download 
 
 | Package | Contents |
 |---|---|
-| `Naqel.Abstractions` | The contracts: sources, targets, resolvers, storage, progress and errors, without an implementation, for writing a source, a target or a resolver; and the contracts for plugins of the Naqel app |
+| `Naqel.Abstractions` | The contracts: sources, targets, resolvers, storage, progress and errors, without an implementation, for writing a source, a target or a resolver |
+| `Naqel.Plugins` | The contracts for plugins of the Naqel app, and what builds and packs one ([how](../../docs/plugins/writing.md)) |
 | `Naqel.Core` | The engine, file sources and targets (`Naqel.Files`), and stream sources and targets (`Naqel.Streams`) |
 | `Naqel.Http` | HTTP and HTTPS downloads (with ranges and `If-Range`) and uploads (PUT, POST, multipart forms) |
 | `Naqel.WebDav` | A folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a storage (`WebDavStorage`) to list, read, write, delete, move and copy |

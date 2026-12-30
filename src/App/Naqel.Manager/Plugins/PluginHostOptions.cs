@@ -1,4 +1,5 @@
 using System.Reflection;
+using Naqel.Http;
 using Naqel.Plugins;
 
 namespace Naqel.Manager;
@@ -33,6 +34,11 @@ public sealed class PluginHostOptions
     /// </summary>
     public IAppEnvironment Environment { get; init; } = new AppEnvironment(
         typeof(PluginHostOptions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0");
+
+    /// <summary>
+    /// What downloads over HTTP for the plugins.
+    /// </summary>
+    public IDownloads Downloads { get; init; } = new HttpDownloads(HttpTransport.Default);
 
     /// <summary>
     /// How long a plugin has to register what it brings; one that takes longer is left out.

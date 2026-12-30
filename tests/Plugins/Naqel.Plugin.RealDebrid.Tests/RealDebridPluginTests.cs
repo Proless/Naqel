@@ -51,7 +51,7 @@ public sealed class RealDebridPluginTests : IDisposable
 
         Assert.Empty(set.Failures);
         var plugin = Assert.Single(set.Plugins);
-        Assert.Equal(("Naqel.Plugin.RealDebrid", "Real-Debrid", PluginContract.Version.ToString(3)), (plugin.Manifest.Id, plugin.Manifest.Name, plugin.Manifest.AbstractionsVersion));
+        Assert.Equal(("Naqel.Plugin.RealDebrid", "Real-Debrid", PluginContract.Version.ToString(3)), (plugin.Manifest.Id, plugin.Manifest.Name, plugin.Manifest.ApiVersion));
         Assert.Equal(("real-debrid", "Real-Debrid"), (Assert.Single(plugin.Registrations.AccountProviders).Service, plugin.Registrations.AccountProviders[0].Title));
         Assert.Equal(["atOnce", "remote", "excluded"], plugin.SettingDefinitions.Select(setting => setting.Key));
         Assert.Equal("check", Assert.Single(plugin.Actions).Key);
@@ -67,7 +67,7 @@ public sealed class RealDebridPluginTests : IDisposable
         naqel.Register(new RealDebridPlugin());
         Assert.Empty(naqel.FindTranslationProblems(["ar", "de"],
             new PluginTexts { Messages = Texts.English, Others = Prompt.Select(text => KeyValuePair.Create(text.Key, text.English)).Concat(AccountPage.Words).ToDictionary() }));
-        Assert.False(File.Exists(Path.Combine(Output, "Naqel.Abstractions.dll")));
+        Assert.Empty(Directory.GetFiles(Output, "Naqel.*.dll").Select(Path.GetFileName).Intersect(["Naqel.Abstractions.dll", "Naqel.Plugins.dll"]));
     }
 
     [Theory]

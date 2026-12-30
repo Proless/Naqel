@@ -103,7 +103,7 @@ public sealed class YtDlpPluginTests : IDisposable
     {
         var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(Output, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
-        Assert.Equal(PluginContract.Version.ToString(3), manifest.AbstractionsVersion);
+        Assert.Equal(PluginContract.Version.ToString(3), manifest.ApiVersion);
         Assert.Equal((Id, "yt-dlp"), (manifest.Id, manifest.Name));
         Assert.True(File.Exists(Path.Combine(Output, "SharpCompress.dll")));
         Assert.True(File.Exists(Path.Combine(Output, "Naqel.Core.dll")));

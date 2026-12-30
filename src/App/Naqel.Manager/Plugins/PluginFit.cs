@@ -28,7 +28,7 @@ internal static class PluginFit
     /// <exception cref="PluginProblemException">It doesn't fit, and why</exception>
     public static void Check(PluginManifest manifest, string directory)
     {
-        CheckContract(manifest);
+        Check(manifest);
         var context = new PluginLoadContext(manifest.Id, MainAssemblyOf(manifest, directory));
         try
         {
@@ -40,13 +40,17 @@ internal static class PluginFit
         }
     }
 
-    /// <summary>Checks that a plugin is built for these contracts, from its manifest alone.</summary>
+    /// <summary>Checks that a plugin is built for these contracts and this system, from its manifest alone.</summary>
     /// <exception cref="PluginProblemException">It isn't</exception>
-    public static void CheckContract(PluginManifest manifest)
+    public static void Check(PluginManifest manifest)
     {
-        if (!PluginContract.Supports(manifest.AbstractionsVersion))
+        if (!PluginContract.Supports(manifest.ApiVersion))
         {
-            throw new PluginProblemException(PluginProblem.Of("plugins.otherContract", ("built", manifest.AbstractionsVersion), ("current", PluginContract.Version.ToString(3))));
+            throw new PluginProblemException(PluginProblem.Of("plugins.otherContract", ("built", manifest.ApiVersion), ("current", PluginContract.Version.ToString(3))));
+        }
+        if (manifest.OnlyOn is { } system && !OperatingSystem.IsOSPlatform(system))
+        {
+            throw new PluginProblemException(PluginProblem.Of("plugins.otherSystem", ("system", system switch { "windows" => "Windows", "linux" => "Linux", _ => system })));
         }
     }
 

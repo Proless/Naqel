@@ -3,9 +3,9 @@ using System.Diagnostics.CodeAnalysis;
 namespace Naqel.Plugins;
 
 /// <summary>
-/// The version of the plugin contracts, which is <c>Naqel.Abstractions</c>' own, and which plugins it supports. A
-/// plugin's manifest names the version it was built against (<see cref="PluginManifest.AbstractionsVersion"/>), the
-/// oldest it needs; <c>build/Naqel.Abstractions.targets</c> writes it there. The version follows semantic versioning: a
+/// The version of the plugin contracts, <c>Naqel.Plugins</c>, and which plugins it supports. A
+/// plugin's manifest names the version it was built against (<see cref="PluginManifest.ApiVersion"/>), the
+/// oldest it needs; <c>build/Naqel.Plugins.targets</c> writes it there. The version follows semantic versioning: a
 /// change that would break plugins raises the major version, an addition the minor one.
 /// </summary>
 public static class PluginContract
@@ -19,7 +19,7 @@ public static class PluginContract
     /// Whether a plugin built against <paramref name="builtAgainst"/> runs with these contracts: one of the same major
     /// version, and no newer, as it may use what a newer one added.
     /// </summary>
-    /// <param name="builtAgainst">The version of <c>Naqel.Abstractions</c> the plugin was built against, such as <c>1.2.0</c>;
+    /// <param name="builtAgainst">The version of <c>Naqel.Plugins</c> the plugin was built against, such as <c>1.2.0</c>;
     /// a prerelease label or build metadata, such as <c>-preview</c>, doesn't count</param>
     public static bool Supports(string? builtAgainst) => Supports(builtAgainst, Version);
 
@@ -27,7 +27,7 @@ public static class PluginContract
     /// Whether a plugin built against <paramref name="builtAgainst"/> runs with contracts of version
     /// <paramref name="contracts"/>: one of the same major version, and no newer.
     /// </summary>
-    /// <param name="builtAgainst">The version of <c>Naqel.Abstractions</c> the plugin was built against</param>
+    /// <param name="builtAgainst">The version of <c>Naqel.Plugins</c> the plugin was built against</param>
     /// <param name="contracts">The version of the contracts it would run with</param>
     public static bool Supports(string? builtAgainst, Version contracts)
     {

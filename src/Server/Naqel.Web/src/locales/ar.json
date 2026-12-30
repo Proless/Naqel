@@ -978,6 +978,7 @@
       "notTurnedOff": "الإضافة {id} غير معطّلة",
       "otherContract": "غير متوافقة مع هذا الإصدار من Naqel (تحتاج واجهة الإضافات {built}، والمدعوم {current})",
       "otherNet": "تحتاج .NET {needed}، وهذا الإصدار من Naqel يستخدم .NET {current}.",
+      "otherSystem": "تعمل على {system} فقط",
       "needsLibrary": "تحتاج {library} ولا تتضمنها",
       "missingApi": "تستخدم أجزاء من واجهة الإضافات غير موجودة في هذا الإصدار من Naqel: {names}",
       "folderName": "يجب أن يكون اسم مجلدها {id}",

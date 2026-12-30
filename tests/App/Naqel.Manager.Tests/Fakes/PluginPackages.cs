@@ -59,7 +59,7 @@ public static class PluginPackages
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
 
         abstractions ??= Current;
-        var tags = tagged ? $"{PluginCatalog.PackageTag} {PluginCatalog.AbstractionsTagPrefix}{abstractions}" : "library";
+        var tags = tagged ? $"{PluginCatalog.PackageTag} {PluginCatalog.ApiTagPrefix}{abstractions}" : "library";
         if (category != null)
         {
             tags += $" {PluginCatalog.CategoryTagPrefix}{category}";
@@ -83,7 +83,7 @@ public static class PluginPackages
             """);
         if (manifest)
         {
-            var content = new PluginManifest { Id = manifestId ?? id, Name = id, Version = version, AbstractionsVersion = abstractions, Assembly = assembly, Category = category };
+            var content = new PluginManifest { Id = manifestId ?? id, Name = id, Version = version, ApiVersion = abstractions, Assembly = assembly, Category = category };
             Add(zip, PluginManifest.FileName, JsonSerializer.Serialize(content));
         }
         if (includeAssembly)
@@ -107,7 +107,7 @@ public static class PluginPackages
         var content = new MemoryStream();
         using (var zip = new ZipArchive(content, ZipArchiveMode.Create, leaveOpen: true))
         {
-            Add(zip, folder + PluginManifest.FileName, JsonSerializer.Serialize(new PluginManifest { Id = id, Name = id, Version = version, AbstractionsVersion = abstractions ?? Current, Assembly = "Naqel.TestPlugin.dll" }));
+            Add(zip, folder + PluginManifest.FileName, JsonSerializer.Serialize(new PluginManifest { Id = id, Name = id, Version = version, ApiVersion = abstractions ?? Current, Assembly = "Naqel.TestPlugin.dll" }));
             zip.CreateEntryFromFile(TestPlugin, folder + "Naqel.TestPlugin.dll");
             foreach (var (name, bytes) in extraFiles ?? new Dictionary<string, byte[]>())
             {

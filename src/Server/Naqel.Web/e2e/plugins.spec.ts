@@ -136,7 +136,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     // Its assembly is none, so it's installed and says it didn't load: that the server unpacked the folder is what counts here
     const folder = info.outputPath('net10.0')
     await mkdir(join(folder, 'locales'), { recursive: true })
-    await writeFile(join(folder, 'plugin.json'), JSON.stringify({ id: 'My.Plugin', name: 'My plugin', version: '1.2.0', abstractionsVersion: '3.0.0', assembly: 'My.Plugin.dll' }))
+    await writeFile(join(folder, 'plugin.json'), JSON.stringify({ id: 'My.Plugin', name: 'My plugin', version: '1.2.0', apiVersion: '3.0.0', assembly: 'My.Plugin.dll' }))
     await writeFile(join(folder, 'My.Plugin.dll'), 'none')
     await writeFile(join(folder, 'locales', 'de.json'), '{}')
     await page.goto('/settings/plugins')

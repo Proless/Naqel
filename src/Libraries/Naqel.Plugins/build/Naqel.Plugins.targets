@@ -3,12 +3,13 @@
 	<!--
 		Building a plugin for the Naqel app. A project that sets NaqelPlugin to true gets, from its own properties:
 		the manifest, plugin.json, in its build output (a plugin folder the app loads) and at its package's root;
-		and a package the app's catalog installs, of the package type NaqelPlugin, tagged naqel-plugin and naqel-abstractions-<version>, with its assemblies, every
-		library it uses among them, and its locales/ in plugin/, without Naqel.Abstractions, which the app brings itself.
+		and a package the app's catalog installs, of the package type NaqelPlugin, tagged naqel-plugin and naqel-api-<version>, with its assemblies, every
+		library it uses among them, and its locales/ in plugin/, without the contracts, Naqel.Plugins and Naqel.Abstractions, which the app has itself.
+		A plugin that runs only on Windows or only on Linux says so with NaqelPluginOnlyOn, windows or linux.
 		With NaqelPluginCategory, what it's mostly for, one of NaqelPluginCategories below, the manifest has it and the
 		package the tag naqel-category-<category>, by which the app groups plugins.
 		The manifest's id is the PackageId, its name the Title (or the AssemblyName), and its version, description,
-		authors, home page (PackageProjectUrl) and licence (PackageLicenseExpression) the package's, and the version of Naqel.Abstractions it's built against the one it references: the oldest
+		authors, home page (PackageProjectUrl) and licence (PackageLicenseExpression) the package's, and the version of Naqel.Plugins it's built against the one it references: the oldest
 		the plugin needs, which Naqel compares with its own. Without NaqelPlugin, this file does nothing.
 	-->
 
@@ -18,7 +19,7 @@
 		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(Title)</NaqelPluginName>
 		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(AssemblyName)</NaqelPluginName>
 		<NaqelPluginManifest>$(BaseIntermediateOutputPath)naqel-plugin/plugin.json</NaqelPluginManifest>
-		<!-- PluginCategories in Naqel.Abstractions has the same list -->
+		<!-- PluginCategories in Naqel.Plugins has the same list -->
 		<NaqelPluginCategories>protocol;media;file-host;storage;search;automation;notification;integration</NaqelPluginCategories>
 		<PackageTags Condition="'$(NaqelPluginCategory)' != ''">naqel-category-$(NaqelPluginCategory) $(PackageTags)</PackageTags>
 		<PackageTags>naqel-plugin $(PackageTags)</PackageTags>
@@ -99,29 +100,34 @@
 			<_NaqelUnusedAppPart Include="@(_NaqelAppPart)" Exclude="@(ReferencePath->'%(Filename)')" />
 			<_NaqelAppPart Remove="@(_NaqelUnusedAppPart)" />
 		</ItemGroup>
-		<Error Condition="'@(_NaqelAppPart)' != ''" Text="A plugin can't use @(_NaqelAppPart, ', '), which is Naqel's own. Of Naqel, a plugin uses only the plugin contracts, Naqel.Abstractions" />
+		<Error Condition="'@(_NaqelAppPart)' != ''" Text="A plugin can't use @(_NaqelAppPart, ', '), which is Naqel's own. Of Naqel, a plugin uses only the plugin contracts, Naqel.Plugins" />
 	</Target>
 
-	<!-- Written once the references are known, for the version of Naqel.Abstractions among them.
-	     Not in the builds an editor runs to learn the references, which come before Naqel.Abstractions is built -->
-	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" DependsOnTargets="NaqelCheckPluginCategory" Condition="'$(NaqelPlugin)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+	<Target Name="NaqelCheckPluginSystem" Condition="'$(NaqelPlugin)' == 'true' and '$(NaqelPluginOnlyOn)' != '' and '$(NaqelPluginOnlyOn)' != 'windows' and '$(NaqelPluginOnlyOn)' != 'linux'">
+		<Error Text="$(NaqelPluginOnlyOn) isn't a system Naqel runs on. NaqelPluginOnlyOn is windows or linux, or left out" />
+	</Target>
+
+	<!-- Written once the references are known, for the version of Naqel.Plugins among them.
+	     Not in the builds an editor runs to learn the references, which come before Naqel.Plugins is built -->
+	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" DependsOnTargets="NaqelCheckPluginCategory;NaqelCheckPluginSystem" Condition="'$(NaqelPlugin)' == 'true' and '$(DesignTimeBuild)' != 'true'">
 		<Error Condition="'$(PackageId)' == '' or '$(Version)' == ''" Text="A plugin needs a PackageId and a Version for its manifest" />
 		<ItemGroup>
-			<_NaqelAbstractions Include="@(ReferencePath)" Condition="'%(Filename)' == 'Naqel.Abstractions'" />
+			<_NaqelContracts Include="@(ReferencePath)" Condition="'%(Filename)' == 'Naqel.Plugins'" />
 		</ItemGroup>
-		<Error Condition="'@(_NaqelAbstractions)' == ''" Text="A plugin references Naqel.Abstractions, the plugin contracts" />
-		<GetAssemblyIdentity AssemblyFiles="@(_NaqelAbstractions)">
-			<Output TaskParameter="Assemblies" ItemName="_NaqelAbstractionsIdentity" />
+		<Error Condition="'@(_NaqelContracts)' == ''" Text="A plugin references Naqel.Plugins, the plugin contracts" />
+		<GetAssemblyIdentity AssemblyFiles="@(_NaqelContracts)">
+			<Output TaskParameter="Assemblies" ItemName="_NaqelContractsIdentity" />
 		</GetAssemblyIdentity>
 		<PropertyGroup>
-			<_NaqelAbstractionsVersion>@(_NaqelAbstractionsIdentity->'%(Version)')</_NaqelAbstractionsVersion>
-			<_NaqelAbstractionsVersion>$([System.Version]::Parse('$(_NaqelAbstractionsVersion)').ToString(3))</_NaqelAbstractionsVersion>
+			<_NaqelApiVersion>@(_NaqelContractsIdentity->'%(Version)')</_NaqelApiVersion>
+			<_NaqelApiVersion>$([System.Version]::Parse('$(_NaqelApiVersion)').ToString(3))</_NaqelApiVersion>
 		</PropertyGroup>
 		<ItemGroup>
 			<_NaqelManifestValue Include="id" Value="$(PackageId)" />
 			<_NaqelManifestValue Include="name" Value="$(NaqelPluginName)" />
 			<_NaqelManifestValue Include="version" Value="$(Version)" />
-			<_NaqelManifestValue Include="abstractionsVersion" Value="$(_NaqelAbstractionsVersion)" />
+			<_NaqelManifestValue Include="apiVersion" Value="$(_NaqelApiVersion)" />
+			<_NaqelManifestValue Include="onlyOn" Value="$(NaqelPluginOnlyOn)" Condition="'$(NaqelPluginOnlyOn)' != ''" />
 			<_NaqelManifestValue Include="assembly" Value="$(TargetFileName)" />
 			<_NaqelManifestValue Include="description" Value="$(Description)" />
 			<_NaqelManifestValue Include="authors" Value="$(Authors)" />
@@ -131,7 +137,7 @@
 		</ItemGroup>
 		<NaqelWriteManifest File="$(NaqelPluginManifest)" Values="@(_NaqelManifestValue)" />
 		<!-- The version alone too, for packing, which can come without building -->
-		<WriteLinesToFile File="$(NaqelPluginManifest).abstractions" Lines="$(_NaqelAbstractionsVersion)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+		<WriteLinesToFile File="$(NaqelPluginManifest).api" Lines="$(_NaqelApiVersion)" Overwrite="true" WriteOnlyWhenDifferent="true" />
 	</Target>
 
 	<!--
@@ -139,18 +145,18 @@
 		From what the build wrote, as packing can come without building (NoBuild).
 	-->
 	<Target Name="NaqelTagPlugin" BeforeTargets="GenerateNuspec" Condition="'$(NaqelPlugin)' == 'true'">
-		<ReadLinesFromFile File="$(NaqelPluginManifest).abstractions" Condition="Exists('$(NaqelPluginManifest).abstractions')">
+		<ReadLinesFromFile File="$(NaqelPluginManifest).api" Condition="Exists('$(NaqelPluginManifest).api')">
 			<Output TaskParameter="Lines" PropertyName="_NaqelBuiltAgainst" />
 		</ReadLinesFromFile>
 		<Error Condition="'$(_NaqelBuiltAgainst)' == ''" Text="There's no manifest of the plugin in $(NaqelPluginManifest) to pack; build it first" />
 		<PropertyGroup>
-			<PackageTags>$([System.String]::Copy('$(PackageTags) naqel-abstractions-$(_NaqelBuiltAgainst)').Replace('  ', ' ').Trim())</PackageTags>
+			<PackageTags>$([System.String]::Copy('$(PackageTags) naqel-api-$(_NaqelBuiltAgainst)').Replace('  ', ' ').Trim())</PackageTags>
 		</PropertyGroup>
 	</Target>
 
 	<Target Name="NaqelAddPluginFiles" Condition="'$(NaqelPlugin)' == 'true'">
 		<ItemGroup>
-			<_NaqelPluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Abstractions.dll" />
+			<_NaqelPluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Plugins.dll;$(OutDir)Naqel.Abstractions.dll" />
 			<TfmSpecificPackageFile Include="@(_NaqelPluginFile)" PackagePath="plugin/" />
 			<TfmSpecificPackageFile Include="$(OutDir)locales/*.json" PackagePath="plugin/locales/" />
 		</ItemGroup>

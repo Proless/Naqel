@@ -385,14 +385,14 @@ public sealed class PluginCatalogTests : IDisposable
         PluginCatalog.ApplyPending(Plugins);
         // Installed by an older Naqel, whose plugins were built for other contracts
         var manifestPath = Path.Combine(Plugins, "Acme.Greeting", PluginManifest.FileName);
-        var old = PluginHost.ReadManifest(Path.GetDirectoryName(manifestPath)!) with { AbstractionsVersion = PluginPackages.PreviousMajor };
+        var old = PluginHost.ReadManifest(Path.GetDirectoryName(manifestPath)!) with { ApiVersion = PluginPackages.PreviousMajor };
         File.WriteAllText(manifestPath, JsonSerializer.Serialize(old));
 
         await catalog.InstallBundledAsync(Bundled, offered, Token);
         PluginCatalog.ApplyPending(Plugins);
 
         var installed = Assert.Single(catalog.Installed);
-        Assert.Equal(("1.0.0", PluginPackages.Current), (installed.Version, installed.AbstractionsVersion));
+        Assert.Equal(("1.0.0", PluginPackages.Current), (installed.Version, installed.ApiVersion));
     }
 
     [Fact]
@@ -570,7 +570,7 @@ public sealed class PluginCatalogTests : IDisposable
     [InlineData("extracted-package")]
     public async Task A_plugin_is_installed_from_a_file(string kind)
     {
-        var extra = new Dictionary<string, byte[]> { ["locales/de.json"] = "{}"u8.ToArray(), ["Naqel.Abstractions.dll"] = [1], [PluginOrigin.FileName] = "{\"Official\":true}"u8.ToArray() };
+        var extra = new Dictionary<string, byte[]> { ["locales/de.json"] = "{}"u8.ToArray(), ["Naqel.Abstractions.dll"] = [1], ["Naqel.Plugins.dll"] = [1], [PluginOrigin.FileName] = "{\"Official\":true}"u8.ToArray() };
         var package = PluginPackages.Write(Path.Combine(_temp, "own"), "My.Plugin", "1.2.0", extraFiles: extra.ToDictionary(file => "plugin/" + file.Key, file => file.Value));
         await using Stream content = kind switch
         {

@@ -1,0 +1,12 @@
+<Project>
+
+	<!--
+		The contracts' version, by semantic versioning: a change that breaks a plugin or a library built on them raises the
+		major version, an addition the minor one. One for both, Naqel.Abstractions and Naqel.Plugins, as a plugin uses both
+		and records one: Naqel loads it if it has the same major version and no older (PluginContract.Supports).
+	-->
+	<PropertyGroup>
+		<VersionPrefix>3.0.0</VersionPrefix>
+	</PropertyGroup>
+
+</Project>

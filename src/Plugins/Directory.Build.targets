@@ -10,9 +10,9 @@
 	</PropertyGroup>
 
 	<!--
-		The plugins reference Naqel.Abstractions as a project, not a package, so what its package brings plugins, the
+		The plugins reference Naqel.Plugins as a project, not a package, so what its package brings plugins, the
 		manifest and the plugin package, is imported here instead.
 	-->
-	<Import Project="$(MSBuildThisFileDirectory)../Libraries/Naqel.Abstractions/build/Naqel.Abstractions.targets" />
+	<Import Project="$(MSBuildThisFileDirectory)../Libraries/Naqel.Plugins/build/Naqel.Plugins.targets" />
 
 </Project>

@@ -49,19 +49,18 @@ public sealed partial class NaqelContractTests
     public async Task An_account_signed_in_through_the_contracts_is_kept_encrypted_across_a_restart()
     {
         InstallTestPlugin();
-        var cloud = new BuiltInPlugin("test.cloud", registry => registry.AddAccountProvider(new FakeAccountProvider()));
-        var naqel = await StartAsync(builtIns: cloud);
+        var naqel = await StartAsync();
         await using var events = new EventRecorder(naqel);
         await FolderAsync(naqel, "downloads", Downloads);
         var running = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:whoami")) { Destination = ToDownloads }, Token);
         await Eventually.Async(() => naqel.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "nobody.txt" }], "the job runs without an account");
-        Assert.Equal([new ServiceInfo("cloud", "Cloud") { PluginId = "test.cloud" }], await naqel.Accounts.ListServicesAsync(Token));
+        Assert.Equal([new ServiceInfo("cloud", "Cloud") { PluginId = "Naqel.TestPlugin" }], await naqel.Accounts.ListServicesAsync(Token));
 
         var signingIn = naqel.Accounts.SignInAsync("cloud", cancellationToken: Token);
         var opened = await events.WaitForAsync<PromptOpened>(e => e.Prompt.Request.Key == "prompts.signIn", "the sign-in page was offered");
         // Worded from the catalogs of the plugin whose service it signs in to
-        Assert.Equal("test.cloud", opened.Prompt.PluginId);
-        Assert.Equal("test.cloud", Assert.Single(await naqel.Prompts.ListAsync(Token)).PluginId);
+        Assert.Equal("Naqel.TestPlugin", opened.Prompt.PluginId);
+        Assert.Equal("Naqel.TestPlugin", Assert.Single(await naqel.Prompts.ListAsync(Token)).PluginId);
         await naqel.Prompts.RespondAsync(opened.Prompt.Id, FakeAccountProvider.Response("code-alice"), Token);
         var account = await signingIn;
 
@@ -70,7 +69,7 @@ public sealed partial class NaqelContractTests
         Assert.DoesNotContain(await DatabaseColumnAsync("SELECT Value FROM Secrets"), value => value.Contains("refresh-0", StringComparison.Ordinal));
         await StopAsync(naqel);
 
-        var again = await StartAsync(builtIns: cloud);
+        var again = await StartAsync();
         Assert.Equal([account], await again.Accounts.ListAsync(Token));
         // A job that goes on as Naqel starts has the accounts its plugin needs
         await Eventually.Async(() => again.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "alice.txt" }], "the job runs with the account");

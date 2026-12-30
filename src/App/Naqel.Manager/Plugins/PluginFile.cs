@@ -48,7 +48,7 @@ public sealed class PluginFile : IDisposable
             throw new InvalidDataException($"its assembly {Manifest.Assembly} isn't in it");
         }
         // Naqel brings the contracts itself, which a build has beside the plugin
-        Files = [.. entries.Where(entry => !entry.Path.Equals("Naqel.Abstractions.dll", StringComparison.OrdinalIgnoreCase)).Select(entry => (entry.Path, (Func<Stream>)entry.Entry.Open))];
+        Files = [.. entries.Where(entry => !(entry.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && PluginLoadContext.IsShared(entry.Path[..^4]))).Select(entry => (entry.Path, (Func<Stream>)entry.Entry.Open))];
         if (nuspec != null)
         {
             // As the catalog has it: the package's version is the plugin's
@@ -126,7 +126,7 @@ public sealed class PluginFile : IDisposable
         {
             throw new InvalidDataException($"its {PluginManifest.FileName} needs a version, such as 1.0.0");
         }
-        PluginFit.CheckContract(manifest);
+        PluginFit.Check(manifest);
         return manifest;
     }
 }

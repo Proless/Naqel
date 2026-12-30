@@ -12,6 +12,7 @@ public sealed record PluginProblem(string Key, IReadOnlyDictionary<string, strin
     {
         ["plugins.otherContract"] = "Incompatible with this version of Naqel (needs plugin API {built}, supported {current})",
         ["plugins.otherNet"] = "Needs .NET {needed}. This version of Naqel has .NET {current}.",
+        ["plugins.otherSystem"] = "Runs only on {system}",
         ["plugins.needsLibrary"] = "Needs {library}, which it doesn't include",
         ["plugins.missingApi"] = "Uses parts of the plugin API this version of Naqel doesn't have: {names}",
         ["plugins.folderName"] = "Its folder must be named {id}",

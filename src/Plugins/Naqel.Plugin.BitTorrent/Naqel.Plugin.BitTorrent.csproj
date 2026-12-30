@@ -4,7 +4,6 @@
 		BitTorrent for the Naqel app, as a plugin: an engine on MonoTorrent. Its build output, with
 		the manifest and MonoTorrent's assemblies, is a plugin folder the host loads; its package, made with
 		-p:PackPlugins=true, is what the plugin catalog installs: the manifest at the root and the assemblies in plugin/,
-		without Naqel.Abstractions, which Naqel brings itself.
 	-->
 	<PropertyGroup>
 		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->
@@ -21,10 +20,6 @@
 
 	<ItemGroup>
 		<PackageReference Include="MonoTorrent" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
 	</ItemGroup>
 
 </Project>

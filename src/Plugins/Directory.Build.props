@@ -12,10 +12,16 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<TrackPublicApi>false</TrackPublicApi>
-		<!-- Built and packed as plugins by Naqel.Abstractions' build/Naqel.Abstractions.targets, which Directory.Build.targets imports -->
+		<!-- Built and packed as plugins by Naqel.Plugins' build/Naqel.Plugins.targets, which Directory.Build.targets imports -->
 		<NaqelPlugin>true</NaqelPlugin>
 		<!-- Published plugins come later; until then the solution's pack leaves them out -->
 		<IsPackable Condition="'$(PackPlugins)' != 'true'">false</IsPackable>
 	</PropertyGroup>
+
+	<!-- The contracts, which Naqel has itself, so no plugin carries them -->
+	<ItemGroup>
+		<ProjectReference Include="$(MSBuildThisFileDirectory)../Libraries/Naqel.Plugins/Naqel.Plugins.csproj" Private="false" />
+		<ProjectReference Include="$(MSBuildThisFileDirectory)../Libraries/Naqel.Abstractions/Naqel.Abstractions.csproj" Private="false" />
+	</ItemGroup>
 
 </Project>

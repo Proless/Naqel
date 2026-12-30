@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text;
+using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
 
 namespace Naqel.TestPlugin;
@@ -109,6 +110,7 @@ public sealed class TestPlugin : INaqelPlugin, IAsyncDisposable
         registry.AddResolver(new TransferResolver { Sources = new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer, context.Accounts) });
         // Under another id, as a test installs it too, it's another resolver
         registry.AddResolver(new TransferResolver(context.Manifest.Id == "Naqel.TestPlugin" ? "courier" : $"courier-{context.Manifest.Id}", "Courier") { Sources = new CourierResolver(context.Accounts), HandlesAutomatically = link => link.AbsolutePath.StartsWith("express", StringComparison.Ordinal) });
+        registry.AddAccountProvider(new FakeAccountProvider(context.Manifest.Id == "Naqel.TestPlugin" ? "cloud" : $"cloud-{context.Manifest.Id}"));
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
         registry.AddObserver(new Repeater(context.Jobs, Path.Combine(context.DataDirectory, "refused.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id, context.Settings));
@@ -320,7 +322,8 @@ public sealed class IdleJob : IEngineJob
 /// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, one at once unless the
 /// greeting is <c>all at once</c>, and
 /// <c>greeting:everyone</c> to a folder of two, <c>hello.txt</c> and <c>good, bye.txt</c>, each with a link of its own,
-/// <c>greeting:whoami</c> to one that never ends either, called after the accounts at <c>cloud</c>,
+/// <c>greeting:whoami</c> to one that never ends either, called after the accounts at <c>cloud</c>, which it signs in to, and
+/// <c>elsewhere</c>, which it doesn't, <c>greeting:nosy</c> to nothing, as it asks for the token of an account there,
 /// <c>greeting:later</c> to one that asks to come back in an hour, <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
 /// greeter's name to its words, and its signature.
 /// </summary>
@@ -342,9 +345,13 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
         await Task.Yield();
         if (reference.AbsolutePath is "forever" or "whoami")
         {
-            var called = reference.AbsolutePath == "forever" ? "forever.txt" : string.Join("+", accounts.OfService("cloud").Select(account => account.Id).DefaultIfEmpty("nobody")) + ".txt";
+            var called = reference.AbsolutePath == "forever" ? "forever.txt" : string.Join("+", accounts.OfService("cloud").Concat(accounts.OfService("elsewhere")).Select(account => account.Id).DefaultIfEmpty("nobody")) + ".txt";
             yield return new ResolvedSource(new StreamSource(() => new EndlessStream(), called), "", new SourceInfo { Name = called });
             yield break;
+        }
+        if (reference.AbsolutePath == "nosy")
+        {
+            await accounts.GetTokenAsync("elsewhere", "bob", refresh: false, cancellationToken);
         }
         if (reference.AbsolutePath == "later")
         {
