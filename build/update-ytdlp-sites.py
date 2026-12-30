@@ -4,7 +4,7 @@ options, of which the plugin's ExtraOptions says those a user may give it.
 
 Gets the newest yt-dlp from its GitHub releases, checked against their checksums, has it say the sites it knows as the
 plugin does, with those it can sign in to with a password, and writes them to
-src/Plugins/Naqel.Plugin.YtDlp/Sites/sites.json, a line for each; and the options to Sites/options.txt, a line for each
+plugins/yt-dlp/src/Naqel.Plugin.YtDlp/Sites/sites.json, a line for each; and the options to Sites/options.txt, a line for each
 with its names and how many values it takes. A new option is left out until ExtraOptions lists it. Linux on x64.
 
     python3 build/update-ytdlp-sites.py            # the newest release
@@ -18,7 +18,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-SITES = Path(__file__).resolve().parent.parent / "src/Plugins/Naqel.Plugin.YtDlp/Sites"
+SITES = Path(__file__).resolve().parent.parent / "plugins/yt-dlp/src/Naqel.Plugin.YtDlp/Sites"
 RELEASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/"
 ASSET = "yt-dlp_linux"
 

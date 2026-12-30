@@ -1,6 +1,6 @@
 # Builds and tests every push and pull request on Linux and Windows, checks, tests and builds
 # the web UI, and makes and tries out what people install: the desktop app's and the server's packages, the
-# server's image, and the libraries' and plugins' NuGet packages.
+# server's image, and the libraries' NuGet packages. The plugins have a workflow of their own (plugins.yml).
 #
 # Two slow checks run only where what they check changed (build/slow-checks.sh), and always for a release and weekly: the
 # storages on real servers, and installing the packages.
@@ -121,10 +121,10 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq dbus gnome-keyring
           dbus-run-session -- bash -c 'echo -n naqel | gnome-keyring-daemon --unlock --components=secrets >/dev/null && dotnet test --project tests/Desktop/Naqel.Desktop.Tests --configuration Release --no-build --filter-class "*ConnectionTests"'
 
-      # The libraries and the plugins, which the solution packs only when asked
+      # The libraries, and the template for plugins
       - name: Pack
         if: matrix.os == 'ubuntu-latest'
-        run: dotnet pack Naqel.slnx --configuration Release --no-build --output artifacts -p:PackPlugins=true "-p:VersionSuffix=${{ needs.version.outputs.suffix }}"
+        run: dotnet pack Naqel.slnx --configuration Release --no-build --output artifacts "-p:VersionSuffix=${{ needs.version.outputs.suffix }}"
 
       # A change to the contracts that breaks them needs a new major version of the contracts
       - name: Load the released plugins with the contracts as they are now
@@ -326,7 +326,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-  # The libraries and plugins of a release, to nuget.org. Edge builds don't go there, where nothing can be deleted
+  # The libraries of a release, to nuget.org. Edge builds don't go there, where nothing can be deleted
   publish-nuget:
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     needs: [version, build, format, storages, packages, image]
@@ -355,8 +355,8 @@ jobs:
         with:
           user: Proless
 
-      # Pushing a .nupkg also pushes the .snupkg next to it to the symbol server. The plugin contracts and
-      # the plugins keep their versions where they didn't change (build/release.py check), so nuget.org may have those already
+      # Pushing a .nupkg also pushes the .snupkg next to it to the symbol server. The plugin contracts
+      # keep their version where they didn't change (build/release.py check), so nuget.org may have those already
       - name: Publish to nuget.org
         run: dotnet nuget push "release/*.nupkg" --skip-duplicate --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
 

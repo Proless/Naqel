@@ -1,0 +1,139 @@
+using System.Text.Json;
+using Naqel.Manager;
+using Naqel.Plugins;
+using Naqel.Plugins.Testing;
+
+namespace Naqel.Plugin.YtDlp.Tests;
+
+/// <summary>
+/// The Video plugin loaded from its build output as the host loads it: its settings, its action, its engine and
+/// its translations.
+/// </summary>
+public sealed class YtDlpPluginTests : IDisposable
+{
+    private const string Id = "Naqel.Plugin.YtDlp";
+
+    // What it says besides its settings: its messages, and its prompt and error by their keys
+    private static readonly (string Key, string English)[] Messages =
+    [
+        ("notADomain", "“{domain}” isn't a valid domain. Example: youtube.com"), ("updated", "yt-dlp {version} installed"),
+        ("noPreset", "The preset no longer exists"),
+        ("notATime", "“{time}” isn't a valid time. Example: 1:30"),
+        ("notAPart", "The end time must be after the start time"),
+        ("notANumber", "“{number}” isn't a valid number of videos"),
+        ("notADay", "“{day}” isn't a valid date. Example: 2026-01-31"),
+        ("noneLeft", "No videos match the selection"),
+        // yt-dlp's own options
+        ("optionsTaken", "The options are valid."),
+        ("noOptions", "No valid options."),
+        ("leftOut.title", "Ignored:"),
+        ("leftOut.runs", "{options}: can run other programs."),
+        ("leftOut.files", "{options}: can access other files."),
+        ("leftOut.signsIn", "{options}: use Accounts to sign in."),
+        ("leftOut.unsafe", "{options}: makes the connection insecure."),
+        ("leftOut.own", "{options}: managed by Naqel."),
+        ("leftOut.unknown", "{options}: unknown option or missing value."),
+        // A preset
+        ("notALanguage", "“{language}” isn't a valid language code. Example: en"),
+        ("notInAName", "Unknown placeholder in file name: {field}"),
+        ("notAPath", "“{name}” isn't a valid file name"),
+        ("sameName", "The file name is the same for all videos. Add the title, number or ID."),
+        // A site that wants a sign-in
+        ("signIn", "{reason} Sign in to the site under Accounts, then retry."),
+        ("signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry."),
+        ("signInWithCookies", "{reason} yt-dlp can't sign in to this site with a user name and password. Sign in with cookies under Accounts, then retry.")
+    ];
+
+    private static readonly (string Key, string English)[] Texts =
+    [
+        // The quality prompt's view
+        ("prompts.quality.title", "Choose a quality"), ("prompts.quality.fields.quality.title", "Quality"),
+        ("prompts.quality.fields.quality.choices.best", "Best"), ("prompts.quality.fields.quality.choices.audio", "Audio only"),
+        ("prompts.quality.actions.download.title", "Download"),
+        ("errors.noQuality", "No video quality selected"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
+        ("errors.signIn", "{reason} Sign in to the site under Accounts, then retry."), ("errors.signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry."),
+        ("errors.signInWithCookies", "{reason} yt-dlp can't sign in to this site with a user name and password. Sign in with cookies under Accounts, then retry."),
+        ("notices.leftOut.title", "Some options are ignored"), ("notices.leftOut.text", "{why}")
+    ];
+
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelYtDlpPluginTests", Guid.NewGuid().ToString("N"));
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_temp, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        {
+            // A loaded plugin's assembly stays open until the process ends
+        }
+    }
+
+    [Fact]
+    public void Its_manifest_is_built_for_these_plugin_contracts_and_it_brings_what_it_uses()
+    {
+        var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(InstalledPlugin.Output, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+
+        Assert.Equal(PluginContract.Version.ToString(3), manifest.ApiVersion);
+        Assert.Equal((Id, "yt-dlp"), (manifest.Id, manifest.Name));
+        Assert.Equal([PluginUses.WebsiteAccounts], manifest.Uses);
+        Assert.True(File.Exists(Path.Combine(InstalledPlugin.Output, "SharpCompress.dll")));
+        // Nothing of Naqel's but itself
+        Assert.Equal([$"{Id}.dll"], Directory.GetFiles(InstalledPlugin.Output, "Naqel.*.dll").Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task It_loads_from_its_folder_with_its_engine_settings_and_action_and_says_all_of_it_in_arabic_and_german()
+    {
+        var plugin = await InstalledPlugin.LoadAsync(_temp);
+
+        string[] videos = ["quality", "codec", "container", "audioFile", "audioLanguage", "subtitles", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"];
+        Assert.Equal([YtDlpPlugin.ExcludedSetting, YtDlpPlugin.SitesSetting, YtDlpPlugin.AutoUpdateSetting, YtDlpPlugin.EasySetting, .. videos], plugin.SettingDefinitions.Select(setting => setting.Key));
+        Assert.Equal(videos, plugin.SettingDefinitions.Where(setting => setting.Group == Preset.SettingsGroup).Select(setting => setting.Key));
+        Assert.Equal(Preset.SettingsGroup, Assert.Single(plugin.SettingGroups).Key);
+        // The same in a preset, which can also be for every transfer
+        Assert.Equal([.. videos, "default"], Preset.Kind.Settings.Select(setting => setting.Key));
+        Assert.Equal((string.Join('\n', YtDlpPlugin.DefaultExcluded), null), (plugin.Settings.GetValue(YtDlpPlugin.ExcludedSetting), plugin.Settings.GetValue(YtDlpPlugin.SitesSetting)));
+        Assert.Equal(("best", "true"), (plugin.Settings.GetValue(YtDlpPlugin.QualitySetting), plugin.Settings.GetValue(YtDlpPlugin.AutoUpdateSetting)));
+        Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions.Single(setting => setting.Key == YtDlpPlugin.QualitySetting).Choices);
+        Assert.Equal([(YtDlpPlugin.UpdateAction, null, null), (YtDlpPlugin.TryOptionsAction, Preset.SettingsGroup, null), (YtDlpPlugin.TryOptionsAction, null, Preset.KindName)], plugin.Actions.Select(action => (action.Key, action.Group, action.EntryKind)));
+        Assert.Empty(plugin.Pages);
+        Assert.Equal((Preset.KindName, "Preset"), (Assert.Single(plugin.EntryKinds).Kind, plugin.EntryKinds[0].Title));
+        Assert.Empty(plugin.Registrations.AccountProviders);
+
+        var engine = Assert.Single(plugin.Registrations.Engines);
+        Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));
+        Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AcceptsAnyLink = true }, engine.Capabilities);
+        // A transfer's own: those whose choices depend on the video have none here
+        Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist", "videos", "from", "to",
+            "tabs", "first", "leaveOut", "since", "languages", "codec", "audioLanguage", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"], engine.JobSettings.Select(setting => setting.Key));
+        Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles", "videos", "audioLanguage"],
+            engine.JobSettings.Where(setting => setting.Kind == SettingKind.Choice && setting.Choices.Count == 0).Select(setting => setting.Key));
+        // The sites come with it, before yt-dlp is there to say them
+        Assert.True(engine.CanHandle(new Uri("https://www.arte.tv/en/videos/088501-000-A/mexico/")));
+        Assert.False(engine.CanHandle(new Uri("https://drive.google.com/file/d/0ByeS4oOUV-49Zzh4R1J6R09zazQ/view")));
+
+        await using var naqel = new FakeNaqel();
+        naqel.Register(new YtDlpPlugin());
+        Assert.Empty(naqel.FindTranslationProblems(["ar", "de"], new PluginTexts
+        {
+            Messages = Messages.ToDictionary(),
+            Others = Texts.ToDictionary(),
+            Facts = new Dictionary<string, IReadOnlyList<string>> { ["version"] = [], ["duration"] = [], ["videos"] = [], ["channel"] = [], ["leftOut"] = [] }
+        }));
+    }
+
+    [Fact]
+    public async Task Its_domains_are_refused_unless_each_is_one()
+    {
+        var plugin = await InstalledPlugin.LoadAsync(_temp);
+
+        plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.SitesSetting] = "youtube.com\nhttps://www.videos.test/\nexample.co.uk" });
+        var refused = Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.SitesSetting] = "youtube.com\nnot*a*domain" }));
+        Assert.Equal("“not*a*domain” isn't a valid domain. Example: youtube.com", refused.Message);
+        Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.ExcludedSetting] = "not*a*domain" }));
+    }
+}

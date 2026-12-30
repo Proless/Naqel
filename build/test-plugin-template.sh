@@ -44,9 +44,11 @@ cd "$work"
 dotnet new install "${template[0]}" --debug:custom-hive "$work/hive"
 dotnet new naqel-plugin --name Acme.my-plugin --title "Files & more" --authors "Acme" --debug:custom-hive "$work/hive"
 cd Acme.my-plugin
-dotnet build -warnaserror
-dotnet test --no-build
-dotnet pack --no-build --configuration Debug --output packed
+# What its workflow does on GitHub, up to publishing: the steps of a line each, as a tag of its version
+sed -n 's/^ *-\{0,1\} *run: \(dotnet [bt].*\|dotnet pack.*\|test .*\)/\1/p' .github/workflows/plugin.yml > "$work/steps.sh"
+[ "$(wc -l < "$work/steps.sh")" = 4 ] || fail "its workflow has other steps than expected: $(cat "$work/steps.sh")"
+GITHUB_REF_NAME=v1.0.0 bash -euo pipefail "$work/steps.sh"
+! GITHUB_REF_NAME=v1.0.1 bash -c "$(tail -1 "$work/steps.sh")" || fail "a tag of another version is released"
 echo "made, built, tested and packed a plugin"
 
 # The system picks a port, which the server says
@@ -58,7 +60,7 @@ for _ in $(seq 1 60); do
     sleep 1
 done
 [ -n "$base" ] || fail "the server didn't start"
-curl -sf -X POST "$base/api/v1/plugins/install" -H 'content-type: application/octet-stream' --data-binary @packed/Acme.my-plugin.1.0.0.nupkg > "$work/installed.json" || fail "the plugin couldn't be installed"
+curl -sf -X POST "$base/api/v1/plugins/install" -H 'content-type: application/octet-stream' --data-binary @artifacts/Acme.my-plugin.1.0.0.nupkg > "$work/installed.json" || fail "the plugin couldn't be installed"
 curl -sf "$base/api/v1/plugins/Acme.my-plugin/settings" | grep -q '"repositories"' || fail "the plugin isn't loaded with its setting: $(cat "$work/installed.json")"
 curl -sf "$base/api/v1/plugins" | grep -q '"Files & more"\|"Files \\u0026 more"' || fail "the plugin isn't listed by its name"
 echo "a server installed and loaded it"

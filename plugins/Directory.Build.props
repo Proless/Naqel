@@ -1,0 +1,55 @@
+<Project>
+
+	<!--
+		Naqel's own plugins, each in a folder of its own, named as in its releases' tags: src/Naqel.Plugin.X, the plugin, and
+		tests/Naqel.Plugin.X.Tests. A project says only what's its own; the rest is here, for the plugins and for their tests.
+	-->
+	<PropertyGroup>
+		<IsPluginTests>$(MSBuildProjectName.EndsWith('.Tests'))</IsPluginTests>
+	</PropertyGroup>
+
+	<!-- Who makes them, the analyzers and the API docs, as for the rest of Naqel; the version is each plugin's own -->
+	<Import Project="../src/Directory.Build.props" Condition="'$(IsPluginTests)' != 'True'" />
+	<Import Project="../Directory.Build.props" Condition="'$(IsPluginTests)' == 'True'" />
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(IsPluginTests)' != 'True'">
+		<!-- Built and packed as a plugin by Naqel.Plugins' build/Naqel.Plugins.targets, which Directory.Build.targets imports -->
+		<NaqelPlugin>true</NaqelPlugin>
+		<!-- A plugin's API is the plugin contract it implements, so it keeps no list of its own -->
+		<TrackPublicApi>false</TrackPublicApi>
+		<PackageProjectUrl>https://github.com/Proless/Naqel/tree/main/plugins/$([System.IO.Path]::GetFileName($([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))))</PackageProjectUrl>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(IsPluginTests)' != 'True'">
+		<!-- The contracts, which Naqel has itself, so no plugin carries them -->
+		<ProjectReference Include="$(MSBuildThisFileDirectory)../src/Libraries/Naqel.Plugins/Naqel.Plugins.csproj" Private="false" />
+		<ProjectReference Include="$(MSBuildThisFileDirectory)../src/Libraries/Naqel.Abstractions/Naqel.Abstractions.csproj" Private="false" />
+		<InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
+	</ItemGroup>
+
+	<PropertyGroup Condition="'$(IsPluginTests)' == 'True'">
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<PluginName>$(MSBuildProjectName.Replace('.Tests', ''))</PluginName>
+		<PluginFolder>$(MSBuildProjectDirectory)/../../src/$(PluginName)/</PluginFolder>
+	</PropertyGroup>
+
+	<!-- The plugin under test, in a real manager or in a Naqel that's only for tests -->
+	<ItemGroup Condition="'$(IsPluginTests)' == 'True'">
+		<PackageReference Include="xunit.v3" />
+		<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+		<ProjectReference Include="$(PluginFolder)$(PluginName).csproj" />
+		<ProjectReference Include="$(MSBuildThisFileDirectory)../src/App/Naqel.Manager/Naqel.Manager.csproj" />
+		<ProjectReference Include="$(MSBuildThisFileDirectory)../src/Libraries/Naqel.Plugins.Testing/Naqel.Plugins.Testing.csproj" />
+		<Compile Include="$(MSBuildThisFileDirectory)shared/tests/InstalledPlugin.cs" Link="Shared/InstalledPlugin.cs" />
+		<Compile Include="$(MSBuildThisFileDirectory)../tests/App/Naqel.Manager.Tests/Fakes/EnglishTests.cs" Link="Fakes/EnglishTests.cs" />
+		<Using Include="Xunit" />
+		<Using Include="Naqel.Plugin.Tests" />
+	</ItemGroup>
+
+</Project>

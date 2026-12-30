@@ -39,13 +39,13 @@ if [ $# -eq 0 ]; then torrents=1; set -- --filter-class "*.StorageTests" --filte
 status=0
 test_with() {
     NAQEL_DOCKER_ARGS="--network $run -v $files:/servers -e NAQEL_STORAGE_SERVERS=$1" \
-        "$here/dotnet.sh" test --project "$here/../tests/$2" "${@:3}" || status=$?
+        "$here/dotnet.sh" test --project "$here/../$2" "${@:3}" || status=$?
 }
 servers="sftp://me:secret@sftp/data|/servers/sftp;smb://me:secret@smb/media|/servers/smb"
 echo "OpenSSH, Samba and Apache"
-test_with "$servers;http://apache/|/servers/apache" Libraries/Naqel.Core.Tests "$@"
+test_with "$servers;http://apache/|/servers/apache" tests/Libraries/Naqel.Core.Tests "$@"
 echo "rclone"
-test_with "http://rclone/|/servers/rclone" Libraries/Naqel.Core.Tests "$@"
+test_with "http://rclone/|/servers/rclone" tests/Libraries/Naqel.Core.Tests "$@"
 if [ -n "$torrents" ]; then
     while sleep 6; do
         docker kill "$run"-{sftp,smb,apache,rclone} >/dev/null 2>&1 || true
@@ -54,8 +54,8 @@ if [ -n "$torrents" ]; then
     done &
     killing=$!
     echo "Torrents, on OpenSSH, Samba and Apache as they're killed and come back"
-    test_with "$servers;http://apache/|/servers/apache" Plugins/Naqel.Plugin.BitTorrent.Tests --filter-class "*.TorrentServerTests"
+    test_with "$servers;http://apache/|/servers/apache" plugins/bittorrent/tests/Naqel.Plugin.BitTorrent.Tests --filter-class "*.TorrentServerTests"
     echo "Torrents, on rclone as it's killed and comes back"
-    test_with "http://rclone/|/servers/rclone" Plugins/Naqel.Plugin.BitTorrent.Tests --filter-method "*TorrentServerTests.One_in_order*"
+    test_with "http://rclone/|/servers/rclone" plugins/bittorrent/tests/Naqel.Plugin.BitTorrent.Tests --filter-method "*TorrentServerTests.One_in_order*"
 fi
 exit "$status"

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		BitTorrent for the Naqel app, as a plugin: an engine on MonoTorrent. Its build output, with
+		the manifest and MonoTorrent's assemblies, is a plugin folder the host loads; its package is
+		what the plugin catalog installs.
+	-->
+	<PropertyGroup>
+		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->
+		<VersionPrefix>0.4.0</VersionPrefix>
+		<Title>BitTorrent</Title>
+		<Description>Downloads magnet links and torrent files over BitTorrent, and seeds them, with MonoTorrent.</Description>
+		<NaqelPluginCategory>protocol</NaqelPluginCategory>
+		<PackageTags>bittorrent torrent magnet</PackageTags>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="MonoTorrent" />
+	</ItemGroup>
+
+</Project>

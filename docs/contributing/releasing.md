@@ -10,9 +10,9 @@ Two things have a version of their own.
 
 **The contracts**, `Naqel.Abstractions` and `Naqel.Plugins`, share one, in `src/Libraries/Contracts.props`. It says which plugins fit: a change that breaks a plugin raises the major version, an addition the minor one. They're published with the rest when it's new. CI loads the plugins last released for this major version with the contracts as they are now (`build/check-released-plugins.py`), so a break can't go unnoticed.
 
-**Each plugin** has one in its project file. It's raised only when the plugin changes: its own code, a library it carries, such as `Naqel.Http`, or a package it uses, or when the contracts have a new major version, for which it's built anew. A release publishes only the plugins that are new, always without a suffix, also with a preview of Naqel, and a new version of Naqel leaves the others as they are. Whether a plugin fits a Naqel is never read from its version, but from the version of the contracts it's built against ([more](../plugins/writing.md#versions)).
+**Each plugin** has one in its project file, and [releases of its own](#a-plugins-release), which have nothing to do with Naqel's. Whether a plugin fits a Naqel is never read from its version, but from the version of the contracts it's built against ([more](../plugins/writing.md#versions)).
 
-The version of the app and the libraries, by build; a plugin's has the suffix only in the last two:
+The version of the app and the libraries, by build, and of a plugin, with its own number and tag:
 
 | Build | Version | From |
 |---|---|---|
@@ -21,11 +21,11 @@ The version of the app and the libraries, by build; a plugin's has the suffix on
 | Edge | `0.4.0-edge.123` | every push to `main`, numbered by its CI run |
 | On your computer | `0.4.0-dev` | any other build |
 
-`python3 build/release.py check`, which CI runs, fails when something changed since the last release and the version, the contracts' own or a plugin's own isn't higher.
+`python3 build/release.py check`, which CI runs, fails when something changed since the last release and the version, or the contracts' own, isn't higher.
 
 ## Edge
 
-Every push to `main` that passes all of CI replaces the last edge build: the pre-release [edge](https://github.com/Proless/Naqel/releases/tag/edge) with the packages, and the image `ghcr.io/proless/naqel:edge`. The libraries' and plugins' packages aren't published from there, as nothing can be deleted from nuget.org; they're among the run's artifacts. Its packages were installed by CI only where [what makes them changed](testing.md#what-ci-runs); a release's always are.
+Every push to `main` that passes all of CI replaces the last edge build: the pre-release [edge](https://github.com/Proless/Naqel/releases/tag/edge) with the packages, and the image `ghcr.io/proless/naqel:edge`. The libraries' packages aren't published from there, as nothing can be deleted from nuget.org; they're among the run's artifacts, and the plugins' among those of [plugins.yml](../../.github/workflows/plugins.yml). Its packages were installed by CI only where [what makes them changed](testing.md#what-ci-runs); a release's always are.
 
 ## A release
 
@@ -44,7 +44,27 @@ There's no stable release until what the [roadmap](../../ROADMAP.md) asks for is
 
 If a run fails halfway, run its failed jobs again. Never move a published tag: raise the version and release that.
 
-Publishing to nuget.org needs no stored key. It uses [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), whose policy on nuget.org names this repository, the workflow `ci.yml` and the environment `nuget`, so renaming any of them breaks it.
+Publishing to nuget.org needs no stored key. It uses [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), with a policy on nuget.org for each of the two workflows that publish, `ci.yml` and `plugins.yml`. It names this repository, the workflow and the environment `nuget`, so renaming any of them breaks it.
+
+## A plugin's release
+
+A plugin is released whenever it's worth it, alone, and Naqel isn't. Its tag has its folder's name in `plugins`:
+
+1. Set the new version in the plugin's project, such as `plugins/yt-dlp/src/Naqel.Plugin.YtDlp/Naqel.Plugin.YtDlp.csproj`, and merge it into `main`.
+2. See that the [plugins' run](../../.github/workflows/plugins.yml) is green, tag that commit, and push the tag:
+
+   ```bash
+   git tag yt-dlp-v1.2.0
+   git push origin yt-dlp-v1.2.0
+   ```
+
+It's then built and tested again, and published on nuget.org, where every Naqel offers it as an update, and as a file of a release on GitHub, with what was committed to its folder since the last one. `python3 build/release.py plugin yt-dlp-v1.2.0` says beforehand whether the tag fits. A preview has a suffix, as Naqel's do: `yt-dlp-v1.2.0-preview.1`.
+
+Three things need more than the tag:
+
+- **The contracts on `main` are newer than any released Naqel's:** a plugin built there needs that newer one. For those who have the last release, tag from a branch made at that release's tag, with only the plugin's change on it.
+- **The contracts have a new major version:** no plugin from before runs on that Naqel, so release every plugin anew, before Naqel itself.
+- **A library it carries has changed,** such as `Naqel.Http`: the plugin gets the change only with its next release. For a security fix, release those that carry it at once.
 
 ## The packages
 

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The Real-Debrid plugin: signing in and downloading with it under a real manager against a fake Real-Debrid, so nothing leaves the machine -->
+	<ItemGroup>
+		<Compile Include="..\..\..\..\tests\App\Naqel.Manager.Tests\Fakes\ManualTime.cs" Link="Fakes\ManualTime.cs" />
+	</ItemGroup>
+
+</Project>

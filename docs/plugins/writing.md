@@ -33,6 +33,7 @@ dotnet test
 |---|---|
 | `src/Acme.GitHub` | The plugin: its project, two classes and its German |
 | `tests/Acme.GitHub.Tests` | Its tests, which need no Naqel |
+| `.github/workflows/plugin.yml` | What builds, tests and [releases](#sharing-it) it on GitHub |
 
 It's a whole plugin: paste a link to a file's page on GitHub, or to a repository, and Naqel downloads the file, or the repository as a ZIP file.
 
@@ -92,13 +93,13 @@ Everything is in the package `Naqel.Plugins`, whose XML docs say the details. Wh
 
 | To add | Use | Example |
 |---|---|---|
-| A site or a protocol | `AddResolver` with a `TransferResolver` without a name. Its `Role` says when it's asked: sites before protocols | [Real-Debrid](../../src/Plugins/Naqel.Plugin.RealDebrid) |
-| A service the user chooses for a link | `AddResolver` with a name, for links, destinations or both | [Real-Debrid](../../src/Plugins/Naqel.Plugin.RealDebrid) |
-| A kind of storage for locations | `AddStorageKind`. Its `Prepare` can have the user confirm a value first (`SettingConfirmationException`), such as a host key | [SFTP](../../src/Plugins/Naqel.Plugin.Sftp) |
-| A program or library that transfers by itself | `AddEngine` with an `ITransferEngine` | [BitTorrent](../../src/Plugins/Naqel.Plugin.BitTorrent), [yt-dlp](../../src/Plugins/Naqel.Plugin.YtDlp) |
-| Something that follows transfers | `AddObserver` with an `IJobObserver` | [Webhook](../../src/Plugins/Naqel.Plugin.Webhook) |
-| Signing in to a service | `AddAccountProvider` with an `IAccountProvider` | [Real-Debrid](../../src/Plugins/Naqel.Plugin.RealDebrid) |
-| A page in the side bar | `AddPage` with a `PluginPage` | [Real-Debrid](../../src/Plugins/Naqel.Plugin.RealDebrid) |
+| A site or a protocol | `AddResolver` with a `TransferResolver` without a name. Its `Role` says when it's asked: sites before protocols | [Real-Debrid](../../plugins/real-debrid) |
+| A service the user chooses for a link | `AddResolver` with a name, for links, destinations or both | [Real-Debrid](../../plugins/real-debrid) |
+| A kind of storage for locations | `AddStorageKind`. Its `Prepare` can have the user confirm a value first (`SettingConfirmationException`), such as a host key | [SFTP](../../plugins/sftp) |
+| A program or library that transfers by itself | `AddEngine` with an `ITransferEngine` | [BitTorrent](../../plugins/bittorrent), [yt-dlp](../../plugins/yt-dlp) |
+| Something that follows transfers | `AddObserver` with an `IJobObserver` | [Webhook](../../plugins/webhook) |
+| Signing in to a service | `AddAccountProvider` with an `IAccountProvider` | [Real-Debrid](../../plugins/real-debrid) |
+| A page in the side bar | `AddPage` with a `PluginPage` | [Real-Debrid](../../plugins/real-debrid) |
 | Work that goes on all the time | `AddBackgroundWork`. It starts once Naqel is ready, and has to end soon after its token is canceled | |
 
 Prefer a resolver to an engine wherever the content comes over a protocol Naqel knows: then Naqel's own engine does the parallel parts, the retries, the speed limits and going on after a restart.
@@ -203,15 +204,29 @@ Fake the service itself with an `HttpMessageHandler` of your own.
 
 ## Sharing it
 
-`dotnet pack --output artifacts` makes a NuGet package with the plugin and every library it uses. Anyone can install that file with *Install from file*.
+`dotnet pack --output artifacts` makes a NuGet package with the plugin and every library it uses. Anyone can install that file with *Install from file*. To have it listed under *Add plugin* in everyone's Naqel, publish it on nuget.org. It's found there by its package type, `NaqelPlugin`, whatever its id.
 
-To have it listed under *Add plugin*, push it to nuget.org. It's found by its package type, `NaqelPlugin`, whatever its id:
+The template brings a GitHub workflow that does both, `.github/workflows/plugin.yml`. It builds and tests every push. To release a version, set it in the project, commit it, and push a tag with it:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The package is then a file of a release on GitHub. For nuget.org too, set this up once, with no key to keep:
+
+1. On nuget.org, under *Trusted Publishing* in your account's menu, add a policy with your repository's owner and name, and the workflow `plugin.yml`.
+2. On GitHub, in the repository's *Settings* › *Secrets and variables* › *Actions* › *Variables*, add `NUGET_USER` with your profile name on nuget.org.
+
+Without GitHub, push the package yourself:
 
 ```bash
 dotnet nuget push artifacts/Acme.GitHub.1.0.0.nupkg --source https://api.nuget.org/v3/index.json --api-key <your key>
 ```
 
-Before that:
+A company or a group can also keep its plugins to itself, in any NuGet feed or a folder with packages that each Naqel has among its *Plugin sources*.
+
+Before you share one:
 
 - Set `PackageProjectUrl` and `PackageLicenseExpression`, so people can see whom they trust. A plugin runs with all of Naqel's rights.
 - Don't start its id with `Naqel.`, which is for Naqel's own.

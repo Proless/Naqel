@@ -39,7 +39,7 @@ Look at the transfer first: *Details* says what went wrong, and whether Naqel tr
 
 | What you see | What to do |
 |---|---|
-| *Sign in to confirm you're not a bot*, or a video for members only | [Sign in to the site](plugins/yt-dlp.md#signing-in-to-a-site) |
+| *Sign in to confirm you're not a bot*, or a video for members only | [Sign in to the site](../plugins/yt-dlp/README.md#signing-in-to-a-site) |
 | It worked yesterday | Sites change often. *Update yt-dlp* in the plugin's settings gets the newest |
 | *DRM* | It's protected against copying, and can't be downloaded |
 | The first video doesn't start for a while | Naqel fetches yt-dlp and what it needs first, about 500 MB |

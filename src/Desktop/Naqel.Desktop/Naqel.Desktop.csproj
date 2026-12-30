@@ -55,6 +55,6 @@
 		<EmbeddedResource Include="Localization\Locales\*.json" LogicalName="Naqel.Desktop.Localization.Locales.%(Filename)%(Extension)" WithCulture="false" />
 	</ItemGroup>
 
-	<Import Project="..\..\Plugins\Bundled.targets" />
+	<Import Project="..\..\..\plugins\Bundled.targets" />
 
 </Project>

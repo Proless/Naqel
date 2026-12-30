@@ -1,0 +1,13 @@
+<Project>
+
+	<!-- What only the plugins use; everything else has the version it has in the rest of Naqel -->
+	<Import Project="../Directory.Packages.props" />
+
+	<ItemGroup>
+		<!-- BitTorrent; 3.0.2 is the last stable release -->
+		<PackageVersion Include="MonoTorrent" Version="3.0.2" />
+		<!-- yt-dlp: the xz archives ffmpeg's Linux builds come in, which .NET can't open on its own (MIT) -->
+		<PackageVersion Include="SharpCompress" Version="1.0.0" />
+	</ItemGroup>
+
+</Project>

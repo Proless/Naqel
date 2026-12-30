@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The WebDav plugin: its build output loaded as the host loads it -->
+
+</Project>

@@ -101,7 +101,7 @@ The [testing guide](testing.md) says how to run only some of them and how to wri
 
 ### Before you commit
 
-These put the C# code in the format CI checks, and check the web UI's types and styles:
+These put the C# code in the format CI checks (for the plugins, with `plugins/Plugins.slnx`), and check the web UI's types and styles:
 
 ```bash
 dotnet format whitespace Naqel.slnx
@@ -142,11 +142,11 @@ A data folder from before then no longer opens; delete it.
 
 ### A plugin
 
-The plugins in `src/Plugins` are built and installed with the server and the desktop app. To try a change to one, or a plugin of your own, build it, and install the folder it's built into, such as `src/Plugins/Naqel.Plugin.Http/bin/Debug/net10.0`, with *Settings* › *Plugins* › *Add plugin* › *Install from folder*. It replaces the one with the same id, and stays until you remove it. [More about it](../plugins/writing.md#try-it).
+Naqel's own plugins are in [plugins](../../plugins/README.md), with a solution of their own, `plugins/Plugins.slnx`. To try a change to one, or a plugin of your own, build it, and install the folder it's built into, such as `plugins/ntfy/src/Naqel.Plugin.Ntfy/bin/Debug/net10.0`, with *Settings* › *Plugins* › *Add plugin* › *Install from folder*. It replaces the one with the same id, and stays until you remove it. [More about it](../plugins/writing.md#try-it).
 
 ### A dependency
 
-Every NuGet package's version is in `Directory.Packages.props`, never in a project. The [coding guide](coding.md#dependencies) says when a new one is worth it.
+Every NuGet package's version is in `Directory.Packages.props`, never in a project; `plugins` has one of its own for what only plugins use. The [coding guide](coding.md#dependencies) says when a new one is worth it.
 
 ## Without the .NET SDK
 

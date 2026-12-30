@@ -1,0 +1,38 @@
+<Solution>
+  <Folder Name="/bittorrent/">
+    <Project Path="bittorrent/src/Naqel.Plugin.BitTorrent/Naqel.Plugin.BitTorrent.csproj" />
+    <Project Path="bittorrent/tests/Naqel.Plugin.BitTorrent.Tests/Naqel.Plugin.BitTorrent.Tests.csproj" />
+  </Folder>
+  <Folder Name="/gotify/">
+    <Project Path="gotify/src/Naqel.Plugin.Gotify/Naqel.Plugin.Gotify.csproj" />
+    <Project Path="gotify/tests/Naqel.Plugin.Gotify.Tests/Naqel.Plugin.Gotify.Tests.csproj" />
+  </Folder>
+  <Folder Name="/ntfy/">
+    <Project Path="ntfy/src/Naqel.Plugin.Ntfy/Naqel.Plugin.Ntfy.csproj" />
+    <Project Path="ntfy/tests/Naqel.Plugin.Ntfy.Tests/Naqel.Plugin.Ntfy.Tests.csproj" />
+  </Folder>
+  <Folder Name="/real-debrid/">
+    <Project Path="real-debrid/src/Naqel.Plugin.RealDebrid/Naqel.Plugin.RealDebrid.csproj" />
+    <Project Path="real-debrid/tests/Naqel.Plugin.RealDebrid.Tests/Naqel.Plugin.RealDebrid.Tests.csproj" />
+  </Folder>
+  <Folder Name="/sftp/">
+    <Project Path="sftp/src/Naqel.Plugin.Sftp/Naqel.Plugin.Sftp.csproj" />
+    <Project Path="sftp/tests/Naqel.Plugin.Sftp.Tests/Naqel.Plugin.Sftp.Tests.csproj" />
+  </Folder>
+  <Folder Name="/smb/">
+    <Project Path="smb/src/Naqel.Plugin.Smb/Naqel.Plugin.Smb.csproj" />
+    <Project Path="smb/tests/Naqel.Plugin.Smb.Tests/Naqel.Plugin.Smb.Tests.csproj" />
+  </Folder>
+  <Folder Name="/webdav/">
+    <Project Path="webdav/src/Naqel.Plugin.WebDav/Naqel.Plugin.WebDav.csproj" />
+    <Project Path="webdav/tests/Naqel.Plugin.WebDav.Tests/Naqel.Plugin.WebDav.Tests.csproj" />
+  </Folder>
+  <Folder Name="/webhook/">
+    <Project Path="webhook/src/Naqel.Plugin.Webhook/Naqel.Plugin.Webhook.csproj" />
+    <Project Path="webhook/tests/Naqel.Plugin.Webhook.Tests/Naqel.Plugin.Webhook.Tests.csproj" />
+  </Folder>
+  <Folder Name="/yt-dlp/">
+    <Project Path="yt-dlp/src/Naqel.Plugin.YtDlp/Naqel.Plugin.YtDlp.csproj" />
+    <Project Path="yt-dlp/tests/Naqel.Plugin.YtDlp.Tests/Naqel.Plugin.YtDlp.Tests.csproj" />
+  </Folder>
+</Solution>
