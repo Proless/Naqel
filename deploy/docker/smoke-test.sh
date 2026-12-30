@@ -85,7 +85,7 @@ status="$(plugins)"
 kinds="$(curl "${api[@]}" "$base/api/v1/storage-kinds" | json 'sorted(k["kind"] for k in v)')"
 [ "$kinds" = "['folder', 'sftp', 'smb', 'webdav']" ] || fail "the kinds of storage aren't a folder, SFTP, SMB and WebDAV: $kinds"
 services="$(curl "${api[@]}" "$base/api/v1/accounts/services" | json 'sorted(s["service"] for s in v)')"
-[ "$services" = "['real-debrid', 'ytdlp']" ] || fail "Real-Debrid and yt-dlp's sites aren't the services to sign in to: $services"
+[ "$services" = "['real-debrid', 'websites']" ] || fail "Real-Debrid and websites aren't the services to sign in to: $services"
 echo "BitTorrent, WebDAV, SFTP, SMB, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid were loaded and /downloads the default location from the first start, and after a restart"
 
 # A magnet link goes to BitTorrent, into the default location; it's removed before it finds any peers

@@ -3667,6 +3667,10 @@
             "type": "boolean",
             "description": "Whether trying again later can succeed"
           },
+          "side": {
+            "description": "Which side of the transfer it's from, where that's known, such as the source for a site that wants a sign-in, and the\ntarget for a storage that does.",
+            "$ref": "#/components/schemas/TransferSide"
+          },
           "key": {
             "type": [
               "null",
@@ -4953,6 +4957,13 @@
             ],
             "description": "What it's mostly for, one of PluginCategories, by which the UIs group plugins; `null`, or one the\nUI doesn't know, is uncategorized."
           },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it can use of the user's, each one of PluginUses, such as their website accounts."
+          },
           "builtIn": {
             "type": "boolean",
             "description": "Whether it's part of Naqel, rather than installed."
@@ -5094,6 +5105,13 @@
               "string"
             ],
             "description": "What it's mostly for, one of PluginCategories, or `null`."
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it can use of the user's, each one of PluginUses, for the UIs to say before it's installed."
           },
           "source": {
             "type": "string",
@@ -5430,6 +5448,13 @@
               "string"
             ],
             "description": "The id of the plugin it comes from, or `null` for Naqel's own."
+          },
+          "service": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The service its links may need an account at (string ServiceInfo.Service), to sign in to for a job that failed for\nwant of one: its plugin's own, or the websites' for one that asks sites with the user's sign-ins; `null` for none."
           },
           "acceptsAnyLink": {
             "type": "boolean",
@@ -6001,6 +6026,15 @@
           "Expired"
         ],
         "description": "What went wrong in a transfer."
+      },
+      "TransferSide": {
+        "enum": [
+          "Unknown",
+          "Source",
+          "Target",
+          "Engine"
+        ],
+        "description": "Which side of a transfer an error came from."
       },
       "TrashedItem": {
         "required": [

@@ -13,7 +13,7 @@ namespace Naqel.Application;
 /// </summary>
 public sealed class NaqelApp : INaqel, IAsyncDisposable
 {
-    /// <summary>The id of what Naqel builds in: HTTP, local folders as storage, local files, and the storage locations.</summary>
+    /// <summary>The id of what Naqel builds in: HTTP, the accounts of websites, local folders as storage, local files, and the storage locations.</summary>
     public const string BuiltInId = "naqel.builtin";
 
     /// <summary>The kind of storage location that's a folder of this computer.</summary>
@@ -38,6 +38,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private readonly LocationOperations _locations;
     private readonly PromptOperations _prompts;
     private readonly FailedStarts _starts;
+    private readonly WebsiteAccounts _websites;
     private readonly AppHttp _http;
 
     private NaqelApp(NaqelAppOptions options, string data, NaqelDatabase database)
@@ -47,7 +48,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Database = database;
         _starts = new FailedStarts(data, options.TimeProvider);
         AppSettings = new AppSettingsStore(database.Settings, options.DefaultPluginSources);
-        _http = new AppHttp(() => AppSettings.Current.UserAgent, options.Web);
+        _websites = new WebsiteAccounts(new Firefox(options.FirefoxProfiles, Path.Combine(data, "firefox")), options.TimeProvider);
+        _http = new AppHttp(() => AppSettings.Current.UserAgent, _websites, options.Web);
         PluginSources = new PluginSources(PluginsDirectory, options.BundledPlugins, AppSettings);
         Events = new EventHub(capacity: 10_000);
         Speeds = new SpeedHistory(options.TimeProvider);
@@ -284,6 +286,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             Settings = Database.Settings,
             Entries = Database.PluginEntries,
             Downloads = _http.Downloads,
+            Websites = _websites,
             Environment = _environment,
             TimeProvider = _options.TimeProvider
         });
@@ -339,6 +342,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _manager.Prompts.Closed += prompt => Events.Publish(new PromptClosed { Time = Now, PromptId = prompt.Id });
         _manager.Faulted += exception => System.Diagnostics.Trace.TraceWarning($"Naqel couldn't take in what an engine or a prompt said, or an engine that files moved: {exception.Message}");
         // Before the jobs that go on start, as a plugin may need an account for them, such as to take their links at all
+        _websites.Bind(_manager.Accounts);
         _host.Bind(_manager.Accounts);
         _host.Bind(() => _manager.Jobs, _jobs.AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
@@ -387,6 +391,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             registry.AddResolver(new TransferResolver { Sources = new FileSourceResolver(), Targets = new FileTargetResolver(), Role = ResolverRole.Protocol });
         }
         registry.AddResolver(_http.Resolver);
+        registry.AddAccountProvider(_websites);
     }
 
     // The plugin that registered something, whose catalogs word what it says; null for Naqel's own
@@ -396,6 +401,19 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     // The plugin a resolver comes from: an engine's, or one a plugin added
     internal string? PluginIdOf(string resolver) =>
         PluginIdOf(registrations => registrations.AddedResolvers.Any(added => added.Name == resolver) || registrations.Engines.Any(engine => engine.Name == resolver));
+
+    // The service a resolver's links may need an account at: the one its plugin signs in to, or the websites, where Naqel itself or
+    // the plugin asks sites with the user's sign-ins
+    internal string? ServiceOf(string resolver)
+    {
+        if (resolver == NaqelEngine.EngineName)
+        {
+            return WebsiteAccounts.ServiceName;
+        }
+        var plugin = PluginIdOf(resolver) is { } id ? PluginSet.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id == id) : null;
+        return plugin?.Registrations.AccountProviders is [var provider] ? provider.Service
+            : plugin?.Manifest.Uses.Contains(PluginUses.WebsiteAccounts) == true ? WebsiteAccounts.ServiceName : null;
+    }
 
     // Whether the engines or the resolvers changed since this was last asked, as a plugin loaded or unloaded, or their order did
     internal bool RefreshEngines()

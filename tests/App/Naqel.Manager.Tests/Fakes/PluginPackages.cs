@@ -50,7 +50,7 @@ public static class PluginPackages
 
     public static string Write(string feed, string id, string version, string? abstractions = null, bool tagged = true,
         bool manifest = true, string? manifestId = null, string assembly = "Naqel.TestPlugin.dll",
-        IReadOnlyDictionary<string, byte[]>? extraFiles = null, bool includeAssembly = true, string? category = null, string? owners = null, string? homePage = null, string? license = null)
+        IReadOnlyDictionary<string, byte[]>? extraFiles = null, bool includeAssembly = true, string? category = null, string? owners = null, string? homePage = null, string? license = null, string? uses = null, string? saysItUses = null)
     {
         Directory.CreateDirectory(feed);
         var path = Path.Combine(feed, $"{id}.{version}.nupkg");
@@ -63,6 +63,10 @@ public static class PluginPackages
         if (category != null)
         {
             tags += $" {PluginCatalog.CategoryTagPrefix}{category}";
+        }
+        if ((saysItUses ?? uses) is { Length: > 0 } said)
+        {
+            tags += $" {PluginCatalog.UsesTagPrefix}{said}";
         }
         Add(zip, $"{id}.nuspec", $"""
             <?xml version="1.0" encoding="utf-8"?>
@@ -83,7 +87,7 @@ public static class PluginPackages
             """);
         if (manifest)
         {
-            var content = new PluginManifest { Id = manifestId ?? id, Name = id, Version = version, ApiVersion = abstractions, Assembly = assembly, Category = category };
+            var content = new PluginManifest { Id = manifestId ?? id, Name = id, Version = version, ApiVersion = abstractions, Assembly = assembly, Category = category, Uses = uses == null ? [] : [uses] };
             Add(zip, PluginManifest.FileName, JsonSerializer.Serialize(content));
         }
         if (includeAssembly)

@@ -33,6 +33,7 @@
 	<!-- The other tests' fakes and helpers, shared rather than copied -->
 	<ItemGroup>
 		<Compile Include="..\..\App\Naqel.Application.Tests\Eventually.cs" Link="Eventually.cs" />
+		<Compile Include="..\..\App\Naqel.Application.Tests\WebCatalog.cs" Link="WebCatalog.cs" />
 		<Compile Include="..\..\App\Naqel.Application.Tests\Fakes\FakeWeb.cs" Link="Fakes\FakeWeb.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\CloudStorage.cs" Link="Fakes\CloudStorage.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\FakeAccountProvider.cs" Link="Fakes\FakeAccountProvider.cs" />

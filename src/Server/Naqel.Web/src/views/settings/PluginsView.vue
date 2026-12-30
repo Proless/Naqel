@@ -12,7 +12,7 @@ import PageHeader from '../../components/layout/PageHeader.vue'
 import PluginCatalogDialog from '../../components/plugins/PluginCatalogDialog.vue'
 import PluginPublisherDialog from '../../components/plugins/PluginPublisherDialog.vue'
 import { usePluginInstall } from '../../composables/usePluginInstall'
-import { byCategory, canSwitch, pluginBadge, versionOf, type PluginInfo } from '../../lib/plugins'
+import { byCategory, canSwitch, pluginBadge, usesOf, versionOf, type PluginInfo } from '../../lib/plugins'
 import { usePlugins } from '../../stores/plugins'
 import { useEngines } from '../../stores/engines'
 import { factsLine } from '../../lib/facts'
@@ -129,6 +129,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
                 <UBadge v-if="pluginBadge(plugin)" :color="pluginBadge(plugin)!.color" variant="soft" class="rounded-full">{{ pluginBadge(plugin)!.label }}</UBadge>
               </template>
               <span v-if="plugin.description">{{ translatePlugin(plugin.id, 'description', plugin.description) }}</span>
+              <span v-for="use in usesOf(plugin)" :key="use" data-testid="plugin-uses">{{ use }}</span>
               <span v-if="plugin.problem" class="problem">{{ serverMessage(plugin.problemKey, plugin.problemArguments, plugin.problem) }}</span>
               <span v-if="plugin.lastFault" class="fault" data-testid="plugin-fault">{{ t('plugins.fault', { when: relativeTime(new Date(plugin.lastFault.time)), reason: plugin.lastFault.reason }) }}</span>
               <template v-if="status(plugin)" #aside><span data-testid="plugin-status">{{ status(plugin) }}</span></template>

@@ -117,15 +117,12 @@ Links to YouTube Music start with the preset *Music*, unless one of yours is for
 
 ## Signing in to a site
 
-Some videos are for members only, or for those old enough, and some sites, YouTube among them, turn away servers they take for bots. The link's row in *New transfer*, or the failed transfer, says so then, with *Sign in*, which goes on with it once you're signed in; *Accounts* has it too, as *Video sites (yt-dlp)*, an account for each site. Sign in with:
+Some videos are for members only, or for those old enough, and some sites, YouTube among them, turn away servers they take for bots. The link's row in *New transfer*, or the failed transfer, says so then, with *Sign in*, which goes on with it once you're signed in. yt-dlp uses [the websites you're signed in to](../using.md#sign-in-to-websites):
 
-| With | How |
-|---|---|
-| Cookies | Those of a browser that's signed in to the site, exported by an extension as `cookies.txt` or JSON, or copied from a request's `Cookie` header. Sign in in a private window, export them there and close it without signing out, as a browser that stays open changes them ([yt-dlp's words on YouTube's](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)) |
-| User name and password | For about 80 sites yt-dlp can sign in to itself, such as Vimeo, not for YouTube |
-| Browser on this computer | Where Naqel runs on the computer with the browser, as the desktop app does: the site's cookies are read from it, again every ten minutes while they're used. On Linux from Firefox, Chrome, Chromium, Brave, Edge, Opera and Vivaldi; on Windows only from Firefox, as the others let no other program read theirs |
+- **With cookies or Firefox**, for every site. A browser that stays open changes YouTube's, so export those from a private window you close without signing out ([yt-dlp's words on them](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)).
+- **With a user name and a password**, for about 80 sites yt-dlp can sign in to itself, such as Vimeo, not for YouTube.
 
-Naqel keeps them encrypted. yt-dlp gets them from files only Naqel's user can read, which are deleted as soon as it's done, and sends each only to its own site, so a link that leads to another site's video works too. The cookies a site renews are kept. Signing out forgets them here; the browser stays signed in. **A site can block an account that downloads a lot**, so use one you could do without.
+yt-dlp gets them from files only Naqel's user can read, which are deleted as soon as it's done, and sends each only to its own site, so a link that leads to another site's video works too.
 
 ## Settings
 

@@ -15,6 +15,7 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
     private readonly PluginCatalogs _catalogs;
     private readonly Registry _registry;
     private readonly List<IAsyncDisposable> _plugins = [];
+    private readonly FakeWebsites _websites;
     private string? _data;
 
     /// <summary>
@@ -27,6 +28,7 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
     {
         var directory = pluginDirectory ?? AppContext.BaseDirectory;
         Manifest = ReadManifest(Path.Combine(directory, PluginManifest.FileName));
+        _websites = new FakeWebsites(Manifest);
         _catalogs = PluginCatalogs.Read(Path.Combine(directory, "locales"));
         _registry = new Registry(this);
         Localizer = new Naqel.Manager.PluginLocalizer(_catalogs.ForLanguage, Environment);
@@ -43,6 +45,9 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
 
     /// <summary>The user's accounts, for a test to sign in to.</summary>
     public FakeAccounts Accounts { get; } = new();
+
+    /// <summary>The websites the user is signed in to, for a test to sign in to more.</summary>
+    public FakeWebsites Websites => _websites;
 
     /// <summary>The jobs, with those the plugin added.</summary>
     public FakeJobs Jobs { get; } = new();
@@ -64,6 +69,8 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
     IPluginEntries IPluginContext.Entries => Entries;
 
     IAccounts IPluginContext.Accounts => Accounts;
+
+    IWebsites IPluginContext.Websites => Websites;
 
     IJobs IPluginContext.Jobs => Jobs;
 

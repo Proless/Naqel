@@ -17,6 +17,7 @@ internal static partial class ErrorMessages
         ["events.fellBehind"] = "Connection out of sync. Reload the page.",
         ["prompts.notWaiting"] = "Prompt {id} no longer needs a response",
         ["prompts.noButton"] = "Prompt {id} has no button {button}",
+        ["accounts.signInCanceled"] = "Sign-in was canceled",
         ["jobs.notFound"] = "Transfer {id} doesn't exist",
         ["jobs.destinationNotAbsolute"] = "{destination} isn't a valid destination",
         ["jobs.noSuchLocation"] = "Location {name} doesn't exist",

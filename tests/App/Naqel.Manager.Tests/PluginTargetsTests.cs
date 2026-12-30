@@ -69,6 +69,26 @@ public sealed class PluginTargetsTests : IDisposable
     }
 
     [Theory]
+    [InlineData(PluginUses.WebsiteAccounts, true)]
+    [InlineData("everything", false)]
+    public async Task What_a_plugin_uses_is_tagged_and_anything_it_cant_use_fails_the_build(string use, bool builds)
+    {
+        var (exitCode, output) = await RunAsync(null, "Naqel.Plugins.dll", "-t:NaqelCheckPluginUses", $"-p:NaqelPluginUses={use}", "-getProperty:NaqelPluginUsable", "-getProperty:PackageTags");
+
+        Assert.True(exitCode == 0 == builds, output);
+        if (builds)
+        {
+            var properties = JsonDocument.Parse(output).RootElement.GetProperty("Properties");
+            Assert.Equal(PluginUses.All, properties.GetProperty("NaqelPluginUsable").GetString()!.Split(';'));
+            Assert.Equal($"naqel-plugin naqel-uses-{use} acme", properties.GetProperty("PackageTags").GetString());
+        }
+        else
+        {
+            Assert.Contains($"{use} isn't something a plugin can say it uses", output, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
     [InlineData("linux", true)]
     [InlineData("macos", false)]
     public async Task A_system_naqel_doesnt_run_on_fails_the_build(string system, bool builds)

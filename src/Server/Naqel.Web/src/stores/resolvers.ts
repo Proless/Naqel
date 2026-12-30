@@ -30,8 +30,10 @@ export const useResolvers = defineStore('resolvers', () => {
       const resolver = named(name)
       return resolver ? translatePlugin(resolver.pluginId, `${resolver.engine === name ? 'engines' : 'resolvers'}.${name}.title`, resolver.title) : name
     },
-    /** The plugin a resolver comes from, whose service its links may need an account at */
+    /** The plugin a resolver comes from, or null for Naqel's own */
     pluginOf: (name: string): string | null => named(name)?.pluginId ?? null,
+    /** The service a resolver's links may need an account at */
+    serviceOf: (name: string): string | null => named(name)?.service ?? null,
     /** The plugin whose words a resolver's views and settings are in: its engine's */
     wordsOf: (name: string): string | null => named(named(name)?.engine ?? name)?.pluginId ?? null,
     /** Whether it writes anywhere in a file, in any order, where its transfers' location lets it */

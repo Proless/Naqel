@@ -1698,6 +1698,11 @@ export interface components {
             /** @description Whether trying again later can succeed */
             isTransient: boolean;
             /**
+             * @description Which side of the transfer it's from, where that's known, such as the source for a site that wants a sign-in, and the
+             *     target for a storage that does.
+             */
+            side?: components["schemas"]["TransferSide"];
+            /**
              * @description Its message's key in the catalogs of the plugin whose engine ran the job, which the UIs word in their
              *     language; string JobError.Message is its English, shown where a language has none. `null` shows the English
              *     everywhere.
@@ -2383,6 +2388,8 @@ export interface components {
              *     UI doesn't know, is uncategorized.
              */
             category?: null | string;
+            /** @description What it can use of the user's, each one of PluginUses, such as their website accounts. */
+            uses?: string[];
             /** @description Whether it's part of Naqel, rather than installed. */
             builtIn?: boolean;
             /** @description Whether it came with Naqel, or from Naqel's account on nuget.org. */
@@ -2440,6 +2447,8 @@ export interface components {
             authors?: null | string;
             /** @description What it's mostly for, one of PluginCategories, or `null`. */
             category?: null | string;
+            /** @description What it can use of the user's, each one of PluginUses, for the UIs to say before it's installed. */
+            uses?: string[];
             /** @description The source it's from. */
             source?: string;
             /** @description Whether it's built for this Naqel, so it can be installed. */
@@ -2626,6 +2635,11 @@ export interface components {
             engine: string;
             /** @description The id of the plugin it comes from, or `null` for Naqel's own. */
             pluginId?: null | string;
+            /**
+             * @description The service its links may need an account at (string ServiceInfo.Service), to sign in to for a job that failed for
+             *     want of one: its plugin's own, or the websites' for one that asks sites with the user's sign-ins; `null` for none.
+             */
+            service?: null | string;
             /**
              * @description Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the
              *     job fails when it can't.
@@ -2926,6 +2940,11 @@ export interface components {
          * @enum {unknown}
          */
         TransferErrorKind: "Unknown" | "NotFound" | "AccessDenied" | "Network" | "Timeout" | "Protocol" | "SourceChanged" | "Integrity" | "InsufficientStorage" | "AlreadyExists" | "Unsupported" | "Unauthorized" | "RateLimited" | "QuotaExceeded" | "Expired";
+        /**
+         * @description Which side of a transfer an error came from.
+         * @enum {unknown}
+         */
+        TransferSide: "Unknown" | "Source" | "Target" | "Engine";
         /** @description A file or folder in a location's trash. */
         TrashedItem: {
             /** @description What it's restored or deleted for good by */

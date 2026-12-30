@@ -15,10 +15,11 @@ internal sealed class AppHttp : IDisposable
     private readonly HttpTransport _transport;
 
     /// <param name="userAgent">The User-Agent the user set, asked before each request, or <c>null</c> for Naqel's own</param>
+    /// <param name="websites">The websites the user signed in to, which it's signed in to too</param>
     /// <param name="handler">What sends the requests; the network's unless given</param>
-    public AppHttp(Func<string?> userAgent, HttpMessageHandler? handler = null)
+    public AppHttp(Func<string?> userAgent, WebsiteAccounts websites, HttpMessageHandler? handler = null)
     {
-        _transport = new HttpTransport(new HttpClient(handler ?? new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = Timeout.InfiniteTimeSpan }, disposeClient: true)
+        _transport = new HttpTransport(new HttpClient(new WebsiteHandler(websites, handler)) { Timeout = Timeout.InfiniteTimeSpan }, disposeClient: true)
         {
             UserAgent = null,
             ConfigureRequest = (request, _) =>

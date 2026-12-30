@@ -5,7 +5,7 @@ import ItemRow from '../common/ItemRow.vue'
 import ListGroup from '../common/ListGroup.vue'
 import PluginPublisherDialog from './PluginPublisherDialog.vue'
 import { usePluginInstall } from '../../composables/usePluginInstall'
-import { byCategory, packageAction, type PluginPackage } from '../../lib/plugins'
+import { byCategory, packageAction, usesOf, type PluginPackage } from '../../lib/plugins'
 import { messageOf } from '../../lib/errors'
 import { usePlugins } from '../../stores/plugins'
 
@@ -96,6 +96,7 @@ async function install(found: PluginPackage): Promise<void> {
             >{{ madeBy(found) ? t('plugins.found.idBy', { id: found.id, authors: madeBy(found) }) : found.id }} · {{ t('plugins.found.from') }}
             <span>{{ plugins.sourceName(found.source) }}</span></span
           >
+          <span v-for="use in usesOf(found)" :key="use" data-testid="plugin-uses">{{ use }}</span>
           <span v-if="found.homePage || found.licensePage || found.license" class="links">
             <a v-if="found.homePage" :href="found.homePage" target="_blank" rel="noopener noreferrer" class="links__link">{{ t('plugins.found.homePage') }}</a>
             <a v-if="found.licensePage" :href="found.licensePage" target="_blank" rel="noopener noreferrer" class="links__link">{{ licenceOf(found) }}</a>

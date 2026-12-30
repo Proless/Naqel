@@ -9,6 +9,12 @@ namespace Naqel.Plugins;
 public sealed record JobError(TransferErrorKind Kind, string Message, bool IsTransient)
 {
     /// <summary>
+    /// Which side of the transfer it's from, where that's known, such as the source for a site that wants a sign-in, and the
+    /// target for a storage that does.
+    /// </summary>
+    public TransferSide Side { get; init; }
+
+    /// <summary>
     /// Its message's key in the catalogs of the plugin whose engine ran the job, which the UIs word in their
     /// language; <see cref="Message"/> is its English, shown where a language has none. <c>null</c> shows the English
     /// everywhere.
@@ -27,16 +33,16 @@ public sealed record JobError(TransferErrorKind Kind, string Message, bool IsTra
 
     /// <summary>Whether <paramref name="other"/> is the same error, its arguments compared by what they hold.</summary>
     public bool Equals(JobError? other) =>
-        other is not null && Kind == other.Kind && Message == other.Message && IsTransient == other.IsTransient && Key == other.Key && RetryDelay == other.RetryDelay
+        other is not null && Kind == other.Kind && Message == other.Message && IsTransient == other.IsTransient && Side == other.Side && Key == other.Key && RetryDelay == other.RetryDelay
         && Arguments.Count == other.Arguments.Count
         && Arguments.All(argument => other.Arguments.TryGetValue(argument.Key, out var value) && value == argument.Value);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Kind, Message, IsTransient, Key, RetryDelay);
+    public override int GetHashCode() => HashCode.Combine(Kind, Message, IsTransient, Side, Key, RetryDelay);
 
     /// <summary>
     /// The error for <paramref name="exception"/>: a <see cref="JobErrorException"/>'s own, also where a transfer failed with it, a <see cref="TransferException"/>
-    /// keeps its kind, whether it's transient and how long it asks to wait; anything else is a non-transient
+    /// keeps its kind, its side, whether it's transient and how long it asks to wait; anything else is a non-transient
     /// <see cref="TransferErrorKind.Unknown"/>.
     /// </summary>
     public static JobError From(Exception exception)
@@ -47,7 +53,7 @@ public sealed record JobError(TransferErrorKind Kind, string Message, bool IsTra
             JobErrorException named => named.Error,
             // As a source or a target threw it
             TransferFailedException { Error: JobErrorException named } => named.Error,
-            TransferException transfer => new JobError(transfer.Kind, transfer.Message, transfer.IsTransient) { RetryDelay = transfer.RetryDelay },
+            TransferException transfer => new JobError(transfer.Kind, transfer.Message, transfer.IsTransient) { Side = transfer.Side, RetryDelay = transfer.RetryDelay },
             _ => new JobError(TransferErrorKind.Unknown, exception.Message, IsTransient: false)
         };
     }

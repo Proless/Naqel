@@ -9,6 +9,9 @@
 		A plugin that runs only on Windows or only on Linux says so with NaqelPluginOnlyOn, windows or linux.
 		With NaqelPluginCategory, what it's mostly for, one of NaqelPluginCategories below, the manifest has it and the
 		package the tag naqel-category-<category>, by which the app groups plugins.
+		With NaqelPluginUses, what it uses of the user's, one or more of NaqelPluginUsable below with semicolons between
+		them, the manifest has them, without which the app gives it none, and the package a tag naqel-uses-<use> for each, by
+		which the app tells the user before installing it.
 		The manifest's id is the PackageId, its name the Title (or the AssemblyName), and its version, description,
 		authors, home page (PackageProjectUrl) and licence (PackageLicenseExpression) the package's. Its apiVersion is
 		that of the Naqel.Plugins it references: the oldest the plugin needs, which Naqel compares with its own. Without
@@ -24,6 +27,9 @@
 		<!-- PluginCategories in Naqel.Plugins has the same list -->
 		<NaqelPluginCategories>protocol;media;file-host;storage;search;automation;notification;integration</NaqelPluginCategories>
 		<PackageTags Condition="'$(NaqelPluginCategory)' != ''">naqel-category-$(NaqelPluginCategory) $(PackageTags)</PackageTags>
+		<!-- PluginUses in Naqel.Plugins has the same list -->
+		<NaqelPluginUsable>website-accounts</NaqelPluginUsable>
+		<PackageTags Condition="'$(NaqelPluginUses)' != ''">naqel-uses-$(NaqelPluginUses.Replace(';', ' naqel-uses-')) $(PackageTags)</PackageTags>
 		<PackageTags>naqel-plugin $(PackageTags)</PackageTags>
 		<!-- By which the catalog asks nuget.org for plugins alone, and which keeps a project from referencing one as a library -->
 		<PackageType>NaqelPlugin</PackageType>
@@ -54,9 +60,10 @@
 				{
 					var value = Values[i].GetMetadata("Value");
 					json.Append("  \"").Append(Values[i].ItemSpec).Append("\": ");
-					if (Values[i].GetMetadata("Number") == "true")
+					if (Values[i].GetMetadata("List") == "true")
 					{
-						json.Append(value);
+						// Of names checked before, which need no escaping
+						json.Append("[\"").Append(value.Replace(";", "\", \"")).Append("\"]");
 					}
 					else
 					{
@@ -91,6 +98,14 @@
 		<Error Condition="'$(_NaqelKnownCategory)' != 'true'" Text="$(NaqelPluginCategory) isn't a plugin category. NaqelPluginCategory is one of $(NaqelPluginCategories.Replace(';', ', ')), or left out" />
 	</Target>
 
+	<!-- A misspelled one would only show once the plugin is refused what it asks for -->
+	<Target Name="NaqelCheckPluginUses" Condition="'$(NaqelPlugin)' == 'true' and '$(NaqelPluginUses)' != ''">
+		<ItemGroup>
+			<_NaqelUnknownUse Include="$(NaqelPluginUses)" Exclude="$(NaqelPluginUsable)" />
+		</ItemGroup>
+		<Error Condition="'@(_NaqelUnknownUse)' != ''" Text="@(_NaqelUnknownUse) isn't something a plugin can say it uses. NaqelPluginUses is one or more of $(NaqelPluginUsable.Replace(';', ', ')), or left out" />
+	</Target>
+
 	<!--
 		A plugin gets the contracts from the app and brings everything else, so whatever else it used of the app would be a
 		copy of the app's insides that nobody keeps working for it. Libraries on the contracts alone, such as Naqel.Http, are
@@ -111,7 +126,7 @@
 
 	<!-- Written once the references are known, for the version of Naqel.Plugins among them.
 	     Not in the builds an editor runs to learn the references, which come before Naqel.Plugins is built -->
-	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" DependsOnTargets="NaqelCheckPluginCategory;NaqelCheckPluginSystem" Condition="'$(NaqelPlugin)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" DependsOnTargets="NaqelCheckPluginCategory;NaqelCheckPluginSystem;NaqelCheckPluginUses" Condition="'$(NaqelPlugin)' == 'true' and '$(DesignTimeBuild)' != 'true'">
 		<Error Condition="'$(PackageId)' == '' or '$(Version)' == ''" Text="A plugin needs a PackageId and a Version for its manifest" />
 		<ItemGroup>
 			<_NaqelContracts Include="@(ReferencePath)" Condition="'%(Filename)' == 'Naqel.Plugins'" />
@@ -136,6 +151,7 @@
 			<_NaqelManifestValue Include="homePage" Value="$(PackageProjectUrl)" Condition="'$(PackageProjectUrl)' != ''" />
 			<_NaqelManifestValue Include="license" Value="$(PackageLicenseExpression)" Condition="'$(PackageLicenseExpression)' != ''" />
 			<_NaqelManifestValue Include="category" Value="$(NaqelPluginCategory)" Condition="'$(NaqelPluginCategory)' != ''" />
+			<_NaqelManifestValue Include="uses" Value="$(NaqelPluginUses.Replace(';', '%3B'))" List="true" Condition="'$(NaqelPluginUses)' != ''" />
 		</ItemGroup>
 		<NaqelWriteManifest File="$(NaqelPluginManifest)" Values="@(_NaqelManifestValue)" />
 		<!-- The version alone too, for packing, which can come without building -->

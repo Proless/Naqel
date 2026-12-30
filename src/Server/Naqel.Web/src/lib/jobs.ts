@@ -209,7 +209,11 @@ export function apply(byId: Map<string, JobInfo>, event: NaqelEvent): void {
   }
 }
 
-/** Whether a transfer failed because its source wants an account, or refused the one it has */
-export function needsSignIn(job: JobInfo): boolean {
-  return job.state === 'Failed' && job.error?.kind === 'Unauthorized'
+/**
+ * What a transfer needs an account for, where it failed for want of one, or was refused with the one there is: the link it
+ * downloads, or the one it uploads to; null for any other
+ */
+export function signInLink(job: JobInfo): string | null {
+  if (job.state !== 'Failed' || job.error?.kind !== 'Unauthorized') return null
+  return job.error.side === 'Target' ? job.destination : job.reference
 }

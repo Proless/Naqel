@@ -80,3 +80,10 @@ Naqel.Plugins.Testing.FakeDownloads.Asked.get -> System.Collections.Generic.IRea
 Naqel.Plugins.Testing.FakeDownloads.Add(System.Uri! link, byte[]! content) -> void
 Naqel.Plugins.Testing.FakeDownloads.SourceOf(System.Uri! link, Naqel.Plugins.DownloadOptions? options = null) -> Naqel.ILinkedSource!
 Naqel.Plugins.Testing.FakeNaqel.Downloads.get -> Naqel.Plugins.Testing.FakeDownloads!
+Naqel.Plugins.Testing.FakeWebsites
+Naqel.Plugins.Testing.FakeNaqel.Websites.get -> Naqel.Plugins.Testing.FakeWebsites!
+Naqel.Plugins.Testing.FakeWebsites.Renewed.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteCookie!>!
+Naqel.Plugins.Testing.FakeWebsites.SignIn(Naqel.Plugins.WebsiteSignIn! signIn) -> void
+Naqel.Plugins.Testing.FakeWebsites.SignOut(string! site) -> void
+Naqel.Plugins.Testing.FakeWebsites.GetSignInsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteSignIn!>!>!
+Naqel.Plugins.Testing.FakeWebsites.RenewAsync(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteSignIn!>! given, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteCookie!>! cookies, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

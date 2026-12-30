@@ -4,7 +4,7 @@ using Naqel.Core.Tests.Fakes;
 namespace Naqel.Manager.Tests.Fakes;
 
 /// <summary>
-/// Uploads to every <c>https:</c> link, as Naqel's HTTP plugin does, and keeps what goes there in memory.
+/// Uploads to every <c>https:</c> link, as Naqel's own HTTP does, and keeps what goes there in memory.
 /// </summary>
 public sealed class UploadLinks : ITargetResolver
 {

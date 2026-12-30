@@ -630,7 +630,10 @@
       "added": "{name} added",
       "saved": "{name} saved"
     },
-    "find": "Find a plugin"
+    "find": "Find a plugin",
+    "uses": {
+      "websiteAccounts": "Can use your website accounts"
+    }
   },
   "settingField": {
     "again": "Enter it again for the new server",
@@ -641,6 +644,7 @@
   "accounts": {
     "signedInCount": "{count, plural, =0 {Not signed in} one {# account signed in} other {# accounts signed in}}",
     "signedInTo": "Signed in to {service} as {account}",
+    "signedInToSite": "Signed in to {site}",
     "signInFailed": "Couldn't sign in to {service}",
     "signedIn": "Signed in",
     "signOutOf": "Sign out of {name}",
@@ -911,6 +915,9 @@
     "connectionClosed": "Connection lost"
   },
   "server": {
+    "accounts": {
+      "signInCanceled": "Sign-in was canceled"
+    },
     "events": {
       "fellBehind": "Connection out of sync. Reload the page."
     },
@@ -1118,6 +1125,71 @@
       "tooManyFiles": {
         "title": "File selection unavailable",
         "text": "The link contains too many files to list. All files will be downloaded."
+      }
+    },
+    "services": {
+      "websites": {
+        "title": "Websites"
+      }
+    },
+    "prompts": {
+      "signIn": {
+        "title": "Sign in to a website",
+        "text": "Sites may block accounts with heavy download activity. Using a secondary account is recommended.",
+        "notASite": {
+          "title": "Invalid domain: {site}"
+        },
+        "noPassword": {
+          "title": "Enter the user name and the password"
+        },
+        "notInFirefox": {
+          "title": "No cookies for {site} found in Firefox. Sign in to the site in Firefox first, with the option to stay signed in."
+        },
+        "firefoxFailed": {
+          "title": "Couldn't read the cookies of Firefox. Use another method."
+        },
+        "noCookies": {
+          "title": "Invalid cookies. Paste an export in cookies.txt or JSON format, or the Cookie header of a request."
+        },
+        "otherCookies": {
+          "title": "No cookies for {site} found"
+        },
+        "oldCookies": {
+          "title": "The cookies for {site} have expired. Sign in to the site again and export new cookies."
+        },
+        "fields": {
+          "site": {
+            "title": "Site",
+            "description": "The site's domain, such as example.com. For a site without encryption, the address with http://."
+          },
+          "method": {
+            "title": "Sign in with",
+            "description": "A user name and password only work for sites that ask for them in a browser dialog, and in some plugins.",
+            "choices": {
+              "firefox": "Firefox on this computer",
+              "cookies": "Cookies",
+              "password": "User name and password"
+            }
+          },
+          "cookies": {
+            "title": "Cookies",
+            "description": "In cookies.txt or JSON format, or the Cookie header of a request."
+          },
+          "user": {
+            "title": "User name"
+          },
+          "password": {
+            "title": "Password"
+          }
+        },
+        "actions": {
+          "help": {
+            "title": "How to get cookies"
+          },
+          "signIn": {
+            "title": "Sign in"
+          }
+        }
       }
     },
     "naqel": {

@@ -83,6 +83,8 @@ public sealed class YtDlpEngine : ITransferEngine
     private readonly ConcurrentDictionary<string, YtDlpJob> _jobs = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<YtDlpJob, bool> _downloading = new();
     private readonly Func<string, string?> _setting;
+    private readonly IWebsites _websites;
+    private readonly string _signIns;
     private readonly Queue<DateTimeOffset> _asked = new();
     private long _limit;
     private long _sharedLimit;
@@ -98,22 +100,20 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <param name="runner">What runs them</param>
     /// <param name="directory">The plugin's folder, where it keeps the sites' cookies while a yt-dlp needs them</param>
     /// <param name="http">Gets a video's thumbnail</param>
-    /// <param name="accounts">The user's accounts, for the sites signed in to (<see cref="SignIns"/>)</param>
+    /// <param name="websites">The websites the user signed in to, which yt-dlp is signed in to too</param>
     /// <param name="entries">The plugin's lists, for the user's presets (<see cref="Presets"/>)</param>
     /// <param name="localizer">Words what it says of a link before there's a job</param>
-    /// <param name="browsers">The browsers whose cookies it can sign in with</param>
     /// <param name="time">The clock; the system's unless given</param>
-    public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory, HttpClient http, IAccounts accounts, IPluginEntries entries, IPluginLocalizer localizer, Browsers browsers, TimeProvider? time = null)
+    public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory, HttpClient http, IWebsites websites, IPluginEntries entries, IPluginLocalizer localizer, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(setting);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentException.ThrowIfNullOrEmpty(directory);
-        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(websites);
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(localizer);
-        ArgumentNullException.ThrowIfNull(browsers);
         _localizer = localizer;
         _entries = entries;
         _time = time ?? TimeProvider.System;
@@ -122,7 +122,8 @@ public sealed class YtDlpEngine : ITransferEngine
         Tools = tools;
         Sites = new YtDlpSites(runner, Path.GetDirectoryName(tools.YtDlp)!);
         Runner = runner;
-        SignIns = new SiteSignIns(this, accounts, browsers, localizer, Path.Combine(directory, "sign-ins"), _time);
+        _websites = websites;
+        _signIns = Path.Combine(directory, "sign-ins");
     }
 
     /// <inheritdoc />
@@ -224,9 +225,6 @@ public sealed class YtDlpEngine : ITransferEngine
         };
         return chosen == null ? defaults : chosen with { AudioLanguage = chosen.AudioLanguage ?? defaults.AudioLanguage, Options = chosen.Options ?? defaults.Options };
     }
-
-    /// <summary>The sites the user signed in to.</summary>
-    public SiteSignIns SignIns { get; }
 
     /// <summary>The programs it runs.</summary>
     public YtDlpTools Tools { get; }
@@ -387,7 +385,7 @@ public sealed class YtDlpEngine : ITransferEngine
 
     private async Task<Look> LookAsync(Uri reference, bool whole, IReadOnlyList<string> connection, CancellationToken cancellationToken)
     {
-        var description = await WordedAsync(reference, () => DescribeAsync(reference, whole, connection, cancellationToken)).ConfigureAwait(false);
+        var description = await WordedAsync(reference, () => DescribeAsync(reference, whole, connection, cancellationToken), cancellationToken).ConfigureAwait(false);
         var (image, type) = description.Thumbnail is { } thumbnail ? await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
         return new Look(_time.GetUtcNow(), description, image, type);
     }
@@ -404,7 +402,7 @@ public sealed class YtDlpEngine : ITransferEngine
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
-        SignIns.CleanUp();
+        SignedInRun.CleanUp(_signIns);
         return Task.CompletedTask;
     }
 
@@ -548,12 +546,17 @@ public sealed class YtDlpEngine : ITransferEngine
     /// What to say where a site wants a sign-in, after what yt-dlp said, <c>{reason}</c>: another one where the user signed in
     /// to it already. Its key, among the messages before there's a job and the errors of one, and its English.
     /// </summary>
-    internal (string Key, string English) SignInError(Uri reference) => SignIns.IsSignedInTo(reference)
-        ? ("signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry.")
-        : ("signIn", "{reason} Sign in to the site under Accounts, then retry.");
+    internal async Task<(string Key, string English)> SignInErrorAsync(Uri reference, CancellationToken cancellationToken)
+    {
+        var signIns = (await _websites.GetSignInsAsync(cancellationToken).ConfigureAwait(false)).Where(signIn => signIn.IsFor(reference)).ToList();
+        return signIns.Count == 0 ? ("signIn", "{reason} Sign in to the site under Accounts, then retry.")
+            : signIns.TrueForAll(signIn => signIn.Cookies.Count == 0 && Sites.LoginsFor(signIn.Site).Count == 0)
+                ? ("signInWithCookies", "{reason} yt-dlp can't sign in to this site with a user name and password. Sign in with cookies under Accounts, then retry.")
+            : ("signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry.");
+    }
 
     // What a site that wants a sign-in said, in Naqel's language, as there's no job to keep it by its key
-    private async Task<T> WordedAsync<T>(Uri reference, Func<Task<T>> ask)
+    private async Task<T> WordedAsync<T>(Uri reference, Func<Task<T>> ask, CancellationToken cancellationToken)
     {
         try
         {
@@ -561,18 +564,18 @@ public sealed class YtDlpEngine : ITransferEngine
         }
         catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized)
         {
-            var (key, english) = SignInError(reference);
+            var (key, english) = await SignInErrorAsync(reference, cancellationToken).ConfigureAwait(false);
             throw new TransferException(_localizer.Format(key, english, new Dictionary<string, object?> { ["reason"] = ex.Message }), ex.Kind, side: ex.Side, innerException: ex);
         }
     }
 
     /// <summary>
-    /// Runs yt-dlp signed in wherever the user is (<see cref="SignIns"/>), and keeps the cookies the sites renewed.
+    /// Runs yt-dlp signed in wherever the user is (<see cref="SignedInRun"/>), and gives back the cookies the sites renewed.
     /// </summary>
     /// <returns>Its exit code</returns>
     internal async Task<int> RunAsync(IReadOnlyList<string> arguments, Action<string> output, Action<string> errors, CancellationToken cancellationToken)
     {
-        using var signedIn = await SignIns.ForRunAsync(cancellationToken).ConfigureAwait(false);
+        using var signedIn = await SignedInRun.StartAsync(_websites, Sites, _signIns, cancellationToken).ConfigureAwait(false);
         var exit = await Runner.RunAsync(Tools.YtDlp, [.. signedIn.Arguments, .. arguments], output, errors, cancellationToken).ConfigureAwait(false);
         await signedIn.EndedAsync(CancellationToken.None).ConfigureAwait(false);
         return exit;

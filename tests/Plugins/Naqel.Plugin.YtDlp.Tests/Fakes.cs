@@ -102,20 +102,14 @@ internal sealed class FakeYtDlp : IToolRunner
     /// <summary>What it says of an option's value, before it does anything.</summary>
     public string? WrongOption { get; set; }
 
-    /// <summary>What each run was given to sign in with, but those that only read a browser: its file of cookies and of passwords.</summary>
+    /// <summary>What each run was given to sign in with: its file of cookies and of passwords.</summary>
     public List<(string? Cookies, string? Passwords)> SignedIn { get; } = [];
 
-    /// <summary>The files those were in, and where a browser's cookies went.</summary>
+    /// <summary>The files those were in.</summary>
     public List<string> SecretFiles { get; } = [];
 
     /// <summary>The cookies a run ends with, from those it was given, as sites renew them.</summary>
     public Func<string, string>? Renew { get; set; }
-
-    /// <summary>The cookies each browser has, of any site, as a <c>cookies.txt</c>; one it can't read has none here.</summary>
-    public Dictionary<string, string> Browsers { get; } = [];
-
-    /// <summary>How often a browser's cookies were read.</summary>
-    public int BrowsersRead => Calls.Count(call => call.Contains("--cookies-from-browser"));
 
     public IReadOnlyList<IReadOnlyList<string>> Calls
     {
@@ -176,25 +170,8 @@ internal sealed class FakeYtDlp : IToolRunner
             errors("yt-dlp_linux: error: " + wrong);
             return 2;
         }
-        if (arguments[^1] == YtDlpSites.NothingLink && !arguments.Contains("--cookies"))
+        if (arguments[^1] == YtDlpSites.NothingLink)
         {
-            return 0;
-        }
-        if (arguments.Contains("--cookies-from-browser"))
-        {
-            Assert.Equal("naqel:nothing", arguments[^1]);
-            Assert.True(File.Exists(Path.Combine(ValueOf(arguments, "--plugin-dirs"), "naqel", "yt_dlp_plugins", "extractor", "naqel_sites.py")));
-            var browser = ValueOf(arguments, "--cookies-from-browser");
-            if (!Browsers.TryGetValue(browser, out var has))
-            {
-                errors($"ERROR: could not find {browser} cookies database");
-                return 1;
-            }
-            lock (_lock)
-            {
-                SecretFiles.Add(ValueOf(arguments, "--cookies"));
-            }
-            await File.WriteAllTextAsync(ValueOf(arguments, "--cookies"), has, cancellationToken);
             return 0;
         }
         if (arguments[^1] != YtDlpSites.Link)
@@ -667,17 +644,6 @@ internal static class Wait
     }
 
     public static string Text(long number) => number.ToString(CultureInfo.InvariantCulture);
-}
-
-/// <summary>The accounts of a manager that's there only after the engine, as in the app.</summary>
-internal sealed class LateAccounts : IAccounts
-{
-    public IAccounts? Accounts { get; set; }
-
-    public IReadOnlyList<AccountInfo> OfService(string service) => Accounts?.OfService(service) ?? [];
-
-    public Task<string> GetTokenAsync(string service, string accountId, bool refresh, CancellationToken cancellationToken) =>
-        Accounts!.GetTokenAsync(service, accountId, refresh, cancellationToken);
 }
 
 /// <summary>The user's presets, as the entries of the plugin's list of them.</summary>

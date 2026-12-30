@@ -878,3 +878,9 @@ Naqel.Contracts.PluginInfo.Unresponsive.get -> bool
 Naqel.Contracts.PluginInfo.Unresponsive.init -> void
 Naqel.Contracts.NaqelSettings.UserAgent.init -> void
 Naqel.Contracts.NaqelSettings.UserAgent.get -> string?
+Naqel.Contracts.PluginInfo.Uses.init -> void
+Naqel.Contracts.PluginInfo.Uses.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.PluginPackage.Uses.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.PluginPackage.Uses.init -> void
+Naqel.Contracts.ResolverInfo.Service.init -> void
+Naqel.Contracts.ResolverInfo.Service.get -> string?

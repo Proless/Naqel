@@ -12,7 +12,7 @@ public sealed record PluginManifest
     /// </summary>
     public const string FileName = "plugin.json";
 
-    /// <summary>The plugin's stable id, such as <c>Naqel.Plugin.Http</c>, its package id.</summary>
+    /// <summary>The plugin's stable id, such as <c>Naqel.Plugin.Ntfy</c>, its package id.</summary>
     public string Id { get; init; } = "";
 
     /// <summary>The plugin's name, to show.</summary>
@@ -32,7 +32,7 @@ public sealed record PluginManifest
     /// </summary>
     public string? OnlyOn { get; init; }
 
-    /// <summary>The file name of the plugin's main assembly, such as <c>Naqel.Plugin.Http.dll</c>.</summary>
+    /// <summary>The file name of the plugin's main assembly, such as <c>Naqel.Plugin.Ntfy.dll</c>.</summary>
     public string Assembly { get; init; } = "";
 
     /// <summary>What the plugin does, to show.</summary>
@@ -52,4 +52,10 @@ public sealed record PluginManifest
     /// or one this Naqel doesn't know, is uncategorized.
     /// </summary>
     public string? Category { get; init; }
+
+    /// <summary>
+    /// What the plugin uses of the user's, each one of <see cref="PluginUses"/>, which the user is told before they install it;
+    /// it gets nothing that isn't named here.
+    /// </summary>
+    public IReadOnlyList<string> Uses { get; init; } = [];
 }

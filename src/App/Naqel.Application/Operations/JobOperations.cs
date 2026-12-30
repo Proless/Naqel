@@ -174,7 +174,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             return new InspectedLink(resolver.Name, await resolver.InspectAsync(request.Reference, request.Settings, cancellationToken).ConfigureAwait(false));
         }
-        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized && ServiceOf(resolver) is { } service)
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized && app.ServiceOf(resolver.Name) is { } service && (service != WebsiteAccounts.ServiceName || request.Reference.Scheme is "http" or "https"))
         {
             throw new NaqelException(NaqelErrorCode.SignInNeeded, ex.Message, ex) { Service = service };
         }
@@ -254,10 +254,6 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
             SettingRules.Check(definition, settings.GetValueOrDefault(definition.Key));
         }
     }
-
-    // The service a resolver's links may need an account at: the one its plugin signs in to
-    private string? ServiceOf(JobResolver resolver) =>
-        app.PluginIdOf(resolver.Name) is { } id && app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id == id)?.Registrations.AccountProviders is [var provider] ? provider.Service : null;
 
     // What a magnet link says its torrent is called, if it does: the link itself is nothing to read
     private static string? MagnetNameOf(Uri reference) =>

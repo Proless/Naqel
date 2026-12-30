@@ -8,8 +8,11 @@ import { translatePlugin } from '../i18n/plugins'
 export type AccountInfo = Complete<components['schemas']['AccountInfo']>
 export type ServiceInfo = Complete<components['schemas']['ServiceInfo']>
 
+/** The service of the websites, Naqel's own, with an account for each site, by its domain */
+export const websites = 'websites'
+
 /**
- * The accounts signed in to, which plugins use, and the services the plugins can sign in to: listed when they're first
+ * The accounts signed in to, which Naqel and its plugins use, and the services that can be signed in to: listed when they're first
  * needed, then again when the events say they changed.
  */
 export const useAccounts = defineStore('accounts', () => {
@@ -37,11 +40,6 @@ export const useAccounts = defineStore('accounts', () => {
     },
     /** The plugin a service comes from */
     pluginOf: (service: string) => services.value.find((each) => each.service === service)?.pluginId ?? null,
-    /** The service a plugin signs in to, where it's one */
-    serviceOf: (pluginId: string | null) => {
-      const own = pluginId === null ? [] : services.value.filter((each) => each.pluginId === pluginId)
-      return own.length === 1 ? own[0]!.service : null
-    },
     titleOf: (service: string) => {
       const found = services.value.find((each) => each.service === service)
       return found ? translatePlugin(found.pluginId, `services.${found.service}.title`, found.title) : service

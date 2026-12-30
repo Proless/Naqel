@@ -52,6 +52,11 @@ public sealed class PluginCatalog
     /// </summary>
     public const string CategoryTagPrefix = "naqel-category-";
 
+    /// <summary>
+    /// The start of each tag that says what a plugin can use of the user's, such as <c>naqel-uses-website-accounts</c>.
+    /// </summary>
+    public const string UsesTagPrefix = "naqel-uses-";
+
     private const string PendingFolder = ".pending";
     private const string TrashFolder = ".trash";
     private const string RemovalSuffix = ".remove";
@@ -329,9 +334,16 @@ public sealed class PluginCatalog
     /// </summary>
     public static string? CategoryOf(string? tags) => AfterPrefix(tags, CategoryTagPrefix);
 
+    /// <summary>
+    /// What a package's tags say the plugin can use of the user's.
+    /// </summary>
+    public static IReadOnlyList<string> UsesOf(string? tags) => [.. AllAfterPrefix(tags, UsesTagPrefix)];
+
     // What follows a prefix in the first tag that starts with it
-    private static string? AfterPrefix(string? tags, string prefix) =>
-        TagsOf(tags).FirstOrDefault(tag => tag.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && tag.Length > prefix.Length)?[prefix.Length..];
+    private static string? AfterPrefix(string? tags, string prefix) => AllAfterPrefix(tags, prefix).FirstOrDefault();
+
+    private static IEnumerable<string> AllAfterPrefix(string? tags, string prefix) =>
+        TagsOf(tags).Where(tag => tag.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && tag.Length > prefix.Length).Select(tag => tag[prefix.Length..]);
 
     private static string[] TagsOf(string? tags) => (tags ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries);
 
@@ -341,6 +353,7 @@ public sealed class PluginCatalog
         new(package.Identity.Id, package.Identity.Version.ToNormalizedString(), package.Title is { Length: > 0 } title ? title : package.Identity.Id,
             package.Description, package.Authors, CategoryOf(package.Tags), source, Fits(package))
         {
+            Uses = UsesOf(package.Tags),
             Owners = owner.Accounts,
             Verified = owner.Verified,
             Origin = From(source, owner),
@@ -393,6 +406,11 @@ public sealed class PluginCatalog
         using var reader = new PackageArchiveReader(package);
         // The package's version is the plugin's, whatever its manifest says, so what's installed compares with the catalog
         var manifest = ReadManifest(reader, id) with { Version = reader.NuspecReader.GetVersion().ToNormalizedString() };
+        // What the user was told before they chose it is what its tags say
+        if (manifest.Uses.Except(UsesOf(reader.NuspecReader.GetTags()), StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } hidden)
+        {
+            throw new InvalidDataException($"The package {id} uses {hidden}, but doesn't say so with the tag {UsesTagPrefix}{hidden}");
+        }
         var files = reader.GetFiles().Where(file => file.StartsWith(PluginFolder, StringComparison.OrdinalIgnoreCase) && !file.EndsWith('/')).ToList();
         if (files.Count == 0)
         {

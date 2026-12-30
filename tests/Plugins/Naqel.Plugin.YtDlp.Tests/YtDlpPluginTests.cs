@@ -39,17 +39,10 @@ public sealed class YtDlpPluginTests : IDisposable
         ("notInAName", "Unknown placeholder in file name: {field}"),
         ("notAPath", "“{name}” isn't a valid file name"),
         ("sameName", "The file name is the same for all videos. Add the title, number or ID."),
-        // Signing in to a site
-        ("signInCanceled", "Sign-in was canceled"),
+        // A site that wants a sign-in
         ("signIn", "{reason} Sign in to the site under Accounts, then retry."),
         ("signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry."),
-        ("noPasswordSignIn", "yt-dlp doesn't support signing in to {site} with a password. Use cookies instead."),
-        ("noPassword", "Enter the user name and the password"),
-        ("noBrowser", "Choose a browser"),
-        ("notInBrowser", "No cookies for {site} found in {browser}. Sign in to the site in that browser first."),
-        ("noCookies", "Invalid cookies. Paste an export in cookies.txt or JSON format, or the Cookie header of a request."),
-        ("otherCookies", "No cookies for {site} found"),
-        ("oldCookies", "The cookies for {site} have expired. Sign in to the site again and export new cookies.")
+        ("signInWithCookies", "{reason} yt-dlp can't sign in to this site with a user name and password. Sign in with cookies under Accounts, then retry.")
     ];
 
     private static readonly (string Key, string English)[] Texts =
@@ -60,26 +53,8 @@ public sealed class YtDlpPluginTests : IDisposable
         ("prompts.quality.actions.download.title", "Download"),
         ("errors.noQuality", "No video quality selected"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
         ("errors.signIn", "{reason} Sign in to the site under Accounts, then retry."), ("errors.signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry."),
-        ("notices.leftOut.title", "Some options are ignored"), ("notices.leftOut.text", "{why}"),
-        // The prompt that signs in to a site
-        ("prompts.signIn.title", "Sign in to a video site"),
-        ("prompts.signIn.text", "Sites may block accounts with heavy download activity. Using a secondary account is recommended. To get cookies, sign in to the site in a private window, export them with a browser extension, then close the window without signing out."),
-        ("prompts.signIn.problem.title", "Sign-in failed"),
-        ("prompts.signIn.problem.text", "{problem}"),
-        ("prompts.signIn.fields.site.title", "Site"),
-        ("prompts.signIn.fields.site.description", "The site's domain, such as youtube.com."),
-        ("prompts.signIn.fields.method.title", "Sign in with"),
-        ("prompts.signIn.fields.method.choices.browser", "Browser on this computer"),
-        ("prompts.signIn.fields.method.choices.cookies", "Cookies"),
-        ("prompts.signIn.fields.method.choices.password", "User name and password"),
-        ("prompts.signIn.fields.browser.title", "Browser"),
-        ("prompts.signIn.fields.browser.description", "The browser that is signed in to the site."),
-        ("prompts.signIn.fields.cookies.title", "Cookies"),
-        ("prompts.signIn.fields.cookies.description", "In cookies.txt or JSON format, or the Cookie header of a request."),
-        ("prompts.signIn.fields.user.title", "User name"),
-        ("prompts.signIn.fields.password.title", "Password"),
-        ("prompts.signIn.actions.help.title", "How to get cookies"),
-        ("prompts.signIn.actions.signIn.title", "Sign in")
+        ("errors.signInWithCookies", "{reason} yt-dlp can't sign in to this site with a user name and password. Sign in with cookies under Accounts, then retry."),
+        ("notices.leftOut.title", "Some options are ignored"), ("notices.leftOut.text", "{why}")
     ];
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelYtDlpPluginTests", Guid.NewGuid().ToString("N"));
@@ -105,6 +80,7 @@ public sealed class YtDlpPluginTests : IDisposable
 
         Assert.Equal(PluginContract.Version.ToString(3), manifest.ApiVersion);
         Assert.Equal((Id, "yt-dlp"), (manifest.Id, manifest.Name));
+        Assert.Equal([PluginUses.WebsiteAccounts], manifest.Uses);
         Assert.True(File.Exists(Path.Combine(Output, "SharpCompress.dll")));
         // Nothing of Naqel's but itself
         Assert.Equal([$"{Id}.dll"], Directory.GetFiles(Output, "Naqel.*.dll").Select(Path.GetFileName));
@@ -127,7 +103,7 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal([(YtDlpPlugin.UpdateAction, null, null), (YtDlpPlugin.TryOptionsAction, Preset.SettingsGroup, null), (YtDlpPlugin.TryOptionsAction, null, Preset.KindName)], plugin.Actions.Select(action => (action.Key, action.Group, action.EntryKind)));
         Assert.Empty(plugin.Pages);
         Assert.Equal((Preset.KindName, "Preset"), (Assert.Single(plugin.EntryKinds).Kind, plugin.EntryKinds[0].Title));
-        Assert.Equal((SiteSignIns.ServiceName, "Video sites (yt-dlp)"), (Assert.Single(plugin.Registrations.AccountProviders).Service, plugin.Registrations.AccountProviders[0].Title));
+        Assert.Empty(plugin.Registrations.AccountProviders);
 
         var engine = Assert.Single(plugin.Registrations.Engines);
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));

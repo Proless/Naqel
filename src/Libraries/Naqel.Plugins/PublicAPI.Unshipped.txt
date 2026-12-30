@@ -843,3 +843,60 @@ Naqel.Plugins.DownloadOptions.Headers.init -> void
 Naqel.Plugins.DownloadOptions.Refresh.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Uri!>!>?
 Naqel.Plugins.DownloadOptions.Refresh.init -> void
 Naqel.Plugins.IPluginContext.Downloads.get -> Naqel.Plugins.IDownloads!
+Naqel.Plugins.WebsiteCookie.Name.get -> string!
+Naqel.Plugins.WebsiteCookie.Name.init -> void
+Naqel.Plugins.WebsiteCookie.Value.get -> string!
+Naqel.Plugins.WebsiteCookie.Value.init -> void
+Naqel.Plugins.CookiesFile
+Naqel.Plugins.WebsiteSignIn.Site.get -> string!
+Naqel.Plugins.WebsiteSignIn.Site.init -> void
+Naqel.Plugins.WebsiteCookie.Domain.get -> string!
+Naqel.Plugins.WebsiteCookie.Domain.init -> void
+Naqel.Plugins.WebsiteCookie
+override Naqel.Plugins.WebsiteCookie.ToString() -> string!
+static Naqel.Plugins.WebsiteCookie.operator !=(Naqel.Plugins.WebsiteCookie? left, Naqel.Plugins.WebsiteCookie? right) -> bool
+static Naqel.Plugins.WebsiteCookie.operator ==(Naqel.Plugins.WebsiteCookie? left, Naqel.Plugins.WebsiteCookie? right) -> bool
+override Naqel.Plugins.WebsiteCookie.GetHashCode() -> int
+override Naqel.Plugins.WebsiteCookie.Equals(object? obj) -> bool
+Naqel.Plugins.WebsiteCookie.Equals(Naqel.Plugins.WebsiteCookie? other) -> bool
+Naqel.Plugins.WebsiteCookie.<Clone>$() -> Naqel.Plugins.WebsiteCookie!
+Naqel.Plugins.WebsiteCookie.Deconstruct(out string! Domain, out string! Name, out string! Value) -> void
+Naqel.Plugins.WebsiteSignIn
+override Naqel.Plugins.WebsiteSignIn.ToString() -> string!
+static Naqel.Plugins.WebsiteSignIn.operator !=(Naqel.Plugins.WebsiteSignIn? left, Naqel.Plugins.WebsiteSignIn? right) -> bool
+static Naqel.Plugins.WebsiteSignIn.operator ==(Naqel.Plugins.WebsiteSignIn? left, Naqel.Plugins.WebsiteSignIn? right) -> bool
+override Naqel.Plugins.WebsiteSignIn.GetHashCode() -> int
+override Naqel.Plugins.WebsiteSignIn.Equals(object? obj) -> bool
+Naqel.Plugins.WebsiteSignIn.Equals(Naqel.Plugins.WebsiteSignIn? other) -> bool
+Naqel.Plugins.WebsiteSignIn.<Clone>$() -> Naqel.Plugins.WebsiteSignIn!
+Naqel.Plugins.IWebsites
+Naqel.Plugins.WebsiteSignIn.Deconstruct(out string! Site) -> void
+const Naqel.Plugins.PluginUses.WebsiteAccounts = "website-accounts" -> string!
+Naqel.Plugins.PluginUses
+static Naqel.Plugins.CookiesFile.Write(System.Collections.Generic.IEnumerable<Naqel.Plugins.WebsiteCookie!>! cookies) -> string!
+static Naqel.Plugins.CookiesFile.Read(string! text) -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteCookie!>!
+Naqel.Plugins.IWebsites.GetSignInsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteSignIn!>!>!
+Naqel.Plugins.WebsiteSignIn.WebsiteSignIn(string! Site) -> void
+Naqel.Plugins.WebsiteSignIn.Cookies.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteCookie!>!
+Naqel.Plugins.IWebsites.RenewAsync(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteSignIn!>! given, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteCookie!>! cookies, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Plugins.WebsiteSignIn.Cookies.init -> void
+Naqel.Plugins.WebsiteSignIn.User.init -> void
+Naqel.Plugins.WebsiteSignIn.Password.get -> string?
+Naqel.Plugins.WebsiteSignIn.Password.init -> void
+Naqel.Plugins.WebsiteCookie.WebsiteCookie(string! Domain, string! Name, string! Value) -> void
+Naqel.Plugins.WebsiteCookie.Path.init -> void
+Naqel.Plugins.WebsiteCookie.Path.get -> string!
+Naqel.Plugins.WebsiteCookie.Secure.get -> bool
+Naqel.Plugins.WebsiteCookie.Secure.init -> void
+Naqel.Plugins.WebsiteCookie.Expires.get -> System.DateTimeOffset?
+Naqel.Plugins.WebsiteCookie.Expires.init -> void
+Naqel.Plugins.WebsiteCookie.IsFor(string! site) -> bool
+Naqel.Plugins.IPluginContext.Websites.get -> Naqel.Plugins.IWebsites!
+static Naqel.Plugins.WebsiteSignIn.SiteOf(string! host) -> string!
+Naqel.Plugins.WebsiteSignIn.IsFor(System.Uri! link) -> bool
+static Naqel.Plugins.PluginUses.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.WebsiteSignIn.User.get -> string?
+Naqel.Plugins.PluginManifest.Uses.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.PluginManifest.Uses.init -> void
+Naqel.Plugins.JobError.Side.get -> Naqel.TransferSide
+Naqel.Plugins.JobError.Side.init -> void

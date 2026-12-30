@@ -11,6 +11,7 @@ internal sealed class ResolverOperations(NaqelApp app) : IResolverOperations
         Task.FromResult<IReadOnlyList<ResolverInfo>>([.. app.Manager.Resolvers.All.Select(resolver => new ResolverInfo(resolver.Name, resolver.Title, resolver.Engine.Name)
         {
             PluginId = app.PluginIdOf(resolver.Name),
+            Service = app.ServiceOf(resolver.Name),
             AcceptsAnyLink = resolver.AcceptsAnyLink,
             Needs = resolver.Engine.Needs,
             JobSettings = resolver.JobSettings

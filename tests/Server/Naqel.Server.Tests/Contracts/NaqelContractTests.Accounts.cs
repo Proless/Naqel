@@ -1,6 +1,8 @@
+using System.Net;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Naqel.Application;
+using Naqel.Application.Tests.Fakes;
 using Naqel.Client;
 using Naqel.Contracts;
 using Naqel.Files;
@@ -54,7 +56,7 @@ public sealed partial class NaqelContractTests
         await FolderAsync(naqel, "downloads", Downloads);
         var running = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:whoami")) { Destination = ToDownloads }, Token);
         await Eventually.Async(() => naqel.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "nobody.txt" }], "the job runs without an account");
-        Assert.Equal([new ServiceInfo("cloud", "Cloud") { PluginId = "Naqel.TestPlugin" }], await naqel.Accounts.ListServicesAsync(Token));
+        Assert.Equal([new ServiceInfo("websites", "Websites"), new ServiceInfo("cloud", "Cloud") { PluginId = "Naqel.TestPlugin" }], await naqel.Accounts.ListServicesAsync(Token));
 
         var signingIn = naqel.Accounts.SignInAsync("cloud", cancellationToken: Token);
         var opened = await events.WaitForAsync<PromptOpened>(e => e.Prompt.Request.Key == "prompts.signIn", "the sign-in page was offered");
@@ -77,6 +79,42 @@ public sealed partial class NaqelContractTests
         await again.Accounts.SignOutAsync("cloud", "alice", Token);
         Assert.Empty(await again.Accounts.ListAsync(Token));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => again.Accounts.SignOutAsync("cloud", "alice", Token)));
+    }
+
+    [Fact]
+    public async Task A_link_over_http_that_needs_a_sign_in_fails_until_its_site_is_signed_in_to_which_lasts_across_a_restart()
+    {
+        _web = new FakeWeb(request => request.Headers.TryGetValues("Cookie", out var cookies) && cookies.Single() == "SID=secret-1" ? FakeWeb.File(request, "hello") : new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        var link = new Uri("https://files.site.test/a.txt");
+        async Task<JobInfo> FailsAsync(INaqel on, string name)
+        {
+            var job = await on.Jobs.AddAsync(new AddJobRequest(new Uri(link, name)) { Destination = ToDownloads }, Token);
+            await Eventually.Async(() => on.Jobs.GetAsync(job.Id, Token).Result.State == JobState.Failed, "it failed");
+            return await on.Jobs.GetAsync(job.Id, Token);
+        }
+
+        var failed = await FailsAsync(naqel, "a.txt");
+        Assert.Equal((TransferErrorKind.Unauthorized, TransferSide.Source), (failed.Error!.Kind, failed.Error.Side));
+        Assert.Equal("websites", (await naqel.Resolvers.ListAsync(Token)).Single(resolver => resolver.Name == failed.Resolver).Service);
+
+        var signingIn = naqel.Accounts.SignInAsync("websites", link, Token);
+        await Eventually.Async(() => naqel.Prompts.ListAsync(Token).Result.Count == 1, "it prompts");
+        var asked = (await naqel.Prompts.ListAsync(Token))[0];
+        Assert.Equal((null, "files.site.test"), (asked.PluginId, asked.Request.View.Blocks.OfType<FieldsBlock>().Single().Fields[0].Default));
+        await naqel.Prompts.RespondAsync(asked.Id, new PromptResponse("signIn") { Values = new Dictionary<string, string> { ["site"] = "site.test", ["method"] = "cookies", ["cookies"] = "SID=secret-1" } }, Token);
+        Assert.Equal(new AccountInfo("websites", "site.test", "site.test"), await signingIn);
+        await naqel.Jobs.ResumeAsync(failed.Id, Token);
+        await CompletedAsync(naqel, failed.Id);
+        Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(Downloads, "a.txt"), Token));
+        Assert.DoesNotContain(await DatabaseColumnAsync("SELECT Value FROM Secrets"), value => value.Contains("secret-1", StringComparison.Ordinal));
+        await StopAsync(naqel);
+
+        var again = await StartAsync();
+        await CompletedAsync(again, (await again.Jobs.AddAsync(new AddJobRequest(new Uri(link, "b.txt")) { Destination = ToDownloads }, Token)).Id);
+        await again.Accounts.SignOutAsync("websites", "site.test", Token);
+        Assert.Equal(TransferErrorKind.Unauthorized, (await FailsAsync(again, "c.txt")).Error!.Kind);
     }
 
     [Fact]

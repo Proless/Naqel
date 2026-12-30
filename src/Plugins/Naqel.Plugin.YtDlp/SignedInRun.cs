@@ -1,4 +1,5 @@
 using System.Text;
+using Naqel.Plugins;
 
 namespace Naqel.Plugin.YtDlp;
 
@@ -8,48 +9,48 @@ namespace Naqel.Plugin.YtDlp;
 /// </summary>
 internal sealed class SignedInRun : IDisposable
 {
-    private readonly SiteSignIns? _signIns;
-    private readonly IReadOnlyList<(string Site, string Text, IReadOnlyList<SiteCookie> Cookies)> _renewable = [];
+    private readonly IWebsites _websites;
+    private readonly IReadOnlyList<WebsiteSignIn> _given;
     private readonly PrivateFolder? _folder;
     private readonly string? _cookies;
 
-    private SignedInRun()
+    private SignedInRun(IWebsites websites, IReadOnlyList<WebsiteSignIn> given, PrivateFolder? folder = null, string? cookies = null)
     {
-    }
-
-    private SignedInRun(SiteSignIns signIns, IReadOnlyList<SiteSignIn> each, PrivateFolder folder, string? cookies)
-    {
-        _signIns = signIns;
+        _websites = websites;
+        _given = given;
         _folder = folder;
         _cookies = cookies;
-        // A browser's are renewed there
-        _renewable = [.. each.Where(signIn => signIn is { Cookies: not null, Browser: null }).Select(signIn => (signIn.Site, signIn.Cookies!, SiteCookie.Parse(signIn.Cookies!, signIn.Site)))];
     }
-
-    /// <summary>A run that signs in nowhere.</summary>
-    public static SignedInRun SignedOut { get; } = new();
 
     /// <summary>yt-dlp's arguments that have it sign in.</summary>
     public IReadOnlyList<string> Arguments { get; private init; } = [];
 
-    /// <summary>Writes what <paramref name="each"/> signs in with into a folder of the run's own in <paramref name="directory"/>.</summary>
-    public static async Task<SignedInRun> StartAsync(SiteSignIns signIns, IReadOnlyList<SiteSignIn> each, YtDlpSites sites, string directory, CancellationToken cancellationToken)
+    /// <summary>
+    /// Writes what signs in to the sites into a folder of the run's own in <paramref name="directory"/>. yt-dlp sends each only to
+    /// its own site, so it gets them all: a short link, or a page with another site's video in it, works too.
+    /// </summary>
+    public static async Task<SignedInRun> StartAsync(IWebsites websites, YtDlpSites sites, string directory, CancellationToken cancellationToken)
     {
+        var signIns = await websites.GetSignInsAsync(cancellationToken).ConfigureAwait(false);
+        if (signIns.Count == 0)
+        {
+            return new SignedInRun(websites, signIns);
+        }
         var folder = PrivateFolder.In(directory);
         try
         {
             List<string> arguments = [];
             string? file = null;
             // Of one that two sites' have, the later's
-            var cookies = each.Where(signIn => signIn.Cookies != null).SelectMany(signIn => SiteCookie.Parse(signIn.Cookies!, signIn.Site))
+            var cookies = signIns.SelectMany(signIn => signIn.Cookies)
                 .GroupBy(cookie => (cookie.Domain, cookie.Path, cookie.Name)).Select(same => same.Last()).ToList();
             if (cookies.Count > 0)
             {
-                file = await folder.WriteAsync("cookies.txt", SiteCookie.ToText(cookies), cancellationToken).ConfigureAwait(false);
+                file = await folder.WriteAsync("cookies.txt", CookiesFile.Write(cookies), cancellationToken).ConfigureAwait(false);
                 arguments.AddRange(["--cookies", file]);
             }
             var logins = new StringBuilder();
-            foreach (var signIn in each.Where(signIn => signIn is { User: not null, Password: not null }))
+            foreach (var signIn in signIns.Where(signIn => signIn is { User: not null, Password: not null }))
             {
                 foreach (var machine in sites.LoginsFor(signIn.Site))
                 {
@@ -61,7 +62,7 @@ internal sealed class SignedInRun : IDisposable
                 var netrc = await folder.WriteAsync("netrc", logins.ToString(), cancellationToken).ConfigureAwait(false);
                 arguments.AddRange(["--netrc", "--netrc-location", netrc]);
             }
-            return new SignedInRun(signIns, each, folder, file) { Arguments = arguments };
+            return new SignedInRun(websites, signIns, folder, file) { Arguments = arguments };
         }
         catch
         {
@@ -71,23 +72,29 @@ internal sealed class SignedInRun : IDisposable
     }
 
     /// <summary>
-    /// Keeps the cookies the sites renewed, once yt-dlp ended by itself: one that's stopped may have been writing them.
+    /// Gives back the cookies the sites renewed, once yt-dlp ended by itself: one that's stopped may have been writing them.
     /// </summary>
     public async Task EndedAsync(CancellationToken cancellationToken)
     {
-        if (_cookies == null || _renewable.Count == 0 || !File.Exists(_cookies))
+        if (_cookies != null && File.Exists(_cookies))
         {
-            return;
+            await _websites.RenewAsync(_given, CookiesFile.Read(await File.ReadAllTextAsync(_cookies, cancellationToken).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
         }
-        var after = await File.ReadAllTextAsync(_cookies, cancellationToken).ConfigureAwait(false);
-        foreach (var (site, text, before) in _renewable)
+    }
+
+    /// <summary>Deletes what runs that were killed with Naqel left behind.</summary>
+    public static void CleanUp(string directory)
+    {
+        try
         {
-            var renewed = SiteCookie.Renewed(before, SiteCookie.Parse(after, site));
-            // One that has none left would be signed out for good
-            if (renewed.Any(cookie => cookie.IsFor(site)) && !renewed.ToHashSet().SetEquals(before))
+            if (Directory.Exists(directory))
             {
-                await _signIns!.RenewAsync(site, text, SiteCookie.ToText(renewed), cancellationToken).ConfigureAwait(false);
+                Directory.Delete(directory, recursive: true);
             }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning($"What yt-dlp signed in with couldn't be deleted from {directory}: {ex.Message}");
         }
     }
 
@@ -125,14 +132,11 @@ internal sealed class PrivateFolder : IDisposable
         return new PrivateFolder(path);
     }
 
-    /// <summary>A file's path in it.</summary>
-    public string PathOf(string name) => Path.Combine(_path, name);
-
     /// <summary>Writes a file in it only Naqel's user can read, in UTF-8.</summary>
     /// <returns>Its path</returns>
     public async Task<string> WriteAsync(string name, string text, CancellationToken cancellationToken)
     {
-        var file = PathOf(name);
+        var file = Path.Combine(_path, name);
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, Options = FileOptions.Asynchronous };
         if (!OperatingSystem.IsWindows())
         {
