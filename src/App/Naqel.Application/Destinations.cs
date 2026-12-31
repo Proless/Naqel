@@ -38,7 +38,7 @@ internal sealed class Destinations(StorageLocations locations, Func<PluginSet> p
         }
         else if (resolver?.Added?.Targets?.Takes(destination) != true && !plugins().TargetResolvers.Any(known => known.Takes(destination)))
         {
-            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "transfers.nothingUploads", ("destination", destination), ("scheme", destination.Scheme));
+            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "transfers.noDestinationFor", ("destination", destination), ("scheme", destination.Scheme));
         }
     }
 

@@ -432,7 +432,7 @@ public sealed class PluginHost : IAsyncDisposable
         var data = Path.Combine(_options.DataDirectory, manifest.Id);
         Directory.CreateDirectory(data);
         var translations = PluginTranslations.Read(directory);
-        var given = new Context(manifest, settings, entries, new Accounts(this, registry.Registrations), new Websites(_options.Websites, manifest), new Transfers(this, manifest.Id), _options.Downloads, data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment));
+        var given = new Context(manifest, settings, entries, new Accounts(this, registry.Registrations), new Websites(_options.Websites, manifest), new Transfers(this, manifest.Id), _options.Http, data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment));
 
         INaqelPlugin? plugin = null;
         // On a thread of its own, on which one that never ends is left behind
@@ -546,7 +546,7 @@ public sealed class PluginHost : IAsyncDisposable
         _entries.Remove(pluginId);
     }
 
-    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, IWebsites Websites, ITransfers Transfers, IDownloads Downloads, string DataDirectory,
+    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, IWebsites Websites, ITransfers Transfers, IHttpSources Http, string DataDirectory,
         IAppEnvironment Environment, IPluginLocalizer Localizer) : IPluginContext;
 
     // The user was told of a plugin that says so in its manifest, before they installed it

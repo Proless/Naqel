@@ -947,7 +947,7 @@
       "moveTo": "اختر موقعًا لنقل الملفات إليه",
       "copyIntoItself": "لا يمكن نسخ {path} إلى داخل نفسه",
       "moveNowhere": "{path} موجود في هذا المجلد بالفعل",
-      "nothingUploads": "تعذّر الحفظ في {destination}: روابط {scheme} غير مدعومة كوجهة",
+      "noDestinationFor": "تعذّر الحفظ في {destination}: روابط {scheme} غير مدعومة كوجهة",
       "noSuchResolver": "المُحلِّل {resolver} غير متاح",
       "resolverDoesntTake": "لا يدعم {resolver} الرابط {link}",
       "fileName": "{name} ليس اسم ملف صالحًا",

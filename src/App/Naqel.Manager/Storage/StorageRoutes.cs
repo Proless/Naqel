@@ -77,11 +77,11 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles,
     public string? FolderOf(Uri destination) => destination.Scheme == StorageLocations.Scheme && TryLocate(destination, out var storage, out _) && storage is FileStorage folder ? folder.Root : null;
 
     /// <summary>
-    /// What uploads to <paramref name="destination"/>, or <c>null</c> where it isn't a link that something uploads to, such as
+    /// What writes to <paramref name="destination"/>, or <c>null</c> where it isn't a link that something writes to, such as
     /// one to a storage, which <see cref="TryLocate"/> finds.
     /// </summary>
-    public NaqelEngine? UploaderTo(Uri destination) =>
-        destination is { IsAbsoluteUri: true, IsFile: false } && destination.Scheme != StorageLocations.Scheme && Engine is { } uploader && uploader.UploadsTo(destination) ? uploader : null;
+    public NaqelEngine? WriterTo(Uri destination) =>
+        destination is { IsAbsoluteUri: true, IsFile: false } && destination.Scheme != StorageLocations.Scheme && Engine is { } writer && writer.WritesTo(destination) ? writer : null;
 
     /// <summary>Naqel's own engine, which moves what other engines have made to where their transfers go, where there is one.</summary>
     public NaqelEngine? Engine => engine();
@@ -95,9 +95,9 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles,
         return needs switch
         {
             StorageNeeds.Transfers => StorageRoute.Direct,
-            StorageNeeds.LocalFolder when storage != null || UploaderTo(destination) != null => StorageRoute.WorkFolder,
+            StorageNeeds.LocalFolder when storage != null || WriterTo(destination) != null => StorageRoute.WorkFolder,
             StorageNeeds.RandomAccess when storage != null => StorageAbilities.Of(storage).RandomAccess ? StorageRoute.Direct : StorageRoute.InOrder,
-            StorageNeeds.RandomAccess when UploaderTo(destination) != null => StorageRoute.InOrder,
+            StorageNeeds.RandomAccess when WriterTo(destination) != null => StorageRoute.InOrder,
             _ => null
         };
     }

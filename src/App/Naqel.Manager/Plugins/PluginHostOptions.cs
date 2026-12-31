@@ -36,9 +36,9 @@ public sealed class PluginHostOptions
         typeof(PluginHostOptions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0");
 
     /// <summary>
-    /// What downloads over HTTP for the plugins.
+    /// The sources over HTTP the plugins get.
     /// </summary>
-    public IDownloads Downloads { get; init; } = new HttpDownloads(HttpTransport.Default);
+    public IHttpSources Http { get; init; } = new HttpSources(HttpTransport.Default);
 
     /// <summary>
     /// The websites the user signed in to, for the plugins that say they use them; signed in nowhere by default.

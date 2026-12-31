@@ -290,7 +290,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             DataDirectory = Path.Combine(_data, "plugin-data"),
             Settings = Database.Settings,
             Entries = Database.PluginEntries,
-            Downloads = _http.Downloads,
+            Http = _http.Sources,
             Websites = _websites,
             Environment = _environment,
             TimeProvider = _options.TimeProvider

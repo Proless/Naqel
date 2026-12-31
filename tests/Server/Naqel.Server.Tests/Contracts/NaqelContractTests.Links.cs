@@ -216,7 +216,7 @@ public sealed partial class NaqelContractTests
 
         // As once the plugin that does is removed
         uploads.IsGone = true;
-        Assert.Equal("transfers.nothingUploads", await KeyOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(pieces) { Destination = link }, Token)));
+        Assert.Equal("transfers.noDestinationFor", await KeyOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(pieces) { Destination = link }, Token)));
         Assert.Equal("transfers.cannotSaveThere", await KeyOfAsync(() => naqel.Transfers.SetResolverAsync(gone.Id, "pieces", Token)));
         Assert.Equal(new Uri(ToDownloads, "torrents/"), (await naqel.Transfers.AddAsync(new AddTransferRequest(pieces), Token)).Destination);
     }

@@ -2,7 +2,7 @@ namespace Naqel.Plugins;
 
 /// <summary>
 /// The websites the user signed in to, for a plugin that asks sites something itself, such as with a program of its own.
-/// What Naqel downloads for a plugin (<see cref="IDownloads"/>) is signed in without this.
+/// What Naqel reads for a plugin (<see cref="IHttpSources"/>) is signed in without this.
 /// </summary>
 /// <remarks>
 /// Only for a plugin that says it uses them: its project has <c>NaqelPluginUses</c> set to <c>website-accounts</c>

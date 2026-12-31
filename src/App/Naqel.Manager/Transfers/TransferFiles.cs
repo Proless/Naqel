@@ -23,19 +23,19 @@ internal sealed class TransferFiles : ITransferFiles
     private readonly SavedFileList _files;
     private readonly Func<CancellationToken, Task> _checkStorage;
     private readonly IStorage? _storage;
-    // Where the destination is a link that's uploaded to
-    private readonly NaqelEngine? _uploader;
+    // Where the destination is a link: what writes to it
+    private readonly NaqelEngine? _writer;
     // The folder in the storage that what's saved goes into
     private readonly string _folder;
 
-    private TransferFiles(TransferRequest request, TransferFileParts parts, Func<CancellationToken, Task> checkStorage, IStorage? storage, string folder, string? fileName, NaqelEngine? uploader = null)
+    private TransferFiles(TransferRequest request, TransferFileParts parts, Func<CancellationToken, Task> checkStorage, IStorage? storage, string folder, string? fileName, NaqelEngine? writer = null)
     {
         _request = request;
         _parts = parts;
         _files = parts.Saved.ListOf(request.TransferId);
         _checkStorage = checkStorage;
         _storage = storage;
-        _uploader = uploader;
+        _writer = writer;
         _folder = folder;
         WorkFolder = parts.WorkFolders.Of(request.TransferId);
         FileName = fileName;
@@ -60,7 +60,7 @@ internal sealed class TransferFiles : ITransferFiles
     {
         if (!parts.Routes.TryLocate(request.Destination, out var storage, out var path))
         {
-            return new TransferFiles(request, parts, checkStorage, storage: null, folder: "", NameOf(request.Destination), parts.Routes.UploaderTo(request.Destination));
+            return new TransferFiles(request, parts, checkStorage, storage: null, folder: "", NameOf(request.Destination), parts.Routes.WriterTo(request.Destination));
         }
         // As for a transfer: a name that doesn't end as a folder's does is the file's, unless there's a folder of that name
         var isFolder = path.Length == 0 || request.Destination.AbsolutePath.EndsWith('/')
@@ -115,9 +115,9 @@ internal sealed class TransferFiles : ITransferFiles
     // What writes a file where the transfer goes, and its path in the storage there, if it's one
     private async Task<(ITransferTarget Target, string? Within)> TargetOfAsync(string path, SourceInfo info, CancellationToken cancellationToken)
     {
-        if (_uploader != null)
+        if (_writer != null)
         {
-            return (await _uploader.UploadAsync(_request, path == FileName ? "" : path, info, cancellationToken).ConfigureAwait(false), null);
+            return (await _writer.TargetForAsync(_request, path == FileName ? "" : path, info, cancellationToken).ConfigureAwait(false), null);
         }
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
         var within = RelativePath.Combine(_folder, path);
@@ -215,7 +215,7 @@ internal sealed class TransferFiles : ITransferFiles
     public async Task<IReadOnlyList<SavedFile>> FindAsync(IReadOnlyCollection<string> paths, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        if (_uploader != null)
+        if (_writer != null)
         {
             // Nothing says what a link has
             return [];
@@ -315,7 +315,7 @@ internal sealed class TransferFiles : ITransferFiles
 
     public async Task<IReadOnlyList<SavedFile>> ForgetMissingAsync(CancellationToken cancellationToken)
     {
-        if (_uploader != null)
+        if (_writer != null)
         {
             return [];
         }

@@ -947,7 +947,7 @@
       "moveTo": "Wählen Sie einen Speicherort, in den die Dateien verschoben werden sollen",
       "copyIntoItself": "{path} kann nicht in sich selbst kopiert werden",
       "moveNowhere": "{path} befindet sich bereits in diesem Ordner",
-      "nothingUploads": "Speichern in {destination} nicht möglich: {scheme}-Links werden als Ziel nicht unterstützt",
+      "noDestinationFor": "Speichern in {destination} nicht möglich: {scheme}-Links werden als Ziel nicht unterstützt",
       "noSuchResolver": "Der Resolver {resolver} ist nicht verfügbar",
       "resolverDoesntTake": "{resolver} unterstützt {link} nicht",
       "fileName": "{name} ist kein gültiger Dateiname",

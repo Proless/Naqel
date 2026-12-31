@@ -947,7 +947,7 @@
       "moveTo": "Choose a location to move the files to",
       "copyIntoItself": "{path} can't be copied into itself",
       "moveNowhere": "{path} is already in this folder",
-      "nothingUploads": "Can't save to {destination}: {scheme} links aren't supported as a destination",
+      "noDestinationFor": "Can't save to {destination}: {scheme} links aren't supported as a destination",
       "noSuchResolver": "Resolver {resolver} isn't available",
       "resolverDoesntTake": "{resolver} doesn't support {link}",
       "fileName": "{name} isn't a valid file name",

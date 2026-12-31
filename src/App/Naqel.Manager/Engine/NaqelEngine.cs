@@ -133,15 +133,15 @@ public sealed class NaqelEngine : ITransferEngine
     /// <summary>Reads what a resolver needs of other links, with the engine's own resolvers.</summary>
     internal ILinkReader Reader => new LinkReader(this);
 
-    /// <summary>Whether one of its resolvers uploads to a link.</summary>
-    internal bool UploadsTo(Uri link) => Array.Exists(_resolvers.Targets, resolver => resolver.Takes(link));
+    /// <summary>Whether one of its resolvers can write to a link.</summary>
+    internal bool WritesTo(Uri link) => Array.Exists(_resolvers.Targets, resolver => resolver.Takes(link));
 
-    /// <summary>The target of what a transfer of another engine uploads to the link it goes to.</summary>
+    /// <summary>The target for what a transfer of another engine saves to the link it goes to.</summary>
     /// <param name="request">The transfer</param>
     /// <param name="path">The content's path within that link, or empty for what the link itself stands for</param>
     /// <param name="info">What's known of the content</param>
     /// <param name="cancellationToken">Stops resolving</param>
-    internal Task<ITransferTarget> UploadAsync(TransferRequest request, string path, SourceInfo info, CancellationToken cancellationToken) =>
+    internal Task<ITransferTarget> TargetForAsync(TransferRequest request, string path, SourceInfo info, CancellationToken cancellationToken) =>
         Resolve.TargetAsync(request.Destination, path, info, Guarded(TargetsFor(request.Resolver)), ContextOf(request), cancellationToken).AsTask();
 
     /// <summary>What a transfer's resolvers go by: they can ask the user about the transfer, read other links, and write with its mode.</summary>

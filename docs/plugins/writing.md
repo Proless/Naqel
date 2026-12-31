@@ -113,7 +113,7 @@ A plugin may be unloaded while Naqel runs. If its class is `IAsyncDisposable`, i
 | Of the context | What it's for |
 |---|---|
 | `Settings`, `Entries` | What the user set ([settings](#settings)) |
-| `Downloads` | Files over HTTP, for a service that hands out links to them: `Downloads.SourceOf(link, options)` is a source with Naqel's parallel parts and resuming. Its options have headers to send, a name, and a way to get a new link once one expires. Where the user is signed in to the link's website, Naqel signs in, and your plugin doesn't see it |
+| `Http` | Files over HTTP, for a service that hands out links to them: `Http.SourceOf(link, options)` is a source with Naqel's parallel parts and resuming. Its options have headers to send, a name, and a way to get a new link once one expires. Where the user is signed in to the link's website, Naqel signs in, and your plugin doesn't see it |
 | `Accounts` | The accounts and tokens of the services your plugin signs in to with `AddAccountProvider`, and of no others |
 | `Websites` | The websites the user is signed in to, with their cookies or a password, for a plugin that needs the sign-in itself, such as for a program it runs. Only with `<NaqelPluginUses>website-accounts</NaqelPluginUses>` in its project |
 | `Transfers` | The transfers there are, and adding one |
@@ -194,7 +194,7 @@ Assert.False(naqel.Resolvers[0].Sources!.CanResolve(new Uri("https://github.com/
 
 | Of `FakeNaqel` | What it's for |
 |---|---|
-| `Settings`, `Entries`, `Accounts`, `Transfers`, `Downloads`, `Environment` | What the plugin finds in Naqel, for the test to set |
+| `Settings`, `Entries`, `Accounts`, `Transfers`, `Http`, `Environment` | What the plugin finds in Naqel, for the test to set |
 | `Resolvers`, `Engines`, `StorageKinds`, `Observers`, `Pages`, … | What the plugin registered |
 | `CheckSettings`, `CheckEntry` | Whether values would be accepted |
 | `RunActionAsync`, `ShowPageAsync` | Pressing its buttons and opening its pages |

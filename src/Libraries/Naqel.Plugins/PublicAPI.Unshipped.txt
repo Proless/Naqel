@@ -823,26 +823,26 @@ Naqel.Plugins.SettingDefinition.IsAddress.get -> bool
 Naqel.Plugins.SettingDefinition.IsAddress.init -> void
 Naqel.Plugins.PluginManifest.OnlyOn.get -> string?
 Naqel.Plugins.PluginManifest.OnlyOn.init -> void
-Naqel.Plugins.IDownloads
-Naqel.Plugins.DownloadOptions
-override Naqel.Plugins.DownloadOptions.ToString() -> string!
-static Naqel.Plugins.DownloadOptions.operator !=(Naqel.Plugins.DownloadOptions? left, Naqel.Plugins.DownloadOptions? right) -> bool
-static Naqel.Plugins.DownloadOptions.operator ==(Naqel.Plugins.DownloadOptions? left, Naqel.Plugins.DownloadOptions? right) -> bool
-override Naqel.Plugins.DownloadOptions.GetHashCode() -> int
-override Naqel.Plugins.DownloadOptions.Equals(object? obj) -> bool
-Naqel.Plugins.DownloadOptions.Equals(Naqel.Plugins.DownloadOptions? other) -> bool
-Naqel.Plugins.DownloadOptions.<Clone>$() -> Naqel.Plugins.DownloadOptions!
-Naqel.Plugins.DownloadOptions.DownloadOptions() -> void
-Naqel.Plugins.IDownloads.SourceOf(System.Uri! link, Naqel.Plugins.DownloadOptions? options = null) -> Naqel.ILinkedSource!
-Naqel.Plugins.DownloadOptions.Identity.get -> string?
-Naqel.Plugins.DownloadOptions.Identity.init -> void
-Naqel.Plugins.DownloadOptions.Name.get -> string?
-Naqel.Plugins.DownloadOptions.Name.init -> void
-Naqel.Plugins.DownloadOptions.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-Naqel.Plugins.DownloadOptions.Headers.init -> void
-Naqel.Plugins.DownloadOptions.Refresh.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Uri!>!>?
-Naqel.Plugins.DownloadOptions.Refresh.init -> void
-Naqel.Plugins.IPluginContext.Downloads.get -> Naqel.Plugins.IDownloads!
+Naqel.Plugins.IHttpSources
+Naqel.Plugins.HttpLinkOptions
+override Naqel.Plugins.HttpLinkOptions.ToString() -> string!
+static Naqel.Plugins.HttpLinkOptions.operator !=(Naqel.Plugins.HttpLinkOptions? left, Naqel.Plugins.HttpLinkOptions? right) -> bool
+static Naqel.Plugins.HttpLinkOptions.operator ==(Naqel.Plugins.HttpLinkOptions? left, Naqel.Plugins.HttpLinkOptions? right) -> bool
+override Naqel.Plugins.HttpLinkOptions.GetHashCode() -> int
+override Naqel.Plugins.HttpLinkOptions.Equals(object? obj) -> bool
+Naqel.Plugins.HttpLinkOptions.Equals(Naqel.Plugins.HttpLinkOptions? other) -> bool
+Naqel.Plugins.HttpLinkOptions.<Clone>$() -> Naqel.Plugins.HttpLinkOptions!
+Naqel.Plugins.HttpLinkOptions.HttpLinkOptions() -> void
+Naqel.Plugins.IHttpSources.SourceOf(System.Uri! link, Naqel.Plugins.HttpLinkOptions? options = null) -> Naqel.ILinkedSource!
+Naqel.Plugins.HttpLinkOptions.Identity.get -> string?
+Naqel.Plugins.HttpLinkOptions.Identity.init -> void
+Naqel.Plugins.HttpLinkOptions.Name.get -> string?
+Naqel.Plugins.HttpLinkOptions.Name.init -> void
+Naqel.Plugins.HttpLinkOptions.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.HttpLinkOptions.Headers.init -> void
+Naqel.Plugins.HttpLinkOptions.Refresh.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Uri!>!>?
+Naqel.Plugins.HttpLinkOptions.Refresh.init -> void
+Naqel.Plugins.IPluginContext.Http.get -> Naqel.Plugins.IHttpSources!
 Naqel.Plugins.WebsiteCookie.Name.get -> string!
 Naqel.Plugins.WebsiteCookie.Name.init -> void
 Naqel.Plugins.WebsiteCookie.Value.get -> string!

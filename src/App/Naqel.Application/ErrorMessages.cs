@@ -36,7 +36,7 @@ internal static partial class ErrorMessages
         ["transfers.moveTo"] = "Choose a location to move the files to",
         ["transfers.copyIntoItself"] = "{path} can't be copied into itself",
         ["transfers.moveNowhere"] = "{path} is already in this folder",
-        ["transfers.nothingUploads"] = "Can't save to {destination}: {scheme} links aren't supported as a destination",
+        ["transfers.noDestinationFor"] = "Can't save to {destination}: {scheme} links aren't supported as a destination",
         ["locations.noKind"] = "{kind} storage isn't available. Install a plugin that provides it",
         ["locations.notAPath"] = "{path} isn't a valid path",
         ["locations.confirmSetting"] = "Confirm the {title} first. The server has {value}",

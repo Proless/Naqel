@@ -4,18 +4,18 @@ using Naqel.Plugins;
 namespace Naqel.Manager;
 
 /// <summary>
-/// The plugins' downloads over HTTP (<see cref="IDownloads"/>), which <c>Naqel.Http</c> does.
+/// The plugins' sources over HTTP (<see cref="IHttpSources"/>), which <c>Naqel.Http</c> reads.
 /// </summary>
 /// <param name="transport">What sends the requests</param>
-public sealed class HttpDownloads(HttpTransport transport) : IDownloads
+public sealed class HttpSources(HttpTransport transport) : IHttpSources
 {
     // By these the source asks for its parts and knows what it got
     private static readonly HashSet<string> Reserved = new(["Range", "If-Range", "Accept-Encoding"], StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc />
-    public ILinkedSource SourceOf(Uri link, DownloadOptions? options = null)
+    public ILinkedSource SourceOf(Uri link, HttpLinkOptions? options = null)
     {
-        options ??= new DownloadOptions();
+        options ??= new HttpLinkOptions();
         var sender = transport;
         if (options.Headers.Count > 0)
         {

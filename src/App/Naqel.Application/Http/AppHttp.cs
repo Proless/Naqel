@@ -6,7 +6,7 @@ using Naqel.Plugins;
 namespace Naqel.Application;
 
 /// <summary>
-/// HTTP, which Naqel does itself: the transfers of <c>http:</c> and <c>https:</c> links, and the downloads plugins ask it for.
+/// HTTP, which Naqel does itself: the transfers of <c>http:</c> and <c>https:</c> links, and the sources plugins ask it for.
 /// </summary>
 internal sealed class AppHttp : IDisposable
 {
@@ -28,7 +28,7 @@ internal sealed class AppHttp : IDisposable
                 return Task.CompletedTask;
             }
         };
-        Downloads = new HttpDownloads(_transport);
+        Sources = new HttpSources(_transport);
         // Describing every link costs a request each; the engine describes a single file itself when it needs its name
         Resolver = new TransferResolver { Sources = new HttpSourceResolver(_transport, describe: false), Targets = new HttpTargetResolver(_transport), Role = ResolverRole.Protocol };
     }
@@ -36,8 +36,8 @@ internal sealed class AppHttp : IDisposable
     /// <summary>Takes the links and upload addresses that no plugin's site does.</summary>
     public TransferResolver Resolver { get; }
 
-    /// <summary>What downloads for the plugins.</summary>
-    public IDownloads Downloads { get; }
+    /// <summary>The sources the plugins get.</summary>
+    public IHttpSources Sources { get; }
 
     /// <summary>Whether a request can carry <paramref name="userAgent"/>.</summary>
     public static bool IsUserAgent(string userAgent) => userAgent.Length <= 1_000 && !string.IsNullOrWhiteSpace(userAgent) && !userAgent.AsSpan().ContainsAnyExcept(Printable);

@@ -38,10 +38,10 @@ public interface IPluginContext
     ITransfers Transfers { get; }
 
     /// <summary>
-    /// Downloads over HTTP, for a plugin whose service hands out links to its files. Those of a website the user signed in to
-    /// are signed in.
+    /// Sources over HTTP, for a plugin whose service hands out links to its files. Links to a website the user signed in to
+    /// are read signed in.
     /// </summary>
-    IDownloads Downloads { get; }
+    IHttpSources Http { get; }
 
     /// <summary>
     /// A folder of the plugin's own for data it keeps, such as a cache, which stays when the plugin is updated.

@@ -1,15 +1,15 @@
 namespace Naqel.Plugins.Testing;
 
 /// <summary>
-/// The downloads over HTTP in a test, which has the content of each link itself: nothing is asked of a server.
+/// The sources over HTTP in a test, which has the content of each link itself: nothing is asked of a server.
 /// </summary>
-public sealed class FakeDownloads : IDownloads
+public sealed class FakeHttpSources : IHttpSources
 {
     private readonly Dictionary<Uri, byte[]> _contents = [];
-    private readonly List<(Uri Link, DownloadOptions Options)> _asked = [];
+    private readonly List<(Uri Link, HttpLinkOptions Options)> _asked = [];
 
     /// <summary>What the plugin asked for, in order.</summary>
-    public IReadOnlyList<(Uri Link, DownloadOptions Options)> Asked => _asked;
+    public IReadOnlyList<(Uri Link, HttpLinkOptions Options)> Asked => _asked;
 
     /// <summary>
     /// Has <paramref name="link"/> lead to <paramref name="content"/>. Any other link leads to nothing, which is found only
@@ -23,23 +23,23 @@ public sealed class FakeDownloads : IDownloads
     }
 
     /// <inheritdoc />
-    public ILinkedSource SourceOf(Uri link, DownloadOptions? options = null)
+    public ILinkedSource SourceOf(Uri link, HttpLinkOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(link);
         if (!link.IsAbsoluteUri || link.Scheme is not ("http" or "https"))
         {
             throw new ArgumentException($"{link} isn't an http or https link", nameof(link));
         }
-        options ??= new DownloadOptions();
+        options ??= new HttpLinkOptions();
         _asked.Add((link, options));
         return new Source(this, link, options);
     }
 
-    private sealed class Source(FakeDownloads downloads, Uri link, DownloadOptions options) : ILinkedSource
+    private sealed class Source(FakeHttpSources http, Uri link, HttpLinkOptions options) : ILinkedSource
     {
         public IReadOnlyList<SourceLink> Links => [new SourceLink(link, IsDirect: true)];
 
-        private byte[] Content => downloads._contents.GetValueOrDefault(link)
+        private byte[] Content => http._contents.GetValueOrDefault(link)
             ?? throw new TransferException($"There's nothing at {link}", TransferErrorKind.NotFound, side: TransferSide.Source);
 
         public Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken) => Task.FromResult(Describe(Content));

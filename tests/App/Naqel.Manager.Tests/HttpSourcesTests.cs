@@ -6,9 +6,9 @@ using Naqel.Plugins;
 namespace Naqel.Manager.Tests;
 
 /// <summary>
-/// What plugins download over HTTP with (<see cref="IDownloads"/>), where it adds to <c>Naqel.Http</c>: the plugin's headers.
+/// What plugins read over HTTP with (<see cref="IHttpSources"/>), where it adds to <c>Naqel.Http</c>: the plugin's headers.
 /// </summary>
-public sealed class HttpDownloadsTests
+public sealed class HttpSourcesTests
 {
     private static readonly Uri Link = new("https://files.test/a.bin");
 
@@ -18,7 +18,7 @@ public sealed class HttpDownloadsTests
         var server = new Server();
         using var client = new HttpClient(server);
         using var transport = new HttpTransport(client);
-        var source = new HttpDownloads(transport).SourceOf(Link, new DownloadOptions
+        var source = new HttpSources(transport).SourceOf(Link, new HttpLinkOptions
         {
             Identity = "files:a",
             Name = "Film.mkv",
@@ -38,7 +38,7 @@ public sealed class HttpDownloadsTests
     [InlineData("Referer", "one\r\nCookie: two", "Referer isn't a header a request can have")]
     public void A_header_that_cant_be_sent_is_refused_at_once(string name, string value, string refused)
     {
-        var error = Assert.Throws<ArgumentException>(() => new HttpDownloads(HttpTransport.Default).SourceOf(Link, new DownloadOptions { Headers = new Dictionary<string, string> { [name] = value } }));
+        var error = Assert.Throws<ArgumentException>(() => new HttpSources(HttpTransport.Default).SourceOf(Link, new HttpLinkOptions { Headers = new Dictionary<string, string> { [name] = value } }));
 
         Assert.Equal(refused, error.Message);
     }
