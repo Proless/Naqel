@@ -1,6 +1,6 @@
 {
   "name": "yt-dlp",
-  "description": "Lädt Videos und Audio von YouTube, Vimeo und mehr als 1.600 anderen Websites mit yt-dlp herunter, das automatisch installiert und aktualisiert wird.",
+  "description": "Videos und Audio von YouTube, Vimeo und mehr als 1.600 anderen Websites als Quellen, mit yt-dlp, das automatisch installiert und aktualisiert wird.",
   "engines": {
     "ytdlp": {
       "title": "yt-dlp"
@@ -54,7 +54,7 @@
       "choices": {
         "original": "Original"
       },
-      "description": "Format für reine Audio-Downloads."
+      "description": "Format für reine Audio-Übertragungen."
     },
     "subtitles": {
       "title": "Untertitel",
@@ -133,13 +133,13 @@
   "settingGroups": {
     "videos": {
       "title": "Videos",
-      "description": "Standardoptionen für Downloads. Vorlagen und einzelne Übertragungen können sie überschreiben."
+      "description": "Standardoptionen für Übertragungen. Vorlagen und einzelne Übertragungen können sie überschreiben."
     }
   },
   "entryKinds": {
     "preset": {
       "title": "Vorlage",
-      "description": "Wiederverwendbare Downloadoptionen für neue Übertragungen. Integrierte Vorlagen: Musik, Maximale Kompatibilität und Archiv.",
+      "description": "Wiederverwendbare Optionen für neue Übertragungen. Integrierte Vorlagen: Musik, Maximale Kompatibilität und Archiv.",
       "settings": {
         "quality": {
           "title": "Qualität",
@@ -302,15 +302,15 @@
     },
     "from": {
       "title": "Startzeit",
-      "description": "Beginn des herunterzuladenden Abschnitts, zum Beispiel 1:30."
+      "description": "Beginn des zu übertragenden Abschnitts, zum Beispiel 1:30."
     },
     "to": {
       "title": "Endzeit",
-      "description": "Ende des herunterzuladenden Abschnitts, zum Beispiel 4:00."
+      "description": "Ende des zu übertragenden Abschnitts, zum Beispiel 4:00."
     },
     "playlist": {
       "title": "Ganze Playlist",
-      "description": "Lädt alle Videos der Playlist in einen Ordner mit ihrem Namen herunter."
+      "description": "Überträgt alle Videos der Playlist in einen Ordner mit ihrem Namen."
     },
     "videos": {
       "title": "Videos"
@@ -497,14 +497,14 @@
       },
       "actions": {
         "download": {
-          "title": "Herunterladen"
+          "title": "Weiter"
         }
       }
     }
   },
   "errors": {
     "noQuality": "Keine Videoqualität ausgewählt",
-    "missing": "{count, plural, one {# Video} other {# Videos}} von {total} nicht heruntergeladen: {reason}",
+    "missing": "{count, plural, one {# Video} other {# Videos}} von {total} nicht übertragen: {reason}",
     "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
     "signInAgain": "{reason} Die Anmeldung bei der Website ist möglicherweise abgelaufen. Melden Sie sich unter „Konten“ erneut an und versuchen Sie es dann noch einmal.",
     "signInWithCookies": "{reason} yt-dlp kann sich bei dieser Website nicht mit Benutzername und Passwort anmelden. Melden Sie sich unter „Konten“ mit Cookies an und versuchen Sie es dann erneut."

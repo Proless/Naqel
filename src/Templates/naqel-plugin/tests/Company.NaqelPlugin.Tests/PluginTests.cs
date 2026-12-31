@@ -43,13 +43,13 @@ public sealed class PluginTests : IAsyncDisposable
 
         var refused = Assert.Throws<TransferException>(() => Resolver.ResolveAsync(new Uri("https://github.com/acme/tools/tree/main/docs"), ResolveContext.Default, TestContext.Current.CancellationToken));
 
-        Assert.StartsWith("GitHub kann keinen Ordner herunterladen", refused.Message);
+        Assert.StartsWith("GitHub kann keinen Ordner bereitstellen", refused.Message);
     }
 
     [Fact]
     public void Every_text_is_translated() =>
         Assert.Empty(_naqel.FindTranslationProblems(["de"], new PluginTexts
         {
-            Messages = new Dictionary<string, string> { ["folder"] = "GitHub can't download a folder. Use the link to the repository or to a file." }
+            Messages = new Dictionary<string, string> { ["folder"] = "GitHub can't provide a folder. Use the link to the repository or to a file." }
         }));
 }

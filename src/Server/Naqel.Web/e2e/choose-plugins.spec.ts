@@ -30,7 +30,7 @@ test('a new Naqel offers its plugins once, none chosen, and New finds the one a 
   await page.goto('/transfers')
   await pasteLinks(page, webPage)
   await expect(page).toHaveURL('/transfers')
-  await expect(itemIn(page, webPage).getByTestId('page-only')).toContainText('Only the page itself will be downloaded.')
+  await expect(itemIn(page, webPage).getByTestId('page-only')).toContainText('Only the page itself will be transferred.')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-page-only.png` })
   await itemIn(page, webPage).getByRole('button', { name: 'Find a plugin for videos' }).click()

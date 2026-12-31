@@ -313,7 +313,7 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   await page.getByRole('option', { name: /1080p/ }).click()
   await page.route('**/api/v1/settings/work-folder', (route) => route.fulfill({ json: { path: '/data/work', source: 'Configuration', limit: 100e6, used: 0, total: 500e9, startedWith: '/data/work' } }))
   const tooSmall = 'Me at the zoo may need up to 104 MB in the work folder, which holds 100 MB at most'
-  await sendTo(page, 'Upload link…')
+  await sendTo(page, 'Link…')
   await expect(adding.getByTestId('new-total')).toContainText(tooSmall)
   await sendTo(page, /downloads/)
   await expect(adding.getByTestId('new-total')).toHaveText('6 transfers')
@@ -445,9 +445,9 @@ test('a link alone can go to another resolver than the others, and a torrent to 
   const adding = newOf(page)
   await pasteLinks(page, album, other, file)
   // What's uploaded goes in order, which a torrent is slower with
-  const inOrder = 'BitTorrent downloads files sequentially to this destination, which may be slower.'
-  await sendTo(page, 'Upload link…')
-  await expect(adding.getByTestId('new-to-field')).toContainText(`${inOrder} Seeding isn't available after the upload.`)
+  const inOrder = 'BitTorrent transfers files sequentially to this destination, which may be slower.'
+  await sendTo(page, 'Link…')
+  await expect(adding.getByTestId('new-to-field')).toContainText(`${inOrder} Seeding isn't available for this destination.`)
   await sendTo(page, /downloads/)
   await expect(adding.getByTestId('new-to-field')).not.toContainText(inOrder)
   await adding.getByTestId('new-more').click()

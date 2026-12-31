@@ -49,9 +49,9 @@ public sealed class BitTorrentPlugin : INaqelPlugin
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
-        registry.AddSettingGroup(new SettingGroup(SeedingGroup, "Seeding") { Description = "Upload behavior after a download completes." });
+        registry.AddSettingGroup(new SettingGroup(SeedingGroup, "Seeding") { Description = "Upload behavior after a transfer completes." });
         registry.AddSettingGroup(new SettingGroup(NetworkGroup, "Network") { Description = "Peer discovery and incoming connections." });
-        registry.AddSettingGroup(new SettingGroup(StorageGroup, "Storage") { Description = "Disk space for torrents saved to WebDAV locations and upload links." });
+        registry.AddSettingGroup(new SettingGroup(StorageGroup, "Storage") { Description = "Disk space for torrents saved to WebDAV locations and links." });
         registry.AddSettings(new SettingSet(
         [
             new SettingDefinition(SeedRatioSetting, "Seeding ratio", SettingKind.Number)
@@ -86,7 +86,7 @@ public sealed class BitTorrentPlugin : INaqelPlugin
             },
             new SettingDefinition(BufferSizeSetting, "Buffer size (MB)", SettingKind.Number)
             {
-                Description = "Maximum disk space per torrent. Files larger than half the buffer are downloaded again if the upload is interrupted.",
+                Description = "Maximum disk space per torrent. Files larger than half the buffer are transferred again if saving is interrupted.",
                 Default = DefaultBufferSize.ToString(CultureInfo.InvariantCulture),
                 Group = StorageGroup
             }

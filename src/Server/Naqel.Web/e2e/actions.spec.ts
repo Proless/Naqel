@@ -212,7 +212,7 @@ test('New sends files picked in a location to another, and the page shows them b
   await expect(adding.getByTestId('new-total')).toContainText('1 transfer, 2.1 MB')
 
   // A link to upload to is checked before anything is sent
-  await sendTo(page, 'Upload link…')
+  await sendTo(page, 'Link…')
   await adding.getByLabel('Link', { exact: true }).fill('dav.example.test')
   await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(adding.getByText('“dav.example.test” isn\'t a valid link.')).toBeVisible()

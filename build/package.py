@@ -110,9 +110,10 @@ Recommends: libnotify-bin
 Section: net
 Priority: optional
 Homepage: https://github.com/Proless/Naqel
-Description: Download and upload manager
- Naqel downloads, uploads, copies and moves files over HTTP, BitTorrent, WebDAV,
- SFTP, SMB and more, which plugins add. It can also manage a Naqel Server.
+Description: Hub for data transfers
+ Naqel transfers files between links, servers, network shares and folders, over
+ HTTP, and over SFTP, SMB, WebDAV, BitTorrent and more, which plugins add. It can
+ also manage a Naqel Server.
 """, encoding="utf-8", newline="\n")
     run("dpkg-deb", "--root-owner-group", "--build", root, target)
 

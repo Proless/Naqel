@@ -2,10 +2,13 @@
 
 [![CI](https://github.com/Proless/Naqel/actions/workflows/ci.yml/badge.svg)](https://github.com/Proless/Naqel/actions/workflows/ci.yml)
 
-Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server or a NAS. The desktop app works on its own, and can also manage a Naqel Server. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent. Later, an Android app will manage a server. macOS and iOS aren't supported.
+Naqel (ناقل, "carrier") is a self-hosted hub for data transfers. It moves data from any source to any destination: between websites, servers, network shares and cloud storage, inside your network or outside it. It manages all transfers in one place, with one queue, the same limits, checks and errors for each. Downloads, uploads, copies and moves are all transfers.
+
+It comes as a server with a web UI and a REST API, and as a desktop app for Windows and Linux, which works on its own and can also manage a Naqel Server. Plugins add protocols, services and kinds of storage. Later, an Android app will manage a server. macOS and iOS aren't supported.
 
 > **Status:** in development, with *edge* builds for trying it out. The [roadmap](ROADMAP.md) says what comes before the first stable release.
 >
+> - **What it transfers today:** from and to HTTP links, folders, network shares (SMB), SFTP and WebDAV servers; and from torrents, video sites and file hosts. More kinds of storage, transfers that repeat and schedules are planned.
 > - **The libraries** Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own.
 > - **The desktop app** runs on its own on Windows and Linux: transfers, storage locations, plugins from a catalog, accounts and settings, with a tray icon, notifications, starting with the system, and link handling. It can also switch to a Naqel Server and manage it.
 > - **The server** runs Naqel as a service with a REST API, live events, and an optional password with API keys.
@@ -13,19 +16,21 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 
 ## What Naqel does
 
-- **Downloads and uploads in one place:** one queue, speed limits and connections, the same progress and errors for every kind of job, and transfers that continue after a restart.
-- **Many protocols:** HTTP built in, then FTP, SFTP, WebDAV, SMB, S3 and tus, each a plugin that follows its standard.
+- **From any source to any destination:** either can be a link or a storage location, whatever protocol it speaks. A transfer between two servers works as one to your own disk does.
+- **All transfers in one place:** one queue, speed limits and connections, the same progress and errors for each, and transfers that go on after a restart.
+- **Storage locations:** local folders, network shares, SFTP and WebDAV servers, set up once, to transfer to and from, and to look through.
+- **Careful with your data:** a file gets its name only once it's whole, can be read back and compared, and a move deletes the original only after that.
+- **Many protocols:** HTTP is built in, and SFTP, WebDAV and SMB are plugins that follow their standards. FTP, S3 and tus are planned.
 - **Only what you want:** Naqel comes without plugins. You choose them, and each is updated on its own.
-- **Many sites and services:** plugins for cloud drives, file hosters, and video, audio and podcast sites, which know each site's links, sign-in and content.
-- **Other engines:** BitTorrent through MonoTorrent, managed like any other job.
-- **Storage locations:** save to local folders, network shares, FTP, SFTP, WebDAV or cloud drives, set up once.
+- **For scripts and other apps:** a REST API with everything the UI can do, live events, and webhooks.
+- **Sites, services and other engines:** plugins such as those for file hosts, video sites and BitTorrent, whose transfers are managed like any other.
 - **Notifications:** ntfy topics, Gotify servers or webhooks told when a transfer completes or fails, each service a plugin of its own, with as many of each as you like, each with its own events and a test notification; a webhook with its own authentication.
 - **Desktop and server alike:** both for one user with one setup, sharing all their logic. One UI for both: the web UI, in the desktop app's window and in a browser for the server, which also has a REST API for other apps and automation.
 
 ```
  Naqel Desktop (web UI in a window)       Naqel Server (REST API, Vue web UI)
              └──────────── the same core ────────────┘
-          jobs, queue, plugins, engines, storage locations
+       transfers, queue, plugins, engines, storage locations
                                │
         Naqel.Core and protocol libraries such as Naqel.Http
 ```
@@ -61,7 +66,7 @@ dotnet run --project src/Desktop/Naqel.Desktop    # or the desktop app
 
 On Linux the desktop app also needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu, `webkit2gtk4.1` on Fedora). [Development](docs/contributing/development.md) says more, and what to do when something doesn't work.
 
-By itself Naqel downloads and uploads over HTTP. All else is a [plugin](docs/plugins/README.md), and the first start offers Naqel's own to choose from: BitTorrent, yt-dlp, Real-Debrid, WebDAV, SFTP, SMB, ntfy, Gotify and Webhook. The desktop app saves to your Downloads folder unless told otherwise.
+By itself Naqel transfers over HTTP and between folders. All else is a [plugin](docs/plugins/README.md), and the first start offers Naqel's own to choose from: BitTorrent, yt-dlp, Real-Debrid, WebDAV, SFTP, SMB, ntfy, Gotify and Webhook. The desktop app saves to your Downloads folder unless told otherwise.
 
 ### The libraries
 

@@ -58,7 +58,7 @@ internal sealed class LinuxAutostart(Launch launch, string configHome) : IAutost
         "[Desktop Entry]",
         "Type=Application",
         "Name=Naqel",
-        "Comment=Downloads and uploads",
+        "Comment=Transfers between links, servers and storage",
         $"Exec={launch.DesktopExec(CommandLine.MinimizedOption)}",
         "Terminal=false",
         "X-GNOME-Autostart-enabled=true",

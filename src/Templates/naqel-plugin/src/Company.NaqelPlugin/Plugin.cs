@@ -13,9 +13,9 @@ public sealed class Plugin : INaqelPlugin
     {
         registry.AddSettings(new SettingSet(
         [
-            new SettingDefinition(RepositoriesSetting, "Download repositories", SettingKind.Boolean)
+            new SettingDefinition(RepositoriesSetting, "Repositories as ZIP files", SettingKind.Boolean)
             {
-                Description = "Downloads a link to a repository as a ZIP file.",
+                Description = "A link to a repository transfers it as a ZIP file.",
                 Default = "true"
             }
         ]));

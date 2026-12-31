@@ -9,7 +9,7 @@
 		<!-- Its own version, whatever Naqel's is: raised when it, or a library it carries, changes -->
 		<VersionPrefix>0.4.0</VersionPrefix>
 		<Title>BitTorrent</Title>
-		<Description>Downloads magnet links and torrent files over BitTorrent, and seeds them, with MonoTorrent.</Description>
+		<Description>Magnet links and torrent files as sources, and seeding, with MonoTorrent.</Description>
 		<NaqelPluginCategory>protocol</NaqelPluginCategory>
 		<PackageTags>bittorrent torrent magnet</PackageTags>
 	</PropertyGroup>

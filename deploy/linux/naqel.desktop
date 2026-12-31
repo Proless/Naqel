@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Naqel
-Comment=Downloads and uploads
+Comment=Transfers between links, servers and storage
 Exec=/usr/bin/naqel %U
 Icon=naqel
 Terminal=false

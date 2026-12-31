@@ -433,7 +433,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
         var folder = Path.Combine(DownloadsFolder, FakeYtDlp.PlaylistTitle);
         // First, as it says why where it failed for something else
-        Assert.Equal("1 of 3 videos couldn't be downloaded: [fake] v1: Private video", failed.Error!.Message);
+        Assert.Equal("1 of 3 videos couldn't be transferred: [fake] v1: Private video", failed.Error!.Message);
         Assert.Equal(["One [v0].mp4", "Three [v2].mp4"], NamesIn(folder));
         Assert.Equal((TransferErrorKind.Unauthorized, "errors.missing", "1", "3", "[fake] v1: Private video"),
             (failed.Error.Kind, failed.Error.Key, failed.Error.Arguments["count"], failed.Error.Arguments["total"], failed.Error.Arguments["reason"]));

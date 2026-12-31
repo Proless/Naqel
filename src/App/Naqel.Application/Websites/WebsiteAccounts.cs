@@ -438,7 +438,7 @@ internal sealed class WebsiteAccounts(Firefox firefox, TimeProvider time) : IAcc
                 new SettingDefinition(UserField, "User name", SettingKind.Text) { Required = true, VisibleWhen = new SettingCondition(MethodField, [PasswordMethod]) },
                 new SettingDefinition(PasswordField, "Password", SettingKind.Secret) { Required = true, VisibleWhen = new SettingCondition(MethodField, [PasswordMethod]) }
             ]),
-            new TextBlock("Sites may block accounts with heavy download activity. Using a secondary account is recommended.") { Key = PromptKey + ".text" },
+            new TextBlock("Sites may block accounts with heavy activity. Using a secondary account is recommended.") { Key = PromptKey + ".text" },
             new ActionsBlock([new ViewAction("help", "How to get cookies") { Url = Help }, new ViewAction(SignInAction, "Sign in") { Kind = ActionKind.Primary }])
         ];
         if (problem != null)

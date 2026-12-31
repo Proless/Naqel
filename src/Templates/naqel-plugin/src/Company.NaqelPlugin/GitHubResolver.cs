@@ -4,7 +4,7 @@ using Naqel.Plugins;
 namespace PLUGIN_NAMESPACE;
 
 /// <summary>
-/// Turns a link to a page on GitHub into the link of what it shows, which Naqel then downloads: a file's, or a
+/// Turns a link to a page on GitHub into the link of what it shows, which Naqel then transfers: a file's, or a
 /// repository's as a ZIP file.
 /// </summary>
 internal sealed class GitHubResolver(IPluginSettings settings, IPluginLocalizer localizer) : ISourceResolver
@@ -25,7 +25,7 @@ internal sealed class GitHubResolver(IPluginSettings settings, IPluginLocalizer 
             [var owner, var repository] => $"{owner}/{repository}/archive/HEAD.zip",
             [var owner, var repository, "blob", .. var path] => $"{owner}/{repository}/raw/{string.Join('/', path)}",
             _ => throw new TransferException(
-                localizer.Format("folder", "GitHub can't download a folder. Use the link to the repository or to a file."),
+                localizer.Format("folder", "GitHub can't provide a folder. Use the link to the repository or to a file."),
                 TransferErrorKind.Unsupported, isTransient: false)
         };
         // Naqel's own HTTP takes it from here

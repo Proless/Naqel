@@ -1,6 +1,12 @@
 # Naqel
 
-Naqel (ناقل, "carrier") is a download and upload manager with two implementations that share all their logic: a desktop app, complete on its own, that can also act as a Naqel Server's UI; and the server, the same app as a self-hosted service with a REST API and a web UI. Both are for one user with one setup, and build on .NET libraries (`Naqel.Core`, `Naqel.Http`) anyone can use on their own. The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms aren't supported, so don't add code for them.
+Naqel (ناقل, "carrier") is a self-hosted hub for data transfers: it moves data from any source to any destination, between protocols, services and storage, inside a network or outside it. It has two implementations that share all their logic: a desktop app, complete on its own, that can also act as a Naqel Server's UI; and the server, the same app as a self-hosted service with a REST API and a web UI. Both are for one user with one setup, and build on .NET libraries (`Naqel.Core`, `Naqel.Http`) anyone can use on their own. The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms aren't supported, so don't add code for them.
+
+**Everything is a transfer** from a source to a destination, in the code, its comments, the texts and the plugins:
+
+- Naqel *transfers*. *Download* and *upload* are two of a transfer's types, beside *copy* and *move*, and are said only of the type, of what HTTP or another protocol itself does, and of what a person does in a browser. Never call Naqel a download manager, nor build something that works only for downloads.
+- What a transfer starts from is its *source*, and where it goes its *destination*. Either can be a link or a location; *link* is only for a link.
+- A plugin adds sources, destinations, storage or a service; say that of it, not that it downloads. The words are in the [UI design guide](docs/contributing/ui-design.md#one-word-for-each-thing).
 
 One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the desktop app's; build UI features there only.
 

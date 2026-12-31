@@ -30,7 +30,7 @@ Look at the transfer first: *Details* says what went wrong, and whether Naqel tr
 | *Unauthorized*, though the link opens in your browser | You're signed in there, and Naqel isn't. [Sign in to the site](using.md#sign-in-to-websites) |
 | *Not enough space*, or *Waiting for disk space* | Make room. For *Waiting for the work folder*, see [the work folder](using.md#the-work-folder) |
 | *links aren't supported* | No plugin takes them. [Install one](plugins/README.md#installing-them) |
-| Only a web page was downloaded | The link leads to a page, not to the file. Copy the link of the download itself, or for a video choose *Search for videos with yt-dlp* in its row, or *Find a plugin for videos* while yt-dlp isn't installed |
+| Only a web page was transferred | The link leads to a page, not to the file. Copy the link of the file itself, or for a video choose *Search for videos with yt-dlp* in its row, or *Find a plugin for videos* while yt-dlp isn't installed |
 | *Source changed* | The file on the server is another one than when the transfer began. Retry it to start over |
 | *Too many requests*, or a transfer that says when it's tried again | The site wants you to wait. Lower *Simultaneous transfers per site* if it happens often |
 | A file already there is numbered, such as `report (1).pdf` | *If the file exists* is *Keep both*. Change it in the settings |
@@ -41,7 +41,7 @@ Look at the transfer first: *Details* says what went wrong, and whether Naqel tr
 |---|---|
 | *Sign in to confirm you're not a bot*, or a video for members only | [Sign in to the site](../plugins/yt-dlp/README.md#signing-in-to-a-site) |
 | It worked yesterday | Sites change often. *Update yt-dlp* in the plugin's settings gets the newest |
-| *DRM* | It's protected against copying, and can't be downloaded |
+| *DRM* | It's protected against copying, and can't be transferred |
 | The first video doesn't start for a while | Naqel fetches yt-dlp and what it needs first, about 500 MB |
 
 ## Torrents

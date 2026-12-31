@@ -12,7 +12,7 @@
 	<PropertyGroup>
 		<Version>1.0.0</Version>
 		<Title>PLUGIN_TITLE</Title>
-		<Description>Downloads files and repositories from their pages on GitHub.</Description>
+		<Description>Files and repositories on GitHub as sources, by the links of their pages.</Description>
 		<Authors>PLUGIN_AUTHORS</Authors>
 		<NaqelPluginCategory>file-host</NaqelPluginCategory>
 		<!-- <PackageProjectUrl>https://example.com</PackageProjectUrl> -->

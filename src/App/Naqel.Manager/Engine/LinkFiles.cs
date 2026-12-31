@@ -37,7 +37,7 @@ internal static class LinkFiles
                     [
                         new NoticeBlock(NoticeTone.Info, "File selection unavailable")
                         {
-                            Text = "The link contains too many files to list. All files will be downloaded.",
+                            Text = "The link contains too many files to list. All files will be transferred.",
                             Key = "notices.tooManyFiles"
                         }
                     ]

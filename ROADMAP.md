@@ -11,6 +11,7 @@ So far there are previews only, for trying Naqel out. Nothing made with one is k
 3. **A review of all the code,** for quality and security. The libraries drop .NET Framework and older versions of .NET. *Done.*
 4. **The plugin system:** a review of its contracts before others build on them. *Done.* Then plugins on their own: none comes with Naqel, each has releases of its own, and any can use the user's website accounts. *Done.*
 5. **Documentation for users:** installing, running a server, settings, plugins, what to do when something goes wrong, and writing a plugin, from a template. *Done.*
+6. **Transfers first:** Naqel is a hub for transfers from any source to any destination, not a download manager. One name for a transfer and its source in the texts, the code, the API and the plugin contracts. Then what so far fits downloads best: limits that count both ends of a transfer, its type in the API and in webhooks, rules by where something comes from, and copying again without what's unchanged.
 
 It also needs:
 
@@ -20,6 +21,8 @@ It also needs:
 
 ## After that
 
+- **Transfers that repeat:** a saved transfer, with its source, destination and options and a filter for its files, run by hand, over the API, at a time, when a new file is there, after another transfer, or by a webhook. Mirroring a folder, with a preview of what it would delete, and a history of what ran.
+- **API keys** limited to some operations or locations, for automation.
 - **More places to transfer to and from:** FTP, S3, Azure Blob and tus.
 - **Services that are signed in to through a browser** (OAuth), such as cloud drives, on a server too.
 - **Linked servers:** a Naqel Server as a location of another Naqel. Reading and writing its files over the API is built.
@@ -31,9 +34,8 @@ It also needs:
 ## Not planned
 
 - Getting around copy protection or a site's terms.
-- Working on files after a download, such as unpacking or converting them.
-- Transfers by the clock, such as at night only.
-- Following a channel, a feed or a folder for what's new in it.
+- Working on files after a transfer, such as unpacking or converting them.
+- Following a channel or a feed for what's new in it.
 - Several users or roles on one server.
 - Ordering the queue by hand.
 - macOS and iOS.

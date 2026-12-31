@@ -36,7 +36,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     /// <summary>The key of the error when the user didn't choose a quality, in the plugin's catalogs.</summary>
     public const string NoQualityKey = "errors.noQuality";
 
-    /// <summary>The key of the error when some of a playlist's videos couldn't be downloaded, in the plugin's catalogs.</summary>
+    /// <summary>The key of the error when some of a playlist's videos couldn't be transferred, in the plugin's catalogs.</summary>
     public const string MissingKey = "errors.missing";
 
     // More open connections than this only make sites suspicious
@@ -315,7 +315,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             Blocks =
             [
                 new FieldsBlock([description.QualityToAsk(_engine.JobSettings.Single(setting => setting.Key == YtDlpEngine.QualitySetting))]),
-                new ActionsBlock([new ViewAction(DownloadAction, "Download") { Kind = ActionKind.Primary }])
+                new ActionsBlock([new ViewAction(DownloadAction, "Continue") { Kind = ActionKind.Primary }])
             ]
         })
         { JobId = Id };
@@ -852,7 +852,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
 
     // Some of a playlist's videos couldn't be had; the others are saved
     private sealed class SomeMissingException(int count, int total, TransferException why)
-        : TransferException($"{count} of {total} videos couldn't be downloaded: {why.Message}", why.Kind, why.IsTransient, why.Side, why.RetryDelay, why)
+        : TransferException($"{count} of {total} videos couldn't be transferred: {why.Message}", why.Kind, why.IsTransient, why.Side, why.RetryDelay, why)
     {
         public IReadOnlyDictionary<string, string> Arguments { get; } = new Dictionary<string, string>
         {

@@ -1,8 +1,8 @@
 # Videos with yt-dlp
 
-The *yt-dlp* plugin downloads videos and their sound from YouTube, Vimeo and more than 1,600 other sites. Paste a link in *New transfer*, choose a quality or a [preset](#presets), and add it.
+With the *yt-dlp* plugin, videos and their sound from YouTube, Vimeo and more than 1,600 other sites are sources of transfers. Paste a link in *New transfer*, choose a quality or a [preset](#presets), and add it.
 
-Download only what you may: a site's terms and the law where you live still apply.
+Transfer only what you may: a site's terms and the law where you live still apply.
 
 - [Which links go to it](#which-links-go-to-it)
 - [What New transfer offers](#what-new-transfer-offers)
@@ -17,7 +17,7 @@ It runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for the links it takes. Naqel
 
 ## Which links go to it
 
-Those of every site yt-dlp knows, which it says itself, anew with each new version; a list of them comes with the plugin for a Naqel that doesn't have yt-dlp yet. Sites yt-dlp marks as broken, those it knows only to refuse, and plain files, such as a picture or an archive, aren't among them. For a link that looks like a web page of any other site, *New transfer* offers *Search for videos with yt-dlp*, which finds a video built into many pages; where it finds none, the page itself is downloaded. yt-dlp can also be chosen for all links of *New transfer*, as the resolver behind *More options*. Films protected against copying (DRM), such as Netflix', can't be downloaded, and yt-dlp says so.
+Those of every site yt-dlp knows, which it says itself, anew with each new version; a list of them comes with the plugin for a Naqel that doesn't have yt-dlp yet. Sites yt-dlp marks as broken, those it knows only to refuse, and plain files, such as a picture or an archive, aren't among them. For a link that looks like a web page of any other site, *New transfer* offers *Search for videos with yt-dlp*, which finds a video built into many pages; where it finds none, the page itself is transferred. yt-dlp can also be chosen for all links of *New transfer*, as the resolver behind *More options*. Films protected against copying (DRM), such as Netflix', can't be downloaded, and yt-dlp says so.
 
 ## What *New transfer* offers
 
