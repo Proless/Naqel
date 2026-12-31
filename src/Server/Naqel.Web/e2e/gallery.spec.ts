@@ -38,7 +38,7 @@ test('a transfer in every state', async ({ page }) => {
   await expect(group(page, 'in-progress').locator('[data-transfer]')).toHaveCount(4)
   const first = row(page, 'g1')
   await expect(first).toContainText('Download')
-  await expect(first).toContainText(/releases\.ubuntu\.com\s*downloads/)
+  await expect(first).toContainText(/releases\.ubuntu\.com\s*files/)
   await expect(first).toContainText('12.4 MB/s')
   await expect(first).toContainText('6 min 10 s left')
   await expect(first).toContainText('1.2 GB of 5.8 GB')

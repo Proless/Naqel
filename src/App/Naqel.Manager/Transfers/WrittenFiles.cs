@@ -24,11 +24,13 @@ internal sealed class WrittenFiles(Action freed)
     /// <param name="destination">Where it saves to</param>
     /// <param name="target">What that resolved to for the file</param>
     /// <param name="about">What's known of the content</param>
+    /// <param name="waits">Whether it waits for another transfer that writes the file also where it's not to replace it, to see then
+    /// whether that's one to skip</param>
     /// <param name="cancellationToken">Stops looking for a free name</param>
     /// <returns>The target to write with, and what to dispose of once it's written; <c>null</c> for one that's no file</returns>
-    /// <exception cref="FileInUseException">Another transfer writes the file it's to replace, and it's to wait for that</exception>
+    /// <exception cref="FileInUseException">Another transfer writes the file it's to replace or to skip, and it's to wait for that</exception>
     /// <exception cref="TransferException">Another transfer writes the file, and it's to fail when there's one</exception>
-    public async Task<(ITransferTarget Target, IDisposable? Claim)> ClaimAsync(string transferId, Uri destination, ITransferTarget target, SourceInfo about, CancellationToken cancellationToken)
+    public async Task<(ITransferTarget Target, IDisposable? Claim)> ClaimAsync(string transferId, Uri destination, ITransferTarget target, SourceInfo about, bool waits, CancellationToken cancellationToken)
     {
         if (TargetFile.Of(target, destination, about) is not { } file)
         {
@@ -37,7 +39,7 @@ internal sealed class WrittenFiles(Action freed)
         var key = file.KeyOf(file.Path);
         if (file.Mode != WriteMode.KeepBoth)
         {
-            var waits = file.Mode == WriteMode.Overwrite;
+            waits |= file.Mode == WriteMode.Overwrite;
             return TryTake(transferId, key, alone: true, waits ? file.Name : null) is { } claim ? (target, claim)
                 : throw (waits ? new FileInUseException(file.Name)
                     : new TransferException($"Another transfer is saving '{file.Name}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target));

@@ -98,7 +98,7 @@ export function usingAmong(transfers: Iterable<TransferInfo>, location: string, 
     if (to?.name !== location) continue
     if (has(to.folder)) return transfer
     // Only what's there already, by the name it got, as another file may have the one it was to get
-    const saved = transfer.progress.files.filter((file) => file.done && file.location).map((file) => ({ path: pathIn(to.folder, file.path || file.name), shown: shownPath(file.location!) }))
+    const saved = transfer.progress.files.filter((file) => file.done && !file.skipped && file.location).map((file) => ({ path: pathIn(to.folder, file.path || file.name), shown: shownPath(file.location!) }))
     if (saved.some(({ path, shown }) => (shown === path || shown.endsWith(`/${path}`)) && has(path))) return transfer
   }
   return null

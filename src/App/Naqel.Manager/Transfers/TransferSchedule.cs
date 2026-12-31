@@ -1,14 +1,15 @@
+using Naqel.Files;
 using Naqel.Plugins;
 
 namespace Naqel.Manager;
 
 /// <summary>
-/// Which queued transfers start, and when: in the order they were added, while fewer than allowed run, at all and from one
-/// host; those that wait for a time, or for another from their host to end, are passed over until then. Everything but the
+/// Which queued transfers start, and when: in the order they were added, while fewer than allowed run, at all and with either
+/// of their ends; those that wait for a time, or for another with one of their ends to be done, are passed over until then. Everything but the
 /// maximums is only under the transfers' lock.
 /// </summary>
 /// <param name="transfers">The manager's transfers</param>
-/// <param name="resolvers">Say where a transfer's content comes from</param>
+/// <param name="resolvers">Say where the content of a transfer's link comes from</param>
 /// <param name="locations">Say whether what a transfer reads from and saves to is there</param>
 /// <param name="files">Say whether another transfer writes the file one is to replace</param>
 /// <param name="workFolders">Say whether the folder transfers work in is there, and has room</param>
@@ -32,7 +33,7 @@ internal sealed class TransferSchedule(TransferTable transfers, ResolverCatalog 
         set => Volatile.Write(ref _maxActive, value);
     }
 
-    /// <summary>How many transfers may run at once from one host, 0 for no limit.</summary>
+    /// <summary>How many transfers may run at once with one site or server, 0 for no limit.</summary>
     public int MaxActivePerHost
     {
         get => Volatile.Read(ref _maxActivePerHost);
@@ -59,10 +60,10 @@ internal sealed class TransferSchedule(TransferTable transfers, ResolverCatalog 
                 break;
             }
             known ??= resolvers.All;
-            activeByHost ??= transfers.All.Where(running => running.Info.State.IsActive()).Select(running => HostOf(running, known)?.Name).OfType<string>()
-                .CountBy(name => name, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
-            var host = HostOf(transfer, known);
-            if (host != null && (host.MaxActiveTransfers ?? MaxActivePerHost) is > 0 and var most && activeByHost.GetValueOrDefault(host.Name) >= most)
+            activeByHost ??= transfers.All.Where(running => running.Info.State.IsActive()).SelectMany(running => HostsOf(running, known))
+                .CountBy(host => host.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+            var hosts = HostsOf(transfer, known);
+            if (hosts.Exists(host => (host.MaxActiveTransfers ?? MaxActivePerHost) is > 0 and var most && activeByHost.GetValueOrDefault(host.Name) >= most))
             {
                 continue;
             }
@@ -76,7 +77,7 @@ internal sealed class TransferSchedule(TransferTable transfers, ResolverCatalog 
             if (transfer.Info.State.IsActive())
             {
                 active++;
-                if (host != null)
+                foreach (var host in hosts)
                 {
                     activeByHost[host.Name] = activeByHost.GetValueOrDefault(host.Name) + 1;
                 }
@@ -244,9 +245,23 @@ internal sealed class TransferSchedule(TransferTable transfers, ResolverCatalog 
         await transfers.ChangeAsync(transfer, transfer.Info with { State = TransferStatus.Preparing, WaitsUntil = null, Error = null }, TransferEventKind.Started).ConfigureAwait(false);
     }
 
-    // Where a transfer's content comes from, as its resolver says, or else the host in its link; none for this side's own files
-    // and a link without one, such as a magnet link
-    private static TransferHost? HostOf(ManagedTransfer transfer, IReadOnlyList<CatalogResolver> known)
+    // Both ends of a transfer, as far as they're counted, or the one where they're the same
+    private List<TransferHost> HostsOf(ManagedTransfer transfer, IReadOnlyList<CatalogResolver> known)
+    {
+        var hosts = new List<TransferHost>(2);
+        if (SourceOf(transfer, known) is { } source)
+        {
+            hosts.Add(source);
+        }
+        if (EndOf(transfer.Info.Destination) is { } destination && !hosts.Exists(host => string.Equals(host.Name, destination.Name, StringComparison.OrdinalIgnoreCase)))
+        {
+            hosts.Add(destination);
+        }
+        return hosts;
+    }
+
+    // Where a transfer's content comes from, as its resolver says, or else its source
+    private TransferHost? SourceOf(ManagedTransfer transfer, IReadOnlyList<CatalogResolver> known)
     {
         var source = transfer.Info.Source;
         try
@@ -260,12 +275,25 @@ internal sealed class TransferSchedule(TransferTable transfers, ResolverCatalog 
         catch (Exception)
 #pragma warning restore CA1031
         {
-            // The link's own, then
+            // The source's own, then
         }
-        if (!source.IsAbsoluteUri || source.IsFile || source.Scheme == StorageLocations.Scheme || source.IdnHost is not { Length: > 0 } name)
+        // Another engine only opens what's in a location, such as a torrent file, and gets the content elsewhere
+        return source.IsAbsoluteUri && source.Scheme == StorageLocations.Scheme && transfer.Engine is not NaqelEngine ? null : EndOf(source);
+    }
+
+    // A location, or the host in a link; none for a folder of this computer that has no limit of its own, and for a link
+    // without a host, such as a magnet link
+    private TransferHost? EndOf(Uri end)
+    {
+        if (!end.IsAbsoluteUri || end.IsFile)
         {
             return null;
         }
-        return new TransferHost(name.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? name[4..] : name);
+        if (end.Scheme == StorageLocations.Scheme)
+        {
+            return locations.Find(end.Host) is { } location && (location.MaxActiveTransfers != null || location.Storage is not FileStorage)
+                ? new TransferHost($"{StorageLocations.Scheme}:{location.Name}") { MaxActiveTransfers = location.MaxActiveTransfers } : null;
+        }
+        return end.IdnHost is { Length: > 0 } name ? new TransferHost(name.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? name[4..] : name) : null;
     }
 }

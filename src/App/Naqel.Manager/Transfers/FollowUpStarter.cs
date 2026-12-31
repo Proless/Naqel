@@ -22,7 +22,7 @@ internal sealed class FollowUpStarter(TransferManager manager) : ITransferObserv
 
         var continued = new List<string>();
         var problems = new List<string>();
-        foreach (var file in transfer.Progress.Files.Where(file => file.Done))
+        foreach (var file in transfer.Progress.Files.Where(file => file is { Done: true, Skipped: false }))
         {
             var source = new Uri(transfer.Destination, Escaped(PathOf(file)));
             var resolver = manager.Resolvers.FindHandlers(source, transfer.Destination).FirstOrDefault(resolver => resolver.Name != transfer.Resolver && resolver.Name != NaqelEngine.EngineName);

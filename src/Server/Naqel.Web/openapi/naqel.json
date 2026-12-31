@@ -2970,6 +2970,14 @@
             ],
             "description": "What the user calls it, any text no other location has, or `null` for its name."
           },
+          "maxActiveTransfers": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many transfers may use it at once, 0 for any number, or `null` (int? LocationInfo.MaxActiveTransfers).",
+            "format": "int32"
+          },
           "settings": {
             "type": "object",
             "additionalProperties": {
@@ -3063,8 +3071,8 @@
                 "type": "null"
               },
               {
-                "description": "What the transfer's writes do when a file is there already, or `null` for WriteMode NaqelSettings.WriteMode.",
-                "$ref": "#/components/schemas/WriteMode"
+                "description": "What the transfer's writes do when a file is there already, or `null` for TransferWriteMode NaqelSettings.WriteMode.",
+                "$ref": "#/components/schemas/TransferWriteMode"
               }
             ]
           },
@@ -3257,7 +3265,21 @@
             "items": {
               "type": "string"
             },
-            "description": "The sites its transfers are from, such as `youtube.com`, their subdomains with them; any where it's empty."
+            "description": "The sites its transfers are from, such as `youtube.com`, their subdomains with them. With\n            IReadOnlyList&lt;string&gt; DestinationRule.Locations, what its transfers are from: one of either; anything where both are empty."
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The storage locations its transfers read from, by name, such as `nas`."
+          },
+          "transferTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferType"
+            },
+            "description": "The types of its transfers, as each is when it goes where the rule says; any where it's empty. A move always says where it\ngoes, so no rule is for one."
           },
           "types": {
             "type": "array",
@@ -3278,7 +3300,7 @@
             "description": "Whether it's used."
           }
         },
-        "description": "Where transfers of some kind go: those from a site, holding files of a type, or with a label. A rule is for a transfer that has\none of each it names; one that names none is for every transfer. A rule whose destination a transfer's engine can't save to, such\nas a torrent's to WebDAV, isn't for that transfer."
+        "description": "Where transfers of some kind go: those from a site or a location, of a type, holding files of a type, or with a label. A rule is\nfor a transfer that has one of each it names; one that names none is for every transfer. A rule whose destination a transfer's engine can't save to, such\nas a torrent's to WebDAV, isn't for that transfer."
       },
       "DeviceFile": {
         "required": [
@@ -3747,6 +3769,14 @@
             "type": "string",
             "description": "What the user calls it, such as `Films on the NAS`, which the UIs show."
           },
+          "maxActiveTransfers": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many transfers may run at once that read from it or save to it, 0 for any number; `null` for as many as with any site\n(int NaqelSettings.MaxActiveTransfersPerHost), or for a folder of the computer any number.",
+            "format": "int32"
+          },
           "settings": {
             "type": "object",
             "additionalProperties": {
@@ -3979,7 +4009,7 @@
           },
           "maxActiveTransfersPerHost": {
             "type": "integer",
-            "description": "How many transfers may run at once from one site, or 0 for no limit but int NaqelSettings.MaxActiveTransfers, for sites\nthat let only so many run at once; the others wait, while transfers from other sites go on. A site's plugin can have a\nlimit of its own.",
+            "description": "How many transfers may run at once with one site or server, whether they read from it or save to it, or 0 for no limit but\nint NaqelSettings.MaxActiveTransfers, for those that let only so many run at once; the others wait, while transfers with\nother ends go on. A location (int? LocationInfo.MaxActiveTransfers) and a site's plugin can have a limit of their own.",
             "format": "int32"
           },
           "connectionsPerTransfer": {
@@ -4009,7 +4039,7 @@
           },
           "writeMode": {
             "description": "What a new transfer's writes do when a file is there already, unless it says otherwise: keep both, the new file\nunder another name such as `a (1).txt`, replace it, or fail.",
-            "$ref": "#/components/schemas/WriteMode"
+            "$ref": "#/components/schemas/TransferWriteMode"
           },
           "resolverOrder": {
             "type": "array",
@@ -5647,6 +5677,10 @@
               "$ref": "#/components/schemas/TransferPart"
             },
             "description": "The parts it moves over connections of their own while it's being transferred, for showing each part's\nprogress; empty when it isn't, or when its engine doesn't say."
+          },
+          "skipped": {
+            "type": "boolean",
+            "description": "Whether it's done without being transferred, as there was one at its destination already that was to be left\n(TransferWriteMode.Skip, TransferWriteMode.SkipUnchanged). That one isn't the transfer's, so it stays when\nthe transfer is removed with its files."
           }
         },
         "description": "One file of a transfer, such as one file of a folder or of a torrent."
@@ -5708,6 +5742,10 @@
             "type": "string",
             "description": "The name of the resolver that says how to get at what the transfer moves (string TransferResolver.Name), or the\nengine's, when it takes the link itself."
           },
+          "type": {
+            "description": "Whether it's a download, an upload, a copy or a move, by where it's from and where it goes.",
+            "$ref": "#/components/schemas/TransferType"
+          },
           "state": {
             "description": "Where the transfer stands.",
             "$ref": "#/components/schemas/TransferStatus"
@@ -5722,7 +5760,7 @@
           },
           "writeMode": {
             "description": "What the transfer's writes do when a file is there already.",
-            "$ref": "#/components/schemas/WriteMode"
+            "$ref": "#/components/schemas/TransferWriteMode"
           },
           "settings": {
             "type": "object",
@@ -5992,6 +6030,15 @@
         ],
         "description": "Where a transfer stands. An engine reports the states that describe its work; the manager adds\nTransferStatus.Queued, which no engine reports."
       },
+      "TransferType": {
+        "enum": [
+          "Download",
+          "Upload",
+          "Copy",
+          "Move"
+        ],
+        "description": "What a transfer does, by its two ends."
+      },
       "TransferView": {
         "required": [
           "view"
@@ -6011,6 +6058,16 @@
           }
         },
         "description": "What a transfer is doing now, as its engine shows it."
+      },
+      "TransferWriteMode": {
+        "enum": [
+          "KeepBoth",
+          "Overwrite",
+          "Fail",
+          "Skip",
+          "SkipUnchanged"
+        ],
+        "description": "What a transfer does with a file that's at its destination already."
       },
       "TrashedItem": {
         "required": [
@@ -6097,6 +6154,14 @@
               "string"
             ],
             "description": "What the user calls it, or `null` to leave it; its name in links stays."
+          },
+          "maxActiveTransfers": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many transfers may use it at once, 0 for any number, or `null`, which takes away a limit it had\n            (int? LocationInfo.MaxActiveTransfers).",
+            "format": "int32"
           },
           "settings": {
             "type": "object",

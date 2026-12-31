@@ -104,6 +104,7 @@ internal static partial class ErrorMessages
         ["settings.ruleFolder"] = "“{folder}” isn't a valid folder",
         ["settings.ruleName"] = "Unknown placeholder in folder: {name}",
         ["settings.ruleSite"] = "“{site}” isn't a valid site. Example: example.com",
+        ["settings.ruleTransferType"] = "A rule can't be for this transfer type",
         ["settings.ruleType"] = "Unknown file type",
         ["settings.resolverOrder"] = "Each resolver can only appear once in the order",
         ["settings.scheme"] = "The color mode must be System, Light or Dark",

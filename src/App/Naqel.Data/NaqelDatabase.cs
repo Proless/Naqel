@@ -80,6 +80,7 @@ public sealed class NaqelDatabase : IAsyncDisposable
         return [.. rows.Select(row => new StoredLocation(row.Name, row.Kind)
         {
             Title = row.Title,
+            MaxActiveTransfers = row.MaxActiveTransfers,
             Settings = DataJson.Read<Dictionary<string, string>>(row.Settings) ?? [],
             Secrets = (row.Secrets is { } secrets ? DataJson.Read<Dictionary<string, string>>(TryUnprotect(secrets) ?? "{}") : null) ?? []
         })];
@@ -101,6 +102,7 @@ public sealed class NaqelDatabase : IAsyncDisposable
             }
             row.Title = location.Title;
             row.Kind = location.Kind;
+            row.MaxActiveTransfers = location.MaxActiveTransfers;
             row.Settings = DataJson.Write(location.Settings);
             row.Secrets = location.Secrets.Count == 0 ? null : Protector.Protect(DataJson.Write(location.Secrets));
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

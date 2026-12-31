@@ -18,6 +18,7 @@
 
 	<!-- What several libraries need and none offers, compiled into each, so a storage depends on the contracts alone -->
 	<ItemGroup>
+		<Compile Include="..\Shared\ModifiedTime.cs" Link="Shared\ModifiedTime.cs" />
 		<Compile Include="..\Shared\PartialFile.cs" Link="Shared\PartialFile.cs" />
 		<Compile Include="..\Shared\PathLock.cs" Link="Shared\PathLock.cs" />
 	</ItemGroup>

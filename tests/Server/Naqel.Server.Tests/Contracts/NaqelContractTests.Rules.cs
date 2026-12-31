@@ -78,6 +78,33 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
+    public async Task A_rule_is_for_a_location_transfers_read_from_and_for_a_type()
+    {
+        var slow = new SlowResolver();
+        slow.Sources["/a.bin"] = new SlowSource("x"u8.ToArray(), "a.bin", TimeSpan.Zero);
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddResolver(new TransferResolver { Sources = slow })));
+        await FolderAsync(naqel, "downloads", Downloads);
+        foreach (var name in new[] { "nas", "media" })
+        {
+            await FolderAsync(naqel, name, Path.GetDirectoryName(WriteFile($"{name}/{name}.txt", "x"))!);
+        }
+        await RulesAsync(naqel,
+            new DestinationRule(ToDownloads) { Locations = ["nas"], Sites = ["example.com"], Folder = "from" },
+            new DestinationRule(ToDownloads) { TransferTypes = [TransferType.Copy], Folder = "copied" },
+            new DestinationRule(ToDownloads) { TransferTypes = [TransferType.Upload], Folder = "never" });
+
+        foreach (var source in new[] { "location://nas/nas.txt", "location://media/media.txt", "slow://example.com/a.bin", "slow://other.test/a.bin" })
+        {
+            await CompletedAsync(naqel, (await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri(source)), Token)).Id);
+        }
+
+        Assert.Equal(["a.bin", "copied/media.txt", "from/a.bin", "from/nas.txt"], Saved());
+        Assert.Equal("transfers.noSuchLocation", await KeyOfAsync(() => RulesAsync(naqel, new DestinationRule(ToDownloads) { Locations = ["gone"] })));
+        Assert.Equal("transfers.noSuchLocation", await KeyOfAsync(() => RulesAsync(naqel, new DestinationRule(ToDownloads) { Locations = ["not a name"] })));
+        Assert.Equal("settings.ruleTransferType", await KeyOfAsync(() => RulesAsync(naqel, new DestinationRule(ToDownloads) { TransferTypes = [TransferType.Move] })));
+    }
+
+    [Fact]
     public async Task Rules_are_checked_before_theyre_kept_and_stay_when_their_location_is_gone()
     {
         var naqel = await StartAsync();

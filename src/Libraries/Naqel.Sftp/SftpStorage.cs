@@ -94,7 +94,7 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
     }
 
     /// <inheritdoc />
-    public StorageCapabilities Capabilities { get; } = new();
+    public StorageCapabilities Capabilities { get; } = new() { KeepsModified = true };
 
     /// <summary>
     /// Connects, unless it is already: checks the server's host key and signs in.

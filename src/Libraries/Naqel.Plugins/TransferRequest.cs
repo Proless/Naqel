@@ -1,5 +1,3 @@
-using Naqel.Storage;
-
 namespace Naqel.Plugins;
 
 /// <summary>
@@ -17,7 +15,7 @@ public sealed record TransferRequest(string TransferId, Uri Source, Uri Destinat
     public TransferLimits Limits { get; init; } = TransferLimits.None;
 
     /// <summary>What a write does when a file is there already.</summary>
-    public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
+    public TransferWriteMode WriteMode { get; init; } = TransferWriteMode.KeepBoth;
 
     /// <summary>
     /// Whether the files are moved rather than copied (<see cref="TransferInfo.Move"/>), which only Naqel's own engine does.

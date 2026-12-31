@@ -37,6 +37,9 @@ internal interface ISftpConnection : IDisposable
     /// </summary>
     Task<Stream> OpenWriteAsync(string path, bool create, long offset, CancellationToken cancellationToken);
 
+    /// <summary>Sets when the file at <paramref name="path"/> last changed.</summary>
+    Task SetModifiedAsync(string path, DateTimeOffset modified, CancellationToken cancellationToken);
+
     /// <summary>
     /// The room on the file system <paramref name="path"/> is on, in bytes, or <c>null</c> where the server can't say
     /// (OpenSSH's <c>statvfs</c>).

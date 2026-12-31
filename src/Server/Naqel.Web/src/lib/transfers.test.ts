@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { TransferInfo, TransferSnapshot, TransferStatus } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, labelsOf, locationsOf, matches, placeText, remainingSize, signInLink, siteOf, typeOf, writeModes } from './transfers'
+import { activity, apply, labelsOf, locationsOf, matches, placeText, remainingSize, signInLink, siteOf, typeOf, typeToBe, writeModes } from './transfers'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): TransferSnapshot =>
   ({ title: null, state: 'Transferring', transferred, total, rate, saved: null, checked: null, contentComplete: false, files: [], error: null, facts: [] }) as TransferSnapshot
 
 const transfer = (id: string, state: TransferStatus = 'Queued', progress = snapshot(0)): TransferInfo =>
-  ({ id, source: `https://example.test/${id}`, destination: 'location://downloads/', engine: 'naqel', resolver: 'naqel', state, progress }) as TransferInfo
+  ({ id, source: `https://example.test/${id}`, destination: 'location://downloads/', engine: 'naqel', resolver: 'naqel', type: 'Download', state, progress }) as TransferInfo
 
 const changed = (kind: 'Added' | 'StateChanged' | 'Completed' | 'Failed' | 'Removed', changedTransfer: TransferInfo): NaqelEvent => ({
   type: 'transfer',
@@ -72,22 +72,27 @@ describe('the transfers the UI shows', () => {
 })
 
 describe('what type a transfer is, and where from and to', () => {
-  const going = (source: string, destination: string, resolver = 'naqel', move = false) => ({ source, destination, resolver, move })
+  const going = (source: string, destination: string, resolver = 'naqel', move = false) => ({ source, destination, resolver, move, type: 'Download' as const })
 
-  it('is a download from a link, an upload to one, and a copy or a move between this side\'s own places', () => {
-    expect(typeOf(going('https://example.test/a.iso', 'location://downloads/'))).toBe('download')
-    expect(typeOf(going('magnet:?xt=urn:btih:abc', 'file:///home/me/Downloads/'))).toBe('download')
-    expect(typeOf(going('location://media/a.mkv', 'https://dav.example.test/films/'))).toBe('upload')
-    expect(typeOf(going('file:///home/me/a.pdf', 'sftp://nas/backup/'))).toBe('upload')
-    expect(typeOf(going('location://media/a.mkv', 'location://backup/'))).toBe('copy')
-    expect(typeOf(going('file:///home/me/a.pdf', 'location://nas/'))).toBe('copy')
-    expect(typeOf(going('location://media/a.mkv', 'location://backup/', 'naqel', true))).toBe('move')
+  it('is a download from a link, an upload to one, and a copy or a move between two places alike', () => {
+    expect(typeToBe(going('https://example.test/a.iso', 'location://downloads/'))).toBe('download')
+    expect(typeToBe(going('magnet:?xt=urn:btih:abc', 'file:///home/me/Downloads/'))).toBe('download')
+    expect(typeToBe(going('location://media/a.mkv', 'https://dav.example.test/films/'))).toBe('upload')
+    expect(typeToBe(going('file:///home/me/a.pdf', 'sftp://nas/backup/'))).toBe('upload')
+    expect(typeToBe(going('location://media/a.mkv', 'location://backup/'))).toBe('copy')
+    expect(typeToBe(going('file:///home/me/a.pdf', 'location://nas/'))).toBe('copy')
+    expect(typeToBe(going('location://media/a.mkv', 'location://backup/', 'naqel', true))).toBe('move')
     // Another engine gets the content from its network, even from a torrent file in a location
-    expect(typeOf(going('location://downloads/film.torrent', 'location://downloads/', 'bittorrent'))).toBe('download')
-    // From one server to another, it leaves this side: an upload
-    expect(typeOf(going('location://device-0123456789ab/a.mkv', 'location://backup/'))).toBe('upload')
-    expect(typeOf(going('location://device-0123456789ab/a.torrent', 'location://backup/', 'bittorrent'))).toBe('download')
-    expect(typeOf(going('https://a.example.test/x', 'https://b.example.test/y/'))).toBe('upload')
+    expect(typeToBe(going('location://downloads/film.torrent', 'location://downloads/', 'bittorrent'))).toBe('download')
+    // The user's device is neither
+    expect(typeToBe(going('location://device-0123456789ab/a.mkv', 'location://backup/'))).toBe('upload')
+    expect(typeToBe(going('device:/Trip/#9000000-3-0', 'location://backup/'))).toBe('upload')
+    expect(typeToBe(going('location://device-0123456789ab/a.torrent', 'location://backup/', 'bittorrent'))).toBe('download')
+    expect(typeToBe(going('https://a.example.test/x', 'https://b.example.test/y/'))).toBe('copy')
+  })
+
+  it('is as the server says, once added', () => {
+    expect(typeOf({ type: 'Copy' })).toBe('copy')
   })
 
   it('touches the locations it reads from or saves to', () => {
@@ -116,12 +121,12 @@ describe('what type a transfer is, and where from and to', () => {
 
   it("is with the site it comes from, an upload with the one it goes to, a location's folder left out", () => {
     expect(siteOf(going('https://files.example.test/a.zip', 'location://downloads/'))).toBe('files.example.test')
-    expect(siteOf(going('location://nas/a.zip', 'https://dav.example.test/films/'))).toBe('dav.example.test')
+    expect(siteOf({ ...going('location://nas/a.zip', 'https://dav.example.test/films/'), type: 'Upload' })).toBe('dav.example.test')
     expect(siteOf(going('location://nas/Backups/a.zip', 'location://offsite/'))).toBe('nas')
   })
 
   it('decides what the list shows, with its type and location together', () => {
-    const copy = { ...transfer('c', 'Completed'), source: 'location://media/a', destination: 'location://backup/', labels: ['work', 'any'] }
+    const copy = { ...transfer('c', 'Completed'), type: 'Copy' as const, source: 'location://media/a', destination: 'location://backup/', labels: ['work', 'any'] }
     const download = { ...transfer('d', 'Transferring'), labels: ['work', 'Films'] }
     const all = { type: null, location: null, label: null }
     const shown = (filter: Parameters<typeof matches>[0]) => [copy, download].filter((each) => matches(filter, each)).map((each) => each.id)
@@ -142,6 +147,8 @@ describe('what a transfer does with a file that is there', () => {
     expect(writeModes.map((mode) => [mode.value, mode.label])).toEqual([
       ['KeepBoth', 'Keep both'],
       ['Overwrite', 'Replace'],
+      ['Skip', 'Skip'],
+      ['SkipUnchanged', 'Skip unchanged files'],
       ['Fail', 'Fail the transfer'],
     ])
     expect(writeModes[0]!.description).toBe('The new file gets a number in its name, such as report (1).pdf.')

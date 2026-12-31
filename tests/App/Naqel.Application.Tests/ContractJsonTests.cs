@@ -29,7 +29,7 @@ public sealed class ContractJsonTests
             Files = [new TransferFile("", "a.bin", 10, 5, Done: false) { Parts = [new TransferPart(0, 5, 5, PartState.Done), new TransferPart(5, null, 0, PartState.Running)] }]
         },
         Limits = new TransferLimits { MaxConnections = 2 },
-        WriteMode = WriteMode.Fail,
+        WriteMode = TransferWriteMode.Fail,
         Settings = new Dictionary<string, string> { ["quality"] = "720" },
         Labels = new HashSet<string>(["video"]),
         GivenTitle = "A film",
@@ -63,7 +63,7 @@ public sealed class ContractJsonTests
         Assert.Equal(Shape(Transfer.Progress.Files), Shape(back.Progress.Files));
         Assert.Equal((5, 10, 3), (back.Progress.Transferred, back.Progress.Total, back.Progress.Checked));
         Assert.Equal(Transfer.Limits, back.Limits);
-        Assert.Equal(WriteMode.Fail, back.WriteMode);
+        Assert.Equal(TransferWriteMode.Fail, back.WriteMode);
         Assert.Equal("720", Assert.Single(back.Settings).Value);
         Assert.Equal(["video"], back.Labels);
         Assert.Equal(("A film", "A film", "Some.Plugin", true, "films", true), (back.Title, back.GivenTitle, back.AddedBy, back.ByRules, back.Folder, back.Move));
@@ -93,7 +93,7 @@ public sealed class ContractJsonTests
     [Fact]
     public void Enums_are_written_by_name_and_names_in_camel_case()
     {
-        var json = JsonSerializer.Serialize(new AddTransferRequest(new Uri("https://example.com/a.iso")) { WriteMode = WriteMode.KeepBoth }, NaqelJson.Options);
+        var json = JsonSerializer.Serialize(new AddTransferRequest(new Uri("https://example.com/a.iso")) { WriteMode = TransferWriteMode.KeepBoth }, NaqelJson.Options);
 
         Assert.Contains("\"writeMode\":\"KeepBoth\"", json, StringComparison.Ordinal);
         Assert.Contains("\"source\":\"https://example.com/a.iso\"", json, StringComparison.Ordinal);
@@ -129,7 +129,7 @@ public sealed class ContractJsonTests
             new PluginsChanged { Time = time },
             new EnginesChanged { Time = time },
             new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [Fact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
-            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveTransfers = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Scheme = ColorScheme.Dark, Language = "ar", WriteMode = WriteMode.Overwrite, Rules = [new DestinationRule(new Uri("location://media/")) { Folder = "films/{channel}", Sites = ["example.com"], Types = [FileType.Video], Labels = ["films"], Enabled = false }] } }
+            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveTransfers = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Scheme = ColorScheme.Dark, Language = "ar", WriteMode = TransferWriteMode.Overwrite, Rules = [new DestinationRule(new Uri("location://media/")) { Folder = "films/{channel}", Sites = ["example.com"], Locations = ["nas"], TransferTypes = [TransferType.Copy], Types = [FileType.Video], Labels = ["films"], Enabled = false }] } }
         ];
 
         var back = events.Select(RoundTrip).ToList();
@@ -149,10 +149,10 @@ public sealed class ContractJsonTests
         Assert.Equal(("prompts.captcha", "example.com", "Example.Plugin"), (opened.Request.Key, opened.Request.Arguments["site"], opened.PluginId));
         Assert.Equal([new PluginSource("Feed", "feed") { Enabled = false }], Assert.IsType<SettingsChanged>(back[9]).Settings.PluginSources);
         var rule = Assert.Single(Assert.IsType<SettingsChanged>(back[9]).Settings.Rules);
-        Assert.Equal(("location://media/", "films/{channel}", "example.com", FileType.Video, "films", false),
-            (rule.Destination.AbsoluteUri, rule.Folder, Assert.Single(rule.Sites), Assert.Single(rule.Types), Assert.Single(rule.Labels), rule.Enabled));
+        Assert.Equal(("location://media/", "films/{channel}", "example.com", "nas", TransferType.Copy, FileType.Video, "films", false),
+            (rule.Destination.AbsoluteUri, rule.Folder, Assert.Single(rule.Sites), Assert.Single(rule.Locations), Assert.Single(rule.TransferTypes), Assert.Single(rule.Types), Assert.Single(rule.Labels), rule.Enabled));
         Assert.Equal(ColorScheme.Dark, Assert.IsType<SettingsChanged>(back[9]).Settings.Scheme);
-        Assert.Equal(WriteMode.Overwrite, Assert.IsType<SettingsChanged>(back[9]).Settings.WriteMode);
+        Assert.Equal(TransferWriteMode.Overwrite, Assert.IsType<SettingsChanged>(back[9]).Settings.WriteMode);
         Assert.Contains("\"scheme\":\"Dark\"", JsonSerializer.Serialize(events[9], NaqelJson.Options), StringComparison.Ordinal);
         Assert.Contains("\"type\":\"transfer\"", JsonSerializer.Serialize(events[0], NaqelJson.Options), StringComparison.Ordinal);
         Assert.Equal(1_500, Assert.Single(Assert.Single(Assert.IsType<EnginesProgressed>(back[8]).Engines).Facts).Number);

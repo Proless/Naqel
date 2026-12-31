@@ -74,6 +74,9 @@ internal interface ISmbFile
     /// <summary>Makes the file <paramref name="length"/> bytes long.</summary>
     Task SetLengthAsync(long length, CancellationToken cancellationToken);
 
+    /// <summary>Sets when the file last changed, which no write after it changes until it's closed.</summary>
+    Task SetModifiedAsync(DateTimeOffset modified, CancellationToken cancellationToken);
+
     /// <summary>Closes it, also on a connection that broke, where the server does; never fails.</summary>
     Task CloseAsync();
 }

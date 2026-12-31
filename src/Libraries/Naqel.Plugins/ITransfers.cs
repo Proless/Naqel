@@ -53,7 +53,7 @@ public sealed record NewTransfer(Uri Source)
     public IReadOnlyList<string> Labels { get; init; } = [];
 
     /// <summary>What its writes do when a file is there already, or <c>null</c> for the user's setting.</summary>
-    public WriteMode? WriteMode { get; init; }
+    public TransferWriteMode? WriteMode { get; init; }
 
     /// <summary>The name of the resolver for it, an engine's or a <see cref="TransferResolver"/>'s, or <c>null</c> for the
     /// first that takes it, in the user's order.</summary>

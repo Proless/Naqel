@@ -32,7 +32,7 @@ Look at the transfer first: *Details* says what went wrong, and whether Naqel tr
 | *links aren't supported* | No plugin takes them. [Install one](plugins/README.md#installing-them) |
 | Only a web page was transferred | The link leads to a page, not to the file. Copy the link of the file itself, or for a video choose *Search for videos with yt-dlp* in its row, or *Find a plugin for videos* while yt-dlp isn't installed |
 | *Source changed* | The file on the server is another one than when the transfer began. Retry it to start over |
-| *Too many requests*, or a transfer that says when it's tried again | The site wants you to wait. Lower *Simultaneous transfers per site* if it happens often |
+| *Too many requests*, or a transfer that says when it's tried again | The site wants you to wait. Lower *Simultaneous transfers per site or server* if it happens often |
 | A file already there is numbered, such as `report (1).pdf` | *If the file exists* is *Keep both*. Change it in the settings |
 
 ## Videos

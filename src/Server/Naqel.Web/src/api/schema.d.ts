@@ -1353,6 +1353,11 @@ export interface components {
             kind: string;
             /** @description What the user calls it, any text no other location has, or `null` for its name. */
             title?: null | string;
+            /**
+             * Format: int32
+             * @description How many transfers may use it at once, 0 for any number, or `null` (int? LocationInfo.MaxActiveTransfers).
+             */
+            maxActiveTransfers?: null | number;
             /** @description The settings the kind needs, secret ones included. */
             settings?: {
                 [key: string]: string;
@@ -1398,7 +1403,7 @@ export interface components {
             /** @description Labels for the transfer. */
             labels?: string[];
             limits?: null | components["schemas"]["TransferLimits"];
-            writeMode?: null | components["schemas"]["WriteMode"];
+            writeMode?: null | components["schemas"]["TransferWriteMode"];
             /**
              * @description The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be
              *     chosen for any link (bool ResolverInfo.AcceptsAnyLink), such as the video engine's for a page; `null`
@@ -1478,8 +1483,8 @@ export interface components {
             mode?: components["schemas"]["WriteMode"];
         };
         /**
-         * @description Where transfers of some kind go: those from a site, holding files of a type, or with a label. A rule is for a transfer that has
-         *     one of each it names; one that names none is for every transfer. A rule whose destination a transfer's engine can't save to, such
+         * @description Where transfers of some kind go: those from a site or a location, of a type, holding files of a type, or with a label. A rule is
+         *     for a transfer that has one of each it names; one that names none is for every transfer. A rule whose destination a transfer's engine can't save to, such
          *     as a torrent's to WebDAV, isn't for that transfer.
          */
         DestinationRule: {
@@ -1494,8 +1499,18 @@ export interface components {
              *     nothing is known is left out. Empty for the destination itself.
              */
             folder?: string;
-            /** @description The sites its transfers are from, such as `youtube.com`, their subdomains with them; any where it's empty. */
+            /**
+             * @description The sites its transfers are from, such as `youtube.com`, their subdomains with them. With
+             *                 IReadOnlyList&lt;string&gt; DestinationRule.Locations, what its transfers are from: one of either; anything where both are empty.
+             */
             sites?: string[];
+            /** @description The storage locations its transfers read from, by name, such as `nas`. */
+            locations?: string[];
+            /**
+             * @description The types of its transfers, as each is when it goes where the rule says; any where it's empty. A move always says where it
+             *     goes, so no rule is for one.
+             */
+            transferTypes?: components["schemas"]["TransferType"][];
             /** @description What its transfers hold, by what takes most of their size; anything where it's empty. */
             types?: components["schemas"]["FileType"][];
             /** @description The labels of which its transfers have one; any or none where it's empty. */
@@ -1735,6 +1750,12 @@ export interface components {
             uri: string;
             /** @description What the user calls it, such as `Films on the NAS`, which the UIs show. */
             title?: string;
+            /**
+             * Format: int32
+             * @description How many transfers may run at once that read from it or save to it, 0 for any number; `null` for as many as with any site
+             *     (int NaqelSettings.MaxActiveTransfersPerHost), or for a folder of the computer any number.
+             */
+            maxActiveTransfers?: null | number;
             /** @description Its settings, without the secret ones. */
             settings?: {
                 [key: string]: string;
@@ -1848,9 +1869,9 @@ export interface components {
             maxActiveTransfers?: number;
             /**
              * Format: int32
-             * @description How many transfers may run at once from one site, or 0 for no limit but int NaqelSettings.MaxActiveTransfers, for sites
-             *     that let only so many run at once; the others wait, while transfers from other sites go on. A site's plugin can have a
-             *     limit of its own.
+             * @description How many transfers may run at once with one site or server, whether they read from it or save to it, or 0 for no limit but
+             *     int NaqelSettings.MaxActiveTransfers, for those that let only so many run at once; the others wait, while transfers with
+             *     other ends go on. A location (int? LocationInfo.MaxActiveTransfers) and a site's plugin can have a limit of their own.
              */
             maxActiveTransfersPerHost?: number;
             /**
@@ -1878,7 +1899,7 @@ export interface components {
              * @description What a new transfer's writes do when a file is there already, unless it says otherwise: keep both, the new file
              *     under another name such as `a (1).txt`, replace it, or fail.
              */
-            writeMode?: components["schemas"]["WriteMode"];
+            writeMode?: components["schemas"]["TransferWriteMode"];
             /**
              * @description The names of the resolvers (string ResolverInfo.Name) in the order a transfer goes to the first that takes its link,
              *     while none is chosen for it; empty for Naqel's own order. One that isn't named, as its plugin is new, comes before
@@ -2722,6 +2743,12 @@ export interface components {
              *     progress; empty when it isn't, or when its engine doesn't say.
              */
             parts?: components["schemas"]["TransferPart"][];
+            /**
+             * @description Whether it's done without being transferred, as there was one at its destination already that was to be left
+             *     (TransferWriteMode.Skip, TransferWriteMode.SkipUnchanged). That one isn't the transfer's, so it stays when
+             *     the transfer is removed with its files.
+             */
+            skipped?: boolean;
         };
         /** @description The links a transfer's file comes from, besides the one the transfer was added with. */
         TransferFileLinks: {
@@ -2756,6 +2783,8 @@ export interface components {
              *     engine's, when it takes the link itself.
              */
             resolver?: string;
+            /** @description Whether it's a download, an upload, a copy or a move, by where it's from and where it goes. */
+            type?: components["schemas"]["TransferType"];
             /** @description Where the transfer stands. */
             state?: components["schemas"]["TransferStatus"];
             /** @description What the engine last reported: progress, files, and the error of a failed transfer. */
@@ -2763,7 +2792,7 @@ export interface components {
             /** @description The transfer's own limits. */
             limits?: components["schemas"]["TransferLimits"];
             /** @description What the transfer's writes do when a file is there already. */
-            writeMode?: components["schemas"]["WriteMode"];
+            writeMode?: components["schemas"]["TransferWriteMode"];
             /**
              * @description The transfer's own settings, by key, among its engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.TransferSettings, as they were chosen when
              *     it was added; one that isn't here is the engine's to decide.
@@ -2921,10 +2950,20 @@ export interface components {
          * @enum {unknown}
          */
         TransferStatus: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Seeding" | "Completed" | "Failed" | "Saving";
+        /**
+         * @description What a transfer does, by its two ends.
+         * @enum {unknown}
+         */
+        TransferType: "Download" | "Upload" | "Copy" | "Move";
         /** @description What a transfer is doing now, as its engine shows it. */
         TransferView: {
             view: null | components["schemas"]["PluginView"];
         };
+        /**
+         * @description What a transfer does with a file that's at its destination already.
+         * @enum {unknown}
+         */
+        TransferWriteMode: "KeepBoth" | "Overwrite" | "Fail" | "Skip" | "SkipUnchanged";
         /** @description A file or folder in a location's trash. */
         TrashedItem: {
             /** @description What it's restored or deleted for good by */
@@ -2965,6 +3004,12 @@ export interface components {
         UpdateLocationRequest: {
             /** @description What the user calls it, or `null` to leave it; its name in links stays. */
             title?: null | string;
+            /**
+             * Format: int32
+             * @description How many transfers may use it at once, 0 for any number, or `null`, which takes away a limit it had
+             *                 (int? LocationInfo.MaxActiveTransfers).
+             */
+            maxActiveTransfers?: null | number;
             /** @description The settings the kind needs; a secret one not given keeps its value, and one given as empty has none. */
             settings?: {
                 [key: string]: string;

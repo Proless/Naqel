@@ -148,10 +148,10 @@ public sealed class NaqelEngine : ITransferEngine
     internal ResolveContext ContextOf(TransferRequest request) => ResolveContext.Default
         .With(new TransferContext(request.TransferId, Host.PromptFor(request.TransferId)))
         .With(Reader)
-        .With(new StorageResolveOptions { Mode = request.WriteMode })
+        .With(new StorageResolveOptions { Mode = request.WriteMode.ForStorage() })
         .With(new FileResolveOptions
         {
-            Conflict = request.WriteMode switch
+            Conflict = request.WriteMode.ForStorage() switch
             {
                 WriteMode.Fail => FileConflict.Fail,
                 WriteMode.KeepBoth => FileConflict.KeepBoth,

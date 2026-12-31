@@ -4,8 +4,8 @@ using Naqel.Storage;
 namespace Naqel.Contracts;
 
 /// <summary>
-/// Where transfers of some kind go: those from a site, holding files of a type, or with a label. A rule is for a transfer that has
-/// one of each it names; one that names none is for every transfer. A rule whose destination a transfer's engine can't save to, such
+/// Where transfers of some kind go: those from a site or a location, of a type, holding files of a type, or with a label. A rule is
+/// for a transfer that has one of each it names; one that names none is for every transfer. A rule whose destination a transfer's engine can't save to, such
 /// as a torrent's to WebDAV, isn't for that transfer.
 /// </summary>
 /// <param name="Destination">The location, or a folder in it, such as <c>location://media/</c></param>
@@ -18,8 +18,18 @@ public sealed record DestinationRule(Uri Destination)
     /// </summary>
     public string Folder { get; init; } = "";
 
-    /// <summary>The sites its transfers are from, such as <c>youtube.com</c>, their subdomains with them; any where it's empty.</summary>
+    /// <summary>The sites its transfers are from, such as <c>youtube.com</c>, their subdomains with them. With
+    /// <see cref="Locations"/>, what its transfers are from: one of either; anything where both are empty.</summary>
     public IReadOnlyList<string> Sites { get; init; } = [];
+
+    /// <summary>The storage locations its transfers read from, by name, such as <c>nas</c>.</summary>
+    public IReadOnlyList<string> Locations { get; init; } = [];
+
+    /// <summary>
+    /// The types of its transfers, as each is when it goes where the rule says; any where it's empty. A move always says where it
+    /// goes, so no rule is for one.
+    /// </summary>
+    public IReadOnlyList<TransferType> TransferTypes { get; init; } = [];
 
     /// <summary>What its transfers hold, by what takes most of their size; anything where it's empty.</summary>
     public IReadOnlyList<FileType> Types { get; init; } = [];

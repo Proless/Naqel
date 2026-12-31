@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -34,7 +34,8 @@ namespace Naqel.Data.Migrations
                     Title = table.Column<string>(type: "TEXT", nullable: false),
                     Kind = table.Column<string>(type: "TEXT", nullable: false),
                     Settings = table.Column<string>(type: "TEXT", nullable: false),
-                    Secrets = table.Column<string>(type: "TEXT", nullable: true)
+                    Secrets = table.Column<string>(type: "TEXT", nullable: true),
+                    MaxActiveTransfers = table.Column<int>(type: "INTEGER", nullable: true)
                 },
                 constraints: table =>
                 {

@@ -23,7 +23,7 @@ Most settings are in the web UI. These are for how the server itself runs. They'
 | `NAQEL_PASSWORD` | [The password](#the-password) it starts with |
 | `NAQEL_ALLOWEDHOSTS` | The names it answers to, separated by semicolons, such as `naqel.example.com;localhost`. Without it, any once there's a password |
 | `NAQEL_TRUSTEDPROXIES` | The addresses or networks of [reverse proxies](#https-and-reverse-proxies), separated by commas |
-| `NAQEL_DEFAULTLOCATION` | A folder made the first location, on the first start only |
+| `NAQEL_DEFAULTLOCATION` | A folder made the first location, named `files`, on the first start only |
 | `NAQEL_DATA` | The folder for everything Naqel keeps. The image and the Linux service set it |
 | `NAQEL_WORKFOLDER` | The [work folder](using.md#the-work-folder), until it's changed in the web UI |
 | `NAQEL_WORKFOLDERLIMIT` | The most the work folder may hold, such as `500GB`; `0` for no limit |

@@ -60,9 +60,9 @@ public sealed record NaqelSettings
     public int MaxActiveTransfers { get; init; } = 3;
 
     /// <summary>
-    /// How many transfers may run at once from one site, or 0 for no limit but <see cref="MaxActiveTransfers"/>, for sites
-    /// that let only so many run at once; the others wait, while transfers from other sites go on. A site's plugin can have a
-    /// limit of its own.
+    /// How many transfers may run at once with one site or server, whether they read from it or save to it, or 0 for no limit but
+    /// <see cref="MaxActiveTransfers"/>, for those that let only so many run at once; the others wait, while transfers with
+    /// other ends go on. A location (<see cref="LocationInfo.MaxActiveTransfers"/>) and a site's plugin can have a limit of their own.
     /// </summary>
     public int MaxActiveTransfersPerHost { get; init; }
 
@@ -88,7 +88,7 @@ public sealed record NaqelSettings
     /// What a new transfer's writes do when a file is there already, unless it says otherwise: keep both, the new file
     /// under another name such as <c>a (1).txt</c>, replace it, or fail.
     /// </summary>
-    public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
+    public TransferWriteMode WriteMode { get; init; } = TransferWriteMode.KeepBoth;
 
     /// <summary>
     /// The names of the resolvers (<see cref="ResolverInfo.Name"/>) in the order a transfer goes to the first that takes its link,

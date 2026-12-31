@@ -290,7 +290,7 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   const file = 'https://example.test/file.iso'
   const adding = newOf(page)
   await pasteLinks(page, first, second, locked, magnet, album, file)
-  await sendTo(page, /downloads/)
+  await sendTo(page, /files/)
 
   // A row for each, with what there is to show of it
   const card = (link: string) => itemIn(page, link)
@@ -315,7 +315,7 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   const tooSmall = 'Me at the zoo may need up to 104 MB in the work folder, which holds 100 MB at most'
   await sendTo(page, 'Link…')
   await expect(adding.getByTestId('new-total')).toContainText(tooSmall)
-  await sendTo(page, /downloads/)
+  await sendTo(page, /files/)
   await expect(adding.getByTestId('new-total')).toHaveText('6 transfers')
   await card(first).getByRole('combobox', { name: 'Quality' }).click()
   // Picking the formats asks which, and only sound has no picture's file or subtitles
@@ -448,7 +448,7 @@ test('a link alone can go to another resolver than the others, and a torrent to 
   const inOrder = 'BitTorrent transfers files sequentially to this destination, which may be slower.'
   await sendTo(page, 'Link…')
   await expect(adding.getByTestId('new-to-field')).toContainText(`${inOrder} Seeding isn't available for this destination.`)
-  await sendTo(page, /downloads/)
+  await sendTo(page, /files/)
   await expect(adding.getByTestId('new-to-field')).not.toContainText(inOrder)
   await adding.getByTestId('new-more').click()
   await adding.getByTestId('resolver').click()

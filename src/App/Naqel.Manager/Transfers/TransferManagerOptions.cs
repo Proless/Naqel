@@ -149,8 +149,8 @@ public sealed class TransferManagerOptions
     } = 3;
 
     /// <summary>
-    /// How many transfers may run at once from one host (<see cref="TransferHost"/>), 0 for no limit but
-    /// <see cref="MaxActiveTransfers"/>; the others wait in the queue, while transfers from other hosts go on.
+    /// How many transfers may run at once with one site or server (<see cref="TransferHost"/>), 0 for no limit but
+    /// <see cref="MaxActiveTransfers"/>; the others wait in the queue, while transfers with other ends go on.
     /// </summary>
     public int MaxActiveTransfersPerHost
     {

@@ -21,7 +21,7 @@ Naqel looks at each link and shows what it found, such as a file's size, a torre
 
 | When | Then |
 |---|---|
-| A file with that name is there already | *If the file exists* decides: keep both, replace it, or fail |
+| A file with that name is there already | *If the file exists* decides: keep both, replace it, skip it, skip it only if it's unchanged, or fail |
 | You copy files between locations | *Move* instead deletes each original once its copy is checked |
 | Files come from the device your browser is on | Keep the page open until they're transferred |
 
@@ -58,11 +58,19 @@ A location is a place Naqel saves to and reads from, set up once under *Location
 
 *Test* tries one out. One of them is the default, where transfers go unless you say otherwise.
 
+A location can have a limit of its own for how many transfers use it at once, for a server that takes more or fewer than others, or a slow disk.
+
 *Files in …* opens a location to look through it, and to copy, move, rename or delete files there, or save them to the device you're on. What you delete goes to the location's trash, and uses space until you empty that.
 
 ## Rules
 
-Under *Settings* › *Transfers* › *Rules* you can say where transfers go by the type of their files, their site or their labels, into folders with placeholders, such as `Videos/{channel}`. The first rule that matches counts. A transfer you give a location yourself goes there.
+Under *Settings* › *Transfers* › *Rules* you can say where transfers go by the type of the transfer or its files, the site or location they come from, or their labels, into folders with placeholders, such as `Videos/{channel}`. The first rule that matches counts. A transfer you give a location yourself goes there.
+
+## Copying again
+
+With *Skip unchanged files* as *If the file exists*, a folder copied again transfers only what's new or changed: a file with the same size and modification time is left as it is, and any other is replaced. *Skip* leaves whatever is there.
+
+For that, a file keeps the modification time of its source, in folders and over SMB and SFTP. WebDAV can't keep it: there, a file of the same size counts as unchanged unless its source is newer. A move leaves the original of a file it skips.
 
 ## The settings
 
@@ -71,7 +79,7 @@ Under *Settings* › *Transfers*:
 | Setting | What it does |
 |---|---|
 | Simultaneous transfers | How many run at once, 3 at first. The others wait |
-| Simultaneous transfers per site | For sites that turn away too many at once |
+| Simultaneous transfers per site or server | For sites and servers that turn away too many at once. Counts transfers to it as well as from it, also over a location, which can have a limit of its own |
 | Connections per transfer | More can be faster with servers that limit each one |
 | Speed limit | For all transfers together |
 | If the file exists | What *New transfer* starts with |

@@ -67,8 +67,8 @@ test.describe("Naqel's settings", () => {
     await expect(section.getByLabel('Connections per transfer')).toHaveValue('6')
 
     await atOnce.fill('5')
-    await expect(section.getByLabel('Simultaneous transfers per site')).toHaveValue('')
-    await section.getByLabel('Simultaneous transfers per site').fill('2')
+    await expect(section.getByLabel('Simultaneous transfers per site or server')).toHaveValue('')
+    await section.getByLabel('Simultaneous transfers per site or server').fill('2')
     await section.getByLabel('Speed limit (KB/s)').fill('750')
     await section.getByRole('combobox', { name: 'Default location' }).click()
     await page.getByRole('option', { name: /e2e-out/ }).click()

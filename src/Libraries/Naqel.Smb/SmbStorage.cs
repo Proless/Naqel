@@ -76,7 +76,7 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
     public SmbOptions Options { get; }
 
     /// <inheritdoc />
-    public StorageCapabilities Capabilities { get; } = new() { IgnoresCase = true };
+    public StorageCapabilities Capabilities { get; } = new() { IgnoresCase = true, KeepsModified = true };
 
     /// <summary>
     /// Connects, unless a connection is open already: signs in and opens the share.

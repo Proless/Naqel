@@ -18,6 +18,13 @@ public sealed record TransferFile(string Path, string Name, long? Length, long T
     /// progress; empty when it isn't, or when its engine doesn't say.
     /// </summary>
     public IReadOnlyList<TransferPart> Parts { get; init; } = [];
+
+    /// <summary>
+    /// Whether it's done without being transferred, as there was one at its destination already that was to be left
+    /// (<see cref="TransferWriteMode.Skip"/>, <see cref="TransferWriteMode.SkipUnchanged"/>). That one isn't the transfer's, so it stays when
+    /// the transfer is removed with its files.
+    /// </summary>
+    public bool Skipped { get; init; }
 }
 
 /// <summary>

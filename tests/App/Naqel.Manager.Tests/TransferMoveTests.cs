@@ -162,10 +162,10 @@ public sealed class TransferMoveTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData(WriteMode.Overwrite, true)]
-    [InlineData(WriteMode.KeepBoth, true)]
-    [InlineData(WriteMode.Overwrite, false)]
-    public async Task A_file_that_is_there_already_by_another_way_is_never_replaced_by_itself(WriteMode mode, bool renames)
+    [InlineData(TransferWriteMode.Overwrite, true)]
+    [InlineData(TransferWriteMode.KeepBoth, true)]
+    [InlineData(TransferWriteMode.Overwrite, false)]
+    public async Task A_file_that_is_there_already_by_another_way_is_never_replaced_by_itself(TransferWriteMode mode, bool renames)
     {
         Put(From, Trip);
         // The same folder in two locations, as over the network and on the disk
@@ -186,14 +186,14 @@ public sealed class TransferMoveTests : IAsyncDisposable
         Put(To, new() { ["deep/b.txt"] = "another" });
         var manager = await StartAsync(new StepStorage(From, null, renames), new StepStorage(To, null, renames), _store);
 
-        var failing = await DoneAsync(manager, (await AddAsync(manager, WriteMode.Fail)).Id);
+        var failing = await DoneAsync(manager, (await AddAsync(manager, TransferWriteMode.Fail)).Id);
         Assert.Equal((TransferStatus.Failed, TransferErrorKind.AlreadyExists), (failing.State, failing.Error!.Kind));
         Assert.StartsWith("b.txt: ", failing.Error.Message, StringComparison.Ordinal);
         Assert.Equal(new Dictionary<string, string> { ["trip/deep/b.txt"] = "the second" }, Files(From));
         Assert.Equal("another", File.ReadAllText(Path.Combine(To, "trip", "deep", "b.txt")));
 
         await manager.RemoveAsync(failing.Id, deleteData: true, Token);
-        var replacing = await DoneAsync(manager, (await AddAsync(manager, WriteMode.Overwrite)).Id);
+        var replacing = await DoneAsync(manager, (await AddAsync(manager, TransferWriteMode.Overwrite)).Id);
         Assert.Equal(TransferStatus.Completed, replacing.State);
         Assert.Equal(Trip.ToDictionary(file => "trip/" + file.Key, file => file.Value), Files(To));
         Assert.False(Directory.Exists(Path.Combine(From, "trip")));
@@ -217,12 +217,34 @@ public sealed class TransferMoveTests : IAsyncDisposable
         };
         var manager = await StartAsync(new StepStorage(From, null, renames: false), new StepStorage(To, null, renames: false), store);
 
-        var move = await AddAsync(manager, WriteMode.Overwrite);
+        var move = await AddAsync(manager, TransferWriteMode.Overwrite);
 
         Assert.Equal(TransferStatus.Completed, (await DoneAsync(manager, move.Id)).State);
         Assert.True(changes <= 0);
         Assert.Equal("changed meanwhile", File.ReadAllText(Path.Combine(To, "trip", "a.txt")));
         Assert.Empty(Files(From));
+    }
+
+    [Theory]
+    [InlineData(TransferWriteMode.Skip, true)]
+    [InlineData(TransferWriteMode.Skip, false)]
+    [InlineData(TransferWriteMode.SkipUnchanged, true)]
+    [InlineData(TransferWriteMode.SkipUnchanged, false)]
+    public async Task An_original_whose_copy_is_skipped_stays(TransferWriteMode mode, bool renames)
+    {
+        Put(From, Trip);
+        Put(To, new() { ["deep/b.txt"] = Trip["deep/b.txt"] });
+        File.SetLastWriteTimeUtc(Path.Combine(To, "trip", "deep", "b.txt"), File.GetLastWriteTimeUtc(Path.Combine(From, "trip", "deep", "b.txt")));
+        var manager = await StartAsync(new StepStorage(From, null, renames), new StepStorage(To, null, renames), _store);
+
+        var move = await DoneAsync(manager, (await AddAsync(manager, mode)).Id);
+
+        Assert.Equal(TransferStatus.Completed, move.State);
+        Assert.Equal(["b.txt"], move.Progress.Files.Where(file => file.Skipped).Select(file => file.Name));
+        Assert.Equal(new Dictionary<string, string> { ["trip/deep/b.txt"] = Trip["deep/b.txt"] }, Files(From));
+        Assert.Equal(Trip.ToDictionary(file => "trip/" + file.Key, file => file.Value), Files(To));
+        await manager.RemoveAsync(move.Id, deleteData: true, Token);
+        Assert.True(File.Exists(Path.Combine(To, "trip", "deep", "b.txt")));
     }
 
     [Fact]
@@ -245,7 +267,7 @@ public sealed class TransferMoveTests : IAsyncDisposable
         await files.AddAsync(new SavedFile(path, storagePath, null, 1), Token);
     }
 
-    private static Task<TransferInfo> AddAsync(TransferManager manager, WriteMode mode = WriteMode.KeepBoth) =>
+    private static Task<TransferInfo> AddAsync(TransferManager manager, TransferWriteMode mode = TransferWriteMode.KeepBoth) =>
         manager.AddAsync(new Uri("location://from/trip/"), new Uri("location://to/trip/"), writeMode: mode, with: transfer => transfer with { Move = true }, cancellationToken: Token);
 
     private static async Task<TransferInfo> DoneAsync(TransferManager manager, string transferId)

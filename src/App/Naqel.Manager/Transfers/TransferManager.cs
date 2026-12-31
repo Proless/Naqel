@@ -15,8 +15,8 @@ namespace Naqel.Manager;
 /// <item>Call <see cref="StartAsync"/> once before anything else; it starts the engines and brings back the transfers
 /// the store kept. Transfers that were transferring wait in the queue again; paused, failed and completed transfers stay so.</item>
 /// <item>Commands such as adding or pausing a transfer run one at a time, in the order they're called.</item>
-/// <item>Only so many transfers run at once from one host, where the settings or a site's plugin say so
-/// (<see cref="TransferHost"/>); transfers from other hosts pass those that wait for it.</item>
+/// <item>Only so many transfers run at once with one site, server or location, where the settings, the location or a site's
+/// plugin say so (<see cref="TransferHost"/>); transfers with other ends pass those that wait for it.</item>
 /// <item>A transfer that's asked to come back later (<see cref="TransferError.RetryDelay"/>, from <see cref="ShortestWait"/> on)
 /// waits in the queue without holding a place, and is then tried again, but not for longer than
 /// <see cref="LongestWait"/> without moving anything.</item>
@@ -206,7 +206,7 @@ public sealed class TransferManager : IAsyncDisposable
     public int MaxActiveTransfers => _schedule.MaxActive;
 
     /// <summary>
-    /// How many transfers may run at once from one host, 0 for no limit.
+    /// How many transfers may run at once with one site or server, 0 for no limit.
     /// </summary>
     public int MaxActiveTransfersPerHost => _schedule.MaxActivePerHost;
 
@@ -297,7 +297,7 @@ public sealed class TransferManager : IAsyncDisposable
     /// <exception cref="ArgumentException">There's no resolver named <paramref name="resolver"/>, or a setting isn't one of
     /// its transfers' or can't have its value</exception>
     public async Task<TransferInfo> AddAsync(Uri source, Uri destination, IEnumerable<string>? labels = null, TransferLimits? limits = null,
-        WriteMode writeMode = WriteMode.KeepBoth, string? resolver = null,
+        TransferWriteMode writeMode = TransferWriteMode.KeepBoth, string? resolver = null,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, Func<TransferInfo, TransferInfo>? with = null,
         CancellationToken cancellationToken = default) =>
         await AddAsync(Prepare(source, destination, labels, limits, writeMode, resolver, resolverSettings, with), cancellationToken).ConfigureAwait(false);
@@ -370,7 +370,7 @@ public sealed class TransferManager : IAsyncDisposable
     /// Checks a transfer as adding it does, with the same parameters and exceptions, without adding it yet.
     /// </summary>
     public PreparedTransfer Prepare(Uri source, Uri destination, IEnumerable<string>? labels = null, TransferLimits? limits = null,
-        WriteMode writeMode = WriteMode.KeepBoth, string? resolver = null,
+        TransferWriteMode writeMode = TransferWriteMode.KeepBoth, string? resolver = null,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, Func<TransferInfo, TransferInfo>? with = null)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -390,7 +390,7 @@ public sealed class TransferManager : IAsyncDisposable
     /// <exception cref="ArgumentException">There's no way from the resolver's engine to <paramref name="destination"/>
     /// (<see cref="CanSaveTo"/>)</exception>
     public PreparedTransfer Prepare(CatalogResolver resolver, Uri source, Uri destination, IEnumerable<string>? labels = null, TransferLimits? limits = null,
-        WriteMode writeMode = WriteMode.KeepBoth, IReadOnlyDictionary<string, string>? settings = null, Func<TransferInfo, TransferInfo>? with = null)
+        TransferWriteMode writeMode = TransferWriteMode.KeepBoth, IReadOnlyDictionary<string, string>? settings = null, Func<TransferInfo, TransferInfo>? with = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(source);
@@ -728,7 +728,7 @@ public sealed class TransferManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Changes how many transfers may run at once from one host, 0 for no limit, as
+    /// Changes how many transfers may run at once with one site or server, 0 for no limit, as
     /// <see cref="SetMaxActiveTransfersAsync"/> does for all of them.
     /// </summary>
     public Task SetMaxActiveTransfersPerHostAsync(int maxActiveTransfersPerHost, CancellationToken cancellationToken = default)
@@ -1100,7 +1100,7 @@ public sealed class TransferManager : IAsyncDisposable
         var id = $"naqel.{Guid.NewGuid():N}";
         try
         {
-            return await _files.ClaimAsync(id, destination, target, about, cancellationToken).ConfigureAwait(false);
+            return await _files.ClaimAsync(id, destination, target, about, waits: false, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is FileInUseException or TransferException { Kind: TransferErrorKind.AlreadyExists })
         {

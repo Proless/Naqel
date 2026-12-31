@@ -339,7 +339,7 @@ const links = computed(() =>
         <li v-for="file in transfer.progress.files" :key="file.path + file.name" class="files__file">
           <div class="files__head">
             <span class="files__name"><bdi>{{ file.path ? `${file.path}/${file.name}` : file.name }}</bdi></span>
-            <span class="files__size">{{ file.length === null || file.done ? bytes(file.transferred) : t('transfers.row.sizeOf', { transferred: bytes(file.transferred), total: bytes(file.length) }) }}</span>
+            <span class="files__size">{{ file.skipped ? t('transfers.row.skipped') : file.length === null || file.done ? bytes(file.transferred) : t('transfers.row.sizeOf', { transferred: bytes(file.transferred), total: bytes(file.length) }) }}</span>
           </div>
           <ProgressLine v-if="!file.done" size="sm" :value="Math.floor(percent(file.transferred, file.length) ?? 0)" :segments="segmentsOf({ progress: { ...transfer.progress, files: [file] } })" :state="barState" :label="file.name" />
         </li>

@@ -373,6 +373,12 @@ public sealed record LocationInfo(string Name, string Kind, Uri Uri)
     /// <summary>What the user calls it, such as <c>Films on the NAS</c>, which the UIs show.</summary>
     public string Title { get; init; } = Name;
 
+    /// <summary>
+    /// How many transfers may run at once that read from it or save to it, 0 for any number; <c>null</c> for as many as with any site
+    /// (<see cref="NaqelSettings.MaxActiveTransfersPerHost"/>), or for a folder of the computer any number.
+    /// </summary>
+    public int? MaxActiveTransfers { get; init; }
+
     /// <summary>Its settings, without the secret ones.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 
@@ -405,6 +411,9 @@ public sealed record AddLocationRequest(string? Name, string Kind)
     /// <summary>What the user calls it, any text no other location has, or <c>null</c> for its name.</summary>
     public string? Title { get; init; }
 
+    /// <summary>How many transfers may use it at once, 0 for any number, or <c>null</c> (<see cref="LocationInfo.MaxActiveTransfers"/>).</summary>
+    public int? MaxActiveTransfers { get; init; }
+
     /// <summary>The settings the kind needs, secret ones included.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }
@@ -416,6 +425,10 @@ public sealed record UpdateLocationRequest
 {
     /// <summary>What the user calls it, or <c>null</c> to leave it; its name in links stays.</summary>
     public string? Title { get; init; }
+
+    /// <summary>How many transfers may use it at once, 0 for any number, or <c>null</c>, which takes away a limit it had
+    /// (<see cref="LocationInfo.MaxActiveTransfers"/>).</summary>
+    public int? MaxActiveTransfers { get; init; }
 
     /// <summary>The settings the kind needs; a secret one not given keeps its value, and one given as empty has none.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();

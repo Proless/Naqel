@@ -44,6 +44,11 @@ internal sealed class DiskRoom(TransferTable transfers, StorageRoutes routes, Wo
     public async Task<TransferError?> LackingAsync(ManagedTransfer transfer, bool begun = false, bool full = false, Looks? looks = null)
     {
         full |= transfer.Info.Error?.Key == DiskErrors.FullKey;
+        // One that skips files has less to write than it says; it's found out where the disk is full
+        if (!full && transfer.Info.WriteMode.Skips())
+        {
+            return null;
+        }
         // One that can't say yet how much it is, or has all of it
         if (!full && !(transfer.Info.Progress.Total > transfer.Info.Progress.Transferred) || FolderOf(transfer) is not { } folder)
         {

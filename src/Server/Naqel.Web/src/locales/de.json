@@ -140,6 +140,14 @@
         "label": "Ersetzen",
         "description": "Die vorhandene Datei wird ersetzt."
       },
+      "Skip": {
+        "label": "Überspringen",
+        "description": "Vorhandene Dateien bleiben unverändert."
+      },
+      "SkipUnchanged": {
+        "label": "Unveränderte Dateien überspringen",
+        "description": "Dateien mit gleicher Größe und gleichem Änderungsdatum bleiben unverändert. Andere werden ersetzt."
+      },
       "Fail": {
         "label": "Übertragung fehlschlagen lassen",
         "description": "Die vorhandene Datei bleibt, und die Übertragung schlägt fehl."
@@ -203,6 +211,7 @@
       "waitsForWorkFolder": "Warten auf den Arbeitsordner",
       "waitsForDevice": "Warten auf Ihr Gerät",
       "sizeOf": "{transferred} von {total}",
+      "skipped": "Übersprungen",
       "pausedAt": "Pausiert bei {size}",
       "pausedAtShare": "Pausiert bei {share, number, ::percent}",
       "failedWithoutWhy": "Unbekannter Fehler",
@@ -406,6 +415,11 @@
     "Expired": "Abgelaufen"
   },
   "locations": {
+    "limit": {
+      "label": "Gleichzeitige Übertragungen",
+      "help": "Gilt für Übertragungen von und zu diesem Speicherort. 0 erlaubt beliebig viele. Leer lassen, um das allgemeine Limit zu verwenden.",
+      "folderHelp": "Gilt für Übertragungen von und zu diesem Speicherort. Leer lassen für kein Limit."
+    },
     "count": "{count, plural, one {# Speicherort} other {# Speicherorte}}",
     "new": "Neuer Speicherort",
     "default": "Standard",
@@ -752,8 +766,8 @@
     "transfers": {
       "loading": "Einstellungen werden geladen",
       "atOnce": "Gleichzeitige Übertragungen",
-      "perSite": "Gleichzeitige Übertragungen pro Website",
-      "perSiteDescription": "Begrenzt gleichzeitige Übertragungen von derselben Website. Weitere Übertragungen werden in die Warteschlange gestellt.",
+      "perSite": "Gleichzeitige Übertragungen pro Website oder Server",
+      "perSiteDescription": "Begrenzt gleichzeitige Übertragungen, die von derselben Website oder demselben Server lesen oder dorthin schreiben. Speicherorte können ein eigenes Limit haben. Weitere Übertragungen werden in die Warteschlange gestellt.",
       "connections": "Verbindungen pro Übertragung",
       "speedLimit": "Geschwindigkeitsbegrenzung (KB/s)",
       "none": "Unbegrenzt",
@@ -832,6 +846,9 @@
       "save": "Speichern",
       "dialogDescription": "Gilt für Übertragungen, die alle angegebenen Bedingungen erfüllen. Leere Felder treffen auf jeden Wert zu.",
       "fileTypes": "Dateitypen",
+      "transferTypes": "Übertragungsarten",
+      "locations": "Quell-Speicherorte",
+      "locationsHelp": "Gilt für Übertragungen von einer dieser Websites oder einem dieser Speicherorte.",
       "any": "Beliebig",
       "sites": "Websites",
       "labels": "Labels",
@@ -1039,6 +1056,7 @@
       "ruleFolder": "„{folder}“ ist kein gültiger Ordner",
       "ruleName": "Unbekannter Platzhalter im Ordner: {name}",
       "ruleSite": "„{site}“ ist keine gültige Website. Beispiel: example.com",
+      "ruleTransferType": "Eine Regel kann nicht für diese Übertragungsart gelten",
       "ruleType": "Unbekannter Dateityp",
       "resolverOrder": "Jeder Resolver darf in der Reihenfolge nur einmal vorkommen"
     },

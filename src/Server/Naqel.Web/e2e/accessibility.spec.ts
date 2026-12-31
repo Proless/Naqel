@@ -36,8 +36,8 @@ const prompt = {
 }
 
 const files = [
-  { name: 'films', path: 'films', isFolder: true, uri: 'location://downloads/films/', size: null, modified: null },
-  { name: 'report.pdf', path: 'report.pdf', isFolder: false, uri: 'location://downloads/report.pdf', size: 12e6, modified: new Date().toISOString() },
+  { name: 'films', path: 'films', isFolder: true, uri: 'location://files/films/', size: null, modified: null },
+  { name: 'report.pdf', path: 'report.pdf', isFolder: false, uri: 'location://files/report.pdf', size: 12e6, modified: new Date().toISOString() },
 ]
 const trash = [{ id: 't', name: 'old.txt', path: 'notes/old.txt', isFolder: false, deleted: new Date().toISOString(), size: 900 }]
 
@@ -53,7 +53,7 @@ const screens: Record<string, Screen> = {
   "a plugin's page with some selected": { url: accountPage, accountPage: true, open: (page) => page.getByRole('main').getByRole('checkbox').nth(1).click() },
   'the locations': { url: '/locations' },
   'a new location': { url: '/locations', open: button('New location') },
-  "a location's files": { url: '/locations/downloads', open: (page) => expect(page.getByText('report.pdf')).toBeVisible() },
+  "a location's files": { url: '/locations/files', open: (page) => expect(page.getByText('report.pdf')).toBeVisible() },
   'the settings of transfers': { url: '/settings/transfers' },
   'the plugins': { url: '/settings/plugins' },
   "a plugin's settings": { url: '/settings/plugins/yt-dlp' },
@@ -76,8 +76,8 @@ for (const [name, screen] of Object.entries(screens)) {
     await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: screen.transfers ?? galleryTransfers() }))
     await page.route('**/api/v1/transfers/speed', (route) => route.fulfill({ json: speeds() }))
     await page.route('**/api/v1/transfers/inspect', (route) => route.fulfill({ json: (route.request().postDataJSON() as { source: string }).source.includes('video') ? video : { resolver: 'naqel', view: null } }))
-    await page.route('**/api/v1/locations/downloads/items*', (route) => route.fulfill({ json: files }))
-    await page.route('**/api/v1/locations/downloads/trash', (route) => route.fulfill({ json: trash }))
+    await page.route('**/api/v1/locations/files/items*', (route) => route.fulfill({ json: files }))
+    await page.route('**/api/v1/locations/files/trash', (route) => route.fulfill({ json: trash }))
     await page.route('**/api/v1/prompts', (route) => route.fulfill({ json: screen.prompts ?? [] }))
     if (screen.noPlugins) await page.route('**/api/v1/plugins', (route) => route.fulfill({ json: [] }))
     if (screen.accountPage) await answerAccountPage(page)

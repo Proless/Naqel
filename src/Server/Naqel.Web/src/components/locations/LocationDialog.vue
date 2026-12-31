@@ -35,6 +35,8 @@ const typedShortName = ref<string | null>(null)
 const kind = ref<string | undefined>()
 const drafts = ref<SettingDraft[]>([])
 const errors = ref<{ name?: string | null; shortName?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
+// How many transfers may use it at once, empty for what the settings say
+const limit = ref<number | null>(null)
 const saving = ref(false)
 const { running: testing, testSettings } = useLocationTest()
 
@@ -57,6 +59,7 @@ watch(open, (isOpen) => {
   const location = props.location
   name.value = location?.title ?? ''
   typedShortName.value = null
+  limit.value = location?.maxActiveTransfers ?? null
   errors.value = { settings: {} }
   const first = location?.kind ?? locations.kinds.find((each) => each.kind === 'folder')?.kind ?? locations.kinds[0]?.kind
   // Set anew, the kind's settings show through its watcher; the same kind again shows them here
@@ -159,11 +162,11 @@ async function save(): Promise<void> {
   saving.value = true
   try {
     if (props.location) {
-      const saved = await locations.update(props.location.name, name.value.trim(), valuesOf(drafts.value))
+      const saved = await locations.update(props.location.name, name.value.trim(), valuesOf(drafts.value), limit.value ?? null)
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.editing.saved', { name: saved.title }) })
       open.value = false
     } else {
-      const added = await locations.add(name.value.trim(), typedShortName.value, kind.value, valuesOf(drafts.value))
+      const added = await locations.add(name.value.trim(), typedShortName.value, kind.value, valuesOf(drafts.value), limit.value ?? null)
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.adding.added', { name: added.title }) })
       open.value = false
       emit('added', added)
@@ -215,6 +218,9 @@ async function save(): Promise<void> {
               <AppButton kind="secondary" icon="i-lucide-folder-search" @click="browse(draft)">{{ t('locations.adding.chooseFolder') }}</AppButton>
             </template>
           </SettingField>
+          <UFormField class="field" :label="t('locations.limit.label')" :help="t(kind === 'folder' ? 'locations.limit.folderHelp' : 'locations.limit.help')">
+            <UInputNumber v-model="limit" :min="0" class="w-full sm:max-w-60" />
+          </UFormField>
           <div v-if="confirming" ref="confirmation" class="field" role="alert" data-testid="location-confirm">
             <UAlert
               color="warning"

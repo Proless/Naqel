@@ -8,7 +8,7 @@ test.use({ baseURL: servers.open })
 test.describe.configure({ mode: 'parallel' })
 
 // Every page on a phone: German's long words and Arabic's right to left both fit without scrolling sideways
-const pages = ['transfers', 'locations', 'locations/downloads', 'locations/downloads/trash', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugins/bittorrent', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'about', accountPage.slice(1)]
+const pages = ['transfers', 'locations', 'locations/files', 'locations/files/trash', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugins/bittorrent', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'about', accountPage.slice(1)]
 for (const [language, locale, dir, colorScheme] of [['german', 'de-DE', 'ltr', 'light'], ['arabic', 'ar-EG', 'rtl', 'dark']] as const) {
   test.describe(`in ${language}`, () => {
     test.use({ locale, colorScheme, viewport: { width: 375, height: 812 } })

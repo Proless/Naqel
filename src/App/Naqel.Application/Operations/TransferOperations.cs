@@ -91,7 +91,7 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
         // Where the rules say, by what's known now, and again once the engine knows what the transfer holds
         var byRules = request.Destination == null && app.AppSettings.Current.Rules.Count > 0;
         var destination = request.Destination
-            ?? app.Rules.Find(request.Source, resolver.Engine, request.Labels, content: null)
+            ?? app.Rules.Find(request.Source, resolver.Engine, resolver.Name, request.Labels, content: null)
             ?? app.AppSettings.Current.DefaultDestination
             ?? throw Errors.Invalid("transfers.noDestination");
         destination = Destinations.FolderIn(destination, request.Folder);

@@ -1,5 +1,3 @@
-using Naqel.Storage;
-
 namespace Naqel.Plugins;
 
 /// <summary>
@@ -25,6 +23,9 @@ public sealed record TransferInfo
     /// </summary>
     public string Resolver { get; init; } = "";
 
+    /// <summary>Whether it's a download, an upload, a copy or a move, by where it's from and where it goes.</summary>
+    public TransferType Type => TransferTypes.Of(Source, Destination, Resolver, Move);
+
     /// <summary>Where the transfer stands.</summary>
     public TransferStatus State { get; init; } = TransferStatus.Queued;
 
@@ -35,7 +36,7 @@ public sealed record TransferInfo
     public TransferLimits Limits { get; init; } = TransferLimits.None;
 
     /// <summary>What the transfer's writes do when a file is there already.</summary>
-    public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
+    public TransferWriteMode WriteMode { get; init; } = TransferWriteMode.KeepBoth;
 
     /// <summary>
     /// The transfer's own settings, by key, among its engine's <see cref="ITransferEngine.TransferSettings"/>, as they were chosen when

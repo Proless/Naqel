@@ -41,6 +41,9 @@ internal sealed class TransferFiles : ITransferFiles
         FileName = fileName;
     }
 
+    // What the storage does with a file that's there
+    private WriteMode Mode => _request.WriteMode.ForStorage();
+
     public string WorkFolder { get; }
 
     public bool PrefersWorkFolder => _parts.PrefersWorkFolder();
@@ -82,8 +85,16 @@ internal sealed class TransferFiles : ITransferFiles
         var source = FileSource.At(file);
         var info = await source.GetInfoAsync(cancellationToken).ConfigureAwait(false);
         var (target, within) = await TargetOfAsync(path, info, cancellationToken).ConfigureAwait(false);
-        (target, var claim) = await _parts.Written.ClaimAsync(_request.TransferId, _request.Destination, target, info, cancellationToken).ConfigureAwait(false);
+        var skips = _request.WriteMode == TransferWriteMode.Skip;
+        (target, var claim) = await _parts.Written.ClaimAsync(_request.TransferId, _request.Destination, target, info, skips, cancellationToken).ConfigureAwait(false);
         using var claimed = claim;
+        if (skips && within != null && TargetFile.Of(target, _request.Destination, info) is { } there && await there.FindAsync(cancellationToken).ConfigureAwait(false) is { IsFolder: false } found)
+        {
+            var left = Skipped(path, found) with { Tag = tag };
+            await KeepAsync(left, partial: null, cancellationToken).ConfigureAwait(false);
+            File.Delete(file);
+            return left;
+        }
         SavedFile saved;
         string? partial = null;
         if (target is StorageTarget { Storage: FileStorage folder } inFolder && await folder.TryMoveInAsync(file, inFolder.Path, inFolder.Mode, cancellationToken).ConfigureAwait(false) is { } item)
@@ -121,7 +132,7 @@ internal sealed class TransferFiles : ITransferFiles
         }
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
         var within = RelativePath.Combine(_folder, path);
-        return (new StorageTarget(storage, within, _request.WriteMode, storage.OpenWrite(within, _request.WriteMode, info)), within);
+        return (new StorageTarget(storage, within, Mode, storage.OpenWrite(within, Mode, info)), within);
     }
 
     // Moves a file as Naqel's own engine does, within the transfer's limits, and goes on where it stopped before
@@ -162,6 +173,14 @@ internal sealed class TransferFiles : ITransferFiles
             // The file is saved all the same
         }
     }
+
+    /// <summary>A file that was there already and is left, as one of the transfer's that's in no storage, so nothing deletes it.</summary>
+    /// <param name="path">The file's path in the transfer</param>
+    /// <param name="there">The file that's there</param>
+    public SavedFile Skipped(string path, StorageItem there) =>
+        new(path, null, Path.IsPathFullyQualified(there.Path) || _storage == null ? there.Path
+            : _storage is ILocalStorage folder ? folder.LocalPathOf(there.Path) : ShownAt(there.Path), there.Size)
+        { Skipped = true };
 
     /// <summary>Keeps files that were moved without being copied as saved.</summary>
     public Task KeepMovedAsync(IEnumerable<SavedFile> files) => _files.AddManyAsync(files.Select(file => new TransferFileEntry(file)), CancellationToken.None);
@@ -259,8 +278,8 @@ internal sealed class TransferFiles : ITransferFiles
 
     private async Task<ITargetSession> CreateAsync(IStorage storage, string within, CancellationToken cancellationToken)
     {
-        var made = (storage, within, _request.WriteMode);
-        var target = _files.FailedToCreate.TryRemove(made, out var failed) ? failed : storage.OpenWrite(within, _request.WriteMode, null);
+        var made = (storage, within, Mode);
+        var target = _files.FailedToCreate.TryRemove(made, out var failed) ? failed : storage.OpenWrite(within, Mode, null);
         try
         {
             return await target.OpenAsync(new TargetOpenRequest(new SourceInfo()), cancellationToken).ConfigureAwait(false);
@@ -396,7 +415,7 @@ internal sealed class TransferFiles : ITransferFiles
 
     // A file's own unfinished one, which gets the file's name once it's whole
     private Task<ITargetSession> OpenSessionAsync(IStorage storage, string path, string unfinished, long? length, CancellationToken cancellationToken) =>
-        SavedFiles.OpenSessionAsync(storage, RelativePath.Combine(_folder, path), _request.WriteMode, unfinished, length, cancellationToken);
+        SavedFiles.OpenSessionAsync(storage, RelativePath.Combine(_folder, path), Mode, unfinished, length, cancellationToken);
 
     private static async Task<Dictionary<string, StorageItem>> ListAsync(IStorage storage, string folder, CancellationToken cancellationToken)
     {
@@ -415,7 +434,8 @@ internal sealed class TransferFiles : ITransferFiles
         return items;
     }
 
-    private static string? SafePathOf(string path)
+    /// <summary>A path as a storage has it that doesn't take every name, or <c>null</c> where nothing is left of one.</summary>
+    internal static string? SafePathOf(string path)
     {
         var segments = RelativePath.Split(path).Select(PathPattern.SafeName).ToList();
         return segments.Contains(null) ? null : string.Join('/', segments);

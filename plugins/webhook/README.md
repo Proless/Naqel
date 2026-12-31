@@ -25,6 +25,7 @@ The body, for a transfer that failed:
   "transfer": {
     "id": "3f2a9c1e5b7d4e8a9c0b1d2e3f4a5b6c",
     "name": "Große Datei.iso",
+    "type": "Download",
     "source": "https://example.com/files/Gro%C3%9Fe%20Datei.iso",
     "destination": "location://downloads/",
     "engine": "naqel",
@@ -45,6 +46,7 @@ The body, for a transfer that failed:
 | `webhook` | The webhook's name |
 | `transfer.id` | The transfer's id in Naqel's API (`/api/v1/transfers/<id>`) |
 | `transfer.name` | Its name as the web UI shows it: its one file's, or the last part of its link |
+| `transfer.type` | `Download`, `Upload`, `Copy` or `Move`, by where it's from and where it goes |
 | `transfer.source` | What it transfers: a link, or a file in a location |
 | `transfer.destination` | Where it saves, such as a location's folder |
 | `transfer.engine` | The engine that ran it: `naqel`, Naqel's own, for HTTP and the locations, or one a plugin brings, such as `bittorrent` |

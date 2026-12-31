@@ -83,7 +83,7 @@ public sealed class DatabaseTests : IAsyncLifetime
             ]
         },
         Limits = new TransferLimits { MaxBytesPerSecond = 2_048, MaxConnections = 2 },
-        WriteMode = WriteMode.Fail,
+        WriteMode = TransferWriteMode.Fail,
         Settings = new Dictionary<string, string>(StringComparer.Ordinal) { ["quality"] = "720" },
         Labels = new HashSet<string>(["video", "later"], StringComparer.Ordinal),
         GivenTitle = "A film",
@@ -239,6 +239,7 @@ public sealed class DatabaseTests : IAsyncLifetime
         var database = await OpenAsync();
         await database.SaveLocationAsync(new StoredLocation("nas", "sftp")
         {
+            MaxActiveTransfers = 2,
             Settings = new Dictionary<string, string> { ["host"] = "nas.local" },
             Secrets = new Dictionary<string, string> { ["password"] = "pa55word" }
         }, Token);
@@ -252,6 +253,7 @@ public sealed class DatabaseTests : IAsyncLifetime
 
         Assert.Equal(["nas", "downloads"], locations.Select(location => location.Name));
         Assert.Equal("nas.local", locations[0].Settings["host"]);
+        Assert.Equal((2, null), (locations[0].MaxActiveTransfers, locations[1].MaxActiveTransfers));
         Assert.Equal("pa55word", locations[0].Secrets["password"]);
         Assert.Equal("/b", locations[1].Settings["path"]);
         Assert.Empty(locations[1].Secrets);

@@ -122,19 +122,19 @@ public sealed partial class NaqelContractTests
         Directory.CreateDirectory(Downloads);
         File.WriteAllText(Path.Combine(Downloads, "a.txt"), "there");
         var file = new Uri(WriteFile("in/a.txt", "new"));
-        Assert.Equal(WriteMode.KeepBoth, (await naqel.Settings.GetAsync(Token)).WriteMode);
+        Assert.Equal(TransferWriteMode.KeepBoth, (await naqel.Settings.GetAsync(Token)).WriteMode);
 
         var kept = await naqel.Transfers.AddAsync(new AddTransferRequest(file) { Destination = ToDownloads }, Token);
         await CompletedAsync(naqel, kept.Id);
-        var replaced = await naqel.Transfers.AddAsync(new AddTransferRequest(file) { Destination = ToDownloads, WriteMode = WriteMode.Overwrite }, Token);
+        var replaced = await naqel.Transfers.AddAsync(new AddTransferRequest(file) { Destination = ToDownloads, WriteMode = TransferWriteMode.Overwrite }, Token);
         await CompletedAsync(naqel, replaced.Id);
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { WriteMode = (WriteMode)7 }, Token)));
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(file) { Destination = ToDownloads, WriteMode = (WriteMode)7 }, Token)));
-        await naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = ToDownloads, WriteMode = WriteMode.Fail }, Token);
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { WriteMode = (TransferWriteMode)7 }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(file) { Destination = ToDownloads, WriteMode = (TransferWriteMode)7 }, Token)));
+        await naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = ToDownloads, WriteMode = TransferWriteMode.Fail }, Token);
         var failing = await naqel.Transfers.AddAsync(new AddTransferRequest(file), Token);
         await Eventually.Async(() => naqel.Transfers.GetAsync(failing.Id, Token).Result.State == TransferStatus.Failed, "the transfer failed");
 
-        Assert.Equal((WriteMode.KeepBoth, WriteMode.Overwrite, WriteMode.Fail), (kept.WriteMode, replaced.WriteMode, failing.WriteMode));
+        Assert.Equal((TransferWriteMode.KeepBoth, TransferWriteMode.Overwrite, TransferWriteMode.Fail), (kept.WriteMode, replaced.WriteMode, failing.WriteMode));
         Assert.Equal("new", File.ReadAllText(Path.Combine(Downloads, "a.txt")));
         Assert.Equal("new", File.ReadAllText(Path.Combine(Downloads, "a (1).txt")));
         Assert.Equal(TransferErrorKind.AlreadyExists, (await naqel.Transfers.GetAsync(failing.Id, Token)).Error!.Kind);
@@ -146,7 +146,7 @@ public sealed partial class NaqelContractTests
         InstallTestPlugin();
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
-        await naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = null, WriteMode = WriteMode.Overwrite }, Token);
+        await naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = null, WriteMode = TransferWriteMode.Overwrite }, Token);
 
         var first = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("greeting:world")) { Destination = ToDownloads, Labels = ["repeat"] }, Token);
         await CompletedAsync(naqel, first.Id);
@@ -154,7 +154,7 @@ public sealed partial class NaqelContractTests
         await Eventually.Async(() => naqel.Transfers.ListAsync(Token).Result.Count == 2, "the plugin added a transfer");
         var added = (await naqel.Transfers.ListAsync(Token))[1];
         await CompletedAsync(naqel, added.Id);
-        Assert.Equal(("greeting:repeated", ToDownloads, WriteMode.Overwrite), (added.Source.OriginalString, added.Destination, added.WriteMode));
+        Assert.Equal(("greeting:repeated", ToDownloads, TransferWriteMode.Overwrite), (added.Source.OriginalString, added.Destination, added.WriteMode));
         Assert.Equal(["repeated"], added.Labels);
         Assert.Equal("Naqel.TestPlugin", added.AddedBy);
         Assert.Null(first.AddedBy);

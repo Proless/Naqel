@@ -250,7 +250,7 @@ test('New sends files picked in a location to another, and the page shows them b
   await settled(page)
   await page.screenshot({ path: `${screenshots}/transfers-filtered.png` })
   await page.getByTestId('location').click()
-  await page.getByRole('option', { name: 'downloads', exact: true }).click()
+  await page.getByRole('option', { name: 'files', exact: true }).click()
   await expect(page.getByText('No matching transfers')).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(copy).toBeVisible()

@@ -3,7 +3,7 @@ import type { TransferInfo, TransferStatus } from '../api/client'
 import { attentionIcon, attentionItems, byGroup, groupOf } from './groups'
 
 const transfer = (id: string, state: TransferStatus, extra: object = {}) =>
-  ({ id, state, source: `https://files.example.test/${id}.zip`, destination: 'location://downloads/', resolver: 'naqel', error: null, ...extra }) as unknown as TransferInfo
+  ({ id, state, source: `https://files.example.test/${id}.zip`, destination: 'location://downloads/', resolver: 'naqel', type: 'Download', error: null, ...extra }) as unknown as TransferInfo
 const failed = (id: string, kind = 'NotFound', message = 'It is not there (404)', extra: object = {}) =>
   transfer(id, 'Failed', { error: { kind, message, key: null, arguments: {}, isTransient: false }, ...extra })
 const ids = (transfers: readonly TransferInfo[]) => attentionItems(transfers).map((item) => item.transfers.map((each) => each.id).join('+'))
@@ -63,7 +63,7 @@ describe('the rows of what needs attention', () => {
 
   it('go by the site, an upload by the one it goes to', () => {
     const elsewhere = { source: 'https://other.example.test/x.zip' }
-    const up = (id: string, to: string) => failed(id, 'NotFound', 'Gone', { source: `location://nas/${id}`, destination: to })
+    const up = (id: string, to: string) => failed(id, 'NotFound', 'Gone', { type: 'Upload', source: `location://nas/${id}`, destination: to })
 
     expect(ids([failed('a'), failed('b'), failed('c', 'NotFound', 'It is not there (404)', elsewhere)])).toEqual(['a', 'b', 'c'])
     expect(ids([up('a', 'https://dav.example.test/1/'), up('b', 'https://dav.example.test/2/'), up('c', 'https://dav.example.test/3/')])).toEqual(['a+b+c'])

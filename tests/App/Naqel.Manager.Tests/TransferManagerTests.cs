@@ -450,7 +450,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
         var manager = await StartAsync(Options(torrents, naqel));
         var downloads = new Uri("location://downloads/");
 
-        var download = await manager.AddAsync(Link(1), downloads, writeMode: WriteMode.Fail, cancellationToken: Token);
+        var download = await manager.AddAsync(Link(1), downloads, writeMode: TransferWriteMode.Fail, cancellationToken: Token);
         naqel.Transfer(download.Id).Complete("film.torrent");
         await StateAsync(manager, download.Id, TransferStatus.Completed);
 
@@ -458,10 +458,10 @@ public sealed class TransferManagerTests : IAsyncDisposable
         var torrent = manager.Transfers.Single(transfer => transfer.Id != download.Id);
         Assert.Equal(("torrents", new Uri("location://downloads/film.torrent"), downloads), (torrent.Engine, torrent.Source, torrent.Destination));
         // It writes as the download did, and its engine is told so
-        Assert.Equal(WriteMode.Fail, naqel.Transfer(download.Id).Request.WriteMode);
-        Assert.Equal(WriteMode.Fail, torrent.WriteMode);
+        Assert.Equal(TransferWriteMode.Fail, naqel.Transfer(download.Id).Request.WriteMode);
+        Assert.Equal(TransferWriteMode.Fail, torrent.WriteMode);
         await EventuallyAsync(() => torrents.Transfers.Any(transfer => transfer.Request.TransferId == torrent.Id), "the torrent started");
-        Assert.Equal(WriteMode.Fail, torrents.Transfer(torrent.Id).Request.WriteMode);
+        Assert.Equal(TransferWriteMode.Fail, torrents.Transfer(torrent.Id).Request.WriteMode);
         await EventuallyAsync(() => manager.Find(download.Id)!.ContinuedAs.Count > 0, "the download says what it continued as");
         Assert.Equal([torrent.Id], manager.Find(download.Id)!.ContinuedAs);
         Assert.Equal(download.Id, manager.Find(torrent.Id)!.ContinuedFrom);
@@ -769,6 +769,42 @@ public sealed class TransferManagerTests : IAsyncDisposable
         }
 
         Assert.Equal([0, 1, 3, 5], RunningOf(manager));
+    }
+
+    [Fact]
+    public async Task Where_transfers_go_counts_as_where_they_come_from_does()
+    {
+        var engine = new FakeEngine();
+        var options = Options(engine);
+        options.MaxActiveTransfers = 10;
+        options.MaxActiveTransfersPerHost = 1;
+        options.Locations.Add("nas", new RemoteStorage(Path.Combine(Path.GetTempPath(), "nas")));
+        options.Locations.Add("offsite", new RemoteStorage(Path.Combine(Path.GetTempPath(), "offsite")), maxActiveTransfers: 2);
+        options.Locations.Add("any", new RemoteStorage(Path.Combine(Path.GetTempPath(), "any")), maxActiveTransfers: 0);
+        options.Locations.Add("disk", new FileStorage(Path.GetTempPath()));
+        options.Locations.Add("slow", new FileStorage(Path.GetTempPath()), maxActiveTransfers: 1);
+        var manager = await StartAsync(options);
+
+        var number = 0;
+        async Task<List<int>> RunningToAsync(params string[] destinations)
+        {
+            var before = manager.Transfers.Count;
+            foreach (var destination in destinations)
+            {
+                // Each from a site of its own
+                await manager.AddAsync(new Uri($"fake://site{++number}.test/1"), new Uri(destination), cancellationToken: Token);
+            }
+            return [.. RunningOf(manager).Where(index => index >= before).Select(index => index - before)];
+        }
+
+        // As many as for any site
+        Assert.Equal([0], await RunningToAsync("location://nas/", "location://nas/films/"));
+        // As its own limit says, more or any
+        Assert.Equal([0, 1], await RunningToAsync("location://offsite/", "location://offsite/", "location://offsite/"));
+        Assert.Equal([0, 1], await RunningToAsync("location://any/", "location://any/"));
+        // A folder of this computer only counts where it has a limit
+        Assert.Equal([0, 1], await RunningToAsync("location://disk/", "location://disk/"));
+        Assert.Equal([0], await RunningToAsync("location://slow/", "location://slow/"));
     }
 
     #endregion

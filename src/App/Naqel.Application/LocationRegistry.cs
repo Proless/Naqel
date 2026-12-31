@@ -62,7 +62,7 @@ internal sealed class LocationRegistry(NaqelDatabase database, StorageLocations 
             }
             try
             {
-                storages.Add(stored.Name, PluginGuard.Run(kind.Create, "StorageKind.Create", () => kind.Create(stored.AllSettings())));
+                storages.Add(stored.Name, PluginGuard.Run(kind.Create, "StorageKind.Create", () => kind.Create(stored.AllSettings())), stored.MaxActiveTransfers);
                 entries.Add(new LocationEntry(stored, Problem: null, kind));
             }
 #pragma warning disable CA1031 // A plugin's storage can fail in any way; the location is listed with why
@@ -83,7 +83,7 @@ internal sealed class LocationRegistry(NaqelDatabase database, StorageLocations 
     /// <param name="cancellationToken">Stops keeping it, which leaves nothing of it</param>
     public async Task<LocationEntry> AddAsync(StoredLocation stored, StorageKind kind, IStorage storage, CancellationToken cancellationToken)
     {
-        storages.Add(stored.Name, storage);
+        storages.Add(stored.Name, storage, stored.MaxActiveTransfers);
         try
         {
             await database.SaveLocationAsync(stored, cancellationToken).ConfigureAwait(false);
@@ -102,7 +102,7 @@ internal sealed class LocationRegistry(NaqelDatabase database, StorageLocations 
     public async Task<LocationEntry> UpdateAsync(StoredLocation stored, StorageKind kind, IStorage storage, CancellationToken cancellationToken)
     {
         await database.SaveLocationAsync(stored, cancellationToken).ConfigureAwait(false);
-        storages.Set(stored.Name, storage);
+        storages.Set(stored.Name, storage, stored.MaxActiveTransfers);
         var entry = new LocationEntry(stored, Problem: null, kind);
         _entries = [.. _entries.Select(each => each.Stored.Name == stored.Name ? entry : each)];
         return entry;

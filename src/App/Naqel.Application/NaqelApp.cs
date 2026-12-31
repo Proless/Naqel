@@ -364,7 +364,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             LocationRegistry.Refresh();
         }
         RefreshEngines();
-        await _locations.MakeDefaultAsync(_options.DefaultLocation, cancellationToken).ConfigureAwait(false);
+        await _locations.MakeDefaultAsync(_options.DefaultLocation, _options.DefaultLocationName, cancellationToken).ConfigureAwait(false);
         if (settings.MaxBytesPerSecond > 0)
         {
             await _manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);

@@ -8,11 +8,20 @@ const file = (name: string, length: number | null, transferred: number) => ({
   parts: [],
 })
 
+// Its type, as the server says it
+function typeOf({ source, destination, resolver, move }: { source: string; destination: string; resolver: string; move?: boolean }) {
+  const [from, to] = [source, destination].map((end) => /^(location|file):/.test(end))
+  if (move) return 'Move'
+  if (resolver !== 'naqel') return 'Download'
+  if (source.startsWith('location://device-') || (from && !to)) return 'Upload'
+  return from === to ? 'Copy' : 'Download'
+}
+
 export function transfer(id: string, state: string, source: string, name: string, transferred: number, total: number | null, rate = 0, extra = {}) {
-  return {
+  const made = {
     id,
     source,
-    destination: 'location://downloads/',
+    destination: 'location://files/',
     engine: 'naqel',
     resolver: 'naqel',
     state,
@@ -31,6 +40,7 @@ export function transfer(id: string, state: string, source: string, name: string
     error: null,
     ...extra,
   }
+  return { ...made, type: typeOf(made) }
 }
 
 const failure = (kind: string, message: string) => ({ error: { kind, message, isTransient: false, retryDelay: null, key: null, arguments: {} } })
