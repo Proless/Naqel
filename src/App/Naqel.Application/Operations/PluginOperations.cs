@@ -59,6 +59,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             Category = entry.Category,
             Uses = entry.Uses,
             Source = entry.Source,
+            Included = entry.Source == app.PluginSources.Catalog.Included,
             Compatible = entry.Compatible,
             Owners = entry.Owners,
             Verified = entry.Verified,

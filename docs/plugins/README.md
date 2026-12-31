@@ -1,6 +1,6 @@
 # Plugins
 
-By itself Naqel transfers over HTTP and between folders. Plugins add more to transfer from and to, such as protocols, sites and kinds of storage, and services. None comes with it: you choose those you want, and find them under *Settings* › *Plugins*, where each can be turned off, removed and set up.
+By itself Naqel transfers over HTTP and between folders. Plugins add more to transfer from and to, such as protocols, sites and kinds of storage, and services. Naqel comes without them, so you choose those you want, or with all of its own in the [*full* packages](../install.md#with-all-plugins). They're under *Settings* › *Plugins*, where each can be turned off, removed and set up.
 
 ## Naqel's own
 
@@ -22,6 +22,8 @@ A plugin you have yourself, or [wrote](writing.md), is installed there too, with
 
 Without the internet, get the plugin's package on another computer, from its [release on GitHub](https://github.com/Proless/Naqel/releases), and install it from the file.
 
+In a [*full* package](../install.md#with-all-plugins) Naqel's own are installed already, and updated with Naqel. One you remove stays removed, and *Add plugin* still has it.
+
 A server can install plugins [as it starts](../server.md#settings-it-starts-with), such as in Docker.
 
 Updates are offered in the plugin's row, whenever there's one.
@@ -32,7 +34,7 @@ Updates are offered in the plugin's row, whenever there's one.
 
 | Mark | What it means |
 |---|---|
-| *Official* | Naqel's own account on nuget.org owns it |
+| *Official* | Naqel's own account on nuget.org owns it, or it came with Naqel |
 | *Verified* | nuget.org keeps the beginning of its id for its owner |
 | *by …* | On nuget.org, the accounts that own it. In any other source nobody checks that |
 | *Local* | You installed it from a file or a folder |

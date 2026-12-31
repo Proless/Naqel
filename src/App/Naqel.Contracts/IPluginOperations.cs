@@ -296,6 +296,9 @@ public sealed record PluginPackage(string Id, string Version, string Title)
     /// <summary>The source it's from.</summary>
     public string Source { get; init; } = "";
 
+    /// <summary>Whether it came with the app, so <see cref="Source"/> is a folder of its own.</summary>
+    public bool Included { get; init; }
+
     /// <summary>Whether it's built for this Naqel, so it can be installed.</summary>
     public bool Compatible { get; init; }
 

@@ -48,6 +48,7 @@ const found = (version: string, compatible = true): PluginPackage => ({
   category: null,
   uses: [],
   source: '/app/feed',
+  included: false,
   compatible,
 })
 

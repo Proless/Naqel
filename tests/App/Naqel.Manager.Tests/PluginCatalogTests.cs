@@ -340,6 +340,53 @@ public sealed class PluginCatalogTests : IDisposable
         Assert.Equal(["Acme.Broken", "Acme.Old"], catalog.Pending.Select(change => change.Id).Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public async Task Plugins_that_came_with_the_app_are_installed_updated_with_it_and_stay_removed()
+    {
+        var included = Path.Combine(_temp, "included");
+        foreach (var id in new[] { "Acme.Greeting", "Acme.Removed", "Acme.Mine", "Acme.Other", "Acme.Newer", "Acme.Old" })
+        {
+            PluginPackages.Write(included, id, "1.0.0");
+        }
+        PluginPackages.Write(included, "Acme.Unfit", "1.0.0", PluginPackages.PreviousMajor);
+        PluginPackages.Write(Feed, "Acme.Other", "0.5.0");
+        var catalog = new PluginCatalog(Plugins, [Feed], included);
+        // The user's own, from another source and from a file
+        await catalog.InstallAsync("Acme.Other", source: Feed, cancellationToken: Token);
+        using (var file = await catalog.OpenAsync(File.OpenRead(PluginPackages.Write(Feed, "Acme.Mine", "0.5.0")), Token))
+        {
+            await catalog.InstallAsync(file, Token);
+        }
+        PluginCatalog.ApplyPending(Plugins);
+        Dictionary<string, string> Versions() => catalog.Installed.ToDictionary(manifest => manifest.Id, manifest => manifest.Version);
+
+        var first = await catalog.InstallIncludedAsync(new HashSet<string>(), Token);
+        PluginCatalog.ApplyPending(Plugins);
+        var installed = Versions();
+        var again = await catalog.InstallIncludedAsync(first.Done.ToHashSet(), Token);
+        catalog.Remove("Acme.Removed");
+        PluginCatalog.ApplyPending(Plugins);
+        // The app is updated, with newer ones but for one that has been updated beyond it
+        Directory.Delete(included, recursive: true);
+        foreach (var (id, version) in new[] { ("Acme.Greeting", "1.1.0"), ("Acme.Removed", "1.1.0"), ("Acme.Mine", "1.1.0"), ("Acme.Other", "1.1.0"), ("Acme.Newer", "0.9.0"), ("Acme.Old", "1.0.0") })
+        {
+            PluginPackages.Write(included, id, version);
+        }
+        var old = Path.Combine(Plugins, "Acme.Old");
+        File.WriteAllText(Path.Combine(old, PluginManifest.FileName), JsonSerializer.Serialize(PluginHost.ReadManifest(old) with { ApiVersion = PluginPackages.PreviousMajor }));
+        var updated = await catalog.InstallIncludedAsync(first.Done.ToHashSet(), Token);
+        PluginCatalog.ApplyPending(Plugins);
+
+        Assert.Equal(["Acme.Unfit"], first.Problems.Keys);
+        Assert.Equal(new() { ["Acme.Greeting"] = "1.0.0", ["Acme.Mine"] = "0.5.0", ["Acme.Newer"] = "1.0.0", ["Acme.Old"] = "1.0.0", ["Acme.Other"] = "0.5.0", ["Acme.Removed"] = "1.0.0" }, installed);
+        Assert.True(catalog.OriginOf("Acme.Greeting")!.Official);
+        Assert.Empty(again.Installed);
+        Assert.Equal(["Acme.Greeting", "Acme.Old"], updated.Installed.Select(package => package.Manifest.Id));
+        Assert.Equal(new() { ["Acme.Greeting"] = "1.1.0", ["Acme.Mine"] = "0.5.0", ["Acme.Newer"] = "1.0.0", ["Acme.Old"] = "1.0.0", ["Acme.Other"] = "0.5.0" }, Versions());
+        // One removed can be had again, from the app itself
+        Assert.Contains((await catalog.SearchAsync(cancellationToken: Token)).Entries, entry => entry.Id == "Acme.Removed" && entry.Source == included && entry.Origin.Official);
+    }
+
     // A folder that stands in for nuget.org, whose packages say who owns them as nuget.org itself does
     private string NuGetOrg => Path.Combine(_temp, "nuget.org");
 

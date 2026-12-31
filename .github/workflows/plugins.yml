@@ -124,6 +124,7 @@ jobs:
       VERSION: ${{ needs.which.outputs.version }}
       SUFFIX: ${{ needs.which.outputs.suffix }}
       LAST: ${{ needs.which.outputs.last }}
+      LISTED: ${{ vars.PUBLISH_NUGET == 'true' && 'yes' || '' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -140,7 +141,9 @@ jobs:
           global-json-file: global.json
 
       # Just before the push, since the key expires; the user is the owner of nuget.org's policy, by profile name
+      # Only once the repository's variable PUBLISH_NUGET is true
       - name: Sign in to nuget.org
+        if: vars.PUBLISH_NUGET == 'true'
         id: login
         uses: NuGet/login@v1
         with:
@@ -148,13 +151,14 @@ jobs:
 
       # --skip-duplicate, so that a run that failed halfway can be run again
       - name: Publish to nuget.org
+        if: vars.PUBLISH_NUGET == 'true'
         run: dotnet nuget push "release/*.nupkg" --skip-duplicate --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
 
       # What changed is what was committed to the plugin's folder since its last release. Never the latest release, which is Naqel's
       - name: Publish on GitHub
         run: |
           {
-            echo "The plugin *$TITLE* for Naqel. *Add plugin* in Naqel lists it; to install it without the internet, download the file and choose *Install from file*."
+            echo "The plugin *$TITLE* for Naqel. ${LISTED:+*Add plugin* in Naqel lists it. }To install it from here, download the file and choose *Install from file*."
             if [ -n "$LAST" ]; then
               printf '\nSince `%s`:\n\n' "$LAST"
               git log --no-merges --format='- %s' "$LAST..$GITHUB_SHA" -- "plugins/$FOLDER"

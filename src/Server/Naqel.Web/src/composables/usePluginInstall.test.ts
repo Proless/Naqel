@@ -8,7 +8,7 @@ vi.mock('@nuxt/ui/composables', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 const found = (newPublisher: boolean, id = 'acme.greeting'): PluginPackage => ({
   id, version: '1.0.0', title: 'Greeting', description: null, authors: null, owners: ['Acme'], verified: false, official: false, newPublisher, replacesAnother: false,
-  homePage: null, license: null, licensePage: null, category: null, uses: [], source: 'https://api.nuget.org/v3/index.json', compatible: true,
+  homePage: null, license: null, licensePage: null, category: null, uses: [], source: 'https://api.nuget.org/v3/index.json', included: false, compatible: true,
 })
 
 describe('installing a plugin', () => {

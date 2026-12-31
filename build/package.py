@@ -5,10 +5,13 @@
     build/package.py desktop linux-x64     naqel-desktop-linux-x64.tar.gz, and .deb where dpkg-deb is
     build/package.py server <runtime>      naqel-server-<system>-<processor>.zip for win-x64, .tar.gz for linux-x64 and linux-arm64
 
+With --full each is made a second time with all of Naqel's plugins in it, named naqel-<app>-<system>-<processor>-full.
+
 Options:
 
     --suffix edge.12    the version's suffix; dev unless given, and empty for a release
     --output <folder>   where they go; artifacts unless given
+    --full              also makes those with all plugins
     --all               fails where a package can't be built here, instead of leaving it out
 
 The web UI has to be built first (npm run build in src/Server/Naqel.Web). The desktop app for Windows is built on Windows.
@@ -58,6 +61,15 @@ def publish(app, runtime, suffix, folder):
     run("dotnet", "publish", project, "--configuration", "Release", "--framework", framework, "--runtime", runtime,
         "--self-contained", "true", "--output", folder, f"-p:VersionSuffix={suffix}", *options)
     shutil.copy(ROOT / "LICENSE.md", folder)
+
+
+def add_plugins(folder, suffix):
+    """Puts Naqel's own plugins beside the app, which installs them as it starts (NaqelAppOptions.IncludedPlugins)."""
+    run("dotnet", "pack", "plugins/Plugins.slnx", "--configuration", "Release", "--output", folder / "plugins", f"-p:VersionSuffix={suffix}")
+    projects = {path.stem for path in ROOT.glob("plugins/*/src/*/*.csproj")}
+    packed = list((folder / "plugins").glob("*.nupkg"))
+    if not projects or len(packed) != len(projects):
+        sys.exit(f"{len(packed)} of {len(projects)} plugins were packed")
 
 
 def mode(path):
@@ -125,12 +137,36 @@ def inno_setup():
     return found or next((place for place in places if place.exists()), None)
 
 
+def pack(options, folder, name, version, work, output):
+    """The packages of the app in the folder, named so; those that can't be made here are left out."""
+    windows = options.runtime == "win-x64"
+    built = [output / (f"{name}.zip" if windows else f"{name}.tar.gz")]
+    (zipped if windows else tar)(folder, name, built[0])
+    if options.app != "desktop":
+        return built
+    installer = inno_setup() if windows else shutil.which("dpkg-deb")
+    if installer is None:
+        message = f"{'Inno Setup' if windows else 'dpkg-deb'} isn't installed"
+        if options.all:
+            sys.exit(message)
+        print(f"{message}, so its package is left out")
+    elif windows:
+        built.append(output / f"{name}-setup.exe")
+        run(installer, "/Qp", f"/DVersion={version}", f"/DSource={folder}", f"/DOutput={output}",
+            f"/DName={name}-setup", ROOT / "deploy/windows/naqel.iss")
+    else:
+        built.append(output / f"{name}.deb")
+        deb(folder, version, work / f"deb-{name}", built[-1])
+    return built
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("app", choices=["desktop", "server"])
     parser.add_argument("runtime", choices=SYSTEMS)
     parser.add_argument("--suffix", default="dev")
     parser.add_argument("--output", type=Path, default=ROOT / "artifacts")
+    parser.add_argument("--full", action="store_true")
     parser.add_argument("--all", action="store_true")
     options = parser.parse_args()
     if options.app == "desktop" and options.runtime == "linux-arm64":
@@ -147,27 +183,11 @@ def main():
         if options.app == "server" and options.runtime != "win-x64":
             for file in ("naqel-server.service", "naqel-server.conf", "install-server.sh"):
                 shutil.copy(ROOT / "deploy/linux" / file, folder)
-        built = []
-        if options.runtime == "win-x64":
-            built.append(output / f"{name}.zip")
-            zipped(folder, name, built[-1])
-        else:
-            built.append(output / f"{name}.tar.gz")
-            tar(folder, name, built[-1])
-        if options.app == "desktop":
-            installer = inno_setup() if options.runtime == "win-x64" else shutil.which("dpkg-deb")
-            if installer is None:
-                message = "Inno Setup" if options.runtime == "win-x64" else "dpkg-deb"
-                if options.all:
-                    sys.exit(f"{message} isn't installed")
-                print(f"{message} isn't installed, so its package is left out")
-            elif options.runtime == "win-x64":
-                built.append(output / f"{name}-setup.exe")
-                run(installer, "/Qp", f"/DVersion={version}", f"/DSource={folder}", f"/DOutput={output}",
-                    f"/DName={name}-setup", ROOT / "deploy/windows/naqel.iss")
-            else:
-                built.append(output / f"{name}.deb")
-                deb(folder, version, work, built[-1])
+        built = pack(options, folder, name, version, work, output)
+        if options.full:
+            add_plugins(folder, options.suffix)
+            full = folder.rename(work / f"{name}-full")
+            built += pack(options, full, full.name, version, work, output)
     for file in built:
         print(f"{file.name}: Naqel {version}, {file.stat().st_size / 1e6:.0f} MB")
 

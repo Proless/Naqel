@@ -91,7 +91,7 @@ async function install(found: PluginPackage): Promise<void> {
           <span v-if="found.description">{{ found.description }}</span>
           <span
             >{{ madeBy(found) ? t('plugins.found.idBy', { id: found.id, authors: madeBy(found) }) : found.id }} · {{ t('plugins.found.from') }}
-            <span>{{ plugins.sourceName(found.source) }}</span></span
+            <span>{{ found.included ? 'Naqel' : plugins.sourceName(found.source) }}</span></span
           >
           <span v-for="use in usesOf(found)" :key="use" data-testid="plugin-uses">{{ use }}</span>
           <span v-if="found.homePage || found.licensePage || found.license" class="links">

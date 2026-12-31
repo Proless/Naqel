@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Proless/Naqel/actions/workflows/ci.yml/badge.svg)](https://github.com/Proless/Naqel/actions/workflows/ci.yml)
 
-Naqel (ناقل, "carrier") is a self-hosted hub for data transfers. It moves data from any source to any destination: between websites, servers, network shares and cloud storage, inside your network or outside it. It manages all transfers in one place, with one queue, the same limits, checks and errors for each. Downloads, uploads, copies and moves are all transfers.
+Naqel (ناقل, "carrier") is a self-hosted hub for data transfers. It moves data from any source to any destination: between websites, servers, network shares and cloud storage, inside your network or outside it. It manages all transfers in one place, with one queue, the same limits, checks and errors for each. Downloads, uploads, copies and moves are all transfers. [What Naqel is for](docs/vision.md) says where it's going.
 
 It comes as a server with a web UI and a REST API, and as a desktop app for Windows and Linux, which works on its own and can also manage a Naqel Server. Plugins add protocols, services and kinds of storage. Later, an Android app will manage a server. macOS and iOS aren't supported.
 
@@ -21,7 +21,7 @@ It comes as a server with a web UI and a REST API, and as a desktop app for Wind
 - **Storage locations:** local folders, network shares, SFTP and WebDAV servers, set up once, to transfer to and from, and to look through.
 - **Careful with your data:** a file gets its name only once it's whole, can be read back and compared, and a move deletes the original only after that.
 - **Many protocols:** HTTP is built in, and SFTP, WebDAV and SMB are plugins that follow their standards. FTP, S3 and tus are planned.
-- **Only what you want:** Naqel comes without plugins. You choose them, and each is updated on its own.
+- **Only what you want:** Naqel comes without plugins, and you choose them, or with all of its own in the *full* packages.
 - **For scripts and other apps:** a REST API with everything the UI can do, live events, and webhooks.
 - **Sites, services and other engines:** plugins such as those for file hosts, video sites and BitTorrent, whose transfers are managed like any other.
 - **Notifications:** ntfy topics, Gotify servers or webhooks told when a transfer completes or fails, each service a plugin of its own, with as many of each as you like, each with its own events and a test notification; a webhook with its own authentication.

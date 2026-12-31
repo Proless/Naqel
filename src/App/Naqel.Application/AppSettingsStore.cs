@@ -17,6 +17,7 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
     private const string Scope = "naqel";
     private const string DisabledPlugins = "disabledPlugins";
     private const string NamedPlugins = "namedPlugins";
+    private const string IncludedPlugins = "includedPlugins";
     private const string PluginPublishers = "pluginPublishers";
     private const string DefaultLocationMade = "defaultLocationMade";
     private const string Instance = "instance";
@@ -94,6 +95,13 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
         await ReadAsync<HashSet<string>>(NamedPlugins, cancellationToken).ConfigureAwait(false) ?? [];
 
     public Task SaveNamedPluginsAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken) => WriteAsync(NamedPlugins, ids, cancellationToken);
+
+    /// <summary>The ids of the plugins that came with the app and have been installed.</summary>
+    public async Task<IReadOnlySet<string>> LoadIncludedPluginsAsync(CancellationToken cancellationToken) =>
+        await ReadAsync<HashSet<string>>(IncludedPlugins, cancellationToken).ConfigureAwait(false) ?? [];
+
+    public Task SaveIncludedPluginsAsync(IEnumerable<string> ids, CancellationToken cancellationToken) =>
+        WriteAsync(IncludedPlugins, ids.Order(StringComparer.Ordinal).ToList(), cancellationToken);
 
     /// <summary>Who the user has installed plugins from, as the catalog names them.</summary>
     public async Task<IReadOnlySet<string>> LoadPluginPublishersAsync(CancellationToken cancellationToken) =>

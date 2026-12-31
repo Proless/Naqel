@@ -896,3 +896,5 @@ Naqel.Contracts.AddLocationRequest.MaxActiveTransfers.get -> int?
 Naqel.Contracts.LocationInfo.MaxActiveTransfers.init -> void
 Naqel.Contracts.NaqelSettings.WriteMode.get -> Naqel.Plugins.TransferWriteMode
 Naqel.Contracts.AddTransferRequest.WriteMode.get -> Naqel.Plugins.TransferWriteMode?
+Naqel.Contracts.PluginPackage.Included.init -> void
+Naqel.Contracts.PluginPackage.Included.get -> bool

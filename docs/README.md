@@ -4,6 +4,7 @@
 
 | Guide | What it's about |
 |---|---|
+| [What Naqel is for](vision.md) | Its goal, what it holds to, and where it's going |
 | [Installing](install.md) | The desktop app on Windows and Linux, the server on Linux, in Docker and on Windows, updating and removing them |
 | [Running a server](server.md) | Its password and API keys, its settings, HTTPS through a reverse proxy, backups and the REST API |
 | [Transfers and locations](using.md) | From a source to a destination, locations, rules for where files go, and the settings |

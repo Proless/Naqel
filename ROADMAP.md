@@ -1,6 +1,6 @@
 # Roadmap
 
-What's planned for Naqel, in the order it's likely to come. There are no dates, and it changes as Naqel does. Ideas and requests are [issues](https://github.com/Proless/Naqel/issues).
+What's planned for Naqel, in the order it's likely to come. What it all leads to is in [What Naqel is for](docs/vision.md). There are no dates, and it changes as Naqel does. Ideas and requests are [issues](https://github.com/Proless/Naqel/issues).
 
 ## Until the first stable release
 
@@ -9,7 +9,7 @@ So far there are previews only, for trying Naqel out. Nothing made with one is k
 1. **Foundations:** guides for contributing, one format for the code, automatic dependency updates and security scanning. *Done.*
 2. **Versions and releases:** one version for the app and the libraries, and one of their own for the plugin contracts and each plugin. An *edge* build of every change that passes CI, and *stable* releases made on purpose. Packages for Windows and Linux, a server that runs without Docker, a new Docker image, and the browser tests running again. *Done.*
 3. **A review of all the code,** for quality and security. The libraries drop .NET Framework and older versions of .NET. *Done.*
-4. **The plugin system:** a review of its contracts before others build on them. *Done.* Then plugins on their own: none comes with Naqel, each has releases of its own, and any can use the user's website accounts. *Done.*
+4. **The plugin system:** a review of its contracts before others build on them. *Done.* Then plugins on their own: each has releases of its own, any can use the user's website accounts, and Naqel comes without them, or with all of its own in the *full* packages. *Done.*
 5. **Documentation for users:** installing, running a server, settings, plugins, what to do when something goes wrong, and writing a plugin, from a template. *Done.*
 6. **Transfers first:** Naqel is a hub for transfers from any source to any destination, not a download manager. One name for a transfer and its source in the texts, the code, the API and the plugin contracts. What fitted only downloads fits every transfer: limits count both ends, its type is in the API and in webhooks, rules go by where something comes from, and copying again skips what's unchanged. *Done.*
 
@@ -27,6 +27,7 @@ It also needs:
 - **Services that are signed in to through a browser** (OAuth), such as cloud drives, on a server too.
 - **Linked servers:** a Naqel Server as a location of another Naqel. Reading and writing its files over the API is built.
 - **A choice of format, quality or language** that any plugin can offer in the same way, chosen by the user's rules or by asking.
+- **An MCP server** on the API, so an AI assistant can start, watch and explain transfers. An idea so far, not decided.
 - **An Android app** that manages a server.
 - **A browser extension** that hands links to the desktop app or a server.
 - **For the libraries:** packages for dependency injection and logging, splitting a transfer by how fast its parts are, and a builder method for it.

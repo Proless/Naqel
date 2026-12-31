@@ -2191,6 +2191,8 @@ export interface components {
             uses?: string[];
             /** @description The source it's from. */
             source?: string;
+            /** @description Whether it came with the app, so string PluginPackage.Source is a folder of its own. */
+            included?: boolean;
             /** @description Whether it's built for this Naqel, so it can be installed. */
             compatible?: boolean;
             /** @description Whether it's one of Naqel's own plugins, from Naqel's account on nuget.org. */

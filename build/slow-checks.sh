@@ -24,4 +24,4 @@ needed storages \
 # build/test-packages.sh and Test-Packages.ps1: what makes and installs the packages, and what decides what's in them
 needed packages \
     build/package.py build/test-packages.sh build/Test-Packages.ps1 deploy/linux deploy/windows \
-    'src/**.csproj' '*.props' '*.targets' global.json .github/workflows/ci.yml
+    'src/**.csproj' 'plugins/**.csproj' '*.props' '*.targets' global.json .github/workflows/ci.yml

@@ -39,10 +39,12 @@ There's no stable release until what the [roadmap](../../ROADMAP.md) asks for is
    git push origin v0.4.0
    ```
 
-3. CI builds and tests it again, and then publishes the image (as `0.4.0`, and `latest` for a stable one), the NuGet packages, and the release on GitHub with the packages, their checksums and a list of what changed. A tag that isn't the code's version fails at once.
+3. CI builds and tests it again, and then publishes the image (as `0.4.0`, and `latest` for a stable one), the NuGet packages ([once that's turned on](#a-release)), and the release on GitHub with the packages, their checksums and a list of what changed. A tag that isn't the code's version fails at once.
 4. Raise the version in `src/Directory.Build.props` to the next one, with the first change after it.
 
 If a run fails halfway, run its failed jobs again. Never move a published tag: raise the version and release that.
+
+**Nothing is published to nuget.org yet.** Both workflows do so only once the repository's variable `PUBLISH_NUGET` is `true` (*Settings* › *Secrets and variables* › *Actions* › *Variables*); until then a release has everything else, and a plugin's is its file on GitHub.
 
 Publishing to nuget.org needs no stored key. It uses [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), with a policy on nuget.org for each of the two workflows that publish, `ci.yml` and `plugins.yml`. It names this repository, the workflow and the environment `nuget`, so renaming any of them breaks it.
 
@@ -58,7 +60,7 @@ A plugin is released whenever it's worth it, alone, and Naqel isn't. Its tag has
    git push origin yt-dlp-v1.2.0
    ```
 
-It's then built and tested again, and published on nuget.org, where every Naqel offers it as an update, and as a file of a release on GitHub, with what was committed to its folder since the last one. `python3 build/release.py plugin yt-dlp-v1.2.0` says beforehand whether the tag fits. A preview has a suffix, as Naqel's do: `yt-dlp-v1.2.0-preview.1`.
+It's then built and tested again, and published on nuget.org ([once that's turned on](#a-release)), where every Naqel offers it as an update, and as a file of a release on GitHub, with what was committed to its folder since the last one. `python3 build/release.py plugin yt-dlp-v1.2.0` says beforehand whether the tag fits. A preview has a suffix, as Naqel's do: `yt-dlp-v1.2.0-preview.1`.
 
 Three things need more than the tag:
 
@@ -77,6 +79,8 @@ Three things need more than the tag:
 | `naqel-server-linux-x64.tar.gz`, `naqel-server-linux-arm64.tar.gz` | The server, with `install-server.sh`, which installs it as a systemd service |
 | `naqel-server-windows-x64.zip` | The server to run by hand |
 
+Each is there a second time with all of Naqel's own plugins in it, with `-full` after the processor, such as `naqel-desktop-windows-x64-full-setup.exe`, and so is the image, as `edge-full`, `0.4.0-full` and `latest-full`. Their plugins are packed from the same commit, in the folder `plugins` beside the app, which installs them as it starts and updates them when a newer Naqel brings newer ones. So raise a plugin's version when it changed, before a stable release as before its own.
+
 All of them have .NET in them. They aren't signed, so Windows warns about them.
 
 To build one yourself, build the web UI, then name the app and the system; it lands in `artifacts`:
@@ -85,6 +89,7 @@ To build one yourself, build the web UI, then name the app and the system; it la
 npm --prefix src/Server/Naqel.Web run build
 python3 build/package.py server linux-x64
 python3 build/package.py desktop win-x64      # on Windows
+python3 build/package.py desktop win-x64 --full     # also the one with all plugins
 ```
 
 The installer also needs [Inno Setup](https://jrsoftware.org/isinfo.php), and the `.deb` `dpkg-deb`; without them those are left out. `build/test-packages.sh` installs the Linux packages in containers and tries them out, and `build/Test-Packages.ps1` the Windows ones on the computer it runs on.
