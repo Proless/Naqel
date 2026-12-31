@@ -12,7 +12,7 @@ public sealed class TorrentStoreTests
     private const int Block = 16 * 1024;
     private const int PieceLength = 8 * Block;
 
-    private readonly MemoryJobFiles _files = new();
+    private readonly MemoryTransferFiles _files = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

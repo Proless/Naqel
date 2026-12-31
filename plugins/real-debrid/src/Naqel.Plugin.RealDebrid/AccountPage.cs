@@ -10,7 +10,7 @@ namespace Naqel.Plugin.RealDebrid;
 /// Real-Debrid's site on another device, and any can be deleted there; nothing is added or deleted by itself.
 /// </summary>
 [SuppressMessage("Design", "CA1001", Justification = "The lock never creates a wait handle, so it holds nothing to release")]
-internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOut handedOut, IAccounts accounts, IJobs jobs, Texts texts, TimeProvider time)
+internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOut handedOut, IAccounts accounts, ITransfers transfers, Texts texts, TimeProvider time)
 {
     /// <summary>The page's key.</summary>
     public const string Key = "account";
@@ -303,12 +303,12 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     // What another resolver transfers, such as BitTorrent the same torrent, isn't added from here
     private List<Entry> EntriesOf(Contents account)
     {
-        var there = jobs.All.Where(job => job.Resolver == RealDebridApi.Service).ToList();
-        var jobIds = there.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
-        var references = there.Select(job => job.Reference).ToList();
-        var links = references.Select(link => link.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
-        var ids = references.Select(Torrents.IdOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        var hashes = references.Select(HashOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var there = transfers.All.Where(transfer => transfer.Resolver == RealDebridApi.Service).ToList();
+        var transferIds = there.Select(transfer => transfer.Id).ToHashSet(StringComparer.Ordinal);
+        var sources = there.Select(transfer => transfer.Source).ToList();
+        var links = sources.Select(link => link.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+        var ids = sources.Select(Torrents.IdOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var hashes = sources.Select(HashOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var files = handedOut.Files;
         var downloads = account.Downloads.ToLookup(download => download.Link.AbsoluteUri, StringComparer.Ordinal);
         bool IsAdded(string file) => links.Contains(file) || downloads[file].Any(download => files.Contains(download.Id));
@@ -317,7 +317,7 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         var ofTorrents = new HashSet<string>(StringComparer.Ordinal);
         foreach (var torrent in account.Torrents)
         {
-            var (forAJob, onlyLookedAt) = torrents.UseOf(torrent.Torrent, jobIds);
+            var (forATransfer, onlyLookedAt) = torrents.UseOf(torrent.Torrent, transferIds);
             if (onlyLookedAt)
             {
                 continue;
@@ -327,7 +327,7 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
             var state = StateOf(torrent.State);
             entries.Add(new Entry($"torrent:{account.Account.Id}:{torrent.Torrent.Id}", account.Account.Id, torrent.Name, torrent.Length, torrent.Added, state,
                 state is "Ready" or "Failed" ? null : torrent.Progress / 100.0, Torrents.LinkOf(torrent.Torrent.Id, torrent.Name),
-                forAJob || ids.Contains(torrent.Torrent.Id) || hashes.Contains(torrent.Hash) || its.Count > 0 && its.All(IsAdded))
+                forATransfer || ids.Contains(torrent.Torrent.Id) || hashes.Contains(torrent.Hash) || its.Count > 0 && its.All(IsAdded))
             {
                 Torrent = torrent.Torrent,
                 CopyLink = torrent.Hash.Length > 0 ? Torrents.MagnetOf(torrent.Hash, torrent.Name).OriginalString : null,
@@ -357,15 +357,15 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     };
 
     // What a magnet link's torrent is known by
-    private static string? HashOf(Uri reference)
+    private static string? HashOf(Uri source)
     {
         const string Start = "urn:btih:";
-        if (reference.Scheme != "magnet")
+        if (source.Scheme != "magnet")
         {
             return null;
         }
-        var at = reference.OriginalString.IndexOf(Start, StringComparison.OrdinalIgnoreCase);
-        return at < 0 ? null : reference.OriginalString[(at + Start.Length)..].Split('&')[0];
+        var at = source.OriginalString.IndexOf(Start, StringComparison.OrdinalIgnoreCase);
+        return at < 0 ? null : source.OriginalString[(at + Start.Length)..].Split('&')[0];
     }
 
     // What the accounts hold, asked anew once it's a while old: the page is asked for every few seconds while it's open. A failure

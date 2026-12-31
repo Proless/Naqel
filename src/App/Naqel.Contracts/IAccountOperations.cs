@@ -23,11 +23,11 @@ public interface IAccountOperations
     /// user has responded.
     /// </summary>
     /// <param name="service">The service (<see cref="ServiceInfo.Service"/>)</param>
-    /// <param name="reference">The link the account is for, such as one that couldn't be read for want of an account
+    /// <param name="link">The link the account is for, such as one that couldn't be read for want of an account
     /// (<see cref="NaqelErrorCode.SignInNeeded"/>), or <c>null</c>; a service of many sites asks about its site then</param>
     /// <param name="cancellationToken">Stops signing in</param>
     /// <exception cref="NaqelException">No plugin signs in to the service (<see cref="NaqelErrorCode.NotFound"/>)</exception>
-    Task<AccountInfo> SignInAsync(string service, Uri? reference = null, CancellationToken cancellationToken = default);
+    Task<AccountInfo> SignInAsync(string service, Uri? link = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Signs out of an account, and forgets it.

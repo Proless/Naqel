@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { JobInfo } from '../../api/client'
+import type { TransferInfo } from '../../api/client'
 import { useTransfer } from '../../composables/useTransfer'
 import { absoluteTime, amountParts, bytes } from '../../lib/format'
 import ProgressLine from '../common/ProgressLine.vue'
@@ -11,20 +11,20 @@ import TransferRoute from './TransferRoute.vue'
 
 // A transfer on one line: one that waits for its turn or is over, with where it stands and how big it is, or one of many in
 // progress, with its progress, how fast and how long is left
-const props = defineProps<{ job: JobInfo }>()
-const { name, group, typeText, typeIcon, from, to, speed, left, status, held, failure, done, bar, main, menu, open } = useTransfer(() => props.job)
+const props = defineProps<{ transfer: TransferInfo }>()
+const { name, group, typeText, typeIcon, from, to, speed, left, status, held, failure, done, bar, main, menu, open } = useTransfer(() => props.transfer)
 const running = computed(() => group.value === 'in-progress')
 const speedParts = computed(() => amountParts(speed.value))
 const whole = computed(() => {
-  const { transferred, total } = props.job.progress
+  const { transferred, total } = props.transfer.progress
   return total === null && transferred === 0 ? '' : bytes(total ?? transferred)
 })
 // What there's no room for on the line: why it waits, or when exactly it completed
-const more = computed(() => (held.value ? failure.value : done.value && props.job.completed ? absoluteTime(new Date(props.job.completed)) : undefined))
+const more = computed(() => (held.value ? failure.value : done.value && props.transfer.completed ? absoluteTime(new Date(props.transfer.completed)) : undefined))
 </script>
 
 <template>
-  <TransferItem :job="job">
+  <TransferItem :transfer="transfer">
     <div class="line" :class="{ 'line--running': running }">
       <span class="line__type" role="img" :aria-label="typeText" :title="typeText"><UIcon :name="typeIcon" aria-hidden="true" /></span>
       <TransferName :name="name" class="line__name" @open="open" />
@@ -40,7 +40,7 @@ const more = computed(() => (held.value ? failure.value : done.value && props.jo
       <template v-else>
         <div class="line__state">
           <ProgressLine v-if="bar && !held" v-bind="bar" size="sm" :label="name" class="line__part" />
-          <component :is="done && job.completed ? 'time' : 'span'" class="line__where" :datetime="done ? (job.completed ?? undefined) : undefined" :title="more">{{ status }}</component>
+          <component :is="done && transfer.completed ? 'time' : 'span'" class="line__where" :datetime="done ? (transfer.completed ?? undefined) : undefined" :title="more">{{ status }}</component>
         </div>
         <span class="line__size">{{ whole }}</span>
       </template>

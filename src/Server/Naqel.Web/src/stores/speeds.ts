@@ -11,14 +11,14 @@ import { useTransfers } from './transfers'
  * them, then from the events.
  */
 export const useSpeeds = defineStore('speeds', () => {
-  const transfers = useTransfers()
+  const store = useTransfers()
   const all = shallowRef<Speed[]>([])
   let loaded = false
   // How far the server's clock, which the speeds have, is ahead of this browser's
   let ahead = 0
 
   async function load(): Promise<void> {
-    const speeds = dataOf(await api.GET('/api/v1/jobs/speed'))
+    const speeds = dataOf(await api.GET('/api/v1/transfers/speed'))
     all.value = speeds.map(({ time, bytesPerSecond }) => ({ time: Date.parse(time), bytesPerSecond }))
     loaded = true
   }
@@ -33,10 +33,10 @@ export const useSpeeds = defineStore('speeds', () => {
       if (!loaded) return
       if (event === null) {
         void load().catch(() => undefined)
-      } else if (event.type === 'progress' || (event.type === 'job' && [event.job.state, event.previousState].some((state) => state && isMoving(state)))) {
+      } else if (event.type === 'progress' || (event.type === 'transfer' && [event.transfer.state, event.previousState].some((state) => state && isMoving(state)))) {
         const time = Date.parse(event.time)
         ahead = time - Date.now()
-        all.value = withSpeed(all.value, time, transfers.activity.bytesPerSecond)
+        all.value = withSpeed(all.value, time, store.activity.bytesPerSecond)
       }
     },
   }

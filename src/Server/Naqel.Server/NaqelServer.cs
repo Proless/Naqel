@@ -122,7 +122,7 @@ internal static class NaqelServer
                 DescriptionLines.MakeAlike(document);
                 return Task.CompletedTask;
             });
-            // Sets, such as a job's labels, are written as arrays, links as strings, in lists too, and the values of a
+            // Sets, such as a transfer's labels, are written as arrays, links as strings, in lists too, and the values of a
             // plugin's settings, the only Dictionary the API reads, may be null, for a setting's default, which the
             // description can't tell from the type alone; and each kind of a type of several, such as a view's blocks,
             // always says which it is
@@ -192,7 +192,7 @@ internal static class NaqelServer
             .WithSummary("Which Naqel this is: its version, and the versions of the contracts it supports.");
 
         var api = app.MapGroup("/api/" + ApiVersion);
-        api.MapJobs();
+        api.MapTransfers();
         api.MapLocations();
         api.MapPrompts();
         api.MapAccounts();

@@ -14,7 +14,7 @@ namespace Naqel.Server.Tests;
 public sealed partial class NaqelContractTests
 {
     [Fact]
-    public async Task Without_local_files_jobs_reach_files_only_through_storage_locations()
+    public async Task Without_local_files_transfers_reach_files_only_through_storage_locations()
     {
         var naqel = await StartAsync(localFiles: false);
         await FolderAsync(naqel, "downloads", Downloads);
@@ -22,17 +22,17 @@ public sealed partial class NaqelContractTests
         var file = WriteFile("in/a.txt", "hello");
 
         Assert.False((await naqel.GetInfoAsync(Token)).LocalFiles);
-        Assert.Equal(NaqelErrorCode.UnsupportedLink, await CodeOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri(file)) { Destination = ToDownloads }, Token)));
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri("location://inbox/a.txt")) { Destination = new Uri(Downloads + Path.DirectorySeparatorChar) }, Token)));
+        Assert.Equal(NaqelErrorCode.UnsupportedLink, await CodeOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(new Uri(file)) { Destination = ToDownloads }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("location://inbox/a.txt")) { Destination = new Uri(Downloads + Path.DirectorySeparatorChar) }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = new Uri(Downloads) }, Token)));
 
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("location://inbox/a.txt")) { Destination = ToDownloads }, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("location://inbox/a.txt")) { Destination = ToDownloads }, Token);
+        await CompletedAsync(naqel, transfer.Id);
         Assert.Equal("hello", File.ReadAllText(Path.Combine(Downloads, "a.txt")));
     }
 
     [Fact]
-    public async Task Without_local_files_jobs_still_upload_to_links_something_saves_to()
+    public async Task Without_local_files_transfers_still_upload_to_links_something_saves_to()
     {
         var uploads = new UploadResolver();
         var naqel = await StartAsync(localFiles: false, builtIns: new BuiltInPlugin("test.upload", registry => registry.AddResolver(new TransferResolver { Targets = uploads, Role = ResolverRole.Protocol })));
@@ -40,14 +40,14 @@ public sealed partial class NaqelContractTests
         WriteFile("in/a.txt", "hello");
         var file = new Uri("location://inbox/a.txt");
 
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = new Uri("upload://example.test/folder/") }, Token);
-        var nothing = await CodeOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = new Uri("nothing://example.test/") }, Token));
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(file) { Destination = new Uri("upload://example.test/folder/") }, Token);
+        var nothing = await CodeOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(file) { Destination = new Uri("nothing://example.test/") }, Token));
 
-        Assert.Equal(new Uri("upload://example.test/folder/"), job.Destination);
+        Assert.Equal(new Uri("upload://example.test/folder/"), transfer.Destination);
         Assert.Equal(NaqelErrorCode.UnsupportedLink, nothing);
     }
 
-    // Takes upload: links, which is all the check before a job starts looks at
+    // Takes upload: links, which is all the check before a transfer starts looks at
     private sealed class UploadResolver : ITargetResolver
     {
         public bool IsGone { get; set; }
@@ -104,7 +104,7 @@ public sealed partial class NaqelContractTests
         naqel.Locations.AddAsync(new AddLocationRequest(null, NaqelApp.FolderKind) { Title = title, Settings = new Dictionary<string, string> { ["path"] = _temp } }, Token);
 
     [Fact]
-    public async Task A_location_is_changed_in_place_its_secrets_kept_unless_given_and_its_jobs_save_where_it_now_says()
+    public async Task A_location_is_changed_in_place_its_secrets_kept_unless_given_and_its_transfers_save_where_it_now_says()
     {
         var passwords = new List<string>();
         var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind(new StorageKind("vault", "Vault",
@@ -135,8 +135,8 @@ public sealed partial class NaqelContractTests
         await events.WaitForAsync<LocationsChanged>(_ => true, "the locations changed");
         // It keeps its place in the list
         Assert.Equal(["vault", "after"], (await naqel.Locations.ListAsync(Token)).Select(location => location.Name));
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = new Uri("location://vault/") }, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = new Uri("location://vault/") }, Token);
+        await CompletedAsync(naqel, transfer.Id);
         Assert.True(File.Exists(Path.Combine(elsewhere, "a.txt")));
         Assert.False(File.Exists(Path.Combine(Downloads, "a.txt")));
 
@@ -177,8 +177,8 @@ public sealed partial class NaqelContractTests
 
         var still = Assert.Single(await naqel.Locations.ListAsync(Token));
         Assert.Equal(inbox.Settings, still.Settings);
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = new Uri("location://inbox/") }, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = new Uri("location://inbox/") }, Token);
+        await CompletedAsync(naqel, transfer.Id);
         Assert.True(File.Exists(Path.Combine(Downloads, "a.txt")));
     }
 
@@ -415,14 +415,14 @@ public sealed partial class NaqelContractTests
         var gone = Assert.Single(await without.Locations.ListAsync(Token));
         Assert.False(gone.Available);
         Assert.Contains("vault", gone.Problem, StringComparison.Ordinal);
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => without.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = new Uri("location://vault/") }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => without.Transfers.AddAsync(new AddTransferRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = new Uri("location://vault/") }, Token)));
         await StopAsync(without);
 
         password = null;
         var back = await StartAsync(builtIns: vault);
         Assert.True(Assert.Single(await back.Locations.ListAsync(Token)).Available);
         Assert.Equal("pa55word", password);
-        var job = await back.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/b.txt", "b"))) { Destination = new Uri("location://vault/") }, Token);
-        await CompletedAsync(back, job.Id);
+        var transfer = await back.Transfers.AddAsync(new AddTransferRequest(new Uri(WriteFile("in/b.txt", "b"))) { Destination = new Uri("location://vault/") }, Token);
+        await CompletedAsync(back, transfer.Id);
     }
 }

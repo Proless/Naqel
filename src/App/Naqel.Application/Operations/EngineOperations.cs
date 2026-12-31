@@ -15,6 +15,6 @@ internal sealed class EngineOperations(NaqelApp app) : IEngineOperations
             PluginId = app.PluginIdOf(registrations => registrations.Engines.Contains(engine))
         })]);
 
-    // An engine's facts, or none when it fails to say, which mustn't stop the others' or the jobs' progress
+    // An engine's facts, or none when it fails to say, which mustn't stop the others' or the transfers' progress
     internal static IReadOnlyList<Fact> FactsOf(ITransferEngine engine) => PluginGuard.Ask<IReadOnlyList<Fact>>(engine, nameof(ITransferEngine.Facts), () => engine.Facts, otherwise: []);
 }

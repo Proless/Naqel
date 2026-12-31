@@ -933,7 +933,7 @@
       "notWaiting": "Prompt {id} no longer needs a response",
       "noButton": "Prompt {id} has no button {button}"
     },
-    "jobs": {
+    "transfers": {
       "notFound": "Transfer {id} doesn't exist",
       "destinationNotAbsolute": "{destination} isn't a valid destination",
       "noSuchLocation": "Location {name} doesn't exist",
@@ -947,7 +947,7 @@
       "moveTo": "Choose a location to move the files to",
       "copyIntoItself": "{path} can't be copied into itself",
       "moveNowhere": "{path} is already in this folder",
-      "nothingUploads": "Can't save to {destination}: {scheme} links aren't supported as a destination",
+      "noDestinationFor": "Can't save to {destination}: {scheme} links aren't supported as a destination",
       "noSuchResolver": "Resolver {resolver} isn't available",
       "resolverDoesntTake": "{resolver} doesn't support {link}",
       "fileName": "{name} isn't a valid file name",
@@ -1025,7 +1025,7 @@
       "number": "{title} must be a number",
       "boolean": "{title} must be on or off",
       "choice": "{title} must be one of {choices}",
-      "maxActiveJobs": "Simultaneous transfers must be at least 1",
+      "maxActiveTransfers": "Simultaneous transfers must be at least 1",
       "connections": "Connections per transfer must be at least 1",
       "negativeLimit": "Limits can't be negative",
       "emptySource": "Enter an address for each plugin source",
@@ -1115,7 +1115,7 @@
         }
       }
     },
-    "jobSettings": {
+    "transferSettings": {
       "files": {
         "title": "Files"
       }
@@ -1200,7 +1200,7 @@
       }
     },
     "naqel": {
-      "jobs": {
+      "transfers": {
         "fileInUse": "Another transfer is saving {name}. This transfer continues when the other one finishes."
       },
       "move": {

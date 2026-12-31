@@ -29,7 +29,7 @@ const resolvers = useResolvers()
 const { t } = useI18n()
 provideFieldLayout('chips')
 
-const link = computed(() => props.item.reference)
+const link = computed(() => props.item.source)
 const state = computed(() => draft.stateOf(link.value))
 const view = computed(() => state.value?.view)
 const pluginId = computed(() => (state.value?.resolver ? resolvers.wordsOf(state.value.resolver) : null))

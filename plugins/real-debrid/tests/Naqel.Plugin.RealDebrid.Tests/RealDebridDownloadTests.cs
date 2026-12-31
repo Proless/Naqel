@@ -4,7 +4,7 @@ using static Naqel.Plugin.RealDebrid.Tests.RealDebridRun;
 namespace Naqel.Plugin.RealDebrid.Tests;
 
 /// <summary>
-/// File hosts' links through Real-Debrid: which it takes, what New shows of them, and their jobs, with everything that can
+/// File hosts' links through Real-Debrid: which it takes, what New shows of them, and their transfers, with everything that can
 /// go wrong in between.
 /// </summary>
 public sealed class RealDebridDownloadTests
@@ -64,12 +64,12 @@ public sealed class RealDebridDownloadTests
         run.Service.Chunks = 2;
         run.Service.Delay = TimeSpan.FromMilliseconds(1);
 
-        var job = await run.AddAsync(Link, connections: 8);
-        var done = await run.StateAsync(job.Id, JobState.Completed);
+        var transfer = await run.AddAsync(Link, connections: 8);
+        var done = await run.StateAsync(transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(content, Assert.Single(run.Saved, file => file.Key == "film.mkv").Value);
         Assert.Equal("film.mkv", Assert.Single(done.Progress.Files).Name);
-        var links = Assert.Single(await run.Manager.GetLinksAsync(job.Id, Token)).Links;
+        var links = Assert.Single(await run.Manager.GetLinksAsync(transfer.Id, Token)).Links;
         Assert.Equal([(Link, false), ("s1.download.test", true)], links.Select(link => (link.IsDirect ? link.Link.Host : link.Link.AbsoluteUri, link.IsDirect)));
         // Asked for once, whatever the parts, and never told who's asking
         Assert.Equal(1, run.Service.CountOf("unrestrict/link"));
@@ -86,12 +86,12 @@ public sealed class RealDebridDownloadTests
         var content = Content(200_000);
         run.Service.Files[Link] = ("film.mkv", content);
         run.Service.Delay = TimeSpan.FromMilliseconds(2);
-        var job = await run.AddAsync(Link);
-        await UntilAsync(() => run.Manager.Find(job.Id)!.Progress.Transferred > 20_000, "some of it arrived");
+        var transfer = await run.AddAsync(Link);
+        await UntilAsync(() => run.Manager.Find(transfer.Id)!.Progress.Transferred > 20_000, "some of it arrived");
 
         await run.RestartAsync();
         run.Service.Delay = TimeSpan.Zero;
-        await run.StateAsync(job.Id, JobState.Completed);
+        await run.StateAsync(transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(content, run.Saved["film.mkv"]);
         var last = run.Service.Reads[^1];
@@ -107,16 +107,16 @@ public sealed class RealDebridDownloadTests
         run.Service.Files["https://hoster.test/3"] = ("c/d.jpg", Content(300, 3));
         run.Service.Folders[FolderLink] = ["https://hoster.test/1", "https://hoster.test/2", "https://hoster.test/3"];
 
-        var job = await run.AddAsync(FolderLink);
-        var failed = await run.StateAsync(job.Id, JobState.Failed);
+        var transfer = await run.AddAsync(FolderLink);
+        var failed = await run.StateAsync(transfer.Id, TransferStatus.Failed);
 
         Assert.Equal("2: The file is no longer available on hoster.test", failed.Error!.Message);
         Assert.Equal(["Holiday photos/a.jpg", "Holiday photos/c_d.jpg"], run.Saved.Keys.Order(StringComparer.Ordinal));
 
         // Back at its host, only it is fetched, under its own name
         run.Service.Files["https://hoster.test/2"] = ("b.jpg", Content(200, 2));
-        await run.Manager.ResumeAsync(job.Id, Token);
-        await run.StateAsync(job.Id, JobState.Completed);
+        await run.Manager.ResumeAsync(transfer.Id, Token);
+        await run.StateAsync(transfer.Id, TransferStatus.Completed);
         Assert.Equal(["Holiday photos/a.jpg", "Holiday photos/b.jpg", "Holiday photos/c_d.jpg"], run.Saved.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(1, run.Service.Asked.Count(asked => asked.Path == "unrestrict/link" && asked.Form["link"] == "https://hoster.test/1"));
     }
@@ -129,8 +129,8 @@ public sealed class RealDebridDownloadTests
         run.Service.Containers["https://example.test/links.dlc"] = ["https://hoster.test/folder/track"];
 
         Assert.Equal("song.mp3", (await run.InspectAsync("https://hoster.test/folder/track"))!.Title);
-        var job = await run.AddAsync("https://example.test/links.dlc");
-        await run.StateAsync(job.Id, JobState.Completed);
+        var transfer = await run.AddAsync("https://example.test/links.dlc");
+        await run.StateAsync(transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(["links/song.mp3"], run.Saved.Keys);
         Assert.Equal("Real-Debrid found no links", (await Assert.ThrowsAnyAsync<TransferException>(() => run.InspectAsync("https://example.test/none.dlc"))).Message);
@@ -147,15 +147,15 @@ public sealed class RealDebridDownloadTests
 
         var refused = await Assert.ThrowsAnyAsync<TransferException>(() => run.InspectAsync(Link));
         Assert.Contains("Turn on remote traffic", refused.Message, StringComparison.Ordinal);
-        var failed = await run.StateAsync((await run.AddAsync(FolderLink)).Id, JobState.Failed);
+        var failed = await run.StateAsync((await run.AddAsync(FolderLink)).Id, TransferStatus.Failed);
         Assert.Contains("Turn on remote traffic", failed.Error!.Message, StringComparison.Ordinal);
 
         // With it, it still says nothing of a link beforehand, so each file has its name once it's fetched
         run.Settings["remote"] = "true";
         Assert.Null(await run.InspectAsync(Link));
         Assert.Equal(["1", "abc123"], Assert.Single(Assert.Single((await run.InspectAsync(FolderLink))!.Blocks.OfType<ItemsBlock>()).Items).Children.Select(item => item.Title));
-        await run.StateAsync((await run.AddAsync(Link)).Id, JobState.Completed);
-        await run.StateAsync((await run.AddAsync(FolderLink)).Id, JobState.Completed);
+        await run.StateAsync((await run.AddAsync(Link)).Id, TransferStatus.Completed);
+        await run.StateAsync((await run.AddAsync(FolderLink)).Id, TransferStatus.Completed);
 
         Assert.Equal(["Holiday photos/a.jpg", "Holiday photos/film.mkv", "film.mkv"], run.Saved.Keys.Order(StringComparer.Ordinal));
         Assert.All(run.Service.Asked.Where(asked => asked.Path == "unrestrict/link"), asked => Assert.Equal("1", asked.Form["remote"]));
@@ -165,20 +165,20 @@ public sealed class RealDebridDownloadTests
     [InlineData(23, 60, "The Real-Debrid limit for hoster.test has been reached")]
     [InlineData(19, 15, "hoster.test is currently unavailable on Real-Debrid")]
     [InlineData(21, 5, "Too many requests to Real-Debrid")]
-    public async Task A_limit_or_a_host_thats_down_has_the_job_wait_and_is_tried_again(int code, int minutes, string why)
+    public async Task A_limit_or_a_host_thats_down_has_the_transfer_wait_and_is_tried_again(int code, int minutes, string why)
     {
         await using var run = await StartAsync("alice");
         run.Service.Files[Link] = ("film.mkv", Content(1_000));
         run.Service.Refusals[Link] = code;
 
-        var job = await run.AddAsync(Link);
-        await UntilAsync(() => run.Manager.Find(job.Id)!.WaitsUntil != null, "the job waits");
-        var waiting = run.Manager.Find(job.Id)!;
-        Assert.Equal((JobState.Queued, run.Time.GetUtcNow() + TimeSpan.FromMinutes(minutes), why), (waiting.State, waiting.WaitsUntil, waiting.Error!.Message));
+        var transfer = await run.AddAsync(Link);
+        await UntilAsync(() => run.Manager.Find(transfer.Id)!.WaitsUntil != null, "the transfer waits");
+        var waiting = run.Manager.Find(transfer.Id)!;
+        Assert.Equal((TransferStatus.Queued, run.Time.GetUtcNow() + TimeSpan.FromMinutes(minutes), why), (waiting.State, waiting.WaitsUntil, waiting.Error!.Message));
 
         run.Service.Refusals.Clear();
         run.Time.Advance(TimeSpan.FromMinutes(minutes) + TimeSpan.FromSeconds(1));
-        await run.StateAsync(job.Id, JobState.Completed);
+        await run.StateAsync(transfer.Id, TransferStatus.Completed);
     }
 
     [Theory]
@@ -186,13 +186,13 @@ public sealed class RealDebridDownloadTests
     [InlineData(35, TransferErrorKind.NotFound, "The file isn't available through Real-Debrid")]
     [InlineData(16, TransferErrorKind.Unsupported, "Real-Debrid doesn't support hoster.test")]
     [InlineData(29, TransferErrorKind.Unsupported, "The file exceeds Real-Debrid's size limit")]
-    public async Task What_trying_again_cant_help_fails_the_job_saying_why(int code, TransferErrorKind kind, string why)
+    public async Task What_trying_again_cant_help_fails_the_transfer_saying_why(int code, TransferErrorKind kind, string why)
     {
         await using var run = await StartAsync("alice");
         run.Service.Files[Link] = ("film.mkv", Content(1_000));
         run.Service.Refusals[Link] = code;
 
-        var failed = await run.StateAsync((await run.AddAsync(Link)).Id, JobState.Failed);
+        var failed = await run.StateAsync((await run.AddAsync(Link)).Id, TransferStatus.Failed);
 
         Assert.Equal((kind, why), (failed.Error!.Kind, failed.Error.Message));
     }
@@ -204,7 +204,7 @@ public sealed class RealDebridDownloadTests
         run.Service.Files[Link] = ("film.mkv", Content(1_000));
         run.Service.AccountRefusals["free"] = 20;
 
-        await run.StateAsync((await run.AddAsync(Link)).Id, JobState.Completed);
+        await run.StateAsync((await run.AddAsync(Link)).Id, TransferStatus.Completed);
 
         // One that's about the file, not the account, isn't asked of the other
         var asked = run.Service.CountOf("unrestrict/check");
@@ -225,10 +225,10 @@ public sealed class RealDebridDownloadTests
         var first = await run.AddAsync(Link);
         var second = await run.AddAsync("https://noscheme.test/dl2");
         await UntilAsync(() => run.Manager.Find(first.Id)!.Progress.Transferred > 0, "the first runs");
-        Assert.Equal(JobState.Queued, run.Manager.Find(second.Id)!.State);
+        Assert.Equal(TransferStatus.Queued, run.Manager.Find(second.Id)!.State);
 
-        await run.StateAsync(first.Id, JobState.Completed);
-        await run.StateAsync(second.Id, JobState.Completed);
+        await run.StateAsync(first.Id, TransferStatus.Completed);
+        await run.StateAsync(second.Id, TransferStatus.Completed);
     }
 
     [Fact]

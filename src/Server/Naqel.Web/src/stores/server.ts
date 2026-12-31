@@ -37,7 +37,7 @@ export const useServer = defineStore('server', () => {
   }
 
   function follow(): void {
-    const transfers = useTransfers()
+    const store = useTransfers()
     const prompts = usePrompts()
     const speeds = useSpeeds()
     // The other sections list what they show when they're first opened, and again when it changes
@@ -47,15 +47,15 @@ export const useServer = defineStore('server', () => {
       onEvent(event) {
         prompts.take(event)
         sections.forEach((section) => section.take(event))
-        transfers.take(event)
+        store.take(event)
         speeds.take(event)
         ended.take(event)
         settings.take(event)
       },
       load: async () => {
-        const [jobs, waiting] = await Promise.all([api.GET('/api/v1/jobs'), api.GET('/api/v1/prompts'), settings.load()])
-        const listed = dataOf(jobs)
-        transfers.reset(listed)
+        const [transfers, waiting] = await Promise.all([api.GET('/api/v1/transfers'), api.GET('/api/v1/prompts'), settings.load()])
+        const listed = dataOf(transfers)
+        store.reset(listed)
         ended.reset(listed)
         prompts.reset(dataOf(waiting))
         speeds.take(null)

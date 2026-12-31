@@ -27,13 +27,13 @@
         }
       }
     },
-    "/api/v1/jobs": {
+    "/api/v1/transfers": {
       "get": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Every job, in the order they were added.",
-        "operationId": "ListJobs",
+        "summary": "Every transfer, in the order they were added.",
+        "operationId": "ListTransfers",
         "responses": {
           "200": {
             "description": "OK",
@@ -42,7 +42,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/JobInfo"
+                    "$ref": "#/components/schemas/TransferInfo"
                   }
                 }
               }
@@ -52,15 +52,15 @@
       },
       "post": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Adds a job, which waits in the queue until it may start.",
-        "operationId": "AddJob",
+        "summary": "Adds a transfer, which waits in the queue until it may start.",
+        "operationId": "AddTransfer",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddJobRequest"
+                "$ref": "#/components/schemas/AddTransferRequest"
               }
             }
           },
@@ -72,7 +72,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobInfo"
+                  "$ref": "#/components/schemas/TransferInfo"
                 }
               }
             }
@@ -80,12 +80,12 @@
         }
       }
     },
-    "/api/v1/jobs/speed": {
+    "/api/v1/transfers/speed": {
       "get": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "How fast all jobs together went over the last five minutes, the oldest first.",
+        "summary": "How fast all transfers together went over the last five minutes, the oldest first.",
         "operationId": "GetSpeedHistory",
         "responses": {
           "200": {
@@ -104,16 +104,16 @@
         }
       }
     },
-    "/api/v1/jobs/{jobId}": {
+    "/api/v1/transfers/{transferId}": {
       "get": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "One job.",
-        "operationId": "GetJob",
+        "summary": "One transfer.",
+        "operationId": "GetTransfer",
         "parameters": [
           {
-            "name": "jobId",
+            "name": "transferId",
             "in": "path",
             "required": true,
             "schema": {
@@ -127,7 +127,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobInfo"
+                  "$ref": "#/components/schemas/TransferInfo"
                 }
               }
             }
@@ -136,13 +136,13 @@
       },
       "delete": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Stops a job for good and forgets it; with deleteData, what it transferred is deleted too.",
-        "operationId": "RemoveJob",
+        "summary": "Stops a transfer for good and forgets it; with deleteData, what it transferred is deleted too.",
+        "operationId": "RemoveTransfer",
         "parameters": [
           {
-            "name": "jobId",
+            "name": "transferId",
             "in": "path",
             "required": true,
             "schema": {
@@ -165,20 +165,20 @@
         }
       }
     },
-    "/api/v1/jobs/batch": {
+    "/api/v1/transfers/batch": {
       "post": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Adds several jobs in one step, saying for each whether it was added, or why not; a request that ends before that step adds none.",
-        "operationId": "AddJobs",
+        "summary": "Adds several transfers in one step, saying for each whether it was added, or why not; a request that ends before that step adds none.",
+        "operationId": "AddTransfers",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/AddJobRequest"
+                  "$ref": "#/components/schemas/AddTransferRequest"
                 }
               }
             }
@@ -193,7 +193,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/AddJobResult"
+                    "$ref": "#/components/schemas/AddTransferResult"
                   }
                 }
               }
@@ -202,12 +202,12 @@
         }
       }
     },
-    "/api/v1/jobs/inspect": {
+    "/api/v1/transfers/inspect": {
       "post": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Has the resolver a job for a link would go to look at it first, such as for a video's title and the qualities it has.",
+        "summary": "Has the resolver a transfer for a link would go to look at it first, such as for a video's title and the qualities it has.",
         "operationId": "InspectLink",
         "requestBody": {
           "content": {
@@ -233,12 +233,12 @@
         }
       }
     },
-    "/api/v1/jobs/files": {
+    "/api/v1/transfers/files": {
       "post": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Stores a small file from the user's own device, such as a torrent file, and says the link to add a job for it by.",
+        "summary": "Stores a small file from the user's own device, such as a torrent file, and says the link to add a transfer for it by.",
         "operationId": "StoreFile",
         "parameters": [
           {
@@ -274,16 +274,16 @@
         }
       }
     },
-    "/api/v1/jobs/{jobId}/resolver": {
+    "/api/v1/transfers/{transferId}/resolver": {
       "put": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Has a job that doesn't run go to another resolver, starting over.",
-        "operationId": "SetJobResolver",
+        "summary": "Has a transfer that doesn't run go to another resolver, starting over.",
+        "operationId": "SetTransferResolver",
         "parameters": [
           {
-            "name": "jobId",
+            "name": "transferId",
             "in": "path",
             "required": true,
             "schema": {
@@ -308,16 +308,16 @@
         }
       }
     },
-    "/api/v1/jobs/{jobId}/view": {
+    "/api/v1/transfers/{transferId}/view": {
       "get": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "What a job is doing now, as its engine shows it, such as a torrent's peers and trackers.",
-        "operationId": "GetJobView",
+        "summary": "What a transfer is doing now, as its engine shows it, such as a torrent's peers and trackers.",
+        "operationId": "GetTransferView",
         "parameters": [
           {
-            "name": "jobId",
+            "name": "transferId",
             "in": "path",
             "required": true,
             "schema": {
@@ -331,7 +331,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JobView"
+                  "$ref": "#/components/schemas/TransferView"
                 }
               }
             }
@@ -339,16 +339,16 @@
         }
       }
     },
-    "/api/v1/jobs/{jobId}/links": {
+    "/api/v1/transfers/{transferId}/links": {
       "get": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "The links a job gets its files from, besides the one it was added with, such as the direct link of a file host's file.",
-        "operationId": "GetJobLinks",
+        "summary": "The links a transfer gets its files from, besides the one it was added with, such as the direct link of a file host's file.",
+        "operationId": "GetTransferLinks",
         "parameters": [
           {
-            "name": "jobId",
+            "name": "transferId",
             "in": "path",
             "required": true,
             "schema": {
@@ -364,7 +364,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/JobFileLinks"
+                    "$ref": "#/components/schemas/TransferFileLinks"
                   }
                 }
               }
@@ -373,16 +373,16 @@
         }
       }
     },
-    "/api/v1/jobs/{jobId}/pause": {
+    "/api/v1/transfers/{transferId}/pause": {
       "post": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Pauses a job, so it continues where it stopped when resumed.",
-        "operationId": "PauseJob",
+        "summary": "Pauses a transfer, so it continues where it stopped when resumed.",
+        "operationId": "PauseTransfer",
         "parameters": [
           {
-            "name": "jobId",
+            "name": "transferId",
             "in": "path",
             "required": true,
             "schema": {
@@ -397,16 +397,16 @@
         }
       }
     },
-    "/api/v1/jobs/{jobId}/resume": {
+    "/api/v1/transfers/{transferId}/resume": {
       "post": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Continues a paused job, or tries a failed one again.",
-        "operationId": "ResumeJob",
+        "summary": "Continues a paused transfer, or tries a failed one again.",
+        "operationId": "ResumeTransfer",
         "parameters": [
           {
-            "name": "jobId",
+            "name": "transferId",
             "in": "path",
             "required": true,
             "schema": {
@@ -421,13 +421,13 @@
         }
       }
     },
-    "/api/v1/jobs/pause": {
+    "/api/v1/transfers/pause": {
       "post": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Pauses several jobs, each by itself, and says which it couldn't, and why.",
-        "operationId": "PauseJobs",
+        "summary": "Pauses several transfers, each by itself, and says which it couldn't, and why.",
+        "operationId": "PauseTransfers",
         "requestBody": {
           "content": {
             "application/json": {
@@ -449,7 +449,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/JobFailure"
+                    "$ref": "#/components/schemas/TransferFailure"
                   }
                 }
               }
@@ -458,13 +458,13 @@
         }
       }
     },
-    "/api/v1/jobs/resume": {
+    "/api/v1/transfers/resume": {
       "post": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Continues several jobs, or tries them again, each by itself, and says which it couldn't, and why.",
-        "operationId": "ResumeJobs",
+        "summary": "Continues several transfers, or tries them again, each by itself, and says which it couldn't, and why.",
+        "operationId": "ResumeTransfers",
         "requestBody": {
           "content": {
             "application/json": {
@@ -486,7 +486,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/JobFailure"
+                    "$ref": "#/components/schemas/TransferFailure"
                   }
                 }
               }
@@ -495,13 +495,13 @@
         }
       }
     },
-    "/api/v1/jobs/remove": {
+    "/api/v1/transfers/remove": {
       "post": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Stops several jobs for good and forgets them, each by itself, and says which it couldn't, and why; with deleteData, what they transferred is deleted too.",
-        "operationId": "RemoveJobs",
+        "summary": "Stops several transfers for good and forgets them, each by itself, and says which it couldn't, and why; with deleteData, what they transferred is deleted too.",
+        "operationId": "RemoveTransfers",
         "parameters": [
           {
             "name": "deleteData",
@@ -533,7 +533,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/JobFailure"
+                    "$ref": "#/components/schemas/TransferFailure"
                   }
                 }
               }
@@ -542,16 +542,16 @@
         }
       }
     },
-    "/api/v1/jobs/{jobId}/limits": {
+    "/api/v1/transfers/{transferId}/limits": {
       "put": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Changes a job's own limits, also while it runs.",
-        "operationId": "SetJobLimits",
+        "summary": "Changes a transfer's own limits, also while it runs.",
+        "operationId": "SetTransferLimits",
         "parameters": [
           {
-            "name": "jobId",
+            "name": "transferId",
             "in": "path",
             "required": true,
             "schema": {
@@ -563,7 +563,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/JobLimits"
+                "$ref": "#/components/schemas/TransferLimits"
               }
             }
           },
@@ -576,16 +576,16 @@
         }
       }
     },
-    "/api/v1/jobs/{jobId}/labels": {
+    "/api/v1/transfers/{transferId}/labels": {
       "put": {
         "tags": [
-          "Jobs"
+          "Transfers"
         ],
-        "summary": "Replaces a job's labels.",
-        "operationId": "SetJobLabels",
+        "summary": "Replaces a transfer's labels.",
+        "operationId": "SetTransferLabels",
         "parameters": [
           {
-            "name": "jobId",
+            "name": "transferId",
             "in": "path",
             "required": true,
             "schema": {
@@ -734,7 +734,7 @@
         "tags": [
           "Locations"
         ],
-        "summary": "Removes a storage location; jobs that save to it fail when they next need it.",
+        "summary": "Removes a storage location; transfers that save to it fail when they next need it.",
         "operationId": "RemoveLocation",
         "parameters": [
           {
@@ -851,7 +851,7 @@
         "tags": [
           "Locations"
         ],
-        "summary": "Goes on with a location's folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on.",
+        "summary": "Goes on with a location's folder as it is, though the share or the disk it was on isn't there; the transfers that waited for that go on.",
         "operationId": "UseLocationWithoutMount",
         "parameters": [
           {
@@ -1828,7 +1828,7 @@
         "tags": [
           "Plugins"
         ],
-        "summary": "Installs or updates a plugin from the catalog and loads it, the newest version from the first source that has it unless they're given; refused while running jobs use it.",
+        "summary": "Installs or updates a plugin from the catalog and loads it, the newest version from the first source that has it unless they're given; refused while running transfers use it.",
         "operationId": "InstallPlugin",
         "parameters": [
           {
@@ -1866,7 +1866,7 @@
         "tags": [
           "Plugins"
         ],
-        "summary": "Installs a plugin from its NuGet package or a ZIP file of its folder and loads it, in place of one with the same id; refused while running jobs use that.",
+        "summary": "Installs a plugin from its NuGet package or a ZIP file of its folder and loads it, in place of one with the same id; refused while running transfers use that.",
         "operationId": "InstallPluginFile",
         "requestBody": {
           "content": {
@@ -1902,7 +1902,7 @@
         "tags": [
           "Plugins"
         ],
-        "summary": "Unloads and removes a plugin; refused while running jobs use it.",
+        "summary": "Unloads and removes a plugin; refused while running transfers use it.",
         "operationId": "RemovePlugin",
         "parameters": [
           {
@@ -1950,7 +1950,7 @@
         "tags": [
           "Plugins"
         ],
-        "summary": "Turns a plugin off: unloaded, but kept installed with its settings; refused while running jobs use it.",
+        "summary": "Turns a plugin off: unloaded, but kept installed with its settings; refused while running transfers use it.",
         "operationId": "DisablePlugin",
         "parameters": [
           {
@@ -2398,7 +2398,7 @@
         "tags": [
           "Settings"
         ],
-        "summary": "Goes on with a work folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on.",
+        "summary": "Goes on with a work folder as it is, though the share or the disk it was on isn't there; the transfers that waited for that go on.",
         "operationId": "UseWorkFolderWithoutMount",
         "requestBody": {
           "content": {
@@ -2429,7 +2429,7 @@
         "tags": [
           "Engines"
         ],
-        "summary": "The engines that run jobs: those of plugins first, Naqel's own last.",
+        "summary": "The engines that run transfers: those of plugins first, Naqel's own last.",
         "operationId": "ListEngines",
         "responses": {
           "200": {
@@ -2453,7 +2453,7 @@
         "tags": [
           "Resolvers"
         ],
-        "summary": "The resolvers, which say how Naqel gets at what a link leads to, in the order a new job is offered to them.",
+        "summary": "The resolvers, which say how Naqel gets at what a link leads to, in the order a new transfer is offered to them.",
         "operationId": "ListResolvers",
         "responses": {
           "200": {
@@ -2511,7 +2511,7 @@
         "tags": [
           "Device files"
         ],
-        "summary": "Announces files of the user's device, with a link to add a job for each file or folder. They're sent once a job reads them, and forgotten with it, or after a day without one.",
+        "summary": "Announces files of the user's device, with a link to add a transfer for each file or folder. They're sent once a transfer reads them, and forgotten with it, or after a day without one.",
         "operationId": "AddDeviceFiles",
         "requestBody": {
           "content": {
@@ -2576,7 +2576,7 @@
         "tags": [
           "Device files"
         ],
-        "summary": "Waits until a job wants part of these files, for 25 seconds at most, after which it's to be asked again. Jobs wait for files nobody has asked this for in a minute.",
+        "summary": "Waits until a transfer wants part of these files, for 25 seconds at most, after which it's to be asked again. Transfers wait for files nobody has asked this for in a minute.",
         "operationId": "GetNextDeviceRange",
         "requestBody": {
           "content": {
@@ -2607,7 +2607,7 @@
         "tags": [
           "Device files"
         ],
-        "summary": "Sends the part of a file that was asked for, and ends once the job has read it. What's missing where it breaks off is asked for again.",
+        "summary": "Sends the part of a file that was asked for, and ends once the transfer has read it. What's missing where it breaks off is asked for again.",
         "operationId": "SendDeviceRange",
         "parameters": [
           {
@@ -2945,121 +2945,6 @@
         },
         "description": "Files of the user's device to announce."
       },
-      "AddJobRequest": {
-        "required": [
-          "reference"
-        ],
-        "type": "object",
-        "properties": {
-          "reference": {
-            "type": "string",
-            "description": "What to transfer, such as a link",
-            "format": "uri"
-          },
-          "destination": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Where to put it, such as `location://downloads/`, or `null` for where the user's rules say\n(IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules), or else Uri? NaqelSettings.DefaultDestination.",
-            "format": "uri"
-          },
-          "folder": {
-            "type": "string",
-            "description": "The folder in the destination, the rules' too, to put it in, as a RelativePath, which keeps the jobs\nfor each of what one link holds together (string ViewItem.Folder); empty for none."
-          },
-          "move": {
-            "type": "boolean",
-            "description": "Whether to move what Uri AddJobRequest.Reference leads to, a file or folder in a location, to Uri? AddJobRequest.Destination, in\nthe same location or another, rather than copy it: each original is deleted once its copy is there and was compared with\nit. Removing the job never deletes what it moved."
-          },
-          "title": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What to call it until its files say, such as string ViewItem.Title, or `null`."
-          },
-          "labels": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Labels for the job."
-          },
-          "limits": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The job's own limits, or `null` for none.",
-                "$ref": "#/components/schemas/JobLimits"
-              }
-            ]
-          },
-          "writeMode": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "What the job's writes do when a file is there already, or `null` for WriteMode NaqelSettings.WriteMode.",
-                "$ref": "#/components/schemas/WriteMode"
-              }
-            ]
-          },
-          "resolver": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be\nchosen for any link (bool ResolverInfo.AcceptsAnyLink), such as the video engine's for a page; `null`\nfor the first that takes it, in the user's order (IReadOnlyList&lt;string&gt; NaqelSettings.ResolverOrder)."
-          },
-          "settings": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            },
-            "description": "The job's own settings (IReadOnlyList&lt;SettingDefinition&gt; ResolverInfo.JobSettings) for each resolver it may go to, by the resolver's\nname, such as a video's quality; the job keeps those of the one it goes to, and its engine decides the rest."
-          }
-        },
-        "description": "A job to add."
-      },
-      "AddJobResult": {
-        "required": [
-          "job",
-          "error"
-        ],
-        "type": "object",
-        "properties": {
-          "job": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The job, as it was added, or `null` when it wasn't",
-                "$ref": "#/components/schemas/JobInfo"
-              }
-            ]
-          },
-          "error": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "Why it wasn't added, or `null` when it was",
-                "$ref": "#/components/schemas/NaqelError"
-              }
-            ]
-          }
-        },
-        "description": "What became of one of several jobs added together."
-      },
       "AddLocationRequest": {
         "required": [
           "name",
@@ -3119,6 +3004,121 @@
           }
         },
         "description": "An entry to add to one of a plugin's lists."
+      },
+      "AddTransferRequest": {
+        "required": [
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "What to transfer, such as a link",
+            "format": "uri"
+          },
+          "destination": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where to put it, such as `location://downloads/`, or `null` for where the user's rules say\n(IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules), or else Uri? NaqelSettings.DefaultDestination.",
+            "format": "uri"
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder in the destination, the rules' too, to put it in, as a RelativePath, which keeps the transfers\nfor each of what one link holds together (string ViewItem.Folder); empty for none."
+          },
+          "move": {
+            "type": "boolean",
+            "description": "Whether to move what Uri AddTransferRequest.Source leads to, a file or folder in a location, to Uri? AddTransferRequest.Destination, in\nthe same location or another, rather than copy it: each original is deleted once its copy is there and was compared with\nit. Removing the transfer never deletes what it moved."
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to call it until its files say, such as string ViewItem.Title, or `null`."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Labels for the transfer."
+          },
+          "limits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The transfer's own limits, or `null` for none.",
+                "$ref": "#/components/schemas/TransferLimits"
+              }
+            ]
+          },
+          "writeMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the transfer's writes do when a file is there already, or `null` for WriteMode NaqelSettings.WriteMode.",
+                "$ref": "#/components/schemas/WriteMode"
+              }
+            ]
+          },
+          "resolver": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be\nchosen for any link (bool ResolverInfo.AcceptsAnyLink), such as the video engine's for a page; `null`\nfor the first that takes it, in the user's order (IReadOnlyList&lt;string&gt; NaqelSettings.ResolverOrder)."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "description": "The transfer's own settings (IReadOnlyList&lt;SettingDefinition&gt; ResolverInfo.TransferSettings) for each resolver it may go to, by the resolver's\nname, such as a video's quality; the transfer keeps those of the one it goes to, and its engine decides the rest."
+          }
+        },
+        "description": "A transfer to add."
+      },
+      "AddTransferResult": {
+        "required": [
+          "transfer",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "transfer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The transfer, as it was added, or `null` when it wasn't",
+                "$ref": "#/components/schemas/TransferInfo"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why it wasn't added, or `null` when it was",
+                "$ref": "#/components/schemas/NaqelError"
+              }
+            ]
+          }
+        },
+        "description": "What became of one of several transfers added together."
       },
       "ApiKeyInfo": {
         "required": [
@@ -3250,35 +3250,35 @@
           },
           "folder": {
             "type": "string",
-            "description": "The folder in the destination, in the form RelativePath describes, with what's known of the job in it\n(PathPattern), such as `videos/{channel}`: any of IReadOnlyList&lt;string&gt; DestinationRule.FolderNames. A folder of which\nnothing is known is left out. Empty for the destination itself."
+            "description": "The folder in the destination, in the form RelativePath describes, with what's known of the transfer in it\n(PathPattern), such as `videos/{channel}`: any of IReadOnlyList&lt;string&gt; DestinationRule.FolderNames. A folder of which\nnothing is known is left out. Empty for the destination itself."
           },
           "sites": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The sites its jobs are from, such as `youtube.com`, their subdomains with them; any where it's empty."
+            "description": "The sites its transfers are from, such as `youtube.com`, their subdomains with them; any where it's empty."
           },
           "types": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FileType"
             },
-            "description": "What its jobs hold, by what takes most of their size; anything where it's empty."
+            "description": "What its transfers hold, by what takes most of their size; anything where it's empty."
           },
           "labels": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The labels of which its jobs have one; any or none where it's empty."
+            "description": "The labels of which its transfers have one; any or none where it's empty."
           },
           "enabled": {
             "type": "boolean",
             "description": "Whether it's used."
           }
         },
-        "description": "Where jobs of some kind go: those from a site, holding files of a type, or with a label. A rule is for a job that has\none of each it names; one that names none is for every job. A rule whose destination a job's engine can't save to, such\nas a torrent's to WebDAV, isn't for that job."
+        "description": "Where transfers of some kind go: those from a site, holding files of a type, or with a label. A rule is for a transfer that has\none of each it names; one that names none is for every transfer. A rule whose destination a transfer's engine can't save to, such\nas a torrent's to WebDAV, isn't for that transfer."
       },
       "DeviceFile": {
         "required": [
@@ -3326,7 +3326,7 @@
           },
           "link": {
             "type": "string",
-            "description": "The link to add a job for it by. A folder's has the files in the folder, as any folder's link has, so\n            string AddJobRequest.Folder keeps its name",
+            "description": "The link to add a transfer for it by. A folder's has the files in the folder, as any folder's link has, so\n            string AddTransferRequest.Folder keeps its name",
             "format": "uri"
           },
           "files": {
@@ -3379,34 +3379,34 @@
         "properties": {
           "pause": {
             "type": "boolean",
-            "description": "Jobs can be paused and resumed, continuing where they stopped."
+            "description": "Transfers can be paused and resumed, continuing where they stopped."
           },
-          "jobLimits": {
+          "transferLimits": {
             "type": "boolean",
-            "description": "Jobs can change their own limits, also while they run."
+            "description": "Transfers can change their own limits, also while they run."
           },
           "engineLimits": {
             "type": "boolean",
-            "description": "All jobs together can be limited, also while they run."
+            "description": "All transfers together can be limited, also while they run."
           },
           "deleteData": {
             "type": "boolean",
-            "description": "Removing a job can also delete what it transferred."
+            "description": "Removing a transfer can also delete what it transferred."
           },
           "seeding": {
             "type": "boolean",
-            "description": "Jobs can keep uploading after their content is complete, such as torrents that seed."
+            "description": "Transfers can keep uploading after their content is complete, such as torrents that seed."
           },
           "acceptsAnyLink": {
             "type": "boolean",
-            "description": "The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri reference)), such\nas a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't."
+            "description": "The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri source)), such\nas a video engine for a page of a site it doesn't list; it tries the link, and the transfer fails when it can't."
           },
-          "jobViews": {
+          "transferViews": {
             "type": "boolean",
-            "description": "Its jobs show what they're doing as views of their own (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken)), such as a\ntorrent's peers and trackers, which the UIs ask for again and again while they show them."
+            "description": "Its transfers show what they're doing as views of their own (Task&lt;PluginView?&gt; IEngineTransfer.GetViewAsync(CancellationToken cancellationToken)), such as a\ntorrent's peers and trackers, which the UIs ask for again and again while they show them."
           }
         },
-        "description": "What an engine can do with its jobs, so the manager and the UI offer only that."
+        "description": "What an engine can do with its transfers, so the manager and the UI offer only that."
       },
       "EngineInfo": {
         "required": [
@@ -3417,14 +3417,14 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Its stable name, which each of its jobs has as string JobInfo.Engine, such as `bittorrent`"
+            "description": "Its stable name, which each of its transfers has as string TransferInfo.Engine, such as `bittorrent`"
           },
           "title": {
             "type": "string",
             "description": "Its name, to show, such as `BitTorrent`"
           },
           "capabilities": {
-            "description": "What it can do with its jobs, such as pausing them or seeding.",
+            "description": "What it can do with its transfers, such as pausing them or seeding.",
             "$ref": "#/components/schemas/EngineCapabilities"
           },
           "pluginId": {
@@ -3513,7 +3513,7 @@
             "description": "Its value, for FactKind.Text."
           }
         },
-        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else: its kind says how its value reads, so sizes and rates read the\nsame everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as\n`facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`."
+        "description": "Something an engine has to say about itself or one of its transfers, such as its port or a torrent's peers, as data the\nUIs show as they show everything else: its kind says how its value reads, so sizes and rates read the\nsame everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as\n`facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`."
       },
       "FactKind": {
         "enum": [
@@ -3581,21 +3581,21 @@
                 "type": "null"
               },
               {
-                "description": "What it found, and how a job for the link can download it, or `null` when it has nothing to say\n            before the job runs: then IReadOnlyList&lt;SettingDefinition&gt; ResolverInfo.JobSettings are those it can have",
+                "description": "What it found, and how a transfer for the link can download it, or `null` when it has nothing to say\n            before the transfer runs: then IReadOnlyList&lt;SettingDefinition&gt; ResolverInfo.TransferSettings are those it can have",
                 "$ref": "#/components/schemas/PluginView"
               }
             ]
           }
         },
-        "description": "What the resolver a job for a link would go to found out about it."
+        "description": "What the resolver a transfer for a link would go to found out about it."
       },
       "InspectLinkRequest": {
         "required": [
-          "reference"
+          "source"
         ],
         "type": "object",
         "properties": {
-          "reference": {
+          "source": {
             "type": "string",
             "description": "The link",
             "format": "uri"
@@ -3605,494 +3605,23 @@
               "null",
               "string"
             ],
-            "description": "The name of the resolver to look at it, as in string? AddJobRequest.Resolver; `null` for the first that\ntakes it."
+            "description": "The name of the resolver to look at it, as in string? AddTransferRequest.Resolver; `null` for the first that\ntakes it."
           },
           "settings": {
             "type": "object",
             "additionalProperties": {
               "type": "string"
             },
-            "description": "What's chosen for the job so far, by the keys of the resolver's settings for a job; empty the first time."
+            "description": "What's chosen for the transfer so far, by the keys of the resolver's settings for a transfer; empty the first time."
           }
         },
-        "description": "A link to look at before a job is added for it."
+        "description": "A link to look at before a transfer is added for it."
       },
       "IReadOnlySetOfstring": {
         "type": "array",
         "items": {
           "type": "string"
         }
-      },
-      "JobError": {
-        "required": [
-          "kind",
-          "message",
-          "isTransient"
-        ],
-        "type": "object",
-        "properties": {
-          "kind": {
-            "description": "What kind of error it is",
-            "$ref": "#/components/schemas/TransferErrorKind"
-          },
-          "message": {
-            "type": "string",
-            "description": "What went wrong, for the user"
-          },
-          "isTransient": {
-            "type": "boolean",
-            "description": "Whether trying again later can succeed"
-          },
-          "side": {
-            "description": "Which side of the transfer it's from, where that's known, such as the source for a site that wants a sign-in, and the\ntarget for a storage that does.",
-            "$ref": "#/components/schemas/TransferSide"
-          },
-          "key": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its message's key in the catalogs of the plugin whose engine ran the job, which the UIs word in their\nlanguage; string JobError.Message is its English, shown where a language has none. `null` shows the English\neverywhere."
-          },
-          "retryDelay": {
-            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "How long to wait before trying again, when the other side says so, such as until a file host's limit resets. From\nhalf a minute on, the job doesn't fail: it goes back to the queue, where it waits that long without holding a\nplace (DateTimeOffset? JobInfo.WaitsUntil), and is then tried again. An engine deals with shorter ones itself."
-          },
-          "arguments": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The arguments of its message, by name, as its English has them."
-          }
-        },
-        "description": "Why a job failed, in the same terms as a failed transfer, whatever engine ran it."
-      },
-      "JobFailure": {
-        "required": [
-          "jobId",
-          "error"
-        ],
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": "string",
-            "description": "The job"
-          },
-          "error": {
-            "description": "Why it couldn't",
-            "$ref": "#/components/schemas/NaqelError"
-          }
-        },
-        "description": "One of several jobs that something couldn't be done with."
-      },
-      "JobFile": {
-        "required": [
-          "path",
-          "name",
-          "length",
-          "transferred",
-          "done"
-        ],
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "description": "Where it belongs within the job, in the form RelativePath describes; empty for a\n            job of one file"
-          },
-          "name": {
-            "type": "string",
-            "description": "Its name, to show"
-          },
-          "length": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "Its length in bytes, or `null` while unknown",
-            "format": "int64"
-          },
-          "transferred": {
-            "type": "integer",
-            "description": "The bytes of it moved so far",
-            "format": "int64"
-          },
-          "done": {
-            "type": "boolean",
-            "description": "Whether all of it was moved"
-          },
-          "location": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Where it ended up once done, such as a file path or a URL, as\n            `TransferResult.Location` says"
-          },
-          "parts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/JobPart"
-            },
-            "description": "The parts it moves over connections of their own while it's being transferred, for showing each part's\nprogress; empty when it isn't, or when its engine doesn't say."
-          }
-        },
-        "description": "One file of a job, such as one file of a folder or of a torrent."
-      },
-      "JobFileLinks": {
-        "required": [
-          "path",
-          "name",
-          "links"
-        ],
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "description": "Where the file belongs within the job, as string JobFile.Path; empty for a job of one file, or for\n            links to all of the job"
-          },
-          "name": {
-            "type": "string",
-            "description": "The file's name, to show; empty for links to all of the job"
-          },
-          "links": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SourceLink"
-            },
-            "description": "The links, each what the one before led to"
-          }
-        },
-        "description": "The links a job's file comes from, besides the one the job was added with."
-      },
-      "JobInfo": {
-        "required": [
-          "id",
-          "reference",
-          "destination",
-          "engine"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The manager's id for the job."
-          },
-          "reference": {
-            "type": "string",
-            "description": "What to transfer, as it was added.",
-            "format": "uri"
-          },
-          "destination": {
-            "type": "string",
-            "description": "Where to put it.",
-            "format": "uri"
-          },
-          "engine": {
-            "type": "string",
-            "description": "The name of the engine that runs the job (string ITransferEngine.Name)."
-          },
-          "resolver": {
-            "type": "string",
-            "description": "The name of the resolver that says how to get at what the job transfers (string TransferResolver.Name), or the\nengine's, when it takes the link itself."
-          },
-          "state": {
-            "description": "Where the job stands.",
-            "$ref": "#/components/schemas/JobState"
-          },
-          "progress": {
-            "description": "What the engine last reported: progress, files, and the error of a failed job.",
-            "$ref": "#/components/schemas/JobSnapshot"
-          },
-          "limits": {
-            "description": "The job's own limits.",
-            "$ref": "#/components/schemas/JobLimits"
-          },
-          "writeMode": {
-            "description": "What the job's writes do when a file is there already.",
-            "$ref": "#/components/schemas/WriteMode"
-          },
-          "settings": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The job's own settings, by key, among its engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, as they were chosen when\nit was added; one that isn't here is the engine's to decide."
-          },
-          "labels": {
-            "description": "Labels the user gave the job, such as `work`, for grouping and filtering.",
-            "$ref": "#/components/schemas/IReadOnlySetOfstring"
-          },
-          "title": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What it's called until its files say: what its engine learned (string? JobSnapshot.Title), or what it was called\nas it was added (string? JobInfo.GivenTitle); `null` where neither is known."
-          },
-          "givenTitle": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What it was called as it was added, such as a video's title from the playlist it's from, or `null`."
-          },
-          "addedBy": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id of the plugin that added the job (IJobs), or `null` for one the user added."
-          },
-          "byRules": {
-            "type": "boolean",
-            "description": "Whether it was added without a destination while the user had rules, which say where it goes, rather than the user\nfor this one."
-          },
-          "folder": {
-            "type": "string",
-            "description": "The folder it was given of its own in its destination, such as one for all of a playlist's videos, or empty: also in\nthe destination the rules say, and deleted, once empty, with the last of its jobs."
-          },
-          "move": {
-            "type": "boolean",
-            "description": "Whether it moves files from one storage location to another, or within one, rather than copying them: each original is\ndeleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never\ndeletes it."
-          },
-          "movedTo": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The names of the locations the user may have moved its files to since it completed, beside the one it saved to\n(string? SavedFile.LocationName)."
-          },
-          "continuedAs": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The ids of the jobs its finished files continued as, such as a torrent's once its torrent file was there."
-          },
-          "continuedFrom": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id of the job whose finished file it continues, such as the download of its torrent file, or `null`."
-          },
-          "followUpProblem": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Why a finished file another engine takes couldn't be continued, a line for each, or `null`."
-          },
-          "hasLinkPasswords": {
-            "type": "boolean",
-            "description": "Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of\nUri JobInfo.Reference and Uri JobInfo.Destination."
-          },
-          "added": {
-            "type": "string",
-            "description": "When the job was added.",
-            "format": "date-time"
-          },
-          "completed": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "When the job completed, or `null`.",
-            "format": "date-time"
-          },
-          "error": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "Why the job failed, when its state is JobState.Failed, or why it waits in the\nqueue: until a time (DateTimeOffset? JobInfo.WaitsUntil), or, without one, until what holds its location is there, such as a\nnetwork share that isn't mounted.",
-                "$ref": "#/components/schemas/JobError"
-              }
-            ]
-          },
-          "waitsUntil": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "When a JobState.Queued job is tried again, as the other side asked it to come back later\n(TimeSpan? JobError.RetryDelay); it holds no place meanwhile, and resuming it tries it at once. `null`\nfor a job that waits only for its turn, or for its location (JobError? JobInfo.Error). A job isn't kept waiting through a restart, but tried again.",
-            "format": "date-time"
-          }
-        },
-        "description": "A job as the manager knows it, at a moment: what was added, where it stands, and what's kept with it."
-      },
-      "JobLimits": {
-        "type": "object",
-        "properties": {
-          "maxBytesPerSecond": {
-            "type": "integer",
-            "description": "The highest average rate in bytes per second, or 0 for no limit of the job's own.",
-            "format": "int64"
-          },
-          "maxConnections": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "How many connections the job may use at once, or `null` for the engine's default.",
-            "format": "int32"
-          }
-        },
-        "description": "Limits for one job, which can change while it runs."
-      },
-      "JobPart": {
-        "required": [
-          "start",
-          "length",
-          "transferred",
-          "state"
-        ],
-        "type": "object",
-        "properties": {
-          "start": {
-            "type": "integer",
-            "description": "Where in the file it starts",
-            "format": "int64"
-          },
-          "length": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "How many bytes it has, or `null` for the rest of a file of unknown length",
-            "format": "int64"
-          },
-          "transferred": {
-            "type": "integer",
-            "description": "The bytes of it moved so far",
-            "format": "int64"
-          },
-          "state": {
-            "description": "Whether it waits, runs, retries or is done",
-            "$ref": "#/components/schemas/PartState"
-          }
-        },
-        "description": "One part of a file being transferred, moved over a connection of its own."
-      },
-      "JobSnapshot": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What the engine learned the content is called, such as a torrent's name, or `null` where it doesn't say."
-          },
-          "state": {
-            "description": "Where the job stands.",
-            "$ref": "#/components/schemas/JobState"
-          },
-          "transferred": {
-            "type": "integer",
-            "description": "The bytes moved so far, across all files.",
-            "format": "int64"
-          },
-          "total": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "The bytes of all files, or `null` while any length is unknown.",
-            "format": "int64"
-          },
-          "checked": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "While the job is JobState.Checking, the bytes that were checked so far, across all files, for an engine\nthat says; otherwise `null`.",
-            "format": "int64"
-          },
-          "saved": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "While the job is JobState.Saving, the bytes that are where it goes so far, across all files, for an engine\nthat says; otherwise `null`.",
-            "format": "int64"
-          },
-          "rate": {
-            "type": "number",
-            "description": "The current rate in bytes per second.",
-            "format": "double"
-          },
-          "contentComplete": {
-            "type": "boolean",
-            "description": "Whether every file is complete. It can be `true` while the job still runs, such as a torrent that seeds."
-          },
-          "files": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/JobFile"
-            },
-            "description": "The job's files, as far as they're known."
-          },
-          "error": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "Why the job failed, when its state is JobState.Failed.",
-                "$ref": "#/components/schemas/JobError"
-              }
-            ]
-          },
-          "facts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Fact"
-            },
-            "description": "What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says\nsomething."
-          }
-        },
-        "description": "What an engine says about one of its jobs at a moment."
-      },
-      "JobState": {
-        "enum": [
-          "Queued",
-          "Preparing",
-          "Checking",
-          "Transferring",
-          "AwaitingResponse",
-          "Paused",
-          "Seeding",
-          "Completed",
-          "Failed",
-          "Saving"
-        ],
-        "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued, which no engine reports."
-      },
-      "JobView": {
-        "required": [
-          "view"
-        ],
-        "type": "object",
-        "properties": {
-          "view": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The engine's view of the job, or `null` where it shows none, as for an engine without views\n            or a job it doesn't run now",
-                "$ref": "#/components/schemas/PluginView"
-              }
-            ]
-          }
-        },
-        "description": "What a job is doing now, as its engine shows it."
       },
       "LinkResolvers": {
         "required": [
@@ -4113,7 +3642,7 @@
               "null",
               "string"
             ],
-            "description": "The name of the one a job for it goes to while none is chosen, or `null` when none takes it"
+            "description": "The name of the one a transfer for it goes to while none is chosen, or `null` when none takes it"
           }
         },
         "description": "The resolvers of one link."
@@ -4184,7 +3713,7 @@
               "null",
               "string"
             ],
-            "description": "The share or disk its folder was on, such as `10.0.0.2:/films`, where that isn't there now, or `null`.\nJobs that use the location wait until it's back, or the user goes on without it\n(Task&lt;LocationDetails&gt; ILocationOperations.UseWithoutMountAsync(string name, CancellationToken cancellationToken = default(CancellationToken)))."
+            "description": "The share or disk its folder was on, such as `10.0.0.2:/films`, where that isn't there now, or `null`.\nTransfers that use the location wait until it's back, or the user goes on without it\n(Task&lt;LocationDetails&gt; ILocationOperations.UseWithoutMountAsync(string name, CancellationToken cancellationToken = default(CancellationToken)))."
           },
           "silent": {
             "type": "boolean",
@@ -4211,7 +3740,7 @@
           },
           "uri": {
             "type": "string",
-            "description": "How jobs refer to it, `location://name/`",
+            "description": "How transfers refer to it, `location://name/`",
             "format": "uri"
           },
           "title": {
@@ -4234,7 +3763,7 @@
           },
           "available": {
             "type": "boolean",
-            "description": "Whether jobs can use it now; not when the plugin for its kind isn't loaded, for example."
+            "description": "Whether transfers can use it now; not when the plugin for its kind isn't loaded, for example."
           },
           "problem": {
             "type": [
@@ -4273,7 +3802,7 @@
           },
           "uri": {
             "type": "string",
-            "description": "How a job refers to it, such as `location://media/photos/`; a folder's ends with `/`",
+            "description": "How a transfer refers to it, such as `location://media/photos/`; a folder's ends with `/`",
             "format": "uri"
           },
           "size": {
@@ -4435,7 +3964,7 @@
           },
           "localFiles": {
             "type": "boolean",
-            "description": "Whether jobs may read and save local files anywhere, as on the desktop; otherwise only through storage\nlocations, as on a server."
+            "description": "Whether transfers may read and save local files anywhere, as on the desktop; otherwise only through storage\nlocations, as on a server."
           }
         },
         "description": "Which Naqel this is."
@@ -4443,24 +3972,24 @@
       "NaqelSettings": {
         "type": "object",
         "properties": {
-          "maxActiveJobs": {
+          "maxActiveTransfers": {
             "type": "integer",
-            "description": "How many jobs may transfer at once.",
+            "description": "How many transfers may run at once.",
             "format": "int32"
           },
-          "maxActiveJobsPerHost": {
+          "maxActiveTransfersPerHost": {
             "type": "integer",
-            "description": "How many jobs may transfer at once from one site, or 0 for no limit but int NaqelSettings.MaxActiveJobs, for sites\nthat let only so many run at once; the others wait, while jobs from other sites go on. A site's plugin can have a\nlimit of its own.",
+            "description": "How many transfers may run at once from one site, or 0 for no limit but int NaqelSettings.MaxActiveTransfers, for sites\nthat let only so many run at once; the others wait, while transfers from other sites go on. A site's plugin can have a\nlimit of its own.",
             "format": "int32"
           },
-          "connectionsPerJob": {
+          "connectionsPerTransfer": {
             "type": "integer",
-            "description": "How many connections a new job uses at most, unless it says otherwise.",
+            "description": "How many connections a new transfer uses at most, unless it says otherwise.",
             "format": "int32"
           },
           "maxBytesPerSecond": {
             "type": "integer",
-            "description": "The most bytes per second all jobs together may transfer, or 0 for no limit.",
+            "description": "The most bytes per second all transfers together may use, or 0 for no limit.",
             "format": "int64"
           },
           "defaultDestination": {
@@ -4468,7 +3997,7 @@
               "null",
               "string"
             ],
-            "description": "Where jobs save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or\n`null`.",
+            "description": "Where transfers save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or\n`null`.",
             "format": "uri"
           },
           "rules": {
@@ -4476,10 +4005,10 @@
             "items": {
               "$ref": "#/components/schemas/DestinationRule"
             },
-            "description": "Where jobs added without a destination go by what they are, such as videos into a folder of their own: the first\nrule that's for a job says, once its engine knows what it holds, before anything is saved."
+            "description": "Where transfers added without a destination go by what they are, such as videos into a folder of their own: the first\nrule that's for a transfer says, once its engine knows what it holds, before anything is saved."
           },
           "writeMode": {
-            "description": "What a new job's writes do when a file is there already, unless it says otherwise: keep both, the new file\nunder another name such as `a (1).txt`, replace it, or fail.",
+            "description": "What a new transfer's writes do when a file is there already, unless it says otherwise: keep both, the new file\nunder another name such as `a (1).txt`, replace it, or fail.",
             "$ref": "#/components/schemas/WriteMode"
           },
           "resolverOrder": {
@@ -4487,15 +4016,15 @@
             "items": {
               "type": "string"
             },
-            "description": "The names of the resolvers (string ResolverInfo.Name) in the order a job goes to the first that takes its link,\nwhile none is chosen for it; empty for Naqel's own order. One that isn't named, as its plugin is new, comes before\nNaqel's own, and a name nothing has now is kept for when its plugin is back."
+            "description": "The names of the resolvers (string ResolverInfo.Name) in the order a transfer goes to the first that takes its link,\nwhile none is chosen for it; empty for Naqel's own order. One that isn't named, as its plugin is new, comes before\nNaqel's own, and a name nothing has now is kept for when its plugin is back."
           },
           "startFollowUps": {
             "type": "boolean",
-            "description": "Whether a job's finished files that another resolver takes continue as its jobs, into the same\ndestination, such as a torrent file downloaded over HTTP as a torrent."
+            "description": "Whether a transfer's finished files that another resolver takes continue as its transfers, into the same\ndestination, such as a torrent file downloaded over HTTP as a torrent."
           },
           "checkSavedFiles": {
             "type": "boolean",
-            "description": "Whether each file is read back once it's saved and compared with what was transferred, before it gets its name; what\ndiffers is transferred again. A transfer takes longer for it, by about the time writing took. Files a job put in its\ndestination without copying them, and those of a torrent, whose pieces are checked anyway, aren't read back. It\ntakes effect for files whose transfer starts after."
+            "description": "Whether each file is read back once it's saved and compared with what was transferred, before it gets its name; what\ndiffers is transferred again. A transfer takes longer for it, by about the time writing took. Files a transfer put in its\ndestination without copying them, and those of a torrent, whose pieces are checked anyway, aren't read back. It\ntakes effect for files begun after."
           },
           "workFolder": {
             "type": [
@@ -4607,7 +4136,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The ids nothing will ask for anymore, as their job was removed"
+            "description": "The ids nothing will ask for anymore, as their transfer was removed"
           }
         },
         "description": "What's wanted of the files that can be sent."
@@ -4641,7 +4170,7 @@
           },
           "isLeaving": {
             "type": "boolean",
-            "description": "Whether the files can't be sent from now on, as when the page that has them is closed; their jobs then wait at once, rather\nthan after a minute, and nothing is answered."
+            "description": "Whether the files can't be sent from now on, as when the page that has them is closed; their transfers then wait at once, rather\nthan after a minute, and nothing is answered."
           }
         },
         "description": "Which files can be sent."
@@ -5288,7 +4817,7 @@
             "description": "The keys of what's chosen in it that change what it shows, such as a choice to take a video's whole playlist:\nthe UIs ask the plugin again, with everything chosen, when one of them changes."
           }
         },
-        "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a job added with it. An engine shows one for a link before a job is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a job while it runs (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken));\na plugin's page is one (PluginPage)."
+        "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a transfer added with it. An engine shows one for a link before a transfer is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri source, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a transfer while it runs (Task&lt;PluginView?&gt; IEngineTransfer.GetViewAsync(CancellationToken cancellationToken));\na plugin's page is one (PluginPage)."
       },
       "PromptInfo": {
         "required": [
@@ -5303,7 +4832,7 @@
             "description": "Its id, for responding to it"
           },
           "request": {
-            "description": "What's asked, and about which job",
+            "description": "What's asked, and about which transfer",
             "$ref": "#/components/schemas/PromptRequest"
           },
           "opened": {
@@ -5316,7 +4845,7 @@
               "null",
               "string"
             ],
-            "description": "The id of the plugin whose catalogs word it: for a prompt about a job, the plugin of the job's\nengine; for one while signing in, the plugin of the service. `null` where neither is known."
+            "description": "The id of the plugin whose catalogs word it: for a prompt about a transfer, the plugin of the transfer's\nengine; for one while signing in, the plugin of the service. `null` where neither is known."
           }
         },
         "description": "An open prompt, waiting for the user's response."
@@ -5348,12 +4877,12 @@
             },
             "description": "The arguments of its title, by name, as its English has them."
           },
-          "jobId": {
+          "transferId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The job it's about, if any; that job awaits the response (JobState.AwaitingResponse)."
+            "description": "The transfer it's about, if any; that transfer awaits the response (TransferStatus.AwaitingResponse)."
           },
           "responses": {
             "type": [
@@ -5408,7 +4937,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Its stable name, which each of its jobs has as string JobInfo.Resolver, such as `real-debrid`"
+            "description": "Its stable name, which each of its transfers has as string TransferInfo.Resolver, such as `real-debrid`"
           },
           "title": {
             "type": "string",
@@ -5416,7 +4945,7 @@
           },
           "engine": {
             "type": "string",
-            "description": "The name of the engine that runs its jobs; its own name for an engine's own"
+            "description": "The name of the engine that runs its transfers; its own name for an engine's own"
           },
           "pluginId": {
             "type": [
@@ -5430,22 +4959,22 @@
               "null",
               "string"
             ],
-            "description": "The service its links may need an account at (string ServiceInfo.Service), to sign in to for a job that failed for\nwant of one: its plugin's own, or the websites' for one that asks sites with the user's sign-ins; `null` for none."
+            "description": "The service its links may need an account at (string ServiceInfo.Service), to sign in to for a transfer that failed for\nwant of one: its plugin's own, or the websites' for one that asks sites with the user's sign-ins; `null` for none."
           },
           "acceptsAnyLink": {
             "type": "boolean",
-            "description": "Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the\njob fails when it can't."
+            "description": "Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the\ntransfer fails when it can't."
           },
           "needs": {
-            "description": "What its engine needs of the storage its jobs save to. One that needs StorageNeeds.RandomAccess\ntransfers files in order, which can be slower, where a location hasn't it (StorageAbilities LocationInfo.Abilities) and\nfor a link that's uploaded to.",
+            "description": "What its engine needs of the storage its transfers save to. One that needs StorageNeeds.RandomAccess\ntransfers files in order, which can be slower, where a location hasn't it (StorageAbilities LocationInfo.Abilities) and\nfor a link that's uploaded to.",
             "$ref": "#/components/schemas/StorageNeeds"
           },
-          "jobSettings": {
+          "transferSettings": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SettingDefinition"
             },
-            "description": "The settings a job of it can have of its own, such as a video's quality, chosen when it's added\n(IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its engine's plugin's\ncatalogs."
+            "description": "The settings a transfer of it can have of its own, such as a video's quality, chosen when it's added\n(IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddTransferRequest.Settings); translated as `transferSettings.&lt;key&gt;.…` in its engine's plugin's\ncatalogs."
           }
         },
         "description": "A resolver, as a UI shows it."
@@ -5513,7 +5042,7 @@
             "description": "The resolver's name (string ResolverInfo.Name)"
           }
         },
-        "description": "Which resolver a job is to go to."
+        "description": "Which resolver a transfer is to go to."
       },
       "SettingCondition": {
         "required": [
@@ -5630,7 +5159,7 @@
           },
           "advanced": {
             "type": "boolean",
-            "description": "Whether it's one most leave as it is, such as a video's file name: the UIs show it only once asked for more,\nand a transfer is added with it only where it was changed. Only for a transfer's own settings\n(IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings)."
+            "description": "Whether it's one most leave as it is, such as a video's file name: the UIs show it only once asked for more,\nand a transfer is added with it only where it was changed. Only for a transfer's own settings\n(IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.TransferSettings)."
           }
         },
         "description": "One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description\nare English: the plugin's catalogs word them as `settings.&lt;key&gt;.title` and `.description`, or for a kind\nof storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description`."
@@ -5696,11 +5225,11 @@
       },
       "SignInFor": {
         "required": [
-          "reference"
+          "link"
         ],
         "type": "object",
         "properties": {
-          "reference": {
+          "link": {
             "type": [
               "null",
               "string"
@@ -5770,11 +5299,11 @@
           },
           "bytesPerSecond": {
             "type": "number",
-            "description": "The speeds of the jobs that were transferring, together",
+            "description": "The speeds of the transfers that were transferring, together",
             "format": "double"
           }
         },
-        "description": "How fast all jobs together went at a time."
+        "description": "How fast all transfers together went at a time."
       },
       "StorageAbilities": {
         "type": "object",
@@ -5853,7 +5382,7 @@
           "RandomAccess",
           "LocalFolder"
         ],
-        "description": "What an engine needs of the storage its jobs save to (StorageNeeds ITransferEngine.Needs). The manager finds the way from\nit to each storage, and refuses a job for one there's no way to."
+        "description": "What an engine needs of the storage its transfers save to (StorageNeeds ITransferEngine.Needs). The manager finds the way from\nit to each storage, and refuses a transfer for one there's no way to."
       },
       "StoredFile": {
         "required": [
@@ -5863,7 +5392,7 @@
         "properties": {
           "link": {
             "type": "string",
-            "description": "The link to add a job for it by",
+            "description": "The link to add a transfer for it by",
             "format": "uri"
           }
         },
@@ -5983,6 +5512,55 @@
         },
         "description": "A location's settings to try before they're kept."
       },
+      "TransferError": {
+        "required": [
+          "kind",
+          "message",
+          "isTransient"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What kind of error it is",
+            "$ref": "#/components/schemas/TransferErrorKind"
+          },
+          "message": {
+            "type": "string",
+            "description": "What went wrong, for the user"
+          },
+          "isTransient": {
+            "type": "boolean",
+            "description": "Whether trying again later can succeed"
+          },
+          "side": {
+            "description": "Which side of the transfer it's from, where that's known, such as the source for a site that wants a sign-in, and the\ntarget for a storage that does.",
+            "$ref": "#/components/schemas/TransferSide"
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its message's key in the catalogs of the plugin whose engine ran the transfer, which the UIs word in their\nlanguage; string TransferError.Message is its English, shown where a language has none. `null` shows the English\neverywhere."
+          },
+          "retryDelay": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "How long to wait before trying again, when the other side says so, such as until a file host's limit resets. From\nhalf a minute on, the transfer doesn't fail: it goes back to the queue, where it waits that long without holding a\nplace (DateTimeOffset? TransferInfo.WaitsUntil), and is then tried again. An engine deals with shorter ones itself."
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The arguments of its message, by name, as its English has them."
+          }
+        },
+        "description": "Why a transfer failed, in the same terms as a TransferException, whatever engine ran it."
+      },
       "TransferErrorKind": {
         "enum": [
           "Unknown",
@@ -6003,6 +5581,313 @@
         ],
         "description": "What went wrong in a transfer."
       },
+      "TransferFailure": {
+        "required": [
+          "transferId",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "description": "The transfer"
+          },
+          "error": {
+            "description": "Why it couldn't",
+            "$ref": "#/components/schemas/NaqelError"
+          }
+        },
+        "description": "One of several transfers that something couldn't be done with."
+      },
+      "TransferFile": {
+        "required": [
+          "path",
+          "name",
+          "length",
+          "transferred",
+          "done"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where it belongs within the transfer, in the form RelativePath describes; empty for a\n            transfer of one file"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, to show"
+          },
+          "length": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Its length in bytes, or `null` while unknown",
+            "format": "int64"
+          },
+          "transferred": {
+            "type": "integer",
+            "description": "The bytes of it moved so far",
+            "format": "int64"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "Whether all of it was moved"
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where it ended up once done, such as a file path or a URL, as\n            `TransferResult.Location` says"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferPart"
+            },
+            "description": "The parts it moves over connections of their own while it's being transferred, for showing each part's\nprogress; empty when it isn't, or when its engine doesn't say."
+          }
+        },
+        "description": "One file of a transfer, such as one file of a folder or of a torrent."
+      },
+      "TransferFileLinks": {
+        "required": [
+          "path",
+          "name",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where the file belongs within the transfer, as string TransferFile.Path; empty for a transfer of one file, or for\n            links to all of the transfer"
+          },
+          "name": {
+            "type": "string",
+            "description": "The file's name, to show; empty for links to all of the transfer"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceLink"
+            },
+            "description": "The links, each what the one before led to"
+          }
+        },
+        "description": "The links a transfer's file comes from, besides the one the transfer was added with."
+      },
+      "TransferInfo": {
+        "required": [
+          "id",
+          "source",
+          "destination",
+          "engine"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The manager's id for the transfer."
+          },
+          "source": {
+            "type": "string",
+            "description": "What to transfer, as it was added.",
+            "format": "uri"
+          },
+          "destination": {
+            "type": "string",
+            "description": "Where to put it.",
+            "format": "uri"
+          },
+          "engine": {
+            "type": "string",
+            "description": "The name of the engine that runs the transfer (string ITransferEngine.Name)."
+          },
+          "resolver": {
+            "type": "string",
+            "description": "The name of the resolver that says how to get at what the transfer moves (string TransferResolver.Name), or the\nengine's, when it takes the link itself."
+          },
+          "state": {
+            "description": "Where the transfer stands.",
+            "$ref": "#/components/schemas/TransferStatus"
+          },
+          "progress": {
+            "description": "What the engine last reported: progress, files, and the error of a failed transfer.",
+            "$ref": "#/components/schemas/TransferSnapshot"
+          },
+          "limits": {
+            "description": "The transfer's own limits.",
+            "$ref": "#/components/schemas/TransferLimits"
+          },
+          "writeMode": {
+            "description": "What the transfer's writes do when a file is there already.",
+            "$ref": "#/components/schemas/WriteMode"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The transfer's own settings, by key, among its engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.TransferSettings, as they were chosen when\nit was added; one that isn't here is the engine's to decide."
+          },
+          "labels": {
+            "description": "Labels the user gave the transfer, such as `work`, for grouping and filtering.",
+            "$ref": "#/components/schemas/IReadOnlySetOfstring"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it's called until its files say: what its engine learned (string? TransferSnapshot.Title), or what it was called\nas it was added (string? TransferInfo.GivenTitle); `null` where neither is known."
+          },
+          "givenTitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it was called as it was added, such as a video's title from the playlist it's from, or `null`."
+          },
+          "addedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the plugin that added the transfer (ITransfers), or `null` for one the user added."
+          },
+          "byRules": {
+            "type": "boolean",
+            "description": "Whether it was added without a destination while the user had rules, which say where it goes, rather than the user\nfor this one."
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder it was given of its own in its destination, such as one for all of a playlist's videos, or empty: also in\nthe destination the rules say, and deleted, once empty, with the last of its transfers."
+          },
+          "move": {
+            "type": "boolean",
+            "description": "Whether it moves files from one storage location to another, or within one, rather than copying them: each original is\ndeleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the transfer never\ndeletes it."
+          },
+          "movedTo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the locations the user may have moved its files to since it completed, beside the one it saved to\n(string? SavedFile.LocationName)."
+          },
+          "continuedAs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the transfers its finished files continued as, such as a torrent's once its torrent file was there."
+          },
+          "continuedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the transfer whose finished file it continues, such as the download of its torrent file, or `null`."
+          },
+          "followUpProblem": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why a finished file another engine takes couldn't be continued, a line for each, or `null`."
+          },
+          "hasLinkPasswords": {
+            "type": "boolean",
+            "description": "Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of\nUri TransferInfo.Source and Uri TransferInfo.Destination."
+          },
+          "added": {
+            "type": "string",
+            "description": "When the transfer was added.",
+            "format": "date-time"
+          },
+          "completed": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the transfer completed, or `null`.",
+            "format": "date-time"
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the transfer failed, when its state is TransferStatus.Failed, or why it waits in the\nqueue: until a time (DateTimeOffset? TransferInfo.WaitsUntil), or, without one, until what holds its location is there, such as a\nnetwork share that isn't mounted.",
+                "$ref": "#/components/schemas/TransferError"
+              }
+            ]
+          },
+          "waitsUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a TransferStatus.Queued transfer is tried again, as the other side asked it to come back later\n(TimeSpan? TransferError.RetryDelay); it holds no place meanwhile, and resuming it tries it at once. `null`\nfor a transfer that waits only for its turn, or for its location (TransferError? TransferInfo.Error). A transfer isn't kept waiting through a restart, but tried again.",
+            "format": "date-time"
+          }
+        },
+        "description": "A transfer as the manager knows it, at a moment: what was added, where it stands, and what's kept with it."
+      },
+      "TransferLimits": {
+        "type": "object",
+        "properties": {
+          "maxBytesPerSecond": {
+            "type": "integer",
+            "description": "The highest average rate in bytes per second, or 0 for no limit of the transfer's own.",
+            "format": "int64"
+          },
+          "maxConnections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many connections the transfer may use at once, or `null` for the engine's default.",
+            "format": "int32"
+          }
+        },
+        "description": "Limits for one transfer, which can change while it runs."
+      },
+      "TransferPart": {
+        "required": [
+          "start",
+          "length",
+          "transferred",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "description": "Where in the file it starts",
+            "format": "int64"
+          },
+          "length": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many bytes it has, or `null` for the rest of a file of unknown length",
+            "format": "int64"
+          },
+          "transferred": {
+            "type": "integer",
+            "description": "The bytes of it moved so far",
+            "format": "int64"
+          },
+          "state": {
+            "description": "Whether it waits, runs, retries or is done",
+            "$ref": "#/components/schemas/PartState"
+          }
+        },
+        "description": "One part of a file being transferred, moved over a connection of its own."
+      },
       "TransferSide": {
         "enum": [
           "Unknown",
@@ -6011,6 +5896,121 @@
           "Engine"
         ],
         "description": "Which side of a transfer an error came from."
+      },
+      "TransferSnapshot": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the engine learned the content is called, such as a torrent's name, or `null` where it doesn't say."
+          },
+          "state": {
+            "description": "Where the transfer stands.",
+            "$ref": "#/components/schemas/TransferStatus"
+          },
+          "transferred": {
+            "type": "integer",
+            "description": "The bytes moved so far, across all files.",
+            "format": "int64"
+          },
+          "total": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The bytes of all files, or `null` while any length is unknown.",
+            "format": "int64"
+          },
+          "checked": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "While the transfer is TransferStatus.Checking, the bytes that were checked so far, across all files, for an engine\nthat says; otherwise `null`.",
+            "format": "int64"
+          },
+          "saved": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "While the transfer is TransferStatus.Saving, the bytes that are where it goes so far, across all files, for an engine\nthat says; otherwise `null`.",
+            "format": "int64"
+          },
+          "rate": {
+            "type": "number",
+            "description": "The current rate in bytes per second.",
+            "format": "double"
+          },
+          "contentComplete": {
+            "type": "boolean",
+            "description": "Whether every file is complete. It can be `true` while the transfer still runs, such as a torrent that seeds."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferFile"
+            },
+            "description": "The transfer's files, as far as they're known."
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the transfer failed, when its state is TransferStatus.Failed.",
+                "$ref": "#/components/schemas/TransferError"
+              }
+            ]
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "description": "What the engine has to say about the transfer, such as a torrent's peers and ratio; empty unless it says\nsomething."
+          }
+        },
+        "description": "What an engine says about one of its transfers at a moment."
+      },
+      "TransferStatus": {
+        "enum": [
+          "Queued",
+          "Preparing",
+          "Checking",
+          "Transferring",
+          "AwaitingResponse",
+          "Paused",
+          "Seeding",
+          "Completed",
+          "Failed",
+          "Saving"
+        ],
+        "description": "Where a transfer stands. An engine reports the states that describe its work; the manager adds\nTransferStatus.Queued, which no engine reports."
+      },
+      "TransferView": {
+        "required": [
+          "view"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The engine's view of the transfer, or `null` where it shows none, as for an engine without views\n            or a transfer it doesn't run now",
+                "$ref": "#/components/schemas/PluginView"
+              }
+            ]
+          }
+        },
+        "description": "What a transfer is doing now, as its engine shows it."
       },
       "TrashedItem": {
         "required": [
@@ -6235,7 +6235,7 @@
             "description": "The buttons, in order; the first ActionKind.Primary one is also what pressing\n            Enter in a field does"
           }
         },
-        "description": "Buttons, such as a search's: pressing one asks the page again with what's typed in its fields\n(string? PageRequest.Action), or responds to a prompt (string? PromptResponse.Action). Only a page's and a\nprompt's: a UI leaves them out of a link's view and a job's, where nothing would take the response."
+        "description": "Buttons, such as a search's: pressing one asks the page again with what's typed in its fields\n(string? PageRequest.Action), or responds to a prompt (string? PromptResponse.Action). Only a page's and a\nprompt's: a UI leaves them out of a link's view and a transfer's, where nothing would take the response."
       },
       "ViewBlockFactsBlock": {
         "required": [
@@ -6279,7 +6279,7 @@
             "description": "The fields, in order; one that doesn't apply is left out"
           }
         },
-        "description": "Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's\nIReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, with the choices and the default that fit the link."
+        "description": "Fields to fill in, drawn and checked as settings are: for a link's transfer, each has the key of one of the engine's\nIReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.TransferSettings, with the choices and the default that fit the link."
       },
       "ViewBlockGroupBlock": {
         "required": [
@@ -6333,7 +6333,7 @@
           },
           "title": {
             "type": "string",
-            "description": "What the items are, in English, such as `Files`; worded as the setting string ItemsBlock.Key is, `jobSettings.&lt;key&gt;.title` for a job's"
+            "description": "What the items are, in English, such as `Files`; worded as the setting string ItemsBlock.Key is, `transferSettings.&lt;key&gt;.title` for a transfer's"
           },
           "items": {
             "type": "array",
@@ -6347,14 +6347,14 @@
             "items": {
               "type": "string"
             },
-            "description": "The keys of the view's fields that are about the items together, such as how many of a playlist's videos to download,\nwhich a job for one item alone doesn't get."
+            "description": "The keys of the view's fields that are about the items together, such as how many of a playlist's videos to download,\nwhich a transfer for one item alone doesn't get."
           },
           "hasMore": {
             "type": "boolean",
-            "description": "Whether there are more items than those listed, which only one job for all of them gets."
+            "description": "Whether there are more items than those listed, which only one transfer for all of them gets."
           }
         },
-        "description": "Items to choose from, such as a torrent's files or a playlist's videos, as a list, or as a tree where items hold\nothers, as folders do. What's chosen is the ids of the items chosen that hold none, separated by commas, kept as\nstring ItemsBlock.Key; for a link's job, that's one of the engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, a\nSettingKind.Choice that's bool SettingDefinition.Multiple with no choices of its own."
+        "description": "Items to choose from, such as a torrent's files or a playlist's videos, as a list, or as a tree where items hold\nothers, as folders do. What's chosen is the ids of the items chosen that hold none, separated by commas, kept as\nstring ItemsBlock.Key; for a link's transfer, that's one of the engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.TransferSettings, a\nSettingKind.Choice that's bool SettingDefinition.Multiple with no choices of its own."
       },
       "ViewBlockNoticeBlock": {
         "required": [
@@ -6535,7 +6535,7 @@
           },
           "folder": {
             "type": "string",
-            "description": "Where a job for all the items puts it, as a RelativePath, such as a folder of the playlist's name; empty\nfor the destination itself."
+            "description": "Where a transfer for all the items puts it, as a RelativePath, such as a folder of the playlist's name; empty\nfor the destination itself."
           }
         },
         "description": "One of an ItemsBlock's items: a name, such as a file's, facts, such as its size, which the UIs add up\nfor what's chosen where they're sizes, and the items it holds."
@@ -6605,7 +6605,7 @@
               },
               {
                 "description": "Why transfers can't work there now, such as as its share isn't mounted, with which those that need it wait, or\n`null`.",
-                "$ref": "#/components/schemas/JobError"
+                "$ref": "#/components/schemas/TransferError"
               }
             ]
           },
@@ -6675,7 +6675,7 @@
       "name": "Info"
     },
     {
-      "name": "Jobs"
+      "name": "Transfers"
     },
     {
       "name": "Locations"

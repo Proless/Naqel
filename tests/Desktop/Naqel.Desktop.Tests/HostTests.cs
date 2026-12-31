@@ -58,7 +58,7 @@ public sealed class HostTests
     }
 
     [Fact]
-    public async Task Files_are_picked_with_their_names_and_the_links_jobs_read_them_by()
+    public async Task Files_are_picked_with_their_names_and_the_links_transfers_read_them_by()
     {
         var report = Path.Combine(Path.GetTempPath(), "my files", "report #1.pdf");
         var photo = Path.Combine(Path.GetTempPath(), "photo.jpg");
@@ -170,16 +170,16 @@ public sealed class HostTests
     [Fact]
     public void The_user_is_told_of_downloads_that_end_and_prompts()
     {
-        var job = new JobInfo { Id = "1", Reference = new Uri("https://example.test/files/movie%20night.mkv"), Destination = new Uri("file:///downloads/"), Engine = "naqel" };
-        Assert.Equal(("Transfer completed", "movie night.mkv"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Completed, Job = job }));
+        var transfer = new TransferInfo { Id = "1", Source = new Uri("https://example.test/files/movie%20night.mkv"), Destination = new Uri("file:///downloads/"), Engine = "naqel" };
+        Assert.Equal(("Transfer completed", "movie night.mkv"), DesktopEvents.NotificationOf(new TransferChanged { Kind = TransferEventKind.Completed, Transfer = transfer }));
         // One added from a list is called what the list calls it
-        var listed = job with { Reference = new Uri("https://example.test/watch?v=1"), GivenTitle = "Movie night" };
-        Assert.Equal(("Transfer completed", "Movie night"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Completed, Job = listed }));
-        var failed = job with { Error = new JobError(TransferErrorKind.Network, "The connection was reset", true) };
-        Assert.Equal(("Transfer failed", "movie night.mkv: The connection was reset"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Failed, Job = failed }));
+        var listed = transfer with { Source = new Uri("https://example.test/watch?v=1"), GivenTitle = "Movie night" };
+        Assert.Equal(("Transfer completed", "Movie night"), DesktopEvents.NotificationOf(new TransferChanged { Kind = TransferEventKind.Completed, Transfer = listed }));
+        var failed = transfer with { Error = new TransferError(TransferErrorKind.Network, "The connection was reset", true) };
+        Assert.Equal(("Transfer failed", "movie night.mkv: The connection was reset"), DesktopEvents.NotificationOf(new TransferChanged { Kind = TransferEventKind.Failed, Transfer = failed }));
         var prompt = new PromptInfo("q1", new PromptRequest("prompts.password", "This link needs a password", new PluginView()), DateTimeOffset.UnixEpoch);
         Assert.Equal(("Response required", "This link needs a password"), DesktopEvents.NotificationOf(new PromptOpened { Prompt = prompt }));
-        Assert.Null(DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Started, Job = job }));
+        Assert.Null(DesktopEvents.NotificationOf(new TransferChanged { Kind = TransferEventKind.Started, Transfer = transfer }));
         Assert.Null(DesktopEvents.NotificationOf(new LocationsChanged()));
 
         Assert.Equal("example.test", DesktopEvents.NameOf(new Uri("https://example.test/")));

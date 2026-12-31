@@ -19,7 +19,7 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
     private string? _data;
 
     /// <summary>
-    /// Naqel in English, with no settings, entries, accounts or jobs.
+    /// Naqel in English, with no settings, entries, accounts or transfers.
     /// </summary>
     /// <param name="pluginDirectory">The plugin's build output, with its <c>plugin.json</c> and <c>locales</c>, or
     /// <c>null</c> for the folder the tests run from</param>
@@ -49,11 +49,11 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
     /// <summary>The websites the user is signed in to, for a test to sign in to more.</summary>
     public FakeWebsites Websites => _websites;
 
-    /// <summary>The jobs, with those the plugin added.</summary>
-    public FakeJobs Jobs { get; } = new();
+    /// <summary>The transfers, with those the plugin added.</summary>
+    public FakeTransfers Transfers { get; } = new();
 
-    /// <summary>The downloads over HTTP, for a test to say what links lead to.</summary>
-    public FakeDownloads Downloads { get; } = new();
+    /// <summary>The sources over HTTP, for a test to say what links lead to.</summary>
+    public FakeHttpSources Http { get; } = new();
 
     /// <summary>Naqel's version and language, for a test to change.</summary>
     public FakeEnvironment Environment { get; } = new();
@@ -72,9 +72,9 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
 
     IWebsites IPluginContext.Websites => Websites;
 
-    IJobs IPluginContext.Jobs => Jobs;
+    ITransfers IPluginContext.Transfers => Transfers;
 
-    IDownloads IPluginContext.Downloads => Downloads;
+    IHttpSources IPluginContext.Http => Http;
 
     IAppEnvironment IPluginContext.Environment => Environment;
 
@@ -88,7 +88,7 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
     public IReadOnlyList<ITransferEngine> Engines => _registry.Engines;
 
     /// <summary>The observers it registered.</summary>
-    public IReadOnlyList<IJobObserver> Observers => _registry.Observers;
+    public IReadOnlyList<ITransferObserver> Observers => _registry.Observers;
 
     /// <summary>The account providers it registered.</summary>
     public IReadOnlyList<IAccountProvider> AccountProviders => _registry.AccountProviders;
@@ -232,7 +232,7 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
 
         public List<ITransferEngine> Engines { get; } = [];
 
-        public List<IJobObserver> Observers { get; } = [];
+        public List<ITransferObserver> Observers { get; } = [];
 
         public List<IAccountProvider> AccountProviders { get; } = [];
 
@@ -277,7 +277,7 @@ public sealed class FakeNaqel : IPluginContext, IAsyncDisposable
             Engines.Add(engine);
         }
 
-        public void AddObserver(IJobObserver observer)
+        public void AddObserver(ITransferObserver observer)
         {
             ArgumentNullException.ThrowIfNull(observer);
             Observers.Add(observer);

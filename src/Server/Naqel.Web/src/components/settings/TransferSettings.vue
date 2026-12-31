@@ -8,7 +8,7 @@ import FieldGroup from '../common/FieldGroup.vue'
 import DestinationFolder from '../locations/DestinationFolder.vue'
 import LocationDialog from '../locations/LocationDialog.vue'
 import { iconOf, type LocationInfo } from '../../lib/locations'
-import { writeModes } from '../../lib/jobs'
+import { writeModes } from '../../lib/transfers'
 import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
 import { useSettings } from '../../stores/settings'
@@ -88,14 +88,14 @@ async function save(): Promise<void> {
   </div>
   <form v-else class="form" novalidate @submit.prevent="save">
     <FieldGroup layout="rows">
-      <UFormField class="field" :label="t('settings.transfers.atOnce')" :error="errors.maxActiveJobs">
-        <UInputNumber v-model="fields.maxActiveJobs" :min="1" class="w-full sm:max-w-60" @blur="check()" />
+      <UFormField class="field" :label="t('settings.transfers.atOnce')" :error="errors.maxActiveTransfers">
+        <UInputNumber v-model="fields.maxActiveTransfers" :min="1" class="w-full sm:max-w-60" @blur="check()" />
       </UFormField>
-      <UFormField class="field" :label="t('settings.transfers.perSite')" :description="t('settings.transfers.perSiteDescription')" :error="errors.maxActiveJobsPerHost">
-        <UInputNumber v-model="fields.maxActiveJobsPerHost" :min="0" :placeholder="t('settings.transfers.none')" class="w-full sm:max-w-60" @blur="check()" />
+      <UFormField class="field" :label="t('settings.transfers.perSite')" :description="t('settings.transfers.perSiteDescription')" :error="errors.maxActiveTransfersPerHost">
+        <UInputNumber v-model="fields.maxActiveTransfersPerHost" :min="0" :placeholder="t('settings.transfers.none')" class="w-full sm:max-w-60" @blur="check()" />
       </UFormField>
-      <UFormField class="field" :label="t('settings.transfers.connections')" :error="errors.connectionsPerJob">
-        <UInputNumber v-model="fields.connectionsPerJob" :min="1" class="w-full sm:max-w-60" @blur="check()" />
+      <UFormField class="field" :label="t('settings.transfers.connections')" :error="errors.connectionsPerTransfer">
+        <UInputNumber v-model="fields.connectionsPerTransfer" :min="1" class="w-full sm:max-w-60" @blur="check()" />
       </UFormField>
       <UFormField class="field" :label="t('settings.transfers.speedLimit')" :error="errors.speedLimit">
         <UInputNumber v-model="fields.speedLimit" :min="0" :placeholder="t('settings.transfers.none')" class="w-full sm:max-w-60" @blur="check()" />

@@ -7,20 +7,20 @@ import { ensureLocations, screenshots, servers, settled } from './servers'
 // Files and folders of the device the browser is on, sent as their transfers read them
 test.use({ baseURL: servers.actions })
 
-type Job = { id: string; state: string; reference: string; progress: { transferred: number; total: number | null }; error: { key: string } | null }
-const jobsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/jobs')).json()) as Job[]
-const completed = (request: APIRequestContext) => expect.poll(async () => (await jobsOf(request)).map(({ state }) => state), { timeout: 20_000 }).not.toContainEqual(expect.not.stringMatching('Completed'))
+type Transfer = { id: string; state: string; source: string; progress: { transferred: number; total: number | null }; error: { key: string } | null }
+const transfersOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/transfers')).json()) as Transfer[]
+const completed = (request: APIRequestContext) => expect.poll(async () => (await transfersOf(request)).map(({ state }) => state), { timeout: 20_000 }).not.toContainEqual(expect.not.stringMatching('Completed'))
 
 /** What a file on the WebDAV server has in it, where the tests can look themselves; what's elsewhere is copied there first. */
 const onWebDav = async (request: APIRequestContext, path: string) => (await request.get(`${servers.webdav}/${path}`)).body()
-async function copyToWebDav(request: APIRequestContext, reference: string, folder: string): Promise<void> {
-  expect((await request.post('/api/v1/jobs', { data: { reference, destination: `location://e2e-dav/${encodeURIComponent(folder)}/` } })).status()).toBe(201)
+async function copyToWebDav(request: APIRequestContext, source: string, folder: string): Promise<void> {
+  expect((await request.post('/api/v1/transfers', { data: { source, destination: `location://e2e-dav/${encodeURIComponent(folder)}/` } })).status()).toBe(201)
   await completed(request)
 }
 
 test.beforeEach(async ({ request }) => {
   await ensureLocations(request)
-  for (const job of await jobsOf(request)) await request.delete(`/api/v1/jobs/${job.id}`)
+  for (const transfer of await transfersOf(request)) await request.delete(`/api/v1/transfers/${transfer.id}`)
   for (const data of [
     { name: 'e2e-dav', kind: 'webdav', settings: { url: `${servers.webdav}/` } },
     { name: 'e2e-share', kind: 'smb', settings: { host: servers.smb, share: 'media', user: 'me', password: 'secret' } },
@@ -69,7 +69,7 @@ test('a folder chosen goes to a share, and a file dropped to a WebDAV server, as
   await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(adding).toHaveCount(0)
 
-  await expect.poll(async () => (await jobsOf(request)).length).toBe(2)
+  await expect.poll(async () => (await transfersOf(request)).length).toBe(2)
   await completed(request)
   expect(dropped.equals(await onWebDav(request, encodeURIComponent(name)))).toBe(true)
   await copyToWebDav(request, `location://e2e-share/${encodeURIComponent(trip)}/`, `copy ${trip}`)
@@ -92,14 +92,14 @@ test('a transfer whose page was loaded again waits, and goes on where it was onc
     await pickOfDevice(page, 'Files from this device…', path)
     await sendTo(page, /e2e-out/)
     await newOf(page).getByRole('button', { name: 'Add transfer' }).click()
-    await expect.poll(async () => (await jobsOf(request))[0]?.progress.transferred ?? 0, { timeout: 10_000 }).toBeGreaterThan(3_000_000)
+    await expect.poll(async () => (await transfersOf(request))[0]?.progress.transferred ?? 0, { timeout: 10_000 }).toBeGreaterThan(3_000_000)
 
     await page.reload()
     await limit(0)
-    const row = page.locator('[data-job]')
+    const row = page.locator('[data-transfer]')
     await expect(row).toContainText('Waiting for your device', { timeout: 15_000 })
     await expect(page.getByRole('region', { name: 'Needs attention' })).toContainText(name)
-    const had = (await jobsOf(request))[0]!.progress.transferred
+    const had = (await transfersOf(request))[0]!.progress.transferred
     expect(had).toBeGreaterThan(3_000_000)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/waits-for-device.png` })

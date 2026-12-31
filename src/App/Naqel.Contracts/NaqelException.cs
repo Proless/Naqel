@@ -86,7 +86,7 @@ public enum NaqelErrorCode
     /// <summary>For no reason more specific.</summary>
     Failed,
 
-    /// <summary>What it's about isn't there, such as a job that was removed.</summary>
+    /// <summary>What it's about isn't there, such as a transfer that was removed.</summary>
     NotFound,
 
     /// <summary>Something with the same name is already there.</summary>
@@ -95,7 +95,7 @@ public enum NaqelErrorCode
     /// <summary>A value isn't valid.</summary>
     InvalidArgument,
 
-    /// <summary>It can't be done in the state it's in, such as resuming a completed job.</summary>
+    /// <summary>It can't be done in the state it's in, such as resuming a completed transfer.</summary>
     InvalidState,
 
     /// <summary>What does it can't, such as an engine that can't pause.</summary>

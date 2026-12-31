@@ -1,14 +1,14 @@
 import type { NaqelErrorCode } from '../api/client'
 import type { DeviceEntry } from './device-files'
 import { iconOf, type PickedItem } from './files'
-import { isMagnet, jobName } from './format'
+import { isMagnet, transferName } from './format'
 import { mayBePage } from './inspections'
-import type { Added, NewTransfer } from './jobs'
+import type { Added, NewTransfer } from './transfers'
 
 /** Something in New to transfer: a link, or a file or folder picked in a location or on the computer. */
 export interface NewItem {
   /** The link, or what a file is read by: location://… or file:… */
-  reference: string
+  source: string
   /** The resolver whoever handed the link over wants it to go to, such as a plugin's own for what's in the user's account. */
   resolver?: string
   /** The file or folder, for one that was picked. */
@@ -23,8 +23,8 @@ export interface NewItem {
 
 /** The items with more of them at the end, each once. */
 export function withItems(items: readonly NewItem[], more: readonly NewItem[]): NewItem[] {
-  const all = new Map(items.map((item) => [item.reference, item]))
-  for (const item of more) if (!all.has(item.reference)) all.set(item.reference, item)
+  const all = new Map(items.map((item) => [item.source, item]))
+  for (const item of more) if (!all.has(item.source)) all.set(item.source, item)
   return [...all.values()]
 }
 
@@ -35,9 +35,9 @@ export function withItems(items: readonly NewItem[], more: readonly NewItem[]): 
 export function notAdded(planned: readonly { item: NewItem; transfers: readonly NewTransfer[] }[], results: readonly Added[]): NewItem[] {
   let next = 0
   return planned.flatMap(({ item, transfers }) => {
-    const failed = transfers.flatMap(({ reference }) => {
+    const failed = transfers.flatMap(({ source }) => {
       const { error, code } = results[next++]!
-      return error ? [{ reference, problem: { error, code } }] : []
+      return error ? [{ source, problem: { error, code } }] : []
     })
     return failed.length > 0 && failed.length === transfers.length ? [{ ...item, problem: failed[0]!.problem }] : failed
   })
@@ -46,13 +46,13 @@ export function notAdded(planned: readonly { item: NewItem; transfers: readonly 
 /** What an item is called: a file's name, or what a link ends in, or names itself, as a magnet link does. */
 export function nameOf(item: NewItem): string {
   if (item.file) return item.file.name
-  return jobName({ reference: item.reference, progress: { files: [] } as never })
+  return transferName({ source: item.source, progress: { files: [] } as never })
 }
 
 /** An item's icon: for what a file is, by its name, or a link's where it isn't one to a file. */
 export function iconFor(item: NewItem): string {
   if (item.file) return iconOf(item.file)
-  return isMagnet(item.reference) || mayBePage(item.reference) ? 'i-lucide-link' : iconOf({ name: nameOf(item), isFolder: false })
+  return isMagnet(item.source) || mayBePage(item.source) ? 'i-lucide-link' : iconOf({ name: nameOf(item), isFolder: false })
 }
 
 /** How big the items are together, or null while that isn't known of each. */

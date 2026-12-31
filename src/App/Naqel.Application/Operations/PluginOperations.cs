@@ -255,7 +255,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         }
         await app.Host.SetSettingsAsync(plugin.Manifest.Id, values, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new PluginsChanged { Time = app.Now });
-        // One may be how many jobs run at once from the plugin's site, whether or not the caller still waits
+        // One may be how many transfers run at once from the plugin's site, whether or not the caller still waits
         await app.Manager.CheckQueueAsync(CancellationToken.None).ConfigureAwait(false);
     }, cancellationToken);
 
@@ -428,22 +428,22 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         }
         catch (PluginInUseException ex)
         {
-            throw InUse(app.Host.Find(id)?.Manifest.Name ?? id, ex.Jobs);
+            throw InUse(app.Host.Find(id)?.Manifest.Name ?? id, ex.Transfers);
         }
     }
 
     private void CheckNotInUse(LoadedPlugin plugin)
     {
-        var jobs = app.Runtime.JobsUsing(plugin.Manifest.Id);
-        if (jobs.Count > 0)
+        var transfers = app.Runtime.TransfersUsing(plugin.Manifest.Id);
+        if (transfers.Count > 0)
         {
-            throw InUse(plugin.Manifest.Name, jobs);
+            throw InUse(plugin.Manifest.Name, transfers);
         }
     }
 
-    private static NaqelException InUse(string name, IReadOnlyList<JobInfo> jobs)
+    private static NaqelException InUse(string name, IReadOnlyList<TransferInfo> transfers)
     {
-        return ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", jobs.Count), ("links", Errors.FirstFew(jobs, job => job.Reference.OriginalString)));
+        return ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", transfers.Count), ("links", Errors.FirstFew(transfers, transfer => transfer.Source.OriginalString)));
     }
 
     // The plugins changed, and with them maybe the storage kinds the locations use, and the engines

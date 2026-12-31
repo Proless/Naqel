@@ -4,7 +4,7 @@ using Naqel.Contracts;
 namespace Naqel.Server;
 
 /// <summary>
-/// Runs Naqel for as long as the server runs: it starts before the server takes requests, and stops, letting its jobs
+/// Runs Naqel for as long as the server runs: it starts before the server takes requests, and stops, letting its transfers
 /// pause where they are, when the server stops. Meanwhile, what the app warns of is in the server's log.
 /// </summary>
 internal sealed class NaqelHost(NaqelAppOptions options, ILogger<NaqelHost> logger, ILoggerFactory loggers) : IHostedService, IAsyncDisposable

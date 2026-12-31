@@ -7,8 +7,8 @@ using Naqel.Storage;
 namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
-/// One run of a torrent's files, wherever its job saves them: what MonoTorrent writes goes into unfinished files there
-/// (<see cref="IJobFiles.CreateAsync"/>), each made with its first block, and what it reads comes from there.
+/// One run of a torrent's files, wherever its transfer saves them: what MonoTorrent writes goes into unfinished files there
+/// (<see cref="ITransferFiles.CreateAsync"/>), each made with its first block, and what it reads comes from there.
 /// </summary>
 /// <remarks>
 /// Blocks that wait to be written are written together with their neighbours, and MonoTorrent goes on with one only once the
@@ -19,7 +19,7 @@ namespace Naqel.Plugin.BitTorrent;
 internal sealed class TorrentStore : ITorrentContent, IAsyncDisposable
 {
     private readonly TorrentLayout _layout;
-    private readonly IJobFiles _files;
+    private readonly ITransferFiles _files;
     private readonly TorrentStoreOptions _options;
     private readonly BlockCache? _cache;
     private readonly Lock _lock = new();
@@ -36,12 +36,12 @@ internal sealed class TorrentStore : ITorrentContent, IAsyncDisposable
     private volatile TransferException? _doubt;
     private volatile Exception? _failure;
 
-    /// <summary>A store of a job's files.</summary>
+    /// <summary>A store of a transfer's files.</summary>
     /// <param name="layout">Where the torrent's content goes</param>
-    /// <param name="files">The job's files</param>
+    /// <param name="files">The transfer's files</param>
     /// <param name="options">How it goes about it</param>
     /// <param name="cache">Keeps blocks in memory, for a storage that isn't a folder of this computer</param>
-    public TorrentStore(TorrentLayout layout, IJobFiles files, TorrentStoreOptions options, BlockCache? cache)
+    public TorrentStore(TorrentLayout layout, ITransferFiles files, TorrentStoreOptions options, BlockCache? cache)
     {
         _layout = layout;
         _files = files;
@@ -83,7 +83,7 @@ internal sealed class TorrentStore : ITorrentContent, IAsyncDisposable
 
     /// <summary>
     /// Takes a file that was there already, which seems to be the torrent's, for it: what's written to it is only compared,
-    /// and it's kept as the job's once it's all right (<see cref="CompleteAsync"/>).
+    /// and it's kept as the transfer's once it's all right (<see cref="CompleteAsync"/>).
     /// </summary>
     public void TakeFound(int place, SavedFile file) => _entries[place] = new Entry(place) { File = file, State = EntryState.Found };
 

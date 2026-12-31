@@ -7,7 +7,7 @@ import { useLinkInspections } from './useLinkInspections'
 const { post } = vi.hoisted(() => ({ post: vi.fn() }))
 vi.mock('../api/client', async (original) => ({ ...(await original<object>()), api: { POST: post } }))
 
-const resolver = (name: string, more: Partial<ResolverInfo> = {}) => ({ name, title: name, engine: name, pluginId: null, acceptsAnyLink: false, jobSettings: [], ...more }) as unknown as ResolverInfo
+const resolver = (name: string, more: Partial<ResolverInfo> = {}) => ({ name, title: name, engine: name, pluginId: null, acceptsAnyLink: false, transferSettings: [], ...more }) as unknown as ResolverInfo
 const page = 'https://video.example.com/watch?v=one'
 
 describe('a link to a web page in New', () => {

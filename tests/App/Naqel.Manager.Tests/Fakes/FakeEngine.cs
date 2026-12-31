@@ -3,23 +3,23 @@ using Naqel.Plugins;
 namespace Naqel.Manager.Tests.Fakes;
 
 /// <summary>
-/// An engine whose jobs the test drives: they report what the test tells them to. It keeps its jobs when the manager
+/// An engine whose transfers the test drives: they report what the test tells them to. It keeps its transfers when the manager
 /// disposes it, so a new manager can attach them again, like an engine that keeps its own state.
 /// </summary>
 public sealed class FakeEngine(string name = "fake", string scheme = "fake") : ITransferEngine
 {
     private readonly Lock _lock = new();
-    private readonly List<FakeJob> _jobs = [];
+    private readonly List<FakeTransfer> _transfers = [];
     private int _ids;
 
     public string Name { get; } = name;
 
-    public EngineCapabilities Capabilities { get; init; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, Seeding = true };
+    public EngineCapabilities Capabilities { get; init; } = new() { Pause = true, TransferLimits = true, EngineLimits = true, DeleteData = true, Seeding = true };
 
     public IEngineHost? Host { get; private set; }
 
-    /// <summary>The settings a job of it can have of its own.</summary>
-    public IReadOnlyList<SettingDefinition> JobSettings { get; init; } = [];
+    /// <summary>The settings a transfer of it can have of its own.</summary>
+    public IReadOnlyList<SettingDefinition> TransferSettings { get; init; } = [];
 
     public EngineLimits? Limits { get; private set; }
 
@@ -29,33 +29,33 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
     /// <summary>What AddAsync waits for, if set, like an engine that fetches a torrent first.</summary>
     public Task? AddGate { get; set; }
 
-    /// <summary>Makes AttachAsync forget every job, like an engine that lost its state.</summary>
-    public bool ForgetJobs { get; set; }
+    /// <summary>Makes AttachAsync forget every transfer, like an engine that lost its state.</summary>
+    public bool ForgetTransfers { get; set; }
 
     public int Starts { get; private set; }
 
-    public IReadOnlyList<FakeJob> Jobs
+    public IReadOnlyList<FakeTransfer> Transfers
     {
         get
         {
             lock (_lock)
             {
-                return [.. _jobs];
+                return [.. _transfers];
             }
         }
     }
 
-    public FakeJob Job(string jobId) => Jobs.Single(job => job.Request.JobId == jobId);
+    public FakeTransfer Transfer(string transferId) => Transfers.Single(transfer => transfer.Request.TransferId == transferId);
 
     /// <summary>Which links of its scheme it takes, when not all.</summary>
     public Func<Uri, bool>? Handles { get; init; }
 
-    /// <summary>Where its jobs' content comes from, when it says.</summary>
-    public Func<Uri, JobHost?>? Hosts { get; init; }
+    /// <summary>Where its transfers' content comes from, when it says.</summary>
+    public Func<Uri, TransferHost?>? Hosts { get; init; }
 
-    public JobHost? HostOf(Uri reference) => Hosts?.Invoke(reference);
+    public TransferHost? HostOf(Uri source) => Hosts?.Invoke(source);
 
-    public bool CanHandle(Uri reference) => reference.Scheme == scheme && (Handles?.Invoke(reference) ?? true);
+    public bool CanHandle(Uri source) => source.Scheme == scheme && (Handles?.Invoke(source) ?? true);
 
     public StorageNeeds Needs { get; set; }
 
@@ -66,7 +66,7 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
         return Task.CompletedTask;
     }
 
-    public async Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken)
+    public async Task<IEngineTransfer> AddAsync(TransferRequest request, CancellationToken cancellationToken)
     {
         if (AddGate != null)
         {
@@ -76,42 +76,42 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
         {
             throw AddFailure;
         }
-        var job = new FakeJob(this, request, $"{Name}-{Interlocked.Increment(ref _ids)}");
+        var transfer = new FakeTransfer(this, request, $"{Name}-{Interlocked.Increment(ref _ids)}");
         lock (_lock)
         {
-            _jobs.Add(job);
+            _transfers.Add(transfer);
         }
-        job.Report(new JobSnapshot { State = JobState.Preparing });
-        return job;
+        transfer.Report(new TransferSnapshot { State = TransferStatus.Preparing });
+        return transfer;
     }
 
-    /// <summary>What taking back a job waits for, when not for nothing.</summary>
-    public Task<IEngineJob?>? Attaching { get; init; }
+    /// <summary>What taking back a transfer waits for, when not for nothing.</summary>
+    public Task<IEngineTransfer?>? Attaching { get; init; }
 
     public int Attaches { get; private set; }
 
-    public Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
+    public Task<IEngineTransfer?> AttachAsync(TransferRequest request, string engineTransferId, CancellationToken cancellationToken)
     {
         Attaches++;
         if (Attaching != null)
         {
             return Attaching;
         }
-        var job = ForgetJobs ? null : Jobs.FirstOrDefault(job => job.Id == engineJobId);
-        if (job != null)
+        var transfer = ForgetTransfers ? null : Transfers.FirstOrDefault(transfer => transfer.Id == engineTransferId);
+        if (transfer != null)
         {
-            job.Attached++;
-            job.Request = request;
-            job.SetSilently(job.Snapshot with { State = JobState.Paused });
+            transfer.Attached++;
+            transfer.Request = request;
+            transfer.SetSilently(transfer.Snapshot with { State = TransferStatus.Paused });
         }
-        return Task.FromResult<IEngineJob?>(job);
+        return Task.FromResult<IEngineTransfer?>(transfer);
     }
 
-    /// <summary>A job's files in its location, by the job's id.</summary>
+    /// <summary>A transfer's files in its location, by the transfer's id.</summary>
     public Dictionary<string, string[]> Files { get; } = new(StringComparer.Ordinal);
 
-    public Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<string>>(Files.GetValueOrDefault(request.JobId) ?? []);
+    public Task<IReadOnlyList<string>> FilesOfAsync(TransferRequest request, string engineTransferId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>(Files.GetValueOrDefault(request.TransferId) ?? []);
 
     public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken)
     {
@@ -123,17 +123,17 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
 }
 
 /// <summary>
-/// A job of the fake engine, which reports whatever the test makes it do.
+/// A transfer of the fake engine, which reports whatever the test makes it do.
 /// </summary>
-public sealed class FakeJob(FakeEngine engine, JobRequest request, string id) : IEngineJob
+public sealed class FakeTransfer(FakeEngine engine, TransferRequest request, string id) : IEngineTransfer
 {
-    private volatile JobSnapshot _snapshot = JobSnapshot.Empty;
+    private volatile TransferSnapshot _snapshot = TransferSnapshot.Empty;
 
     public string Id { get; } = id;
 
-    public JobRequest Request { get; set; } = request;
+    public TransferRequest Request { get; set; } = request;
 
-    public JobSnapshot Snapshot => _snapshot;
+    public TransferSnapshot Snapshot => _snapshot;
 
     public int Pauses { get; private set; }
 
@@ -143,34 +143,34 @@ public sealed class FakeJob(FakeEngine engine, JobRequest request, string id) : 
 
     public bool? RemovedWithData { get; private set; }
 
-    public JobLimits? Limits { get; private set; }
+    public TransferLimits? Limits { get; private set; }
 
-    public void Report(JobSnapshot snapshot)
+    public void Report(TransferSnapshot snapshot)
     {
         _snapshot = snapshot;
-        engine.Host!.Report(Request.JobId, snapshot);
+        engine.Host!.Report(Request.TransferId, snapshot);
     }
 
-    public void SetSilently(JobSnapshot snapshot) => _snapshot = snapshot;
+    public void SetSilently(TransferSnapshot snapshot) => _snapshot = snapshot;
 
     public void Transfer(long transferred, long total = 1_000) =>
-        Report(new JobSnapshot { State = JobState.Transferring, Transferred = transferred, Total = total });
+        Report(new TransferSnapshot { State = TransferStatus.Transferring, Transferred = transferred, Total = total });
 
     public void Complete(bool seeding = false) => Complete("file.bin", seeding);
 
-    /// <summary>Completes as a job of one file, saved under <paramref name="name"/>.</summary>
-    public void Complete(string name, bool seeding = false) => Report(new JobSnapshot
+    /// <summary>Completes as a transfer of one file, saved under <paramref name="name"/>.</summary>
+    public void Complete(string name, bool seeding = false) => Report(new TransferSnapshot
     {
-        State = seeding ? JobState.Seeding : JobState.Completed,
+        State = seeding ? TransferStatus.Seeding : TransferStatus.Completed,
         Transferred = 1_000,
         Total = 1_000,
         ContentComplete = true,
-        Files = [new JobFile("", name, 1_000, 1_000, Done: true, Location: "/downloads/" + name)]
+        Files = [new TransferFile("", name, 1_000, 1_000, Done: true, Location: "/downloads/" + name)]
     });
 
     /// <summary>Fails, asked to come back after <paramref name="retryDelay"/>, if any.</summary>
     public void Fail(TransferErrorKind kind = TransferErrorKind.Network, TimeSpan? retryDelay = null) =>
-        Report(_snapshot with { State = JobState.Failed, Error = new JobError(kind, "It broke", IsTransient: true) { RetryDelay = retryDelay } });
+        Report(_snapshot with { State = TransferStatus.Failed, Error = new TransferError(kind, "It broke", IsTransient: true) { RetryDelay = retryDelay } });
 
     /// <summary>When set, pausing waits for it before it reports, as an engine does that stops a run first.</summary>
     public Task? PauseGate { get; set; }
@@ -189,13 +189,13 @@ public sealed class FakeJob(FakeEngine engine, JobRequest request, string id) : 
         {
             await gate;
         }
-        Report(_snapshot with { State = JobState.Paused });
+        Report(_snapshot with { State = TransferStatus.Paused });
     }
 
     public Task ResumeAsync(CancellationToken cancellationToken)
     {
         Resumes++;
-        Report(_snapshot with { State = _snapshot.ContentComplete ? JobState.Seeding : JobState.Transferring, Error = null });
+        Report(_snapshot with { State = _snapshot.ContentComplete ? TransferStatus.Seeding : TransferStatus.Transferring, Error = null });
         return Task.CompletedTask;
     }
 
@@ -211,7 +211,7 @@ public sealed class FakeJob(FakeEngine engine, JobRequest request, string id) : 
         RemovedWithData = deleteData;
     }
 
-    public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken)
+    public Task SetLimitsAsync(TransferLimits limits, CancellationToken cancellationToken)
     {
         Limits = limits;
         return Task.CompletedTask;

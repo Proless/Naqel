@@ -40,7 +40,7 @@ export const useResolvers = defineStore('resolvers', () => {
     needsRandomAccess: (name: string): boolean => named(name)?.needs === 'RandomAccess',
     /** Whether it can only work in a real folder, and so works in the work folder where its transfers go elsewhere */
     needsLocalFolder: (name: string): boolean => named(name)?.needs === 'LocalFolder',
-    jobSettingsOf: (name: string) => named(name)?.jobSettings ?? [],
+    transferSettingsOf: (name: string) => named(name)?.transferSettings ?? [],
     /** Which resolvers take each link, in the links' order, and the one it goes to while none is chosen */
     find: async (links: string[], signal?: AbortSignal): Promise<LinkResolvers[]> => dataOf(await api.POST('/api/v1/resolvers/find', { body: { links }, signal })),
     take(event: NaqelEvent | null): void {

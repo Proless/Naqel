@@ -83,19 +83,19 @@ public sealed class FollowTests : IAsyncLifetime
         // A download on the server that finishes is told, by the server's name. Added through the client that follows the
         // server, whose requests wait until it's subscribed, so nothing is missed
         var client = followed.Shown.Naqel;
-        await client.Jobs.AddAsync(new AddJobRequest(new Uri("location://in/movie.mkv")) { Destination = new Uri("location://out/") }, Token);
+        await client.Transfers.AddAsync(new AddTransferRequest(new Uri("location://in/movie.mkv")) { Destination = new Uri("location://out/") }, Token);
         await UntilAsync(() => Task.FromResult(Told().Any(told => told == ("NAS: Transfer completed", "movie.mkv"))), "the server's download to be told");
 
         // The tray pauses and resumes the server's, not this computer's
-        var slow = await client.Jobs.AddAsync(new AddJobRequest(new Uri("location://in/movie.mkv"))
+        var slow = await client.Transfers.AddAsync(new AddTransferRequest(new Uri("location://in/movie.mkv"))
         {
             Destination = new Uri("location://out/"),
-            Limits = new JobLimits { MaxBytesPerSecond = 20_000 }
+            Limits = new TransferLimits { MaxBytesPerSecond = 20_000 }
         }, Token);
         await followed.Shown.PauseAllAsync();
-        await UntilAsync(async () => (await client.Jobs.GetAsync(slow.Id, Token)).State == JobState.Paused, "the server's download to pause");
+        await UntilAsync(async () => (await client.Transfers.GetAsync(slow.Id, Token)).State == TransferStatus.Paused, "the server's download to pause");
         await followed.Shown.ResumeAllAsync();
-        await UntilAsync(async () => (await client.Jobs.GetAsync(slow.Id, Token)).State != JobState.Paused, "the server's download to resume");
+        await UntilAsync(async () => (await client.Transfers.GetAsync(slow.Id, Token)).State != TransferStatus.Paused, "the server's download to resume");
 
         // Back on this computer, the server isn't followed any more
         await followed.FollowAsync(null);
@@ -167,8 +167,8 @@ public sealed class FollowTests : IAsyncLifetime
         Assert.Equal(2, links.Count);
         Assert.All(links, link => Assert.StartsWith("location://device-", link, StringComparison.Ordinal));
         await using var client = await switcher.ClientAsync(nas, Token);
-        var added = await client.Jobs.AddAsync(new AddJobRequest(new Uri(links[0])) { Destination = new Uri("location://out/"), Folder = "My trip" }, Token);
-        await UntilAsync(async () => (await client.Jobs.GetAsync(added.Id, Token)).State == JobState.Completed, "the folder to arrive");
+        var added = await client.Transfers.AddAsync(new AddTransferRequest(new Uri(links[0])) { Destination = new Uri("location://out/"), Folder = "My trip" }, Token);
+        await UntilAsync(async () => (await client.Transfers.GetAsync(added.Id, Token)).State == TransferStatus.Completed, "the folder to arrive");
         Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(_servers.Temp, "files-out", "My trip", "day 1", "a.jpg"), Token));
 
         await Assert.ThrowsAnyAsync<IOException>(() => dropped.LinksAsync([Path.Combine(_servers.Temp, "gone.txt")], nas));
@@ -203,7 +203,7 @@ public sealed class FollowTests : IAsyncLifetime
 
         public int Subscriptions => _subscriptions;
 
-        public IJobOperations Jobs => throw new NotSupportedException();
+        public ITransferOperations Transfers => throw new NotSupportedException();
 
         public ILocationOperations Locations => throw new NotSupportedException();
 

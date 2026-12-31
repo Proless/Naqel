@@ -4,7 +4,7 @@ The core of the Naqel app, shared by the desktop app and the server, below their
 
 | Project | What |
 |---|---|
-| `Naqel.Manager` | The job manager and queue, Naqel's own engine over the libraries, storage locations, the plugin host and catalog |
+| `Naqel.Manager` | The transfer manager and queue, Naqel's own engine over the libraries, storage locations, the plugin host and catalog |
 | `Naqel.Contracts` | `INaqel`: every operation and event the UIs use, with the data they carry, and `NaqelJson` |
 | `Naqel.Application` | `NaqelApp`: the contracts in-process, on the manager, the plugins and the database, in one data folder |
 | `Naqel.Data` | The database: SQLite through EF Core, its schema one migration, secrets encrypted with data protection |
@@ -26,11 +26,11 @@ await naqel.Locations.AddAsync(new AddLocationRequest("downloads", NaqelApp.Fold
 {
     Settings = new Dictionary<string, string> { ["path"] = "/srv/downloads" }
 });
-var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("https://example.com/file.zip"))
+var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("https://example.com/file.zip"))
 {
     Destination = new Uri("location://downloads/")
 });
-await foreach (var change in naqel.SubscribeAsync()) { /* jobs, progress, prompts, … */ }
+await foreach (var change in naqel.SubscribeAsync()) { /* transfers, progress, prompts, … */ }
 ```
 
 `NaqelClient` does the same against a server: `new NaqelClient(new Uri("http://nas:8080/"), new NaqelClientOptions { ApiKey = "naqel_…" })`. Besides the contracts, it reads a server's access (`GetAccessAsync`), makes an API key with the password (`NaqelClient.CreateApiKeyAsync`), trades its key for a link that signs a browser in once (`CreateSignInLinkAsync`), and removes a key (`RemoveApiKeyAsync`).

@@ -103,7 +103,7 @@ public sealed class VideoDescription
 
     /// <summary>
     /// The settings a transfer of it can have, of those in <paramref name="settings"/> (the engine's
-    /// <see cref="YtDlpEngine.JobSettings"/>), with the choices it has: its qualities, starting from
+    /// <see cref="YtDlpEngine.TransferSettings"/>), with the choices it has: its qualities, starting from
     /// <paramref name="quality"/>, the plugin's setting, or the nearest it has; a video's formats to pick by hand; what
     /// to save it as; its subtitles; the part of it; and the whole playlist, where the link names one besides the video.
     /// Each starts from what <paramref name="preset"/> says, which also decides between a video and its sound alone. For a
@@ -255,7 +255,7 @@ public sealed class VideoDescription
         && (language.Equals(wanted, StringComparison.OrdinalIgnoreCase) || language.StartsWith(wanted + "-", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// The quality to choose when a job asks for one (<see cref="VideoQuality.Ask"/>), of those it has, the best first,
+    /// The quality to choose when a transfer asks for one (<see cref="VideoQuality.Ask"/>), of those it has, the best first,
     /// each with how big it is, as <paramref name="quality"/>, the engine's setting, is.
     /// </summary>
     public SettingDefinition QualityToAsk(SettingDefinition quality)

@@ -7,7 +7,7 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
-/// A torrent's job as a view while it runs, in groups a UI may show on tabs of their own: the peers it's connected to,
+/// A torrent's transfer as a view while it runs, in groups a UI may show on tabs of their own: the peers it's connected to,
 /// the fastest first, its trackers with what they said, and the torrent itself.
 /// </summary>
 internal static class TorrentView
@@ -25,12 +25,12 @@ internal static class TorrentView
         [TrackerState.InvalidResponse] = "Failing"
     };
 
-    /// <summary>A job's torrent, with MonoTorrent's manager while it has it, and the peers of that.</summary>
-    public static PluginView Of(TorrentJob job, TorrentManager? manager, IReadOnlyList<PeerId> peers) => new()
+    /// <summary>A transfer's torrent, with MonoTorrent's manager while it has it, and the peers of that.</summary>
+    public static PluginView Of(TorrentTransfer transfer, TorrentManager? manager, IReadOnlyList<PeerId> peers) => new()
     {
         Blocks =
         [
-            .. job.StorageUnavailable
+            .. transfer.StorageUnavailable
                 ? [new NoticeBlock(NoticeTone.Warning, "Storage unavailable") { Text = "Seeding resumes when the storage is available again.", Key = "notices.storageUnavailable" }]
                 : Array.Empty<ViewBlock>(),
             new GroupBlock("peers", "Peers", [PeersOf(peers)]),
@@ -44,11 +44,11 @@ internal static class TorrentView
                     new TableColumn("peers", "Peers", FactKind.Count),
                     new TableColumn("message", "Message", FactKind.Text)
                 ],
-                [.. (manager == null ? TrackersOf(job) : TrackersOf(manager)).DistinctBy(row => row.Id)])
+                [.. (manager == null ? TrackersOf(transfer) : TrackersOf(manager)).DistinctBy(row => row.Id)])
             {
                 Empty = "No trackers. Peers are found through DHT and peer exchange."
             }]),
-            new GroupBlock("torrent", "Torrent", [new FactsBlock(FactsOf(job, manager))])
+            new GroupBlock("torrent", "Torrent", [new FactsBlock(FactsOf(transfer, manager))])
         ]
     };
 
@@ -98,8 +98,8 @@ internal static class TorrentView
         }));
 
     // While it's stopped, those it asks once it runs
-    private static IEnumerable<TableRow> TrackersOf(TorrentJob job) =>
-        (job.Torrent?.AnnounceUrls.SelectMany(tier => tier) ?? job.Magnet?.AnnounceUrls ?? [])
+    private static IEnumerable<TableRow> TrackersOf(TorrentTransfer transfer) =>
+        (transfer.Torrent?.AnnounceUrls.SelectMany(tier => tier) ?? transfer.Magnet?.AnnounceUrls ?? [])
             .Select(address => Uri.TryCreate(address, UriKind.Absolute, out var tracker) ? tracker.ToString() : address)
             .Select(address => new TableRow(address, [TableCell.TextOf(address), TableCell.TextOf(States[TrackerState.Unknown]), new TableCell(), new TableCell(), new TableCell()]));
 
@@ -107,14 +107,14 @@ internal static class TorrentView
     private static TableCell CountOf(int? count) => count >= 0 ? TableCell.NumberOf(count.Value) : new TableCell();
 
     // The torrent's own, once its metadata is there
-    private static List<Fact> FactsOf(TorrentJob job, TorrentManager? manager)
+    private static List<Fact> FactsOf(TorrentTransfer transfer, TorrentManager? manager)
     {
-        List<Fact> facts = [Fact.TextOf("infoHash", "Info hash", job.Id)];
-        if (job is { Torrent: { } torrent, Progress: { } progress })
+        List<Fact> facts = [Fact.TextOf("infoHash", "Info hash", transfer.Id)];
+        if (transfer is { Torrent: { } torrent, Progress: { } progress })
         {
             facts.Add(Fact.NumberOf("pieces", "Pieces", FactKind.Count, torrent.PieceCount));
             facts.Add(Fact.NumberOf("pieceSize", "Piece size", FactKind.Bytes, torrent.PieceLength));
-            facts.Add(Fact.NumberOf("has", "Downloaded", FactKind.Percent, DownloadedOf(job, torrent, progress, manager)));
+            facts.Add(Fact.NumberOf("has", "Downloaded", FactKind.Percent, DownloadedOf(transfer, torrent, progress, manager)));
             if (Said(torrent.CreatedBy) is { } createdBy)
             {
                 facts.Add(Fact.TextOf("createdBy", "Created by", createdBy));
@@ -128,9 +128,9 @@ internal static class TorrentView
     }
 
     // The share of its pieces that came, though those that are only saved and can't be shared MonoTorrent doesn't have
-    private static double DownloadedOf(TorrentJob job, Torrent torrent, TorrentProgress progress, TorrentManager? manager) =>
-        progress.Complete ? (double)job.Layout!.Needed.Count(needed => needed) / torrent.PieceCount
-            : job.InOrder?.Downloaded ?? (manager?.Bitfield ?? progress.All!).PercentComplete / 100;
+    private static double DownloadedOf(TorrentTransfer transfer, Torrent torrent, TorrentProgress progress, TorrentManager? manager) =>
+        progress.Complete ? (double)transfer.Layout!.Needed.Count(needed => needed) / torrent.PieceCount
+            : transfer.InOrder?.Downloaded ?? (manager?.Bitfield ?? progress.All!).PercentComplete / 100;
 
     // A peer's address, as an IP address and a port
     private static string AddressOf(Uri peer) => string.Create(CultureInfo.InvariantCulture, $"{peer.Host}:{peer.Port}");

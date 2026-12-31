@@ -39,7 +39,7 @@ echo 'NAQEL_PASSWORD=kept' > /etc/naqel-server.conf
 ./naqel-server-linux-x64/install-server.sh >/dev/null 2>&1 || fail "updating it failed"
 up
 grep -q kept /etc/naqel-server.conf || fail "updating it replaced its settings"
-[ "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/jobs)" = 401 ] || fail "it doesn't use its settings"
+[ "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/transfers)" = 401 ] || fail "it doesn't use its settings"
 ./naqel-server-linux-x64/install-server.sh --uninstall >/dev/null 2>&1 || fail "removing it failed"
 [ ! -e /opt/naqel-server ] && [ -e /var/lib/naqel/naqel.db ] || fail "removing it left the app, or took the data"
 echo "The server installs, updates and is removed."

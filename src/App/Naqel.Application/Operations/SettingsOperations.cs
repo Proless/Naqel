@@ -10,15 +10,15 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
     public Task<NaqelSettings> SetAsync(NaqelSettings settings, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
         ArgumentNullException.ThrowIfNull(settings);
-        if (settings.MaxActiveJobs <= 0)
+        if (settings.MaxActiveTransfers <= 0)
         {
-            throw Errors.Invalid("settings.maxActiveJobs");
+            throw Errors.Invalid("settings.maxActiveTransfers");
         }
-        if (settings.MaxActiveJobsPerHost < 0 || settings.MaxBytesPerSecond < 0 || settings.WorkFolderLimit < 0)
+        if (settings.MaxActiveTransfersPerHost < 0 || settings.MaxBytesPerSecond < 0 || settings.WorkFolderLimit < 0)
         {
             throw Errors.Invalid("settings.negativeLimit");
         }
-        if (settings.ConnectionsPerJob <= 0)
+        if (settings.ConnectionsPerTransfer <= 0)
         {
             throw Errors.Invalid("settings.connections");
         }
@@ -79,13 +79,13 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });
 
         // They're the user's now, so Naqel does as they say whether or not the caller still waits
-        if (settings.MaxActiveJobs != before.MaxActiveJobs)
+        if (settings.MaxActiveTransfers != before.MaxActiveTransfers)
         {
-            await app.Manager.SetMaxActiveJobsAsync(settings.MaxActiveJobs, CancellationToken.None).ConfigureAwait(false);
+            await app.Manager.SetMaxActiveTransfersAsync(settings.MaxActiveTransfers, CancellationToken.None).ConfigureAwait(false);
         }
-        if (settings.MaxActiveJobsPerHost != before.MaxActiveJobsPerHost)
+        if (settings.MaxActiveTransfersPerHost != before.MaxActiveTransfersPerHost)
         {
-            await app.Manager.SetMaxActiveJobsPerHostAsync(settings.MaxActiveJobsPerHost, CancellationToken.None).ConfigureAwait(false);
+            await app.Manager.SetMaxActiveTransfersPerHostAsync(settings.MaxActiveTransfersPerHost, CancellationToken.None).ConfigureAwait(false);
         }
         if (settings.MaxBytesPerSecond != before.MaxBytesPerSecond)
         {

@@ -255,7 +255,7 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         }
         catch (RealDebridException ex) when (ex.Code == RealDebridException.DoneAlready)
         {
-            // By a run of the job that stopped before it knew
+            // By a run of the transfer that stopped before it knew
         }
     }
 

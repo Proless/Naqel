@@ -12,22 +12,22 @@ test('downloads show, change and go as they happen, with a toast when one finish
   await expect(page.getByText('No transfers yet')).toBeVisible()
   await expect(page).toHaveTitle('Transfers – Naqel')
 
-  // A job added elsewhere, through the API, shows up without reloading and follows its job to the end
+  // A transfer added elsewhere, through the API, shows up without reloading and follows its transfer to the end
   for (const [name, path] of [['e2e-in', servers.input], ['e2e-out', servers.output]]) {
     const added = await request.post('/api/v1/locations', { data: { name, kind: 'folder', settings: { path } } })
     expect(added.ok()).toBeTruthy()
   }
-  const added = await request.post('/api/v1/jobs', {
-    data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', labels: ['e2e'] },
+  const added = await request.post('/api/v1/transfers', {
+    data: { source: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', labels: ['e2e'] },
   })
   expect(added.status()).toBe(201)
-  const job = (await added.json()) as { id: string }
+  const transfer = (await added.json()) as { id: string }
 
-  const row = page.locator(`[data-job="${job.id}"]`)
+  const row = page.locator(`[data-transfer="${transfer.id}"]`)
   await expect(row).toBeVisible()
   await expect(row.getByText('hello.bin')).toBeVisible()
   const completed = page.getByTestId('group-completed')
-  await expect(completed.locator(`[data-job="${job.id}"]`)).toBeVisible({ timeout: 15_000 })
+  await expect(completed.locator(`[data-transfer="${transfer.id}"]`)).toBeVisible({ timeout: 15_000 })
   await expect(row).toContainText('e2e-in')
   await expect(row).toContainText('e2e-out')
   await expect(row).toContainText('2.1 MB')
@@ -50,8 +50,8 @@ test('downloads show, change and go as they happen, with a toast when one finish
   // Removed elsewhere, it goes here too
   await groups.getByRole('link', { name: 'Overview' }).click()
   await expect(row).toBeVisible()
-  expect((await request.delete(`/api/v1/jobs/${job.id}`)).ok()).toBeTruthy()
-  await expect(page.locator(`[data-job="${job.id}"]`)).toHaveCount(0)
+  expect((await request.delete(`/api/v1/transfers/${transfer.id}`)).ok()).toBeTruthy()
+  await expect(page.locator(`[data-transfer="${transfer.id}"]`)).toHaveCount(0)
 })
 
 test("light or dark follows the system until it's switched, which every browser then shows", async ({ page, browser, request }) => {

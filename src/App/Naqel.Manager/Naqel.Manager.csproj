@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<!-- The app's manager: jobs, the queue, routing and hooks. It isn't a package; the app's hosts use it -->
+	<!-- The app's manager: transfers, the queue, routing and hooks. It isn't a package; the app's hosts use it -->
 	<PropertyGroup>
 		<TargetFrameworks>net10.0</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>

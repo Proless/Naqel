@@ -21,10 +21,10 @@ namespace Naqel.Application;
 /// <param name="changed">Called when what a folder is on went missing, or came back</param>
 internal sealed class FolderMounts(ISettingsStore store, string scope, string data, TimeProvider time, Action<FileStorage> changed)
 {
-    // How long an answer counts, as every job that may start asks
+    // How long an answer counts, as every transfer that may start asks
     private static readonly TimeSpan KeptFor = TimeSpan.FromSeconds(1);
 
-    // How long the system has to answer; a share whose server is off may never do. Jobs wait meanwhile, but only once, as
+    // How long the system has to answer; a share whose server is off may never do. Transfers wait meanwhile, but only once, as
     // what hasn't answered isn't waited for again
     private static readonly TimeSpan AnswersWithin = TimeSpan.FromSeconds(3);
 
@@ -188,11 +188,11 @@ internal sealed record MissingStorage(string Backend, bool Silent)
     /// <summary>What an operation on the location fails with.</summary>
     public NaqelException For(string title) => ErrorMessages.Create(NaqelErrorCode.InvalidState, Key, ("backend", Backend), ("name", title));
 
-    /// <summary>What a job that uses the location waits with. The UIs word it themselves, whatever engine runs the job.</summary>
-    public JobError ErrorFor(string title)
+    /// <summary>What a transfer that uses the location waits with. The UIs word it themselves, whatever engine runs the transfer.</summary>
+    public TransferError ErrorFor(string title)
     {
         var error = For(title);
-        return new JobError(TransferErrorKind.Network, error.Message, IsTransient: true) { Key = $"naqel.{Key}", Arguments = error.Arguments.ToDictionary(StringComparer.Ordinal) };
+        return new TransferError(TransferErrorKind.Network, error.Message, IsTransient: true) { Key = $"naqel.{Key}", Arguments = error.Arguments.ToDictionary(StringComparer.Ordinal) };
     }
 
     private string Key => Silent ? "locations.silent" : "locations.missing";

@@ -3,7 +3,7 @@ using Naqel.Plugins;
 namespace Naqel.Contracts;
 
 /// <summary>
-/// The prompts plugins show the user, such as for a password a protected link needs. A job with an open prompt awaits
+/// The prompts plugins show the user, such as for a password a protected link needs. A transfer with an open prompt awaits
 /// the response until the user gives it.
 /// </summary>
 public interface IPromptOperations
@@ -26,12 +26,12 @@ public interface IPromptOperations
 /// An open prompt, waiting for the user's response.
 /// </summary>
 /// <param name="Id">Its id, for responding to it</param>
-/// <param name="Request">What's asked, and about which job</param>
+/// <param name="Request">What's asked, and about which transfer</param>
 /// <param name="Opened">When it opened</param>
 public sealed record PromptInfo(string Id, PromptRequest Request, DateTimeOffset Opened)
 {
     /// <summary>
-    /// The id of the plugin whose catalogs word it: for a prompt about a job, the plugin of the job's
+    /// The id of the plugin whose catalogs word it: for a prompt about a transfer, the plugin of the transfer's
     /// engine; for one while signing in, the plugin of the service. <c>null</c> where neither is known.
     /// </summary>
     public string? PluginId { get; init; }

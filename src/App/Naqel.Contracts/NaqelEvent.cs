@@ -7,8 +7,8 @@ namespace Naqel.Contracts;
 /// Something that changed, reported through <see cref="INaqel.SubscribeAsync"/>.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
-[JsonDerivedType(typeof(JobChanged), "job")]
-[JsonDerivedType(typeof(JobsProgressed), "progress")]
+[JsonDerivedType(typeof(TransferChanged), "transfer")]
+[JsonDerivedType(typeof(TransfersProgressed), "progress")]
 [JsonDerivedType(typeof(PromptOpened), "prompt-opened")]
 [JsonDerivedType(typeof(PromptClosed), "prompt-closed")]
 [JsonDerivedType(typeof(LocationsChanged), "locations")]
@@ -24,35 +24,35 @@ public abstract record NaqelEvent
 }
 
 /// <summary>
-/// A job was added, started, changed its state, completed, failed, was removed, or its labels or data changed.
+/// A transfer was added, started, changed its state, completed, failed, was removed, or its labels or data changed.
 /// </summary>
-public sealed record JobChanged : NaqelEvent
+public sealed record TransferChanged : NaqelEvent
 {
     /// <summary>What happened.</summary>
-    public required JobEventKind Kind { get; init; }
+    public required TransferEventKind Kind { get; init; }
 
-    /// <summary>The job, as it is after the change.</summary>
-    public required JobInfo Job { get; init; }
+    /// <summary>The transfer, as it is after the change.</summary>
+    public required TransferInfo Transfer { get; init; }
 
     /// <summary>The state it had before, when its state changed.</summary>
-    public JobState? PreviousState { get; init; }
+    public TransferStatus? PreviousState { get; init; }
 }
 
 /// <summary>
-/// The progress of the jobs that made progress since the last report, a few times a second.
+/// The progress of the transfers that made progress since the last report, a few times a second.
 /// </summary>
-public sealed record JobsProgressed : NaqelEvent
+public sealed record TransfersProgressed : NaqelEvent
 {
-    /// <summary>The jobs and their progress.</summary>
-    public required IReadOnlyList<JobProgress> Jobs { get; init; }
+    /// <summary>The transfers and their progress.</summary>
+    public required IReadOnlyList<TransferReport> Transfers { get; init; }
 }
 
 /// <summary>
-/// A job's progress.
+/// A transfer's progress.
 /// </summary>
-/// <param name="JobId">The job</param>
+/// <param name="TransferId">The transfer</param>
 /// <param name="Progress">How far it got, and how fast it goes</param>
-public sealed record JobProgress(string JobId, JobSnapshot Progress);
+public sealed record TransferReport(string TransferId, TransferSnapshot Progress);
 
 /// <summary>
 /// A plugin prompted the user.
@@ -64,7 +64,7 @@ public sealed record PromptOpened : NaqelEvent
 }
 
 /// <summary>
-/// A prompt closed: the user responded, or its job was removed or paused.
+/// A prompt closed: the user responded, or its transfer was removed or paused.
 /// </summary>
 public sealed record PromptClosed : NaqelEvent
 {
@@ -95,7 +95,7 @@ public sealed record EnginesChanged : NaqelEvent;
 
 /// <summary>
 /// The facts of the engines whose facts changed since the last time, such as how fast they transfer; a few times a
-/// second at most, next to the jobs' progress.
+/// second at most, next to the transfers' progress.
 /// </summary>
 public sealed record EnginesProgressed : NaqelEvent
 {

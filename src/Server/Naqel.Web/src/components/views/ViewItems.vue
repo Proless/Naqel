@@ -13,7 +13,7 @@ const props = defineProps<{ block: ItemsBlock; pluginId: string | null; chosen: 
 const emit = defineEmits<{ 'update:chosen': [string[]] }>()
 const { t } = useI18n()
 
-const title = computed(() => translatePlugin(props.pluginId, `jobSettings.${props.block.key}.title`, props.block.title))
+const title = computed(() => translatePlugin(props.pluginId, `transferSettings.${props.block.key}.title`, props.block.title))
 const leaves = computed(() => leavesOf(props.block.items))
 const set = computed(() => new Set(props.chosen))
 const size = computed(() => chosenSize(props.block, props.chosen))

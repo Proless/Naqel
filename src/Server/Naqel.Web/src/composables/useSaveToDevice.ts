@@ -22,7 +22,7 @@ export function useSaveToDevice() {
   const server = useServer()
   const desktop = useDesktop()
   const locations = useLocations()
-  const transfers = useTransfers()
+  const store = useTransfers()
   const router = useRouter()
   const toast = useToast()
 
@@ -37,7 +37,7 @@ export function useSaveToDevice() {
     }
     const folder = await desktop.pickFolder(t('files.saveTitle', { count: items.length, name: items[0]!.name }))
     if (!folder) return null
-    const added = await transfers.addAll(items.map((item) => ({ reference: item.uri, destination: folder.uri, folder: item.isFolder ? item.name : undefined, resolver: 'naqel' })))
+    const added = await store.addAll(items.map((item) => ({ source: item.uri, destination: folder.uri, folder: item.isFolder ? item.name : undefined, resolver: 'naqel' })))
     return added.map(({ error }) => error ?? null)
   }
 

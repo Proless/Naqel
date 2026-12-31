@@ -55,27 +55,27 @@ internal static class NotificationFakes
 
     public static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public static JobInfo Job(JobError? error = null) => new()
+    public static TransferInfo Transfer(TransferError? error = null) => new()
     {
-        Id = "job-1",
-        Reference = new Uri("https://example.com/files/Gro%C3%9Fe%20Datei.iso"),
+        Id = "transfer-1",
+        Source = new Uri("https://example.com/files/Gro%C3%9Fe%20Datei.iso"),
         Destination = new Uri("location://downloads/"),
         Engine = "http",
-        State = error == null ? JobState.Completed : JobState.Failed,
+        State = error == null ? TransferStatus.Completed : TransferStatus.Failed,
         Error = error
     };
 
-    public static JobEvent Completed() => new(JobEventKind.Completed, Job(), Time);
+    public static TransferEvent Completed() => new(TransferEventKind.Completed, Transfer(), Time);
 
-    public static JobEvent Failed() =>
-        new(JobEventKind.Failed, Job(new JobError(TransferErrorKind.NotFound, "The server has no such file", IsTransient: false)), Time);
+    public static TransferEvent Failed() =>
+        new(TransferEventKind.Failed, Transfer(new TransferError(TransferErrorKind.NotFound, "The server has no such file", IsTransient: false)), Time);
 
     /// <summary>
     /// That an observer tells each entry only of what it wants: nothing without entries or for another event, and
     /// completed and failed transfers until each is turned off, as the entries are now. <paramref name="url"/> makes an
     /// entry's URL from its name, the first part of its host.
     /// </summary>
-    public static async Task TellsEachOnlyWhatItWantsAsync(IJobObserver observer, FakeNaqel naqel, Services services, Func<string, string> url)
+    public static async Task TellsEachOnlyWhatItWantsAsync(ITransferObserver observer, FakeNaqel naqel, Services services, Func<string, string> url)
     {
         await observer.OnEventAsync(Completed(), Token);
         Assert.Empty(services.Requests);
@@ -83,8 +83,8 @@ internal static class NotificationFakes
         naqel.Add("All", ("url", url("all")));
         naqel.Add("Failures", ("url", url("failures")), ("completed", "false"));
         naqel.Add("None", ("url", url("none")), ("completed", "false"), ("failed", "false"));
-        await observer.OnEventAsync(new JobEvent(JobEventKind.Started, Job(), Time), Token);
-        await observer.OnEventAsync(new JobEvent(JobEventKind.StateChanged, Job(), Time), Token);
+        await observer.OnEventAsync(new TransferEvent(TransferEventKind.Started, Transfer(), Time), Token);
+        await observer.OnEventAsync(new TransferEvent(TransferEventKind.StateChanged, Transfer(), Time), Token);
         Assert.Empty(services.Requests);
 
         await observer.OnEventAsync(Completed(), Token);
@@ -131,7 +131,7 @@ internal static class NotificationFakes
     /// <summary>
     /// That an entry that refuses or isn't one fails the event, named, while the others still get it.
     /// </summary>
-    public static async Task AFailureNamesItsEntryAndTheOthersStillGetItAsync(IJobObserver observer, FakeNaqel naqel, Services services, Func<string, string> url,
+    public static async Task AFailureNamesItsEntryAndTheOthersStillGetItAsync(ITransferObserver observer, FakeNaqel naqel, Services services, Func<string, string> url,
         string refusedFailure)
     {
         naqel.Add("Refusing", ("url", url("refusing")));

@@ -21,32 +21,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs": {
+    "/api/v1/transfers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Every job, in the order they were added. */
-        get: operations["ListJobs"];
+        /** Every transfer, in the order they were added. */
+        get: operations["ListTransfers"];
         put?: never;
-        /** Adds a job, which waits in the queue until it may start. */
-        post: operations["AddJob"];
+        /** Adds a transfer, which waits in the queue until it may start. */
+        post: operations["AddTransfer"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/speed": {
+    "/api/v1/transfers/speed": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** How fast all jobs together went over the last five minutes, the oldest first. */
+        /** How fast all transfers together went over the last five minutes, the oldest first. */
         get: operations["GetSpeedHistory"];
         put?: never;
         post?: never;
@@ -56,25 +56,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{jobId}": {
+    "/api/v1/transfers/{transferId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** One job. */
-        get: operations["GetJob"];
+        /** One transfer. */
+        get: operations["GetTransfer"];
         put?: never;
         post?: never;
-        /** Stops a job for good and forgets it; with deleteData, what it transferred is deleted too. */
-        delete: operations["RemoveJob"];
+        /** Stops a transfer for good and forgets it; with deleteData, what it transferred is deleted too. */
+        delete: operations["RemoveTransfer"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/batch": {
+    "/api/v1/transfers/batch": {
         parameters: {
             query?: never;
             header?: never;
@@ -83,15 +83,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Adds several jobs in one step, saying for each whether it was added, or why not; a request that ends before that step adds none. */
-        post: operations["AddJobs"];
+        /** Adds several transfers in one step, saying for each whether it was added, or why not; a request that ends before that step adds none. */
+        post: operations["AddTransfers"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/inspect": {
+    "/api/v1/transfers/inspect": {
         parameters: {
             query?: never;
             header?: never;
@@ -100,7 +100,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Has the resolver a job for a link would go to look at it first, such as for a video's title and the qualities it has. */
+        /** Has the resolver a transfer for a link would go to look at it first, such as for a video's title and the qualities it has. */
         post: operations["InspectLink"];
         delete?: never;
         options?: never;
@@ -108,7 +108,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/files": {
+    "/api/v1/transfers/files": {
         parameters: {
             query?: never;
             header?: never;
@@ -117,7 +117,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Stores a small file from the user's own device, such as a torrent file, and says the link to add a job for it by. */
+        /** Stores a small file from the user's own device, such as a torrent file, and says the link to add a transfer for it by. */
         post: operations["StoreFile"];
         delete?: never;
         options?: never;
@@ -125,7 +125,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{jobId}/resolver": {
+    "/api/v1/transfers/{transferId}/resolver": {
         parameters: {
             query?: never;
             header?: never;
@@ -133,8 +133,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Has a job that doesn't run go to another resolver, starting over. */
-        put: operations["SetJobResolver"];
+        /** Has a transfer that doesn't run go to another resolver, starting over. */
+        put: operations["SetTransferResolver"];
         post?: never;
         delete?: never;
         options?: never;
@@ -142,32 +142,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{jobId}/view": {
+    "/api/v1/transfers/{transferId}/view": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** What a job is doing now, as its engine shows it, such as a torrent's peers and trackers. */
-        get: operations["GetJobView"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/jobs/{jobId}/links": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The links a job gets its files from, besides the one it was added with, such as the direct link of a file host's file. */
-        get: operations["GetJobLinks"];
+        /** What a transfer is doing now, as its engine shows it, such as a torrent's peers and trackers. */
+        get: operations["GetTransferView"];
         put?: never;
         post?: never;
         delete?: never;
@@ -176,101 +159,16 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{jobId}/pause": {
+    "/api/v1/transfers/{transferId}/links": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** The links a transfer gets its files from, besides the one it was added with, such as the direct link of a file host's file. */
+        get: operations["GetTransferLinks"];
         put?: never;
-        /** Pauses a job, so it continues where it stopped when resumed. */
-        post: operations["PauseJob"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/jobs/{jobId}/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Continues a paused job, or tries a failed one again. */
-        post: operations["ResumeJob"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/jobs/pause": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Pauses several jobs, each by itself, and says which it couldn't, and why. */
-        post: operations["PauseJobs"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/jobs/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Continues several jobs, or tries them again, each by itself, and says which it couldn't, and why. */
-        post: operations["ResumeJobs"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/jobs/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Stops several jobs for good and forgets them, each by itself, and says which it couldn't, and why; with deleteData, what they transferred is deleted too. */
-        post: operations["RemoveJobs"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/jobs/{jobId}/limits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Changes a job's own limits, also while it runs. */
-        put: operations["SetJobLimits"];
         post?: never;
         delete?: never;
         options?: never;
@@ -278,7 +176,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{jobId}/labels": {
+    "/api/v1/transfers/{transferId}/pause": {
         parameters: {
             query?: never;
             header?: never;
@@ -286,8 +184,110 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replaces a job's labels. */
-        put: operations["SetJobLabels"];
+        put?: never;
+        /** Pauses a transfer, so it continues where it stopped when resumed. */
+        post: operations["PauseTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfers/{transferId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continues a paused transfer, or tries a failed one again. */
+        post: operations["ResumeTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfers/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pauses several transfers, each by itself, and says which it couldn't, and why. */
+        post: operations["PauseTransfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfers/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continues several transfers, or tries them again, each by itself, and says which it couldn't, and why. */
+        post: operations["ResumeTransfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfers/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stops several transfers for good and forgets them, each by itself, and says which it couldn't, and why; with deleteData, what they transferred is deleted too. */
+        post: operations["RemoveTransfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfers/{transferId}/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes a transfer's own limits, also while it runs. */
+        put: operations["SetTransferLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transfers/{transferId}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces a transfer's labels. */
+        put: operations["SetTransferLabels"];
         post?: never;
         delete?: never;
         options?: never;
@@ -341,7 +341,7 @@ export interface paths {
         /** Changes a storage location's settings and what happens when a file is already there; a secret not given keeps its value. */
         put: operations["UpdateLocation"];
         post?: never;
-        /** Removes a storage location; jobs that save to it fail when they next need it. */
+        /** Removes a storage location; transfers that save to it fail when they next need it. */
         delete: operations["RemoveLocation"];
         options?: never;
         head?: never;
@@ -408,7 +408,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Goes on with a location's folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on. */
+        /** Goes on with a location's folder as it is, though the share or the disk it was on isn't there; the transfers that waited for that go on. */
         post: operations["UseLocationWithoutMount"];
         delete?: never;
         options?: never;
@@ -819,7 +819,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Installs or updates a plugin from the catalog and loads it, the newest version from the first source that has it unless they're given; refused while running jobs use it. */
+        /** Installs or updates a plugin from the catalog and loads it, the newest version from the first source that has it unless they're given; refused while running transfers use it. */
         post: operations["InstallPlugin"];
         delete?: never;
         options?: never;
@@ -836,7 +836,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Installs a plugin from its NuGet package or a ZIP file of its folder and loads it, in place of one with the same id; refused while running jobs use that. */
+        /** Installs a plugin from its NuGet package or a ZIP file of its folder and loads it, in place of one with the same id; refused while running transfers use that. */
         post: operations["InstallPluginFile"];
         delete?: never;
         options?: never;
@@ -854,7 +854,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Unloads and removes a plugin; refused while running jobs use it. */
+        /** Unloads and removes a plugin; refused while running transfers use it. */
         delete: operations["RemovePlugin"];
         options?: never;
         head?: never;
@@ -887,7 +887,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Turns a plugin off: unloaded, but kept installed with its settings; refused while running jobs use it. */
+        /** Turns a plugin off: unloaded, but kept installed with its settings; refused while running transfers use it. */
         post: operations["DisablePlugin"];
         delete?: never;
         options?: never;
@@ -1044,7 +1044,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Goes on with a work folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on. */
+        /** Goes on with a work folder as it is, though the share or the disk it was on isn't there; the transfers that waited for that go on. */
         post: operations["UseWorkFolderWithoutMount"];
         delete?: never;
         options?: never;
@@ -1059,7 +1059,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The engines that run jobs: those of plugins first, Naqel's own last. */
+        /** The engines that run transfers: those of plugins first, Naqel's own last. */
         get: operations["ListEngines"];
         put?: never;
         post?: never;
@@ -1076,7 +1076,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The resolvers, which say how Naqel gets at what a link leads to, in the order a new job is offered to them. */
+        /** The resolvers, which say how Naqel gets at what a link leads to, in the order a new transfer is offered to them. */
         get: operations["ListResolvers"];
         put?: never;
         post?: never;
@@ -1112,7 +1112,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Announces files of the user's device, with a link to add a job for each file or folder. They're sent once a job reads them, and forgotten with it, or after a day without one. */
+        /** Announces files of the user's device, with a link to add a transfer for each file or folder. They're sent once a transfer reads them, and forgotten with it, or after a day without one. */
         post: operations["AddDeviceFiles"];
         delete?: never;
         options?: never;
@@ -1146,7 +1146,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Waits until a job wants part of these files, for 25 seconds at most, after which it's to be asked again. Jobs wait for files nobody has asked this for in a minute. */
+        /** Waits until a transfer wants part of these files, for 25 seconds at most, after which it's to be asked again. Transfers wait for files nobody has asked this for in a minute. */
         post: operations["GetNextDeviceRange"];
         delete?: never;
         options?: never;
@@ -1162,7 +1162,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Sends the part of a file that was asked for, and ends once the job has read it. What's missing where it breaks off is asked for again. */
+        /** Sends the part of a file that was asked for, and ends once the transfer has read it. What's missing where it breaks off is asked for again. */
         put: operations["SendDeviceRange"];
         post?: never;
         delete?: never;
@@ -1342,57 +1342,6 @@ export interface components {
             /** @description The files, 100,000 at most */
             files: components["schemas"]["DeviceFile"][];
         };
-        /** @description A job to add. */
-        AddJobRequest: {
-            /**
-             * Format: uri
-             * @description What to transfer, such as a link
-             */
-            reference: string;
-            /**
-             * Format: uri
-             * @description Where to put it, such as `location://downloads/`, or `null` for where the user's rules say
-             *     (IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules), or else Uri? NaqelSettings.DefaultDestination.
-             */
-            destination?: null | string;
-            /**
-             * @description The folder in the destination, the rules' too, to put it in, as a RelativePath, which keeps the jobs
-             *     for each of what one link holds together (string ViewItem.Folder); empty for none.
-             */
-            folder?: string;
-            /**
-             * @description Whether to move what Uri AddJobRequest.Reference leads to, a file or folder in a location, to Uri? AddJobRequest.Destination, in
-             *     the same location or another, rather than copy it: each original is deleted once its copy is there and was compared with
-             *     it. Removing the job never deletes what it moved.
-             */
-            move?: boolean;
-            /** @description What to call it until its files say, such as string ViewItem.Title, or `null`. */
-            title?: null | string;
-            /** @description Labels for the job. */
-            labels?: string[];
-            limits?: null | components["schemas"]["JobLimits"];
-            writeMode?: null | components["schemas"]["WriteMode"];
-            /**
-             * @description The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be
-             *     chosen for any link (bool ResolverInfo.AcceptsAnyLink), such as the video engine's for a page; `null`
-             *     for the first that takes it, in the user's order (IReadOnlyList&lt;string&gt; NaqelSettings.ResolverOrder).
-             */
-            resolver?: null | string;
-            /**
-             * @description The job's own settings (IReadOnlyList&lt;SettingDefinition&gt; ResolverInfo.JobSettings) for each resolver it may go to, by the resolver's
-             *     name, such as a video's quality; the job keeps those of the one it goes to, and its engine decides the rest.
-             */
-            settings?: {
-                [key: string]: {
-                    [key: string]: string;
-                };
-            };
-        };
-        /** @description What became of one of several jobs added together. */
-        AddJobResult: {
-            job: null | components["schemas"]["JobInfo"];
-            error: null | components["schemas"]["NaqelError"];
-        };
         /** @description A storage location to add. */
         AddLocationRequest: {
             /**
@@ -1419,6 +1368,57 @@ export interface components {
             settings?: {
                 [key: string]: string;
             };
+        };
+        /** @description A transfer to add. */
+        AddTransferRequest: {
+            /**
+             * Format: uri
+             * @description What to transfer, such as a link
+             */
+            source: string;
+            /**
+             * Format: uri
+             * @description Where to put it, such as `location://downloads/`, or `null` for where the user's rules say
+             *     (IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules), or else Uri? NaqelSettings.DefaultDestination.
+             */
+            destination?: null | string;
+            /**
+             * @description The folder in the destination, the rules' too, to put it in, as a RelativePath, which keeps the transfers
+             *     for each of what one link holds together (string ViewItem.Folder); empty for none.
+             */
+            folder?: string;
+            /**
+             * @description Whether to move what Uri AddTransferRequest.Source leads to, a file or folder in a location, to Uri? AddTransferRequest.Destination, in
+             *     the same location or another, rather than copy it: each original is deleted once its copy is there and was compared with
+             *     it. Removing the transfer never deletes what it moved.
+             */
+            move?: boolean;
+            /** @description What to call it until its files say, such as string ViewItem.Title, or `null`. */
+            title?: null | string;
+            /** @description Labels for the transfer. */
+            labels?: string[];
+            limits?: null | components["schemas"]["TransferLimits"];
+            writeMode?: null | components["schemas"]["WriteMode"];
+            /**
+             * @description The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be
+             *     chosen for any link (bool ResolverInfo.AcceptsAnyLink), such as the video engine's for a page; `null`
+             *     for the first that takes it, in the user's order (IReadOnlyList&lt;string&gt; NaqelSettings.ResolverOrder).
+             */
+            resolver?: null | string;
+            /**
+             * @description The transfer's own settings (IReadOnlyList&lt;SettingDefinition&gt; ResolverInfo.TransferSettings) for each resolver it may go to, by the resolver's
+             *     name, such as a video's quality; the transfer keeps those of the one it goes to, and its engine decides the rest.
+             */
+            settings?: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
+        /** @description What became of one of several transfers added together. */
+        AddTransferResult: {
+            transfer: null | components["schemas"]["TransferInfo"];
+            error: null | components["schemas"]["NaqelError"];
         };
         /** @description One of the server's API keys, without the key itself. */
         ApiKeyInfo: {
@@ -1478,9 +1478,9 @@ export interface components {
             mode?: components["schemas"]["WriteMode"];
         };
         /**
-         * @description Where jobs of some kind go: those from a site, holding files of a type, or with a label. A rule is for a job that has
-         *     one of each it names; one that names none is for every job. A rule whose destination a job's engine can't save to, such
-         *     as a torrent's to WebDAV, isn't for that job.
+         * @description Where transfers of some kind go: those from a site, holding files of a type, or with a label. A rule is for a transfer that has
+         *     one of each it names; one that names none is for every transfer. A rule whose destination a transfer's engine can't save to, such
+         *     as a torrent's to WebDAV, isn't for that transfer.
          */
         DestinationRule: {
             /**
@@ -1489,16 +1489,16 @@ export interface components {
              */
             destination: string;
             /**
-             * @description The folder in the destination, in the form RelativePath describes, with what's known of the job in it
+             * @description The folder in the destination, in the form RelativePath describes, with what's known of the transfer in it
              *     (PathPattern), such as `videos/{channel}`: any of IReadOnlyList&lt;string&gt; DestinationRule.FolderNames. A folder of which
              *     nothing is known is left out. Empty for the destination itself.
              */
             folder?: string;
-            /** @description The sites its jobs are from, such as `youtube.com`, their subdomains with them; any where it's empty. */
+            /** @description The sites its transfers are from, such as `youtube.com`, their subdomains with them; any where it's empty. */
             sites?: string[];
-            /** @description What its jobs hold, by what takes most of their size; anything where it's empty. */
+            /** @description What its transfers hold, by what takes most of their size; anything where it's empty. */
             types?: components["schemas"]["FileType"][];
-            /** @description The labels of which its jobs have one; any or none where it's empty. */
+            /** @description The labels of which its transfers have one; any or none where it's empty. */
             labels?: string[];
             /** @description Whether it's used. */
             enabled?: boolean;
@@ -1526,8 +1526,8 @@ export interface components {
             name: string;
             /**
              * Format: uri
-             * @description The link to add a job for it by. A folder's has the files in the folder, as any folder's link has, so
-             *                 string AddJobRequest.Folder keeps its name
+             * @description The link to add a transfer for it by. A folder's has the files in the folder, as any folder's link has, so
+             *                 string AddTransferRequest.Folder keeps its name
              */
             link: string;
             /** @description Its files; a range names one by its place here (int DeviceRange.File) */
@@ -1555,36 +1555,36 @@ export interface components {
              */
             length: number;
         };
-        /** @description What an engine can do with its jobs, so the manager and the UI offer only that. */
+        /** @description What an engine can do with its transfers, so the manager and the UI offer only that. */
         EngineCapabilities: {
-            /** @description Jobs can be paused and resumed, continuing where they stopped. */
+            /** @description Transfers can be paused and resumed, continuing where they stopped. */
             pause?: boolean;
-            /** @description Jobs can change their own limits, also while they run. */
-            jobLimits?: boolean;
-            /** @description All jobs together can be limited, also while they run. */
+            /** @description Transfers can change their own limits, also while they run. */
+            transferLimits?: boolean;
+            /** @description All transfers together can be limited, also while they run. */
             engineLimits?: boolean;
-            /** @description Removing a job can also delete what it transferred. */
+            /** @description Removing a transfer can also delete what it transferred. */
             deleteData?: boolean;
-            /** @description Jobs can keep uploading after their content is complete, such as torrents that seed. */
+            /** @description Transfers can keep uploading after their content is complete, such as torrents that seed. */
             seeding?: boolean;
             /**
-             * @description The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri reference)), such
-             *     as a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't.
+             * @description The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri source)), such
+             *     as a video engine for a page of a site it doesn't list; it tries the link, and the transfer fails when it can't.
              */
             acceptsAnyLink?: boolean;
             /**
-             * @description Its jobs show what they're doing as views of their own (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken)), such as a
+             * @description Its transfers show what they're doing as views of their own (Task&lt;PluginView?&gt; IEngineTransfer.GetViewAsync(CancellationToken cancellationToken)), such as a
              *     torrent's peers and trackers, which the UIs ask for again and again while they show them.
              */
-            jobViews?: boolean;
+            transferViews?: boolean;
         };
         /** @description An engine, as a UI shows it. */
         EngineInfo: {
-            /** @description Its stable name, which each of its jobs has as string JobInfo.Engine, such as `bittorrent` */
+            /** @description Its stable name, which each of its transfers has as string TransferInfo.Engine, such as `bittorrent` */
             name: string;
             /** @description Its name, to show, such as `BitTorrent` */
             title: string;
-            /** @description What it can do with its jobs, such as pausing them or seeding. */
+            /** @description What it can do with its transfers, such as pausing them or seeding. */
             capabilities?: components["schemas"]["EngineCapabilities"];
             /** @description The id of the plugin it comes from, or `null` for Naqel's own. */
             pluginId?: null | string;
@@ -1608,7 +1608,7 @@ export interface components {
             description?: null | string;
         };
         /**
-         * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
+         * @description Something an engine has to say about itself or one of its transfers, such as its port or a torrent's peers, as data the
          *     UIs show as they show everything else: its kind says how its value reads, so sizes and rates read the
          *     same everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as
          *     `facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`.
@@ -1648,296 +1648,30 @@ export interface components {
              */
             destination?: null | string;
         };
-        /** @description What the resolver a job for a link would go to found out about it. */
+        /** @description What the resolver a transfer for a link would go to found out about it. */
         InspectedLink: {
             /** @description The resolver's name (string ResolverInfo.Name) */
             resolver: string;
             view: null | components["schemas"]["PluginView"];
         };
-        /** @description A link to look at before a job is added for it. */
+        /** @description A link to look at before a transfer is added for it. */
         InspectLinkRequest: {
             /**
              * Format: uri
              * @description The link
              */
-            reference: string;
+            source: string;
             /**
-             * @description The name of the resolver to look at it, as in string? AddJobRequest.Resolver; `null` for the first that
+             * @description The name of the resolver to look at it, as in string? AddTransferRequest.Resolver; `null` for the first that
              *     takes it.
              */
             resolver?: null | string;
-            /** @description What's chosen for the job so far, by the keys of the resolver's settings for a job; empty the first time. */
+            /** @description What's chosen for the transfer so far, by the keys of the resolver's settings for a transfer; empty the first time. */
             settings?: {
                 [key: string]: string;
             };
         };
         IReadOnlySetOfstring: string[];
-        /** @description Why a job failed, in the same terms as a failed transfer, whatever engine ran it. */
-        JobError: {
-            /** @description What kind of error it is */
-            kind: components["schemas"]["TransferErrorKind"];
-            /** @description What went wrong, for the user */
-            message: string;
-            /** @description Whether trying again later can succeed */
-            isTransient: boolean;
-            /**
-             * @description Which side of the transfer it's from, where that's known, such as the source for a site that wants a sign-in, and the
-             *     target for a storage that does.
-             */
-            side?: components["schemas"]["TransferSide"];
-            /**
-             * @description Its message's key in the catalogs of the plugin whose engine ran the job, which the UIs word in their
-             *     language; string JobError.Message is its English, shown where a language has none. `null` shows the English
-             *     everywhere.
-             */
-            key?: null | string;
-            /**
-             * @description How long to wait before trying again, when the other side says so, such as until a file host's limit resets. From
-             *     half a minute on, the job doesn't fail: it goes back to the queue, where it waits that long without holding a
-             *     place (DateTimeOffset? JobInfo.WaitsUntil), and is then tried again. An engine deals with shorter ones itself.
-             */
-            retryDelay?: null | string;
-            /** @description The arguments of its message, by name, as its English has them. */
-            arguments?: {
-                [key: string]: string;
-            };
-        };
-        /** @description One of several jobs that something couldn't be done with. */
-        JobFailure: {
-            /** @description The job */
-            jobId: string;
-            /** @description Why it couldn't */
-            error: components["schemas"]["NaqelError"];
-        };
-        /** @description One file of a job, such as one file of a folder or of a torrent. */
-        JobFile: {
-            /**
-             * @description Where it belongs within the job, in the form RelativePath describes; empty for a
-             *                 job of one file
-             */
-            path: string;
-            /** @description Its name, to show */
-            name: string;
-            /**
-             * Format: int64
-             * @description Its length in bytes, or `null` while unknown
-             */
-            length: null | number;
-            /**
-             * Format: int64
-             * @description The bytes of it moved so far
-             */
-            transferred: number;
-            /** @description Whether all of it was moved */
-            done: boolean;
-            /**
-             * @description Where it ended up once done, such as a file path or a URL, as
-             *                 `TransferResult.Location` says
-             */
-            location?: null | string;
-            /**
-             * @description The parts it moves over connections of their own while it's being transferred, for showing each part's
-             *     progress; empty when it isn't, or when its engine doesn't say.
-             */
-            parts?: components["schemas"]["JobPart"][];
-        };
-        /** @description The links a job's file comes from, besides the one the job was added with. */
-        JobFileLinks: {
-            /**
-             * @description Where the file belongs within the job, as string JobFile.Path; empty for a job of one file, or for
-             *                 links to all of the job
-             */
-            path: string;
-            /** @description The file's name, to show; empty for links to all of the job */
-            name: string;
-            /** @description The links, each what the one before led to */
-            links: components["schemas"]["SourceLink"][];
-        };
-        /** @description A job as the manager knows it, at a moment: what was added, where it stands, and what's kept with it. */
-        JobInfo: {
-            /** @description The manager's id for the job. */
-            id: string;
-            /**
-             * Format: uri
-             * @description What to transfer, as it was added.
-             */
-            reference: string;
-            /**
-             * Format: uri
-             * @description Where to put it.
-             */
-            destination: string;
-            /** @description The name of the engine that runs the job (string ITransferEngine.Name). */
-            engine: string;
-            /**
-             * @description The name of the resolver that says how to get at what the job transfers (string TransferResolver.Name), or the
-             *     engine's, when it takes the link itself.
-             */
-            resolver?: string;
-            /** @description Where the job stands. */
-            state?: components["schemas"]["JobState"];
-            /** @description What the engine last reported: progress, files, and the error of a failed job. */
-            progress?: components["schemas"]["JobSnapshot"];
-            /** @description The job's own limits. */
-            limits?: components["schemas"]["JobLimits"];
-            /** @description What the job's writes do when a file is there already. */
-            writeMode?: components["schemas"]["WriteMode"];
-            /**
-             * @description The job's own settings, by key, among its engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, as they were chosen when
-             *     it was added; one that isn't here is the engine's to decide.
-             */
-            settings?: {
-                [key: string]: string;
-            };
-            /** @description Labels the user gave the job, such as `work`, for grouping and filtering. */
-            labels?: components["schemas"]["IReadOnlySetOfstring"];
-            /**
-             * @description What it's called until its files say: what its engine learned (string? JobSnapshot.Title), or what it was called
-             *     as it was added (string? JobInfo.GivenTitle); `null` where neither is known.
-             */
-            title?: null | string;
-            /** @description What it was called as it was added, such as a video's title from the playlist it's from, or `null`. */
-            givenTitle?: null | string;
-            /** @description The id of the plugin that added the job (IJobs), or `null` for one the user added. */
-            addedBy?: null | string;
-            /**
-             * @description Whether it was added without a destination while the user had rules, which say where it goes, rather than the user
-             *     for this one.
-             */
-            byRules?: boolean;
-            /**
-             * @description The folder it was given of its own in its destination, such as one for all of a playlist's videos, or empty: also in
-             *     the destination the rules say, and deleted, once empty, with the last of its jobs.
-             */
-            folder?: string;
-            /**
-             * @description Whether it moves files from one storage location to another, or within one, rather than copying them: each original is
-             *     deleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never
-             *     deletes it.
-             */
-            move?: boolean;
-            /**
-             * @description The names of the locations the user may have moved its files to since it completed, beside the one it saved to
-             *     (string? SavedFile.LocationName).
-             */
-            movedTo?: string[];
-            /** @description The ids of the jobs its finished files continued as, such as a torrent's once its torrent file was there. */
-            continuedAs?: string[];
-            /** @description The id of the job whose finished file it continues, such as the download of its torrent file, or `null`. */
-            continuedFrom?: null | string;
-            /** @description Why a finished file another engine takes couldn't be continued, a line for each, or `null`. */
-            followUpProblem?: null | string;
-            /**
-             * @description Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of
-             *     Uri JobInfo.Reference and Uri JobInfo.Destination.
-             */
-            hasLinkPasswords?: boolean;
-            /**
-             * Format: date-time
-             * @description When the job was added.
-             */
-            added?: string;
-            /**
-             * Format: date-time
-             * @description When the job completed, or `null`.
-             */
-            completed?: null | string;
-            error?: null | components["schemas"]["JobError"];
-            /**
-             * Format: date-time
-             * @description When a JobState.Queued job is tried again, as the other side asked it to come back later
-             *     (TimeSpan? JobError.RetryDelay); it holds no place meanwhile, and resuming it tries it at once. `null`
-             *     for a job that waits only for its turn, or for its location (JobError? JobInfo.Error). A job isn't kept waiting through a restart, but tried again.
-             */
-            waitsUntil?: null | string;
-        };
-        /** @description Limits for one job, which can change while it runs. */
-        JobLimits: {
-            /**
-             * Format: int64
-             * @description The highest average rate in bytes per second, or 0 for no limit of the job's own.
-             */
-            maxBytesPerSecond?: number;
-            /**
-             * Format: int32
-             * @description How many connections the job may use at once, or `null` for the engine's default.
-             */
-            maxConnections?: null | number;
-        };
-        /** @description One part of a file being transferred, moved over a connection of its own. */
-        JobPart: {
-            /**
-             * Format: int64
-             * @description Where in the file it starts
-             */
-            start: number;
-            /**
-             * Format: int64
-             * @description How many bytes it has, or `null` for the rest of a file of unknown length
-             */
-            length: null | number;
-            /**
-             * Format: int64
-             * @description The bytes of it moved so far
-             */
-            transferred: number;
-            /** @description Whether it waits, runs, retries or is done */
-            state: components["schemas"]["PartState"];
-        };
-        /** @description What an engine says about one of its jobs at a moment. */
-        JobSnapshot: {
-            /** @description What the engine learned the content is called, such as a torrent's name, or `null` where it doesn't say. */
-            title?: null | string;
-            /** @description Where the job stands. */
-            state?: components["schemas"]["JobState"];
-            /**
-             * Format: int64
-             * @description The bytes moved so far, across all files.
-             */
-            transferred?: number;
-            /**
-             * Format: int64
-             * @description The bytes of all files, or `null` while any length is unknown.
-             */
-            total?: null | number;
-            /**
-             * Format: int64
-             * @description While the job is JobState.Checking, the bytes that were checked so far, across all files, for an engine
-             *     that says; otherwise `null`.
-             */
-            checked?: null | number;
-            /**
-             * Format: int64
-             * @description While the job is JobState.Saving, the bytes that are where it goes so far, across all files, for an engine
-             *     that says; otherwise `null`.
-             */
-            saved?: null | number;
-            /**
-             * Format: double
-             * @description The current rate in bytes per second.
-             */
-            rate?: number;
-            /** @description Whether every file is complete. It can be `true` while the job still runs, such as a torrent that seeds. */
-            contentComplete?: boolean;
-            /** @description The job's files, as far as they're known. */
-            files?: components["schemas"]["JobFile"][];
-            error?: null | components["schemas"]["JobError"];
-            /**
-             * @description What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says
-             *     something.
-             */
-            facts?: components["schemas"]["Fact"][];
-        };
-        /**
-         * @description Where a job stands. An engine reports the states that describe its work; the manager adds
-         *     JobState.Queued, which no engine reports.
-         * @enum {unknown}
-         */
-        JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Seeding" | "Completed" | "Failed" | "Saving";
-        /** @description What a job is doing now, as its engine shows it. */
-        JobView: {
-            view: null | components["schemas"]["PluginView"];
-        };
         /** @description The resolvers of one link. */
         LinkResolvers: {
             /**
@@ -1945,7 +1679,7 @@ export interface components {
              *                 link (bool ResolverInfo.AcceptsAnyLink) without knowing this one
              */
             names: string[];
-            /** @description The name of the one a job for it goes to while none is chosen, or `null` when none takes it */
+            /** @description The name of the one a transfer for it goes to while none is chosen, or `null` when none takes it */
             automatic: null | string;
         };
         /** @description Files and folders of a location that are read as one ZIP file. */
@@ -1981,7 +1715,7 @@ export interface components {
             total?: null | number;
             /**
              * @description The share or disk its folder was on, such as `10.0.0.2:/films`, where that isn't there now, or `null`.
-             *     Jobs that use the location wait until it's back, or the user goes on without it
+             *     Transfers that use the location wait until it's back, or the user goes on without it
              *     (Task&lt;LocationDetails&gt; ILocationOperations.UseWithoutMountAsync(string name, CancellationToken cancellationToken = default(CancellationToken))).
              */
             missing?: null | string;
@@ -1996,7 +1730,7 @@ export interface components {
             kind: string;
             /**
              * Format: uri
-             * @description How jobs refer to it, `location://name/`
+             * @description How transfers refer to it, `location://name/`
              */
             uri: string;
             /** @description What the user calls it, such as `Films on the NAS`, which the UIs show. */
@@ -2007,7 +1741,7 @@ export interface components {
             };
             /** @description The keys of the secret settings that are set, whose values aren't shown. */
             secrets?: string[];
-            /** @description Whether jobs can use it now; not when the plugin for its kind isn't loaded, for example. */
+            /** @description Whether transfers can use it now; not when the plugin for its kind isn't loaded, for example. */
             available?: boolean;
             /** @description Why it isn't available, or `null`. */
             problem?: null | string;
@@ -2027,7 +1761,7 @@ export interface components {
             isFolder: boolean;
             /**
              * Format: uri
-             * @description How a job refers to it, such as `location://media/photos/`; a folder's ends with `/`
+             * @description How a transfer refers to it, such as `location://media/photos/`; a folder's ends with `/`
              */
             uri: string;
             /**
@@ -2100,7 +1834,7 @@ export interface components {
             /** @description The versions of these contracts it supports. */
             contractVersions?: number[];
             /**
-             * @description Whether jobs may read and save local files anywhere, as on the desktop; otherwise only through storage
+             * @description Whether transfers may read and save local files anywhere, as on the desktop; otherwise only through storage
              *     locations, as on a server.
              */
             localFiles?: boolean;
@@ -2109,58 +1843,58 @@ export interface components {
         NaqelSettings: {
             /**
              * Format: int32
-             * @description How many jobs may transfer at once.
+             * @description How many transfers may run at once.
              */
-            maxActiveJobs?: number;
+            maxActiveTransfers?: number;
             /**
              * Format: int32
-             * @description How many jobs may transfer at once from one site, or 0 for no limit but int NaqelSettings.MaxActiveJobs, for sites
-             *     that let only so many run at once; the others wait, while jobs from other sites go on. A site's plugin can have a
+             * @description How many transfers may run at once from one site, or 0 for no limit but int NaqelSettings.MaxActiveTransfers, for sites
+             *     that let only so many run at once; the others wait, while transfers from other sites go on. A site's plugin can have a
              *     limit of its own.
              */
-            maxActiveJobsPerHost?: number;
+            maxActiveTransfersPerHost?: number;
             /**
              * Format: int32
-             * @description How many connections a new job uses at most, unless it says otherwise.
+             * @description How many connections a new transfer uses at most, unless it says otherwise.
              */
-            connectionsPerJob?: number;
+            connectionsPerTransfer?: number;
             /**
              * Format: int64
-             * @description The most bytes per second all jobs together may transfer, or 0 for no limit.
+             * @description The most bytes per second all transfers together may use, or 0 for no limit.
              */
             maxBytesPerSecond?: number;
             /**
              * Format: uri
-             * @description Where jobs save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or
+             * @description Where transfers save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or
              *     `null`.
              */
             defaultDestination?: null | string;
             /**
-             * @description Where jobs added without a destination go by what they are, such as videos into a folder of their own: the first
-             *     rule that's for a job says, once its engine knows what it holds, before anything is saved.
+             * @description Where transfers added without a destination go by what they are, such as videos into a folder of their own: the first
+             *     rule that's for a transfer says, once its engine knows what it holds, before anything is saved.
              */
             rules?: components["schemas"]["DestinationRule"][];
             /**
-             * @description What a new job's writes do when a file is there already, unless it says otherwise: keep both, the new file
+             * @description What a new transfer's writes do when a file is there already, unless it says otherwise: keep both, the new file
              *     under another name such as `a (1).txt`, replace it, or fail.
              */
             writeMode?: components["schemas"]["WriteMode"];
             /**
-             * @description The names of the resolvers (string ResolverInfo.Name) in the order a job goes to the first that takes its link,
+             * @description The names of the resolvers (string ResolverInfo.Name) in the order a transfer goes to the first that takes its link,
              *     while none is chosen for it; empty for Naqel's own order. One that isn't named, as its plugin is new, comes before
              *     Naqel's own, and a name nothing has now is kept for when its plugin is back.
              */
             resolverOrder?: string[];
             /**
-             * @description Whether a job's finished files that another resolver takes continue as its jobs, into the same
+             * @description Whether a transfer's finished files that another resolver takes continue as its transfers, into the same
              *     destination, such as a torrent file downloaded over HTTP as a torrent.
              */
             startFollowUps?: boolean;
             /**
              * @description Whether each file is read back once it's saved and compared with what was transferred, before it gets its name; what
-             *     differs is transferred again. A transfer takes longer for it, by about the time writing took. Files a job put in its
+             *     differs is transferred again. A transfer takes longer for it, by about the time writing took. Files a transfer put in its
              *     destination without copying them, and those of a torrent, whose pieces are checked anyway, aren't read back. It
-             *     takes effect for files whose transfer starts after.
+             *     takes effect for files begun after.
              */
             checkSavedFiles?: boolean;
             /**
@@ -2216,7 +1950,7 @@ export interface components {
         /** @description What's wanted of the files that can be sent. */
         NextDeviceRange: {
             range: null | components["schemas"]["DeviceRange"];
-            /** @description The ids nothing will ask for anymore, as their job was removed */
+            /** @description The ids nothing will ask for anymore, as their transfer was removed */
             forgotten: string[];
         };
         /** @description Which files can be sent. */
@@ -2231,7 +1965,7 @@ export interface components {
              */
             senderId?: null | string;
             /**
-             * @description Whether the files can't be sent from now on, as when the page that has them is closed; their jobs then wait at once, rather
+             * @description Whether the files can't be sent from now on, as when the page that has them is closed; their transfers then wait at once, rather
              *     than after a minute, and nothing is answered.
              */
             isLeaving?: boolean;
@@ -2522,8 +2256,8 @@ export interface components {
          * @description Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what
          *     they are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in
          *     it is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,
-         *     as the settings of a job added with it. An engine shows one for a link before a job is added for it
-         *     (Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a job while it runs (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken));
+         *     as the settings of a transfer added with it. An engine shows one for a link before a transfer is added for it
+         *     (Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri source, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a transfer while it runs (Task&lt;PluginView?&gt; IEngineTransfer.GetViewAsync(CancellationToken cancellationToken));
          *     a plugin's page is one (PluginPage).
          */
         PluginView: {
@@ -2547,7 +2281,7 @@ export interface components {
         PromptInfo: {
             /** @description Its id, for responding to it */
             id: string;
-            /** @description What's asked, and about which job */
+            /** @description What's asked, and about which transfer */
             request: components["schemas"]["PromptRequest"];
             /**
              * Format: date-time
@@ -2555,7 +2289,7 @@ export interface components {
              */
             opened: string;
             /**
-             * @description The id of the plugin whose catalogs word it: for a prompt about a job, the plugin of the job's
+             * @description The id of the plugin whose catalogs word it: for a prompt about a transfer, the plugin of the transfer's
              *     engine; for one while signing in, the plugin of the service. `null` where neither is known.
              */
             pluginId?: null | string;
@@ -2585,8 +2319,8 @@ export interface components {
             arguments?: {
                 [key: string]: string;
             };
-            /** @description The job it's about, if any; that job awaits the response (JobState.AwaitingResponse). */
-            jobId?: null | string;
+            /** @description The transfer it's about, if any; that transfer awaits the response (TransferStatus.AwaitingResponse). */
+            transferId?: null | string;
             /** @description Its buttons to respond with: those of its view's ActionsBlocks, but those that open a page. */
             responses?: null | components["schemas"]["ViewAction"][];
         };
@@ -2607,36 +2341,36 @@ export interface components {
         ReadOnlyMemoryOfbyte: string;
         /** @description A resolver, as a UI shows it. */
         ResolverInfo: {
-            /** @description Its stable name, which each of its jobs has as string JobInfo.Resolver, such as `real-debrid` */
+            /** @description Its stable name, which each of its transfers has as string TransferInfo.Resolver, such as `real-debrid` */
             name: string;
             /** @description Its name, to show, such as `Real-Debrid` */
             title: string;
-            /** @description The name of the engine that runs its jobs; its own name for an engine's own */
+            /** @description The name of the engine that runs its transfers; its own name for an engine's own */
             engine: string;
             /** @description The id of the plugin it comes from, or `null` for Naqel's own. */
             pluginId?: null | string;
             /**
-             * @description The service its links may need an account at (string ServiceInfo.Service), to sign in to for a job that failed for
+             * @description The service its links may need an account at (string ServiceInfo.Service), to sign in to for a transfer that failed for
              *     want of one: its plugin's own, or the websites' for one that asks sites with the user's sign-ins; `null` for none.
              */
             service?: null | string;
             /**
              * @description Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the
-             *     job fails when it can't.
+             *     transfer fails when it can't.
              */
             acceptsAnyLink?: boolean;
             /**
-             * @description What its engine needs of the storage its jobs save to. One that needs StorageNeeds.RandomAccess
+             * @description What its engine needs of the storage its transfers save to. One that needs StorageNeeds.RandomAccess
              *     transfers files in order, which can be slower, where a location hasn't it (StorageAbilities LocationInfo.Abilities) and
              *     for a link that's uploaded to.
              */
             needs?: components["schemas"]["StorageNeeds"];
             /**
-             * @description The settings a job of it can have of its own, such as a video's quality, chosen when it's added
-             *     (IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its engine's plugin's
+             * @description The settings a transfer of it can have of its own, such as a video's quality, chosen when it's added
+             *     (IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddTransferRequest.Settings); translated as `transferSettings.&lt;key&gt;.…` in its engine's plugin's
              *     catalogs.
              */
-            jobSettings?: components["schemas"]["SettingDefinition"][];
+            transferSettings?: components["schemas"]["SettingDefinition"][];
         };
         /** @description What to run one of a plugin's actions with. */
         RunPluginActionRequest: {
@@ -2667,7 +2401,7 @@ export interface components {
             /** @description The id of the plugin it comes from, whose catalogs word it. */
             pluginId?: null | string;
         };
-        /** @description Which resolver a job is to go to. */
+        /** @description Which resolver a transfer is to go to. */
         SetResolverRequest: {
             /** @description The resolver's name (string ResolverInfo.Name) */
             resolver: string;
@@ -2741,7 +2475,7 @@ export interface components {
             /**
              * @description Whether it's one most leave as it is, such as a video's file name: the UIs show it only once asked for more,
              *     and a transfer is added with it only where it was changed. Only for a transfer's own settings
-             *     (IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings).
+             *     (IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.TransferSettings).
              */
             advanced?: boolean;
         };
@@ -2779,7 +2513,7 @@ export interface components {
              * Format: uri
              * @description The link it's for, such as a transfer's that failed for want of an account, or `null`
              */
-            reference: null | string;
+            link: null | string;
         };
         /** @description A link that signs a browser in once. */
         SignInLink: {
@@ -2801,7 +2535,7 @@ export interface components {
             /** @description Whether the content itself is read from it, rather than another link that leads there */
             isDirect: boolean;
         };
-        /** @description How fast all jobs together went at a time. */
+        /** @description How fast all transfers together went at a time. */
         SpeedSample: {
             /**
              * Format: date-time
@@ -2810,7 +2544,7 @@ export interface components {
             time: string;
             /**
              * Format: double
-             * @description The speeds of the jobs that were transferring, together
+             * @description The speeds of the transfers that were transferring, together
              */
             bytesPerSecond: number;
         };
@@ -2852,8 +2586,8 @@ export interface components {
             pluginId?: null | string;
         };
         /**
-         * @description What an engine needs of the storage its jobs save to (StorageNeeds ITransferEngine.Needs). The manager finds the way from
-         *     it to each storage, and refuses a job for one there's no way to.
+         * @description What an engine needs of the storage its transfers save to (StorageNeeds ITransferEngine.Needs). The manager finds the way from
+         *     it to each storage, and refuses a transfer for one there's no way to.
          * @enum {unknown}
          */
         StorageNeeds: "Transfers" | "RandomAccess" | "LocalFolder";
@@ -2861,7 +2595,7 @@ export interface components {
         StoredFile: {
             /**
              * Format: uri
-             * @description The link to add a job for it by
+             * @description The link to add a transfer for it by
              */
             link: string;
         };
@@ -2915,16 +2649,282 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description Why a transfer failed, in the same terms as a TransferException, whatever engine ran it. */
+        TransferError: {
+            /** @description What kind of error it is */
+            kind: components["schemas"]["TransferErrorKind"];
+            /** @description What went wrong, for the user */
+            message: string;
+            /** @description Whether trying again later can succeed */
+            isTransient: boolean;
+            /**
+             * @description Which side of the transfer it's from, where that's known, such as the source for a site that wants a sign-in, and the
+             *     target for a storage that does.
+             */
+            side?: components["schemas"]["TransferSide"];
+            /**
+             * @description Its message's key in the catalogs of the plugin whose engine ran the transfer, which the UIs word in their
+             *     language; string TransferError.Message is its English, shown where a language has none. `null` shows the English
+             *     everywhere.
+             */
+            key?: null | string;
+            /**
+             * @description How long to wait before trying again, when the other side says so, such as until a file host's limit resets. From
+             *     half a minute on, the transfer doesn't fail: it goes back to the queue, where it waits that long without holding a
+             *     place (DateTimeOffset? TransferInfo.WaitsUntil), and is then tried again. An engine deals with shorter ones itself.
+             */
+            retryDelay?: null | string;
+            /** @description The arguments of its message, by name, as its English has them. */
+            arguments?: {
+                [key: string]: string;
+            };
+        };
         /**
          * @description What went wrong in a transfer.
          * @enum {unknown}
          */
         TransferErrorKind: "Unknown" | "NotFound" | "AccessDenied" | "Network" | "Timeout" | "Protocol" | "SourceChanged" | "Integrity" | "InsufficientStorage" | "AlreadyExists" | "Unsupported" | "Unauthorized" | "RateLimited" | "QuotaExceeded" | "Expired";
+        /** @description One of several transfers that something couldn't be done with. */
+        TransferFailure: {
+            /** @description The transfer */
+            transferId: string;
+            /** @description Why it couldn't */
+            error: components["schemas"]["NaqelError"];
+        };
+        /** @description One file of a transfer, such as one file of a folder or of a torrent. */
+        TransferFile: {
+            /**
+             * @description Where it belongs within the transfer, in the form RelativePath describes; empty for a
+             *                 transfer of one file
+             */
+            path: string;
+            /** @description Its name, to show */
+            name: string;
+            /**
+             * Format: int64
+             * @description Its length in bytes, or `null` while unknown
+             */
+            length: null | number;
+            /**
+             * Format: int64
+             * @description The bytes of it moved so far
+             */
+            transferred: number;
+            /** @description Whether all of it was moved */
+            done: boolean;
+            /**
+             * @description Where it ended up once done, such as a file path or a URL, as
+             *                 `TransferResult.Location` says
+             */
+            location?: null | string;
+            /**
+             * @description The parts it moves over connections of their own while it's being transferred, for showing each part's
+             *     progress; empty when it isn't, or when its engine doesn't say.
+             */
+            parts?: components["schemas"]["TransferPart"][];
+        };
+        /** @description The links a transfer's file comes from, besides the one the transfer was added with. */
+        TransferFileLinks: {
+            /**
+             * @description Where the file belongs within the transfer, as string TransferFile.Path; empty for a transfer of one file, or for
+             *                 links to all of the transfer
+             */
+            path: string;
+            /** @description The file's name, to show; empty for links to all of the transfer */
+            name: string;
+            /** @description The links, each what the one before led to */
+            links: components["schemas"]["SourceLink"][];
+        };
+        /** @description A transfer as the manager knows it, at a moment: what was added, where it stands, and what's kept with it. */
+        TransferInfo: {
+            /** @description The manager's id for the transfer. */
+            id: string;
+            /**
+             * Format: uri
+             * @description What to transfer, as it was added.
+             */
+            source: string;
+            /**
+             * Format: uri
+             * @description Where to put it.
+             */
+            destination: string;
+            /** @description The name of the engine that runs the transfer (string ITransferEngine.Name). */
+            engine: string;
+            /**
+             * @description The name of the resolver that says how to get at what the transfer moves (string TransferResolver.Name), or the
+             *     engine's, when it takes the link itself.
+             */
+            resolver?: string;
+            /** @description Where the transfer stands. */
+            state?: components["schemas"]["TransferStatus"];
+            /** @description What the engine last reported: progress, files, and the error of a failed transfer. */
+            progress?: components["schemas"]["TransferSnapshot"];
+            /** @description The transfer's own limits. */
+            limits?: components["schemas"]["TransferLimits"];
+            /** @description What the transfer's writes do when a file is there already. */
+            writeMode?: components["schemas"]["WriteMode"];
+            /**
+             * @description The transfer's own settings, by key, among its engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.TransferSettings, as they were chosen when
+             *     it was added; one that isn't here is the engine's to decide.
+             */
+            settings?: {
+                [key: string]: string;
+            };
+            /** @description Labels the user gave the transfer, such as `work`, for grouping and filtering. */
+            labels?: components["schemas"]["IReadOnlySetOfstring"];
+            /**
+             * @description What it's called until its files say: what its engine learned (string? TransferSnapshot.Title), or what it was called
+             *     as it was added (string? TransferInfo.GivenTitle); `null` where neither is known.
+             */
+            title?: null | string;
+            /** @description What it was called as it was added, such as a video's title from the playlist it's from, or `null`. */
+            givenTitle?: null | string;
+            /** @description The id of the plugin that added the transfer (ITransfers), or `null` for one the user added. */
+            addedBy?: null | string;
+            /**
+             * @description Whether it was added without a destination while the user had rules, which say where it goes, rather than the user
+             *     for this one.
+             */
+            byRules?: boolean;
+            /**
+             * @description The folder it was given of its own in its destination, such as one for all of a playlist's videos, or empty: also in
+             *     the destination the rules say, and deleted, once empty, with the last of its transfers.
+             */
+            folder?: string;
+            /**
+             * @description Whether it moves files from one storage location to another, or within one, rather than copying them: each original is
+             *     deleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the transfer never
+             *     deletes it.
+             */
+            move?: boolean;
+            /**
+             * @description The names of the locations the user may have moved its files to since it completed, beside the one it saved to
+             *     (string? SavedFile.LocationName).
+             */
+            movedTo?: string[];
+            /** @description The ids of the transfers its finished files continued as, such as a torrent's once its torrent file was there. */
+            continuedAs?: string[];
+            /** @description The id of the transfer whose finished file it continues, such as the download of its torrent file, or `null`. */
+            continuedFrom?: null | string;
+            /** @description Why a finished file another engine takes couldn't be continued, a line for each, or `null`. */
+            followUpProblem?: null | string;
+            /**
+             * @description Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of
+             *     Uri TransferInfo.Source and Uri TransferInfo.Destination.
+             */
+            hasLinkPasswords?: boolean;
+            /**
+             * Format: date-time
+             * @description When the transfer was added.
+             */
+            added?: string;
+            /**
+             * Format: date-time
+             * @description When the transfer completed, or `null`.
+             */
+            completed?: null | string;
+            error?: null | components["schemas"]["TransferError"];
+            /**
+             * Format: date-time
+             * @description When a TransferStatus.Queued transfer is tried again, as the other side asked it to come back later
+             *     (TimeSpan? TransferError.RetryDelay); it holds no place meanwhile, and resuming it tries it at once. `null`
+             *     for a transfer that waits only for its turn, or for its location (TransferError? TransferInfo.Error). A transfer isn't kept waiting through a restart, but tried again.
+             */
+            waitsUntil?: null | string;
+        };
+        /** @description Limits for one transfer, which can change while it runs. */
+        TransferLimits: {
+            /**
+             * Format: int64
+             * @description The highest average rate in bytes per second, or 0 for no limit of the transfer's own.
+             */
+            maxBytesPerSecond?: number;
+            /**
+             * Format: int32
+             * @description How many connections the transfer may use at once, or `null` for the engine's default.
+             */
+            maxConnections?: null | number;
+        };
+        /** @description One part of a file being transferred, moved over a connection of its own. */
+        TransferPart: {
+            /**
+             * Format: int64
+             * @description Where in the file it starts
+             */
+            start: number;
+            /**
+             * Format: int64
+             * @description How many bytes it has, or `null` for the rest of a file of unknown length
+             */
+            length: null | number;
+            /**
+             * Format: int64
+             * @description The bytes of it moved so far
+             */
+            transferred: number;
+            /** @description Whether it waits, runs, retries or is done */
+            state: components["schemas"]["PartState"];
+        };
         /**
          * @description Which side of a transfer an error came from.
          * @enum {unknown}
          */
         TransferSide: "Unknown" | "Source" | "Target" | "Engine";
+        /** @description What an engine says about one of its transfers at a moment. */
+        TransferSnapshot: {
+            /** @description What the engine learned the content is called, such as a torrent's name, or `null` where it doesn't say. */
+            title?: null | string;
+            /** @description Where the transfer stands. */
+            state?: components["schemas"]["TransferStatus"];
+            /**
+             * Format: int64
+             * @description The bytes moved so far, across all files.
+             */
+            transferred?: number;
+            /**
+             * Format: int64
+             * @description The bytes of all files, or `null` while any length is unknown.
+             */
+            total?: null | number;
+            /**
+             * Format: int64
+             * @description While the transfer is TransferStatus.Checking, the bytes that were checked so far, across all files, for an engine
+             *     that says; otherwise `null`.
+             */
+            checked?: null | number;
+            /**
+             * Format: int64
+             * @description While the transfer is TransferStatus.Saving, the bytes that are where it goes so far, across all files, for an engine
+             *     that says; otherwise `null`.
+             */
+            saved?: null | number;
+            /**
+             * Format: double
+             * @description The current rate in bytes per second.
+             */
+            rate?: number;
+            /** @description Whether every file is complete. It can be `true` while the transfer still runs, such as a torrent that seeds. */
+            contentComplete?: boolean;
+            /** @description The transfer's files, as far as they're known. */
+            files?: components["schemas"]["TransferFile"][];
+            error?: null | components["schemas"]["TransferError"];
+            /**
+             * @description What the engine has to say about the transfer, such as a torrent's peers and ratio; empty unless it says
+             *     something.
+             */
+            facts?: components["schemas"]["Fact"][];
+        };
+        /**
+         * @description Where a transfer stands. An engine reports the states that describe its work; the manager adds
+         *     TransferStatus.Queued, which no engine reports.
+         * @enum {unknown}
+         */
+        TransferStatus: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Seeding" | "Completed" | "Failed" | "Saving";
+        /** @description What a transfer is doing now, as its engine shows it. */
+        TransferView: {
+            view: null | components["schemas"]["PluginView"];
+        };
         /** @description A file or folder in a location's trash. */
         TrashedItem: {
             /** @description What it's restored or deleted for good by */
@@ -3018,7 +3018,7 @@ export interface components {
         /**
          * @description Buttons, such as a search's: pressing one asks the page again with what's typed in its fields
          *     (string? PageRequest.Action), or responds to a prompt (string? PromptResponse.Action). Only a page's and a
-         *     prompt's: a UI leaves them out of a link's view and a job's, where nothing would take the response.
+         *     prompt's: a UI leaves them out of a link's view and a transfer's, where nothing would take the response.
          */
         ViewBlockActionsBlock: {
             /** @enum {string} */
@@ -3037,8 +3037,8 @@ export interface components {
             facts: components["schemas"]["Fact"][];
         };
         /**
-         * @description Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's
-         *     IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, with the choices and the default that fit the link.
+         * @description Fields to fill in, drawn and checked as settings are: for a link's transfer, each has the key of one of the engine's
+         *     IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.TransferSettings, with the choices and the default that fit the link.
          */
         ViewBlockFieldsBlock: {
             /** @enum {string} */
@@ -3063,7 +3063,7 @@ export interface components {
         /**
          * @description Items to choose from, such as a torrent's files or a playlist's videos, as a list, or as a tree where items hold
          *     others, as folders do. What's chosen is the ids of the items chosen that hold none, separated by commas, kept as
-         *     string ItemsBlock.Key; for a link's job, that's one of the engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, a
+         *     string ItemsBlock.Key; for a link's transfer, that's one of the engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.TransferSettings, a
          *     SettingKind.Choice that's bool SettingDefinition.Multiple with no choices of its own.
          */
         ViewBlockItemsBlock: {
@@ -3071,16 +3071,16 @@ export interface components {
             type: "items";
             /** @description The key of what's chosen */
             key: string;
-            /** @description What the items are, in English, such as `Files`; worded as the setting string ItemsBlock.Key is, `jobSettings.&lt;key&gt;.title` for a job's */
+            /** @description What the items are, in English, such as `Files`; worded as the setting string ItemsBlock.Key is, `transferSettings.&lt;key&gt;.title` for a transfer's */
             title: string;
             /** @description The items, in order */
             items: components["schemas"]["ViewItem"][];
             /**
              * @description The keys of the view's fields that are about the items together, such as how many of a playlist's videos to download,
-             *     which a job for one item alone doesn't get.
+             *     which a transfer for one item alone doesn't get.
              */
             listSettings?: string[];
-            /** @description Whether there are more items than those listed, which only one job for all of them gets. */
+            /** @description Whether there are more items than those listed, which only one transfer for all of them gets. */
             hasMore?: boolean;
         };
         /**
@@ -3165,7 +3165,7 @@ export interface components {
              */
             link?: null | string;
             /**
-             * @description Where a job for all the items puts it, as a RelativePath, such as a folder of the playlist's name; empty
+             * @description Where a transfer for all the items puts it, as a RelativePath, such as a folder of the playlist's name; empty
              *     for the destination itself.
              */
             folder?: string;
@@ -3200,7 +3200,7 @@ export interface components {
              * @description All the bytes its disk or share has, or `null` where that isn't known.
              */
             total?: null | number;
-            problem?: null | components["schemas"]["JobError"];
+            problem?: null | components["schemas"]["TransferError"];
             /**
              * @description The one Naqel was started with, which the settings go back to with none of their own: a server's as it's configured, or
              *     `work` in Naqel's data folder.
@@ -3262,7 +3262,7 @@ export interface operations {
             };
         };
     };
-    ListJobs: {
+    ListTransfers: {
         parameters: {
             query?: never;
             header?: never;
@@ -3277,12 +3277,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobInfo"][];
+                    "application/json": components["schemas"]["TransferInfo"][];
                 };
             };
         };
     };
-    AddJob: {
+    AddTransfer: {
         parameters: {
             query?: never;
             header?: never;
@@ -3291,7 +3291,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AddJobRequest"];
+                "application/json": components["schemas"]["AddTransferRequest"];
             };
         };
         responses: {
@@ -3301,7 +3301,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobInfo"];
+                    "application/json": components["schemas"]["TransferInfo"];
                 };
             };
         };
@@ -3326,12 +3326,12 @@ export interface operations {
             };
         };
     };
-    GetJob: {
+    GetTransfer: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                transferId: string;
             };
             cookie?: never;
         };
@@ -3343,19 +3343,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobInfo"];
+                    "application/json": components["schemas"]["TransferInfo"];
                 };
             };
         };
     };
-    RemoveJob: {
+    RemoveTransfer: {
         parameters: {
             query?: {
                 deleteData?: boolean;
             };
             header?: never;
             path: {
-                jobId: string;
+                transferId: string;
             };
             cookie?: never;
         };
@@ -3370,7 +3370,7 @@ export interface operations {
             };
         };
     };
-    AddJobs: {
+    AddTransfers: {
         parameters: {
             query?: never;
             header?: never;
@@ -3379,7 +3379,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AddJobRequest"][];
+                "application/json": components["schemas"]["AddTransferRequest"][];
             };
         };
         responses: {
@@ -3389,7 +3389,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AddJobResult"][];
+                    "application/json": components["schemas"]["AddTransferResult"][];
                 };
             };
         };
@@ -3444,12 +3444,12 @@ export interface operations {
             };
         };
     };
-    SetJobResolver: {
+    SetTransferResolver: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                transferId: string;
             };
             cookie?: never;
         };
@@ -3468,12 +3468,12 @@ export interface operations {
             };
         };
     };
-    GetJobView: {
+    GetTransferView: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                transferId: string;
             };
             cookie?: never;
         };
@@ -3485,17 +3485,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobView"];
+                    "application/json": components["schemas"]["TransferView"];
                 };
             };
         };
     };
-    GetJobLinks: {
+    GetTransferLinks: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                transferId: string;
             };
             cookie?: never;
         };
@@ -3507,17 +3507,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobFileLinks"][];
+                    "application/json": components["schemas"]["TransferFileLinks"][];
                 };
             };
         };
     };
-    PauseJob: {
+    PauseTransfer: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                transferId: string;
             };
             cookie?: never;
         };
@@ -3532,12 +3532,12 @@ export interface operations {
             };
         };
     };
-    ResumeJob: {
+    ResumeTransfer: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                transferId: string;
             };
             cookie?: never;
         };
@@ -3552,7 +3552,7 @@ export interface operations {
             };
         };
     };
-    PauseJobs: {
+    PauseTransfers: {
         parameters: {
             query?: never;
             header?: never;
@@ -3571,12 +3571,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobFailure"][];
+                    "application/json": components["schemas"]["TransferFailure"][];
                 };
             };
         };
     };
-    ResumeJobs: {
+    ResumeTransfers: {
         parameters: {
             query?: never;
             header?: never;
@@ -3595,12 +3595,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobFailure"][];
+                    "application/json": components["schemas"]["TransferFailure"][];
                 };
             };
         };
     };
-    RemoveJobs: {
+    RemoveTransfers: {
         parameters: {
             query?: {
                 deleteData?: boolean;
@@ -3621,23 +3621,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobFailure"][];
+                    "application/json": components["schemas"]["TransferFailure"][];
                 };
             };
         };
     };
-    SetJobLimits: {
+    SetTransferLimits: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                transferId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["JobLimits"];
+                "application/json": components["schemas"]["TransferLimits"];
             };
         };
         responses: {
@@ -3650,12 +3650,12 @@ export interface operations {
             };
         };
     };
-    SetJobLabels: {
+    SetTransferLabels: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                transferId: string;
             };
             cookie?: never;
         };

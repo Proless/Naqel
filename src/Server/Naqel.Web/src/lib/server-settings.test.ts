@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { defaultLimit, mostInWorkFolder, transferErrors, transferFields, same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withTransfers, withWorkFolder, workFolderFields, type NaqelSettings, type WorkFolderInfo } from './server-settings'
 
 const settings: NaqelSettings = {
-  maxActiveJobs: 3,
-  maxActiveJobsPerHost: 0,
-  connectionsPerJob: 4,
+  maxActiveTransfers: 3,
+  maxActiveTransfersPerHost: 0,
+  connectionsPerTransfer: 4,
   maxBytesPerSecond: 0,
   defaultDestination: null,
   rules: [],
@@ -33,22 +33,22 @@ describe("Naqel's settings", () => {
   it('need at least one download and one connection, and a limit that is a whole number', () => {
     const fields = transferFields(settings)
     expect(transferErrors(fields)).toEqual({})
-    expect(transferErrors({ ...fields, maxActiveJobs: 0, connectionsPerJob: null, maxActiveJobsPerHost: 1.5, speedLimit: -1 })).toEqual({
-      maxActiveJobs: 'Enter at least 1.',
-      maxActiveJobsPerHost: 'Enter a whole number, or leave empty for unlimited.',
-      connectionsPerJob: 'Enter at least 1.',
+    expect(transferErrors({ ...fields, maxActiveTransfers: 0, connectionsPerTransfer: null, maxActiveTransfersPerHost: 1.5, speedLimit: -1 })).toEqual({
+      maxActiveTransfers: 'Enter at least 1.',
+      maxActiveTransfersPerHost: 'Enter a whole number, or leave empty for unlimited.',
+      connectionsPerTransfer: 'Enter at least 1.',
       speedLimit: 'Enter a whole number, or leave empty for unlimited.',
     })
-    expect(transferErrors({ ...fields, maxActiveJobs: 1.5 }).maxActiveJobs).toBe('Enter at least 1.')
+    expect(transferErrors({ ...fields, maxActiveTransfers: 1.5 }).maxActiveTransfers).toBe('Enter at least 1.')
   })
 
   it('send the fields with the rest kept as it was', () => {
-    const fields = { maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', writeMode: 'Fail' as const, startFollowUps: false, checkSavedFiles: true, userAgent: 'Mine/1.0' }
+    const fields = { maxActiveTransfers: 5, maxActiveTransfersPerHost: 2, connectionsPerTransfer: 8, speedLimit: 500, defaultDestination: 'location://films/', writeMode: 'Fail' as const, startFollowUps: false, checkSavedFiles: true, userAgent: 'Mine/1.0' }
     expect(withTransfers(settings, fields)).toEqual({
       ...settings,
-      maxActiveJobs: 5,
-      maxActiveJobsPerHost: 2,
-      connectionsPerJob: 8,
+      maxActiveTransfers: 5,
+      maxActiveTransfersPerHost: 2,
+      connectionsPerTransfer: 8,
       maxBytesPerSecond: 500_000,
       defaultDestination: 'location://films/',
       writeMode: 'Fail',
@@ -57,8 +57,8 @@ describe("Naqel's settings", () => {
       userAgent: 'Mine/1.0',
     })
     expect(withTransfers(settings, { ...fields, speedLimit: null }).maxBytesPerSecond).toBe(0)
-    expect(withTransfers(settings, { ...fields, maxActiveJobsPerHost: null }).maxActiveJobsPerHost).toBe(0)
-    expect(transferFields(settings).maxActiveJobsPerHost).toBeNull()
+    expect(withTransfers(settings, { ...fields, maxActiveTransfersPerHost: null }).maxActiveTransfersPerHost).toBe(0)
+    expect(transferFields(settings).maxActiveTransfersPerHost).toBeNull()
     expect(same(transferFields(withTransfers(settings, fields)), fields)).toBe(true)
   })
 

@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { JobInfo } from '../api/client'
+import type { TransferInfo } from '../api/client'
 import { DETAILS_FOR, useLocations } from './locations'
 
 // The server, as far as the locations need it: what it lists, and how often it was asked how much room each has
@@ -25,8 +25,8 @@ vi.mock('../api/client', async (original) => ({
 }))
 
 const location = (name: string, settings = {}, available = true) => ({ name, kind: 'folder', settings, available })
-const completed = (destination: string, reference = 'https://example.test/a', move = false) =>
-  ({ type: 'job', time: '', kind: 'Completed', job: { id: 'a', reference, destination, move } as JobInfo }) as const
+const completed = (destination: string, source = 'https://example.test/a', move = false) =>
+  ({ type: 'transfer', time: '', kind: 'Completed', transfer: { id: 'a', source, destination, move } as TransferInfo }) as const
 
 describe('what is in the locations', () => {
   it('changed where a transfer ended, and where a move took its files from', async () => {

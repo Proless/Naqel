@@ -21,14 +21,14 @@ public interface IPluginRegistry
     void AddStorageKind(StorageKind kind);
 
     /// <summary>
-    /// Adds an engine, for protocols such as BitTorrent. Engines are offered new jobs before Naqel's own.
+    /// Adds an engine, for protocols such as BitTorrent. Engines are offered new transfers before Naqel's own.
     /// </summary>
     void AddEngine(ITransferEngine engine);
 
     /// <summary>
-    /// Adds an observer of the jobs' events.
+    /// Adds an observer of the transfers' events.
     /// </summary>
-    void AddObserver(IJobObserver observer);
+    void AddObserver(ITransferObserver observer);
 
     /// <summary>
     /// Adds a way to sign in to a service, such as a cloud drive.
@@ -77,11 +77,11 @@ public interface IPluginRegistry
     void AddPage(PluginPage page, Func<PageRequest, CancellationToken, Task<PageResponse>> show);
 
     /// <summary>
-    /// Adds work of the plugin's own, such as watching a service for something new: it starts once Naqel is ready, its jobs and
+    /// Adds work of the plugin's own, such as watching a service for something new: it starts once Naqel is ready, its transfers and
     /// accounts with it, and runs until it's done, the plugin is unloaded or Naqel stops.
     /// </summary>
     /// <param name="run">The work, which ends soon after its token is canceled: Naqel waits ten seconds for it, and goes on
-    /// without it then. If the plugin stays after all, as a job started using it meanwhile, it's run again. What it throws is
+    /// without it then. If the plugin stays after all, as a transfer started using it meanwhile, it's run again. What it throws is
     /// shown with the plugin, and it isn't run again by itself.</param>
     void AddBackgroundWork(Func<CancellationToken, Task> run);
 }

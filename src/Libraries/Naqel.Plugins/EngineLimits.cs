@@ -1,7 +1,7 @@
 namespace Naqel.Plugins;
 
 /// <summary>
-/// Limits for all jobs of one engine together, which can change while they run.
+/// Limits for all transfers of one engine together, which can change while they run.
 /// </summary>
 public sealed record EngineLimits
 {
@@ -10,7 +10,7 @@ public sealed record EngineLimits
     /// </summary>
     public static EngineLimits None { get; } = new();
 
-    /// <summary>The highest combined rate of the engine's jobs in bytes per second, or 0 for no limit.</summary>
+    /// <summary>The highest combined rate of the engine's transfers in bytes per second, or 0 for no limit.</summary>
     public long MaxBytesPerSecond
     {
         get;

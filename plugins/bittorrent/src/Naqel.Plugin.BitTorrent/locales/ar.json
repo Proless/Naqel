@@ -40,7 +40,7 @@
       "description": "مساحة القرص للتورنتات المحفوظة في مواقع WebDAV والروابط."
     }
   },
-  "jobSettings": {
+  "transferSettings": {
     "files": { "title": "الملفات" }
   },
   "facts": {

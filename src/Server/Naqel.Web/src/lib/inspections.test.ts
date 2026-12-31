@@ -87,8 +87,8 @@ describe("what's chosen of a link's items", () => {
     drafts[0]!.value = 'audio'
 
     expect(transfersForEach('ytdlp', drafts, videos, ['1', '3'])).toEqual([
-      { reference: 'https://example.test/1', title: '1', folder: 'A list', resolver: 'ytdlp', settings: { ytdlp: { quality: 'audio' } } },
-      { reference: 'https://example.test/3', title: '3', folder: 'A list', resolver: 'ytdlp', settings: { ytdlp: { quality: 'audio' } } },
+      { source: 'https://example.test/1', title: '1', folder: 'A list', resolver: 'ytdlp', settings: { ytdlp: { quality: 'audio' } } },
+      { source: 'https://example.test/3', title: '3', folder: 'A list', resolver: 'ytdlp', settings: { ytdlp: { quality: 'audio' } } },
     ])
     expect(transfersForEach('ytdlp', drafts.slice(1), videos, ['2'])[0]!.settings).toBeUndefined()
     // What changes the list still can be chosen, such as the whole playlist

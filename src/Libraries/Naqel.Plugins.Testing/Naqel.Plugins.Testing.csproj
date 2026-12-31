@@ -3,7 +3,7 @@
 	<!-- What the tests of a plugin for the Naqel app need: Naqel as the plugin sees it, faked. For any test framework -->
 	<PropertyGroup>
 		<ImplicitUsings>enable</ImplicitUsings>
-		<Description>Tests plugins for the Naqel app: a fake Naqel that a plugin registers with, whose settings, entries, accounts, jobs and language a test sets, and a check of the plugin's translations. For any test framework.</Description>
+		<Description>Tests plugins for the Naqel app: a fake Naqel that a plugin registers with, whose settings, entries, accounts, transfers and language a test sets, and a check of the plugin's translations. For any test framework.</Description>
 		<PackageTags>naqel;plugin;testing</PackageTags>
 	</PropertyGroup>
 

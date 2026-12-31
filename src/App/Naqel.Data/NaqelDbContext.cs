@@ -5,7 +5,7 @@ namespace Naqel.Data;
 
 internal sealed class NaqelDbContext(DbContextOptions<NaqelDbContext> options) : DbContext(options)
 {
-    public DbSet<JobRow> Jobs => Set<JobRow>();
+    public DbSet<TransferRow> Transfers => Set<TransferRow>();
 
     public DbSet<EngineStateRow> EngineState => Set<EngineStateRow>();
 
@@ -19,18 +19,18 @@ internal sealed class NaqelDbContext(DbContextOptions<NaqelDbContext> options) :
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<JobRow>(job =>
+        modelBuilder.Entity<TransferRow>(transfer =>
         {
-            job.ToTable("Jobs");
-            job.HasKey(row => row.Position);
-            job.HasIndex(row => row.Id).IsUnique();
-            job.Property(row => row.State).HasConversion<string>();
-            job.Property(row => row.WriteMode).HasConversion<string>();
+            transfer.ToTable("Transfers");
+            transfer.HasKey(row => row.Position);
+            transfer.HasIndex(row => row.Id).IsUnique();
+            transfer.Property(row => row.State).HasConversion<string>();
+            transfer.Property(row => row.WriteMode).HasConversion<string>();
         });
         modelBuilder.Entity<EngineStateRow>(state =>
         {
             state.ToTable("EngineState");
-            state.HasKey(row => new { row.JobId, row.Key });
+            state.HasKey(row => new { row.TransferId, row.Key });
         });
         modelBuilder.Entity<SettingRow>(setting =>
         {

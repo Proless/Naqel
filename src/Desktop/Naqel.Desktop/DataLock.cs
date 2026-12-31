@@ -3,7 +3,7 @@ using Naqel.Data;
 namespace Naqel.Desktop;
 
 /// <summary>
-/// Keeps a second Naqel from running on the same data folder, which would run the same jobs twice: a file in the
+/// Keeps a second Naqel from running on the same data folder, which would run the same transfers twice: a file in the
 /// folder that only one process can hold open. The system lets it go when the process ends, however it ends.
 /// </summary>
 internal sealed class DataLock : IDisposable

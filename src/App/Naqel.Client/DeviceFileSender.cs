@@ -5,14 +5,14 @@ namespace Naqel.Client;
 
 /// <summary>
 /// Sends files of this computer to a Naqel that can't read them itself, for as long as it runs: it announces them, and answers each part
-/// a job there wants (<see cref="IDeviceFileOperations"/>), however often the connection breaks meanwhile.
+/// a transfer there wants (<see cref="IDeviceFileOperations"/>), however often the connection breaks meanwhile.
 /// </summary>
 /// <example>
 /// <code>
 /// await using var sender = new DeviceFileSender(client.DeviceFiles);
 /// foreach (var files in await sender.AddAsync(["/home/me/Trip"]))
 /// {
-///     await client.Jobs.AddAsync(new AddJobRequest(files.Link) { Destination = destination, Folder = files.IsFolder ? files.Name : "" });
+///     await client.Transfers.AddAsync(new AddTransferRequest(files.Link) { Destination = destination, Folder = files.IsFolder ? files.Name : "" });
 /// }
 /// </code>
 /// </example>
@@ -39,11 +39,11 @@ public sealed class DeviceFileSender : IAsyncDisposable
     public DeviceFileSender(IDeviceFileOperations operations) => _operations = operations ?? throw new ArgumentNullException(nameof(operations));
 
     /// <summary>
-    /// Announces files and folders of this computer, and sends them from now on as jobs want them.
+    /// Announces files and folders of this computer, and sends them from now on as transfers want them.
     /// </summary>
     /// <param name="paths">Their paths</param>
     /// <param name="cancellationToken">Stops announcing them</param>
-    /// <returns>Each of them, with the link to add a job for</returns>
+    /// <returns>Each of them, with the link to add a transfer for</returns>
     /// <exception cref="IOException">One can't be read</exception>
     /// <exception cref="NaqelException">Naqel doesn't take them</exception>
     public async Task<IReadOnlyList<DeviceFiles>> AddAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default)
@@ -88,7 +88,7 @@ public sealed class DeviceFileSender : IAsyncDisposable
     }
 
     /// <summary>
-    /// Stops sending; the jobs that still need the files wait until they're sent again.
+    /// Stops sending; the transfers that still need the files wait until they're sent again.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
@@ -111,7 +111,7 @@ public sealed class DeviceFileSender : IAsyncDisposable
         _changed.Dispose();
     }
 
-    // So the jobs don't wait a minute to see it
+    // So the transfers don't wait a minute to see it
     private async Task LeaveAsync()
     {
         using var limited = new CancellationTokenSource(LongestLeaving);

@@ -6,23 +6,23 @@ import { ensureLocations, screenshots, servers, settled } from './servers'
 // deleted waits in its trash
 test.use({ baseURL: servers.actions })
 
-type Job = { id: string; state: string; destination: string; progress: { files: { location: string | null }[] } }
-const jobOf = async (request: APIRequestContext, id: string) => (await (await request.get(`/api/v1/jobs/${id}`)).json()) as Job
+type Transfer = { id: string; state: string; destination: string; progress: { files: { location: string | null }[] } }
+const transferOf = async (request: APIRequestContext, id: string) => (await (await request.get(`/api/v1/transfers/${id}`)).json()) as Transfer
 const namesIn = async (request: APIRequestContext, path = '', location = 'e2e-files') =>
   ((await (await request.get(`/api/v1/locations/${location}/items?path=${encodeURIComponent(path)}`)).json()) as { path: string }[]).map((item) => item.path)
 
 /** Saves the test file into a folder of the location the tests tidy up. */
 async function save(request: APIRequestContext, folder: string, limits?: { maxBytesPerSecond: number }): Promise<string> {
-  const added = await request.post('/api/v1/jobs', { data: { reference: 'location://e2e-in/hello.bin', destination: `location://e2e-files/${folder}`, limits } })
+  const added = await request.post('/api/v1/transfers', { data: { source: 'location://e2e-in/hello.bin', destination: `location://e2e-files/${folder}`, limits } })
   expect(added.status()).toBe(201)
-  const { id } = (await added.json()) as Job
-  if (!limits) await expect.poll(async () => (await jobOf(request, id)).state, { timeout: 15_000 }).toBe('Completed')
+  const { id } = (await added.json()) as Transfer
+  if (!limits) await expect.poll(async () => (await transferOf(request, id)).state, { timeout: 15_000 }).toBe('Completed')
   return id
 }
 
 test.beforeEach(async ({ request }) => {
   await ensureLocations(request)
-  for (const job of (await (await request.get('/api/v1/jobs')).json()) as Job[]) await request.delete(`/api/v1/jobs/${job.id}?deleteData=true`)
+  for (const transfer of (await (await request.get('/api/v1/transfers')).json()) as Transfer[]) await request.delete(`/api/v1/transfers/${transfer.id}?deleteData=true`)
   await request.post('/api/v1/locations', { data: { name: 'e2e-files', kind: 'folder', settings: { path: `${servers.output}/files` } } })
   for (const path of await namesIn(request)) await request.post('/api/v1/locations/e2e-files/items/trash', { data: { path } })
   await request.delete('/api/v1/locations/e2e-files/trash')
@@ -63,7 +63,7 @@ test('files and folders are made, renamed, moved and deleted, and restored from 
   await renaming.getByLabel('Name').fill('old')
   await renaming.getByRole('button', { name: 'Rename' }).click()
   await expect(item(page, 'old')).toBeVisible()
-  expect((await jobOf(request, id)).destination).toBe('location://e2e-files/old/')
+  expect((await transferOf(request, id)).destination).toBe('location://e2e-files/old/')
 
   // Two at once into a folder found in a dialog
   await item(page, 'old').getByRole('checkbox').check()
@@ -129,8 +129,8 @@ test('files and folders are made, renamed, moved and deleted, and restored from 
   await expect(page.getByRole('button', { name: 'Empty trash' })).toBeDisabled()
 
   // The transfer still finds what it saved, to delete it with
-  expect((await jobOf(request, id)).progress.files[0]!.location).toContain('/files/sorted/old/hello.bin')
-  await request.delete(`/api/v1/jobs/${id}?deleteData=true`)
+  expect((await transferOf(request, id)).progress.files[0]!.location).toContain('/files/sorted/old/hello.bin')
+  await request.delete(`/api/v1/transfers/${id}?deleteData=true`)
   expect(await namesIn(request, 'sorted/old')).toEqual([])
 })
 

@@ -3,16 +3,16 @@ using Naqel.Storage;
 
 namespace Naqel.Data;
 
-// The tables, one class each. JSON columns hold what's never queried, such as a job's progress and labels.
+// The tables, one class each. JSON columns hold what's never queried, such as a transfer's progress and labels.
 
-internal sealed class JobRow
+internal sealed class TransferRow
 {
-    // The order jobs were added in
+    // The order transfers were added in
     public long Position { get; set; }
 
     public string Id { get; set; } = "";
 
-    public string Reference { get; set; } = "";
+    public string Source { get; set; } = "";
 
     public string Destination { get; set; } = "";
 
@@ -20,9 +20,9 @@ internal sealed class JobRow
 
     public string Resolver { get; set; } = "";
 
-    public string? EngineJobId { get; set; }
+    public string? EngineTransferId { get; set; }
 
-    public JobState State { get; set; }
+    public TransferStatus State { get; set; }
 
     public DateTimeOffset Added { get; set; }
 
@@ -45,7 +45,7 @@ internal sealed class JobRow
 
 internal sealed class EngineStateRow
 {
-    public string JobId { get; set; } = "";
+    public string TransferId { get; set; } = "";
 
     public string Key { get; set; } = "";
 

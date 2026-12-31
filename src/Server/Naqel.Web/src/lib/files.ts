@@ -1,8 +1,8 @@
-import type { JobInfo } from '../api/client'
+import type { TransferInfo } from '../api/client'
 import { t } from '../i18n'
 import { destinationIn, placeOf } from './destinations'
-import { jobName } from './format'
-import type { NewTransfer } from './jobs'
+import { transferName } from './format'
+import type { NewTransfer } from './transfers'
 
 /** A name in a folder, as a path; in the location itself for none. */
 export const pathIn = (folder: string, name: string) => [folder, name].filter(Boolean).join('/')
@@ -29,7 +29,7 @@ export function iconOf(item: { name: string; isFolder: boolean }): string {
 /** A file or folder picked to upload or copy: of a storage location, or of the computer the desktop app runs on. */
 export interface PickedItem {
   name: string
-  /** How a job reads it: location://… or file:… */
+  /** How a transfer reads it: location://… or file:… */
   uri: string
   isFolder: boolean
   /** How big it is in bytes, or null for a folder, or where that isn't known. */
@@ -60,7 +60,7 @@ export function transfersInto(items: readonly Item[], from: string, to: { locati
     return numbered
   }
   return items.map((item) => ({
-    reference: item.uri,
+    source: item.uri,
     destination: destinationIn(to.location, to.folder),
     folder: item.isFolder ? (from === to.location && folderOf(item.path) === to.folder ? free(item.name) : item.name) : undefined,
     resolver: 'naqel',
@@ -69,12 +69,12 @@ export function transfersInto(items: readonly Item[], from: string, to: { locati
 }
 
 /** The first transfer that seeds a file among things of a location, such as before they're moved; null for none. */
-export function seedingAmong(jobs: Iterable<JobInfo>, location: string, items: readonly Item[]): JobInfo | null {
-  for (const job of jobs) {
-    const place = job.state === 'Seeding' ? placeOf(job.destination) : null
+export function seedingAmong(transfers: Iterable<TransferInfo>, location: string, items: readonly Item[]): TransferInfo | null {
+  for (const transfer of transfers) {
+    const place = transfer.state === 'Seeding' ? placeOf(transfer.destination) : null
     if (place?.name !== location) continue
-    const paths = job.progress.files.map((file) => pathIn(place.folder, file.path || file.name))
-    if (paths.some((path) => items.some((item) => path === item.path || path.startsWith(`${item.path}/`)))) return job
+    const paths = transfer.progress.files.map((file) => pathIn(place.folder, file.path || file.name))
+    if (paths.some((path) => items.some((item) => path === item.path || path.startsWith(`${item.path}/`)))) return transfer
   }
   return null
 }
@@ -86,20 +86,20 @@ const shownPath = (shown: string): string => placeOf(shown)?.folder ?? shown.rep
  * The first transfer not yet completed that uses something among things of a location: that saves in it, has saved a file there, or
  * reads it. The server doesn't move those; it knows more, such as names a transfer's other files take, so it may still refuse others.
  */
-export function usingAmong(jobs: Iterable<JobInfo>, location: string, items: readonly Item[]): JobInfo | null {
+export function usingAmong(transfers: Iterable<TransferInfo>, location: string, items: readonly Item[]): TransferInfo | null {
   const has = (path: string) => items.some((item) => path === item.path || path.startsWith(`${item.path}/`))
-  for (const job of jobs) {
+  for (const transfer of transfers) {
     // One that waits to seed again, as after a restart, was completed before
-    const completed = job.state === 'Completed' || job.state === 'Seeding' || (job.state === 'Paused' && job.progress.contentComplete) || (job.state === 'Queued' && job.completed)
+    const completed = transfer.state === 'Completed' || transfer.state === 'Seeding' || (transfer.state === 'Paused' && transfer.progress.contentComplete) || (transfer.state === 'Queued' && transfer.completed)
     if (completed) continue
-    const from = placeOf(job.reference)
-    if (from?.name === location && (has(from.folder) || !from.folder || items.some((item) => item.path.startsWith(`${from.folder}/`)))) return job
-    const to = placeOf(job.destination)
+    const from = placeOf(transfer.source)
+    if (from?.name === location && (has(from.folder) || !from.folder || items.some((item) => item.path.startsWith(`${from.folder}/`)))) return transfer
+    const to = placeOf(transfer.destination)
     if (to?.name !== location) continue
-    if (has(to.folder)) return job
+    if (has(to.folder)) return transfer
     // Only what's there already, by the name it got, as another file may have the one it was to get
-    const saved = job.progress.files.filter((file) => file.done && file.location).map((file) => ({ path: pathIn(to.folder, file.path || file.name), shown: shownPath(file.location!) }))
-    if (saved.some(({ path, shown }) => (shown === path || shown.endsWith(`/${path}`)) && has(path))) return job
+    const saved = transfer.progress.files.filter((file) => file.done && file.location).map((file) => ({ path: pathIn(to.folder, file.path || file.name), shown: shownPath(file.location!) }))
+    if (saved.some(({ path, shown }) => (shown === path || shown.endsWith(`/${path}`)) && has(path))) return transfer
   }
   return null
 }
@@ -109,7 +109,7 @@ export function folderOfLink(link: string): PickedItem | null {
   if (!/^(file|location):/i.test(link) || !link.endsWith('/') || !URL.canParse(link)) return null
   // Not just the location's name
   if (new URL(link).pathname === '/') return null
-  return { name: jobName({ reference: link, progress: { files: [] } as never }), uri: link, isFolder: true, size: null }
+  return { name: transferName({ source: link, progress: { files: [] } as never }), uri: link, isFolder: true, size: null }
 }
 
 /**

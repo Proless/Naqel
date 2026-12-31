@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
-import type { JobInfo } from '../api/client'
+import type { TransferInfo } from '../api/client'
 import { useEnded } from '../stores/ended'
 import { useEndedNotices } from './useEndedNotices'
 import { useOpenDialog } from './useOpenDialogs'
@@ -26,8 +26,8 @@ describe('the notices of transfers that end', () => {
   const dialog = ref(false)
 
   function end(kind: 'Failed' | 'Completed', name: string, message = 'Not found'): void {
-    const job = { id: name, reference: `https://example.test/${name}`, state: kind, engine: 'naqel', progress: { files: [] }, error: kind === 'Failed' ? { key: null, message, arguments: {} } : null }
-    useEnded().take({ type: 'job', time: '', kind, job: job as unknown as JobInfo })
+    const transfer = { id: name, source: `https://example.test/${name}`, state: kind, engine: 'naqel', progress: { files: [] }, error: kind === 'Failed' ? { key: null, message, arguments: {} } : null }
+    useEnded().take({ type: 'transfer', time: '', kind, transfer: transfer as unknown as TransferInfo })
   }
 
   /** Closes a notice as its × does. */
@@ -78,7 +78,7 @@ describe('the notices of transfers that end', () => {
     await nextTick()
     expect(titles()).toEqual(['c.iso failed'])
 
-    useEnded().take({ type: 'job', time: '', kind: 'Removed', job: { id: 'c.iso', state: 'Failed' } as JobInfo })
+    useEnded().take({ type: 'transfer', time: '', kind: 'Removed', transfer: { id: 'c.iso', state: 'Failed' } as TransferInfo })
     await nextTick()
     expect(titles()).toEqual([])
   })

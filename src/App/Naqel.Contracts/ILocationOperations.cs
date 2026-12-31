@@ -4,7 +4,7 @@ using Naqel.Storage;
 namespace Naqel.Contracts;
 
 /// <summary>
-/// Storage locations: places set up once, by name, that jobs save to and read from as <c>location://name/</c>.
+/// Storage locations: places set up once, by name, that transfers save to and read from as <c>location://name/</c>.
 /// </summary>
 public interface ILocationOperations
 {
@@ -27,8 +27,8 @@ public interface ILocationOperations
 
     /// <summary>
     /// Changes a storage location: what happens when a file is already there, and its settings, which replace those it
-    /// had. A secret setting not given keeps its value; one given as empty has none. Its name and kind stay, as jobs
-    /// refer to it by name. Jobs that use it go on with the storage they had, and use the new one when they next need it.
+    /// had. A secret setting not given keeps its value; one given as empty has none. Its name and kind stay, as transfers
+    /// refer to it by name. Transfers that use it go on with the storage they had, and use the new one when they next need it.
     /// </summary>
     /// <exception cref="NaqelException">There's no such location (<see cref="NaqelErrorCode.NotFound"/>), its settings
     /// aren't valid (<see cref="NaqelErrorCode.InvalidArgument"/>), or no plugin offers its kind now
@@ -63,7 +63,7 @@ public interface ILocationOperations
 
     /// <summary>
     /// Goes on with a location's folder as it is, though the share or the disk it was on isn't there
-    /// (<see cref="LocationDetails.Missing"/>), such as once the user has moved it to another disk; the jobs that waited
+    /// (<see cref="LocationDetails.Missing"/>), such as once the user has moved it to another disk; the transfers that waited
     /// for that go on, too.
     /// </summary>
     /// <returns>Where the location is now</returns>
@@ -72,7 +72,7 @@ public interface ILocationOperations
     Task<LocationDetails> UseWithoutMountAsync(string name, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Removes a storage location. Jobs that save to it fail when they next need it.
+    /// Removes a storage location. Transfers that save to it fail when they next need it.
     /// </summary>
     Task RemoveAsync(string name, CancellationToken cancellationToken = default);
 
@@ -100,10 +100,10 @@ public interface ILocationOperations
 
     /// <summary>
     /// Moves or renames a file or folder within a storage location (<see cref="StorageAbilities.Move"/>), making the folders
-    /// on the way. Jobs keep in step: a completed one still finds its files, to delete them with it or to seed them.
+    /// on the way. Transfers keep in step: a completed one still finds its files, to delete them with it or to seed them.
     /// </summary>
     /// <returns>The file or folder where it is now</returns>
-    /// <exception cref="NaqelException">A job that isn't completed uses it (<see cref="NaqelErrorCode.InvalidState"/>), and
+    /// <exception cref="NaqelException">A transfer that isn't completed uses it (<see cref="NaqelErrorCode.InvalidState"/>), and
     /// as <see cref="CreateFolderAsync"/></exception>
     Task<LocationItem> MoveAsync(string name, MoveItemRequest request, CancellationToken cancellationToken = default);
 
@@ -113,7 +113,7 @@ public interface ILocationOperations
     /// (<see cref="StorageAbilities.Move"/>, <see cref="StorageAbilities.Delete"/>).
     /// </summary>
     /// <returns>What it is in the trash</returns>
-    /// <exception cref="NaqelException">A job that isn't completed uses it, or one still shares it
+    /// <exception cref="NaqelException">A transfer that isn't completed uses it, or one still shares it
     /// (<see cref="NaqelErrorCode.InvalidState"/>), and as <see cref="CreateFolderAsync"/></exception>
     Task<TrashedItem> TrashAsync(string name, string path, CancellationToken cancellationToken = default);
 
@@ -352,7 +352,7 @@ public sealed record TrashedItem(string Id, string Name, string Path, bool IsFol
 /// <param name="Name">Its name</param>
 /// <param name="Path">Its path in the location, such as <c>photos/2026</c>, which browses a folder</param>
 /// <param name="IsFolder">Whether it's a folder</param>
-/// <param name="Uri">How a job refers to it, such as <c>location://media/photos/</c>; a folder's ends with <c>/</c></param>
+/// <param name="Uri">How a transfer refers to it, such as <c>location://media/photos/</c>; a folder's ends with <c>/</c></param>
 public sealed record LocationItem(string Name, string Path, bool IsFolder, Uri Uri)
 {
     /// <summary>Its size in bytes, for a file whose size is known.</summary>
@@ -367,7 +367,7 @@ public sealed record LocationItem(string Name, string Path, bool IsFolder, Uri U
 /// </summary>
 /// <param name="Name">Its name in links, which stays</param>
 /// <param name="Kind">The kind of storage, such as <c>folder</c></param>
-/// <param name="Uri">How jobs refer to it, <c>location://name/</c></param>
+/// <param name="Uri">How transfers refer to it, <c>location://name/</c></param>
 public sealed record LocationInfo(string Name, string Kind, Uri Uri)
 {
     /// <summary>What the user calls it, such as <c>Films on the NAS</c>, which the UIs show.</summary>
@@ -379,7 +379,7 @@ public sealed record LocationInfo(string Name, string Kind, Uri Uri)
     /// <summary>The keys of the secret settings that are set, whose values aren't shown.</summary>
     public IReadOnlyList<string> Secrets { get; init; } = [];
 
-    /// <summary>Whether jobs can use it now; not when the plugin for its kind isn't loaded, for example.</summary>
+    /// <summary>Whether transfers can use it now; not when the plugin for its kind isn't loaded, for example.</summary>
     public bool Available { get; init; } = true;
 
     /// <summary>Why it isn't available, or <c>null</c>.</summary>
@@ -468,7 +468,7 @@ public sealed record LocationDetails
 
     /// <summary>
     /// The share or disk its folder was on, such as <c>10.0.0.2:/films</c>, where that isn't there now, or <c>null</c>.
-    /// Jobs that use the location wait until it's back, or the user goes on without it
+    /// Transfers that use the location wait until it's back, or the user goes on without it
     /// (<see cref="ILocationOperations.UseWithoutMountAsync"/>).
     /// </summary>
     public string? Missing { get; init; }

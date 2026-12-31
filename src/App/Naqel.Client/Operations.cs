@@ -4,65 +4,65 @@ using static Naqel.Client.ServerApi;
 
 namespace Naqel.Client;
 
-internal sealed class JobOperations(ServerApi api) : IJobOperations
+internal sealed class TransferOperations(ServerApi api) : ITransferOperations
 {
-    public Task<IReadOnlyList<JobInfo>> ListAsync(CancellationToken cancellationToken = default) =>
-        api.GetAsync<IReadOnlyList<JobInfo>>("jobs", cancellationToken);
+    public Task<IReadOnlyList<TransferInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<TransferInfo>>("transfers", cancellationToken);
 
     public Task<IReadOnlyList<SpeedSample>> GetSpeedHistoryAsync(CancellationToken cancellationToken = default) =>
-        api.GetAsync<IReadOnlyList<SpeedSample>>("jobs/speed", cancellationToken);
+        api.GetAsync<IReadOnlyList<SpeedSample>>("transfers/speed", cancellationToken);
 
-    public Task<JobInfo> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
-        api.GetAsync<JobInfo>($"jobs/{Segment(jobId)}", cancellationToken);
+    public Task<TransferInfo> GetAsync(string transferId, CancellationToken cancellationToken = default) =>
+        api.GetAsync<TransferInfo>($"transfers/{Segment(transferId)}", cancellationToken);
 
-    public Task<JobInfo> AddAsync(AddJobRequest request, CancellationToken cancellationToken = default) =>
-        api.SendAsync<JobInfo>(HttpMethod.Post, "jobs", request, cancellationToken);
+    public Task<TransferInfo> AddAsync(AddTransferRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<TransferInfo>(HttpMethod.Post, "transfers", request, cancellationToken);
 
-    public Task<IReadOnlyList<AddJobResult>> AddManyAsync(IReadOnlyList<AddJobRequest> requests, CancellationToken cancellationToken = default) =>
-        api.SendAsync<IReadOnlyList<AddJobResult>>(HttpMethod.Post, "jobs/batch", requests, cancellationToken);
+    public Task<IReadOnlyList<AddTransferResult>> AddManyAsync(IReadOnlyList<AddTransferRequest> requests, CancellationToken cancellationToken = default) =>
+        api.SendAsync<IReadOnlyList<AddTransferResult>>(HttpMethod.Post, "transfers/batch", requests, cancellationToken);
 
     public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) =>
-        api.SendAsync<InspectedLink>(HttpMethod.Post, "jobs/inspect", request, cancellationToken);
+        api.SendAsync<InspectedLink>(HttpMethod.Post, "transfers/inspect", request, cancellationToken);
 
     public Task<StoredFile> StoreFileAsync(string name, Stream content, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(content);
-        return api.SendAsync<StoredFile>(HttpMethod.Post, $"jobs/files?name={Value(name)}", content, cancellationToken);
+        return api.SendAsync<StoredFile>(HttpMethod.Post, $"transfers/files?name={Value(name)}", content, cancellationToken);
     }
 
-    public Task SetResolverAsync(string jobId, string resolver, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Put, $"jobs/{Segment(jobId)}/resolver", cancellationToken, new SetResolverRequest(resolver));
+    public Task SetResolverAsync(string transferId, string resolver, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Put, $"transfers/{Segment(transferId)}/resolver", cancellationToken, new SetResolverRequest(resolver));
 
-    public Task<JobView> GetViewAsync(string jobId, CancellationToken cancellationToken = default) =>
-        api.GetAsync<JobView>($"jobs/{Segment(jobId)}/view", cancellationToken);
+    public Task<TransferView> GetViewAsync(string transferId, CancellationToken cancellationToken = default) =>
+        api.GetAsync<TransferView>($"transfers/{Segment(transferId)}/view", cancellationToken);
 
-    public Task<IReadOnlyList<JobFileLinks>> GetLinksAsync(string jobId, CancellationToken cancellationToken = default) =>
-        api.GetAsync<IReadOnlyList<JobFileLinks>>($"jobs/{Segment(jobId)}/links", cancellationToken);
+    public Task<IReadOnlyList<TransferFileLinks>> GetLinksAsync(string transferId, CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<TransferFileLinks>>($"transfers/{Segment(transferId)}/links", cancellationToken);
 
-    public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Post, $"jobs/{Segment(jobId)}/pause", cancellationToken);
+    public Task PauseAsync(string transferId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, $"transfers/{Segment(transferId)}/pause", cancellationToken);
 
-    public Task<IReadOnlyList<JobFailure>> PauseManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default) =>
-        api.SendAsync<IReadOnlyList<JobFailure>>(HttpMethod.Post, "jobs/pause", jobIds, cancellationToken);
+    public Task<IReadOnlyList<TransferFailure>> PauseManyAsync(IReadOnlyCollection<string> transferIds, CancellationToken cancellationToken = default) =>
+        api.SendAsync<IReadOnlyList<TransferFailure>>(HttpMethod.Post, "transfers/pause", transferIds, cancellationToken);
 
-    public Task ResumeAsync(string jobId, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Post, $"jobs/{Segment(jobId)}/resume", cancellationToken);
+    public Task ResumeAsync(string transferId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, $"transfers/{Segment(transferId)}/resume", cancellationToken);
 
-    public Task<IReadOnlyList<JobFailure>> ResumeManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default) =>
-        api.SendAsync<IReadOnlyList<JobFailure>>(HttpMethod.Post, "jobs/resume", jobIds, cancellationToken);
+    public Task<IReadOnlyList<TransferFailure>> ResumeManyAsync(IReadOnlyCollection<string> transferIds, CancellationToken cancellationToken = default) =>
+        api.SendAsync<IReadOnlyList<TransferFailure>>(HttpMethod.Post, "transfers/resume", transferIds, cancellationToken);
 
-    public Task RemoveAsync(string jobId, bool deleteData = false, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Delete, $"jobs/{Segment(jobId)}?deleteData={(deleteData ? "true" : "false")}", cancellationToken);
+    public Task RemoveAsync(string transferId, bool deleteData = false, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Delete, $"transfers/{Segment(transferId)}?deleteData={(deleteData ? "true" : "false")}", cancellationToken);
 
-    public Task<IReadOnlyList<JobFailure>> RemoveManyAsync(IReadOnlyCollection<string> jobIds, bool deleteData = false, CancellationToken cancellationToken = default) =>
-        api.SendAsync<IReadOnlyList<JobFailure>>(HttpMethod.Post, $"jobs/remove?deleteData={(deleteData ? "true" : "false")}", jobIds, cancellationToken);
+    public Task<IReadOnlyList<TransferFailure>> RemoveManyAsync(IReadOnlyCollection<string> transferIds, bool deleteData = false, CancellationToken cancellationToken = default) =>
+        api.SendAsync<IReadOnlyList<TransferFailure>>(HttpMethod.Post, $"transfers/remove?deleteData={(deleteData ? "true" : "false")}", transferIds, cancellationToken);
 
-    public Task SetLimitsAsync(string jobId, JobLimits limits, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Put, $"jobs/{Segment(jobId)}/limits", cancellationToken, limits);
+    public Task SetLimitsAsync(string transferId, TransferLimits limits, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Put, $"transfers/{Segment(transferId)}/limits", cancellationToken, limits);
 
-    public Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Put, $"jobs/{Segment(jobId)}/labels", cancellationToken, labels.ToArray());
+    public Task SetLabelsAsync(string transferId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Put, $"transfers/{Segment(transferId)}/labels", cancellationToken, labels.ToArray());
 }
 
 internal sealed class LocationOperations(ServerApi api) : ILocationOperations
@@ -163,8 +163,8 @@ internal sealed class AccountOperations(ServerApi api) : IAccountOperations
     public Task<IReadOnlyList<ServiceInfo>> ListServicesAsync(CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<ServiceInfo>>("accounts/services", cancellationToken);
 
-    public Task<AccountInfo> SignInAsync(string service, Uri? reference = null, CancellationToken cancellationToken = default) =>
-        api.SendAsync<AccountInfo>(HttpMethod.Post, $"accounts/{Segment(service)}", new { reference }, cancellationToken);
+    public Task<AccountInfo> SignInAsync(string service, Uri? link = null, CancellationToken cancellationToken = default) =>
+        api.SendAsync<AccountInfo>(HttpMethod.Post, $"accounts/{Segment(service)}", new { link }, cancellationToken);
 
     public Task SignOutAsync(string service, string accountId, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"accounts/{Segment(service)}/{Segment(accountId)}", cancellationToken);

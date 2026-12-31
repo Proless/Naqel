@@ -7,7 +7,7 @@ using Naqel.Storage;
 namespace Naqel.Application;
 
 /// <summary>
-/// A file, or a folder with its files, of the user's device, as a storage jobs can read from while the device is there.
+/// A file, or a folder with its files, of the user's device, as a storage transfers can read from while the device is there.
 /// </summary>
 internal sealed class DeviceStorage : IStorage
 {
@@ -120,7 +120,7 @@ internal sealed class DeviceStorage : IStorage
             }
             if (!files.IsPresent)
             {
-                throw new JobErrorException(DeviceErrors.Absent(), TransferSide.Source);
+                throw new TransferErrorException(DeviceErrors.Absent(), TransferSide.Source);
             }
             var end = request.Range.Length is { } length ? Math.Min(_file.Size, request.Range.Start + length) : _file.Size;
             return Task.FromResult(new SourceRead(new RangesStream(files, index, request.Range.Start, end), info));
@@ -245,25 +245,25 @@ internal sealed class Device(TimeSpan longestAbsence, TimeProvider time)
 }
 
 /// <summary>
-/// What jobs that read from the user's device say. The UIs word it themselves, by its key.
+/// What transfers that read from the user's device say. The UIs word it themselves, by its key.
 /// </summary>
 internal static class DeviceErrors
 {
-    /// <summary>The key of the message of a job that waits for the device.</summary>
+    /// <summary>The key of the message of a transfer that waits for the device.</summary>
     public const string AbsentKey = "naqel.deviceFiles.absent";
 
     /// <summary>Its English.</summary>
     public const string AbsentText = "Waiting for your device";
 
-    /// <summary>The key of the message of a job whose file isn't on the device as it was.</summary>
+    /// <summary>The key of the message of a transfer whose file isn't on the device as it was.</summary>
     public const string ChangedKey = "naqel.deviceFiles.changed";
 
     /// <summary>Its English, with the file's <c>name</c>.</summary>
     public const string ChangedText = "{name} was changed, moved or deleted on your device";
 
-    public static JobError Absent() => new(TransferErrorKind.Network, AbsentText, IsTransient: true) { Key = AbsentKey };
+    public static TransferError Absent() => new(TransferErrorKind.Network, AbsentText, IsTransient: true) { Key = AbsentKey };
 
-    public static JobError Changed(string name) => new(TransferErrorKind.NotFound, ChangedText.Replace("{name}", name, StringComparison.Ordinal), IsTransient: false)
+    public static TransferError Changed(string name) => new(TransferErrorKind.NotFound, ChangedText.Replace("{name}", name, StringComparison.Ordinal), IsTransient: false)
     {
         Key = ChangedKey,
         Arguments = new Dictionary<string, string> { ["name"] = name }

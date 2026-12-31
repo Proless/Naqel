@@ -22,7 +22,7 @@ describe('a destination in a location', () => {
   })
 
   it('has the folders saved to before, the latest first, each once', () => {
-    const jobs = [
+    const transfers = [
       { destination: 'location://media/films/', added: '2026-01-01T00:00:00Z' },
       { destination: 'location://media/music/', added: '2026-01-02T00:00:00Z' },
       { destination: 'location://media/films/', added: '2026-01-03T00:00:00Z' },
@@ -31,8 +31,8 @@ describe('a destination in a location', () => {
       { destination: 'location://media/.naqel-trash/20260105000000-1-0123abcd/old/', added: '2026-01-05T00:00:00Z' },
       { destination: 'file:///home/me/', added: '2026-01-06T00:00:00Z' },
     ]
-    expect(recentFolders(jobs, 'media')).toEqual(['films', 'music'])
-    expect(recentFolders(jobs, 'media', 1)).toEqual(['films'])
-    expect(recentFolders(jobs, 'other')).toEqual([])
+    expect(recentFolders(transfers, 'media')).toEqual(['films', 'music'])
+    expect(recentFolders(transfers, 'media', 1)).toEqual(['films'])
+    expect(recentFolders(transfers, 'other')).toEqual([])
   })
 })

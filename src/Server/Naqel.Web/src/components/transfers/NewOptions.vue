@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { writeModes } from '../../lib/jobs'
+import { writeModes } from '../../lib/transfers'
 import { RULES, UPLOAD_LINK, useNewTransfer } from '../../stores/new-transfer'
 import { useResolvers } from '../../stores/resolvers'
 import LabelField from '../common/LabelField.vue'

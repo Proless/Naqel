@@ -1,21 +1,21 @@
-import type { JobInfo, JobState } from '../api/client'
+import type { TransferInfo, TransferStatus } from '../api/client'
 import { t } from '../i18n'
-import { jobName, isHeld } from './format'
+import { transferName, isHeld } from './format'
 import type { Group } from './groups'
 
-/** Whether a job can be paused now, as on the desktop. */
-export function canPause(state: JobState): boolean {
+/** Whether a transfer can be paused now, as on the desktop. */
+export function canPause(state: TransferStatus): boolean {
   return !(state === 'Paused' || state === 'Completed' || state === 'Seeding' || state === 'Failed')
 }
 
-/** Whether a job can be resumed, or tried again when it failed. */
-export function canResume(state: JobState): boolean {
+/** Whether a transfer can be resumed, or tried again when it failed. */
+export function canResume(state: TransferStatus): boolean {
   return state === 'Paused' || state === 'Failed'
 }
 
-/** Whether a job can be made to go on, also one that waits to be tried again, for its location or for a file, which is then tried now. */
-export function canContinue(job: JobInfo): boolean {
-  return canResume(job.state) || job.waitsUntil != null || isHeld(job)
+/** Whether a transfer can be made to go on, also one that waits to be tried again, for its location or for a file, which is then tried now. */
+export function canContinue(transfer: TransferInfo): boolean {
+  return canResume(transfer.state) || transfer.waitsUntil != null || isHeld(transfer)
 }
 
 /** The links in what was pasted, typed or dropped: one or more, split by lines or spaces, each once. */
@@ -33,9 +33,9 @@ export function parseLinks(text: string): { links: string[]; invalid: string[] }
   return { links, invalid }
 }
 
-export type JobSort = 'default' | 'newest' | 'oldest' | 'name' | 'size'
+export type TransferSort = 'default' | 'newest' | 'oldest' | 'name' | 'size'
 
-export const jobSorts: { value: JobSort; readonly label: string }[] = [
+export const transferSorts: { value: TransferSort; readonly label: string }[] = [
   { value: 'default', get label() { return t('transfers.sorts.default') } },
   { value: 'newest', get label() { return t('transfers.sorts.newest') } },
   { value: 'oldest', get label() { return t('transfers.sorts.oldest') } },
@@ -45,29 +45,29 @@ export const jobSorts: { value: JobSort; readonly label: string }[] = [
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-// When a job completed, or was added, as the server writes it: times written alike are in order as their text is
-const when = (job: JobInfo) => job.completed ?? job.added ?? ''
+// When a transfer completed, or was added, as the server writes it: times written alike are in order as their text is
+const when = (transfer: TransferInfo) => transfer.completed ?? transfer.added ?? ''
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-/** The jobs whose name or link has the search in it. */
-export function search(jobs: JobInfo[], text: string): JobInfo[] {
+/** The transfers whose name or link has the search in it. */
+export function search(transfers: TransferInfo[], text: string): TransferInfo[] {
   const needle = text.trim().toLocaleLowerCase()
-  return needle ? jobs.filter((job) => jobName(job).toLocaleLowerCase().includes(needle) || job.reference.toLocaleLowerCase().includes(needle)) : jobs
+  return needle ? transfers.filter((transfer) => transferName(transfer).toLocaleLowerCase().includes(needle) || transfer.source.toLocaleLowerCase().includes(needle)) : transfers
 }
 
 /**
- * The jobs of a group, given as they were added, in the order asked for. By default the next to start is the queue's first, and
+ * The transfers of a group, given as they were added, in the order asked for. By default the next to start is the queue's first, and
  * the newest every other group's.
  */
-export function arrange(jobs: readonly JobInfo[], group: Group, sort: JobSort): JobInfo[] {
-  const found = [...jobs]
+export function arrange(transfers: readonly TransferInfo[], group: Group, sort: TransferSort): TransferInfo[] {
+  const found = [...transfers]
   if (sort === 'default' && group === 'queue') return found
-  const size = (job: JobInfo) => job.progress.total ?? job.progress.transferred
+  const size = (transfer: TransferInfo) => transfer.progress.total ?? transfer.progress.transferred
   switch (sort) {
     case 'oldest':
       return found.sort((a, b) => order(when(a), when(b)))
     case 'name':
-      return found.sort((a, b) => collator.compare(jobName(a), jobName(b)))
+      return found.sort((a, b) => collator.compare(transferName(a), transferName(b)))
     case 'size':
       return found.sort((a, b) => size(b) - size(a))
     default:

@@ -3,12 +3,12 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
-/// The room a job's videos have in the work folder: what the one yt-dlp is at needs at most, from before it's downloaded until
+/// The room a transfer's videos have in the work folder: what the one yt-dlp is at needs at most, from before it's downloaded until
 /// it's whole, and what the whole ones are, until each is saved. So a playlist larger than the folder goes through it, as the
 /// next video is downloaded only once there's room for it.
 /// </summary>
-/// <param name="files">The job's files, of whose folder it is</param>
-internal sealed class VideoRoom(IJobFiles files) : IDisposable
+/// <param name="files">The transfer's files, of whose folder it is</param>
+internal sealed class VideoRoom(ITransferFiles files) : IDisposable
 {
     private readonly Lock _lock = new();
     // Of each file that's whole and not yet saved, by its path in the folder
@@ -17,12 +17,12 @@ internal sealed class VideoRoom(IJobFiles files) : IDisposable
     private TaskCompletionSource _freed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
-    /// Takes room for the next video, waiting for the job's own to be saved where there isn't enough before that.
+    /// Takes room for the next video, waiting for the transfer's own to be saved where there isn't enough before that.
     /// </summary>
     /// <param name="length">How much it needs at most, or <c>null</c> where nothing says it: then it waits until all of the
-    /// job's others are saved, and is the only one there</param>
+    /// transfer's others are saved, and is the only one there</param>
     /// <param name="cancellationToken">Stops waiting</param>
-    /// <exception cref="TransferException">There isn't enough, and none of it is the job's own: let the job fail with it, so it
+    /// <exception cref="TransferException">There isn't enough, and none of it is the transfer's own: let the transfer fail with it, so it
     /// waits; or there's never enough (<see cref="TransferErrorKind.InsufficientStorage"/>, not transient)</exception>
     public async Task TakeAsync(long? length, CancellationToken cancellationToken)
     {
@@ -36,11 +36,11 @@ internal sealed class VideoRoom(IJobFiles files) : IDisposable
 
     /// <summary>Has a video that's whole now keep only what it is.</summary>
     /// <param name="file">The video</param>
-    /// <param name="cancellationToken">Stops it, where the job's others aren't saved anymore</param>
+    /// <param name="cancellationToken">Stops it, where the transfer's others aren't saved anymore</param>
     public async Task KeepAsync(MadeFile file, CancellationToken cancellationToken)
     {
         // What it needed goes back first: what's written counts already, so there's room for that, or will be at once, where
-        // another of the job's was just deleted and its room not yet given back
+        // another of the transfer's was just deleted and its room not yet given back
         GiveBack();
         foreach (var part in file.Parts)
         {

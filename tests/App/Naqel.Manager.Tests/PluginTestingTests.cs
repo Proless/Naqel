@@ -38,18 +38,18 @@ public sealed class PluginTestingTests : IDisposable
     {
         var token = TestContext.Current.CancellationToken;
         await using var naqel = new FakeNaqel(_folder);
-        naqel.Downloads.Add(new Uri("https://files.test/a.bin"), [1, 2, 3, 4]);
-        var options = new DownloadOptions { Name = "Film.mkv" };
+        naqel.Http.Add(new Uri("https://files.test/a.bin"), [1, 2, 3, 4]);
+        var options = new HttpLinkOptions { Name = "Film.mkv" };
 
-        var source = ((IPluginContext)naqel).Downloads.SourceOf(new Uri("https://files.test/a.bin"), options);
+        var source = ((IPluginContext)naqel).Http.SourceOf(new Uri("https://files.test/a.bin"), options);
         using var read = await source.OpenReadAsync(new ReadRequest(new ByteRange(1, 2)), token);
         var content = new MemoryStream();
         await read.Content.CopyToAsync(content, token);
 
         Assert.Equal(("Film.mkv", 4), (read.Info.Name, read.Info.Length));
         Assert.Equal([2, 3], content.ToArray());
-        Assert.Equal([(new Uri("https://files.test/a.bin"), options)], naqel.Downloads.Asked);
-        var gone = await Assert.ThrowsAsync<TransferException>(() => naqel.Downloads.SourceOf(new Uri("https://files.test/b.bin")).GetInfoAsync(token));
+        Assert.Equal([(new Uri("https://files.test/a.bin"), options)], naqel.Http.Asked);
+        var gone = await Assert.ThrowsAsync<TransferException>(() => naqel.Http.SourceOf(new Uri("https://files.test/b.bin")).GetInfoAsync(token));
         Assert.Equal(TransferErrorKind.NotFound, gone.Kind);
     }
 

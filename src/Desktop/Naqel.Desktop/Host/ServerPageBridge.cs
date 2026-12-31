@@ -13,10 +13,10 @@ namespace Naqel.Desktop.Host;
 /// </summary>
 /// <param name="server">The server whose page it is</param>
 /// <param name="pickFolder">Lets the user pick a folder of this computer, under a title; <c>null</c> when none was picked</param>
-/// <param name="jobs">This computer's transfers</param>
+/// <param name="transfers">This computer's transfers</param>
 /// <param name="showTransfers">Shows them in place of the page</param>
 /// <param name="runScript">Runs a script in the page</param>
-internal sealed class ServerPageBridge(ServerConnection server, Func<string, Task<string?>> pickFolder, IJobOperations jobs, Func<Task> showTransfers, Func<PageBridge, string, Task> runScript) : PageBridge(runScript)
+internal sealed class ServerPageBridge(ServerConnection server, Func<string, Task<string?>> pickFolder, ITransferOperations transfers, Func<Task> showTransfers, Func<PageBridge, string, Task> runScript) : PageBridge(runScript)
 {
     private bool _picking;
 
@@ -61,7 +61,7 @@ internal sealed class ServerPageBridge(ServerConnection server, Func<string, Tas
             return null;
         }
         var destination = new Uri(DesktopBridge.FolderUri(folder));
-        var added = await jobs.AddManyAsync([.. request.Items.Select(item => new AddJobRequest(ServerFiles.LinkTo(server, request.Location, item.Path, item.IsFolder))
+        var added = await transfers.AddManyAsync([.. request.Items.Select(item => new AddTransferRequest(ServerFiles.LinkTo(server, request.Location, item.Path, item.IsFolder))
         {
             Destination = destination,
             Folder = item.IsFolder ? item.Path[(item.Path.LastIndexOf('/') + 1)..] : "",

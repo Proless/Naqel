@@ -10,7 +10,7 @@ using Naqel.Storage;
 
 namespace Naqel.Server.Tests;
 
-// The contracts: where jobs go by the rules
+// The contracts: where transfers go by the rules
 public sealed partial class NaqelContractTests
 {
     private static Task RulesAsync(INaqel naqel, params DestinationRule[] rules) => Task.Run(async () =>
@@ -19,7 +19,7 @@ public sealed partial class NaqelContractTests
     private string[] Saved() => [.. Directory.GetFiles(Downloads, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Downloads, file).Replace('\\', '/')).Order(StringComparer.Ordinal)];
 
     [Fact]
-    public async Task A_job_without_a_destination_goes_where_the_first_rule_for_it_says_once_whats_in_it_is_known()
+    public async Task A_transfer_without_a_destination_goes_where_the_first_rule_for_it_says_once_whats_in_it_is_known()
     {
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
@@ -29,11 +29,11 @@ public sealed partial class NaqelContractTests
             new DestinationRule(ToDownloads) { Types = [FileType.Video, FileType.Audio], Folder = "media/{channel}" });
         await using var events = new EventRecorder(naqel);
 
-        async Task<JobInfo> DoneAsync(string file, Uri? destination = null, params string[] labels)
+        async Task<TransferInfo> DoneAsync(string file, Uri? destination = null, params string[] labels)
         {
-            var added = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/" + file, "x"))) { Destination = destination, Labels = labels }, Token);
+            var added = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri(WriteFile("in/" + file, "x"))) { Destination = destination, Labels = labels }, Token);
             await CompletedAsync(naqel, added.Id);
-            return await naqel.Jobs.GetAsync(added.Id, Token);
+            return await naqel.Transfers.GetAsync(added.Id, Token);
         }
         // Nothing is known of a channel, so there's no folder for it
         var film = await DoneAsync("film.MKV");
@@ -44,13 +44,13 @@ public sealed partial class NaqelContractTests
 
         Assert.Equal(["media/film.MKV", "mine/song.mp3", "picture.jpg", "Work/Documents/report.pdf"], Saved().Order(StringComparer.OrdinalIgnoreCase));
         Assert.Equal(["location://downloads/media/", "location://downloads/Work/Documents/", "location://downloads/", "location://downloads/mine/"],
-            new[] { film, report, picture, chosen }.Select(job => job.Destination.AbsoluteUri));
-        Assert.Equal([true, true, true, false], new[] { film, report, picture, chosen }.Select(job => job.ByRules));
+            new[] { film, report, picture, chosen }.Select(transfer => transfer.Destination.AbsoluteUri));
+        Assert.Equal([true, true, true, false], new[] { film, report, picture, chosen }.Select(transfer => transfer.ByRules));
         // The UIs hear of where it goes as the rules say it
-        await events.WaitForAsync<JobChanged>(e => e.Job.Id == film.Id && e.Kind == JobEventKind.DataChanged && e.Job.Destination == film.Destination, "it said where it goes");
+        await events.WaitForAsync<TransferChanged>(e => e.Transfer.Id == film.Id && e.Kind == TransferEventKind.DataChanged && e.Transfer.Destination == film.Destination, "it said where it goes");
 
         // Removed with its files, it's found where the rules had it go
-        await naqel.Jobs.RemoveAsync(film.Id, deleteData: true, Token);
+        await naqel.Transfers.RemoveAsync(film.Id, deleteData: true, Token);
         Assert.DoesNotContain("media/film.MKV", Saved());
     }
 
@@ -70,7 +70,7 @@ public sealed partial class NaqelContractTests
 
         foreach (var link in new[] { "files.example.com/a.bin", "example.com/b.bin", "notexample.com/c.bin" })
         {
-            await CompletedAsync(naqel, (await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("slow://" + link)), Token)).Id);
+            await CompletedAsync(naqel, (await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("slow://" + link)), Token)).Id);
         }
 
         Assert.Equal(["example.com"], (await naqel.Settings.GetAsync(Token)).Rules[0].Sites);
@@ -88,7 +88,7 @@ public sealed partial class NaqelContractTests
         Assert.Equal("settings.ruleFolder", await KeyOfAsync(() => RulesAsync(naqel, new DestinationRule(media) { Folder = "a/../b" })));
         Assert.Equal("settings.ruleName", await KeyOfAsync(() => RulesAsync(naqel, new DestinationRule(media) { Folder = "{nothing}" })));
         Assert.Equal("settings.ruleSite", await KeyOfAsync(() => RulesAsync(naqel, new DestinationRule(media) { Sites = ["not a site"] })));
-        Assert.Equal("jobs.noSuchLocation", await KeyOfAsync(() => RulesAsync(naqel, new DestinationRule(new Uri("location://nowhere/")))));
+        Assert.Equal("transfers.noSuchLocation", await KeyOfAsync(() => RulesAsync(naqel, new DestinationRule(new Uri("location://nowhere/")))));
         Assert.Empty((await naqel.Settings.GetAsync(Token)).Rules);
 
         await RulesAsync(naqel, new DestinationRule(new Uri("location://media/all")) { Folder = " films / {title}/ ", Types = [FileType.Video, FileType.Video], Labels = [" a ", "A", ""] });

@@ -62,7 +62,7 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s prom
         key: 'prompts.example',
         title: 'Sign in to Example Video',
         arguments: {},
-        jobId: null,
+        transferId: null,
         view: {
           title: null,
           image: '',

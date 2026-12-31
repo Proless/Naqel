@@ -106,12 +106,12 @@ public sealed class YtDlpPluginTests : IDisposable
 
         var engine = Assert.Single(plugin.Registrations.Engines);
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));
-        Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AcceptsAnyLink = true }, engine.Capabilities);
+        Assert.Equal(new EngineCapabilities { Pause = true, TransferLimits = true, EngineLimits = true, DeleteData = true, AcceptsAnyLink = true }, engine.Capabilities);
         // A transfer's own: those whose choices depend on the video have none here
         Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist", "videos", "from", "to",
-            "tabs", "first", "leaveOut", "since", "languages", "codec", "audioLanguage", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"], engine.JobSettings.Select(setting => setting.Key));
+            "tabs", "first", "leaveOut", "since", "languages", "codec", "audioLanguage", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"], engine.TransferSettings.Select(setting => setting.Key));
         Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles", "videos", "audioLanguage"],
-            engine.JobSettings.Where(setting => setting.Kind == SettingKind.Choice && setting.Choices.Count == 0).Select(setting => setting.Key));
+            engine.TransferSettings.Where(setting => setting.Kind == SettingKind.Choice && setting.Choices.Count == 0).Select(setting => setting.Key));
         // The sites come with it, before yt-dlp is there to say them
         Assert.True(engine.CanHandle(new Uri("https://www.arte.tv/en/videos/088501-000-A/mexico/")));
         Assert.False(engine.CanHandle(new Uri("https://drive.google.com/file/d/0ByeS4oOUV-49Zzh4R1J6R09zazQ/view")));

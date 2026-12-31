@@ -31,10 +31,10 @@ public sealed class StoppingTests
             async () =>
             {
                 await Task.Delay(100);
-                stopped.Add("the jobs");
+                stopped.Add("the transfers");
             });
 
-        Assert.Equal(["the jobs"], stopped);
+        Assert.Equal(["the transfers"], stopped);
         Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3));
         blocked.Set();
     }

@@ -1,7 +1,7 @@
 namespace Naqel.Plugins;
 
 /// <summary>
-/// Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
+/// Something an engine has to say about itself or one of its transfers, such as its port or a torrent's peers, as data the
 /// UIs show as they show everything else: its kind says how its value reads, so sizes and rates read the
 /// same everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as
 /// <c>facts.&lt;key&gt;.title</c> and <c>facts.&lt;key&gt;.values.&lt;text&gt;</c>.

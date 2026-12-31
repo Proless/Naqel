@@ -8,7 +8,7 @@ import { parseLinks } from '../lib/actions'
 import { isOfDevice, placeholderOf, type DeviceEntry } from '../lib/device-files'
 import { messageOf } from '../lib/errors'
 import { folderOfLink, uploadLink, type PickedItem } from '../lib/files'
-import { typeOf, type NewTransfer, type TransferType, type WriteMode } from '../lib/jobs'
+import { typeOf, type NewTransfer, type TransferType, type WriteMode } from '../lib/transfers'
 import { nameOf, notAdded, totalSize, withItems, type NewItem } from '../lib/new-transfers'
 import { placeOf } from '../lib/destinations'
 import { choiceSize } from '../lib/inspections'
@@ -37,7 +37,7 @@ const MOST_STORED = 20_000_000
  * chosen starts from the settings, until it's chosen here, so nothing that loads later undoes a choice.
  */
 export const useNewTransfer = defineStore('new-transfer', () => {
-  const transfers = useTransfers()
+  const store = useTransfers()
   const settings = useSettings()
   const server = useServer()
   const locations = useLocations()
@@ -52,7 +52,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   const text = ref('')
   const items = ref<NewItem[]>([])
   const problem = ref<string | null>(null)
-  const links = computed(() => items.value.filter((item) => !item.file).map((item) => item.reference))
+  const links = computed(() => items.value.filter((item) => !item.file).map((item) => item.source))
 
   // Where they go: where the rules say, once there are some, or the default location, or the first there is
   const hasRules = computed(() => settings.current?.rules.some((rule) => rule.enabled) ?? false)
@@ -84,7 +84,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     if (resolver.value && known.value && !resolverNames.value.includes(resolver.value)) resolver.value = undefined
   })
   // Each link's resolver looks at it, and asks for its transfer with a form of its own, such as a video's qualities
-  const { stateOf, look, isPage, offerOf, ask, transfersOf, unchosen } = useLinkInspections(links, resolver, { takersOf, automaticOf }, (link) => items.value.find((item) => item.reference === link)?.resolver)
+  const { stateOf, look, isPage, offerOf, ask, transfersOf, unchosen } = useLinkInspections(links, resolver, { takersOf, automaticOf }, (link) => items.value.find((item) => item.source === link)?.resolver)
 
   // One chosen for all is for those handed over for another, too
   watch(resolver, () => (items.value = items.value.map((item) => ({ ...item, resolver: undefined }))), { flush: 'sync' })
@@ -97,7 +97,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     const { links: found, invalid } = parseLinks(some ?? text.value)
     // One that's there already goes to the resolver it's handed over for now
     if (by) found.filter((link) => stateOf(link) && stateOf(link)!.asked !== by).forEach((link) => ask(link, by))
-    items.value = withItems(items.value, found.map((reference) => ({ reference, resolver: by, file: (!by && folderOfLink(reference)) || undefined })))
+    items.value = withItems(items.value, found.map((source) => ({ source, resolver: by, file: (!by && folderOfLink(source)) || undefined })))
     text.value = [some === undefined ? '' : text.value.trim(), ...invalid].filter(Boolean).join(' ')
     if (invalid.length > 0) problem.value = t('transfers.adding.notALink', { text: invalid[0]! })
     return invalid.length === 0
@@ -127,7 +127,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     storing.value = true
     try {
       const openers = await openersAt(files.map(({ uri, isFolder }) => (isFolder ? null : uri)))
-      items.value = withItems(items.value, files.map((file, i) => ({ reference: file.uri, file: openers[i] ? undefined : file })))
+      items.value = withItems(items.value, files.map((file, i) => ({ source: file.uri, file: openers[i] ? undefined : file })))
     } catch (failure) {
       problem.value = messageOf(failure)
     } finally {
@@ -163,10 +163,10 @@ export const useNewTransfer = defineStore('new-transfer', () => {
       storing.value = false
     }
   }
-  const opened = async (device: DeviceEntry, opener: string): Promise<NewItem> => ({ reference: await transfers.storeFile(device.files[0]!.file), device, opener })
+  const opened = async (device: DeviceEntry, opener: string): Promise<NewItem> => ({ source: await store.storeFile(device.files[0]!.file), device, opener })
   const itself = (device: DeviceEntry, opener?: string): NewItem => {
-    const reference = placeholderOf(device)
-    return { reference, device, opener, file: { name: device.name, uri: reference, isFolder: device.isFolder, size: device.size } }
+    const source = placeholderOf(device)
+    return { source, device, opener, file: { name: device.name, uri: source, isFolder: device.isFolder, size: device.size } }
   }
 
   /** Has a file of this device that a resolver opens be transferred itself, or opened again. */
@@ -176,7 +176,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     storing.value = true
     try {
       const other = item.file ? await opened(device, opener) : itself(device, opener)
-      items.value = items.value.map((each) => (each.reference === item.reference ? other : each))
+      items.value = items.value.map((each) => (each.source === item.source ? other : each))
     } catch (failure) {
       problem.value = messageOf(failure)
     } finally {
@@ -184,12 +184,12 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     }
   }
 
-  function remove(reference: string): void {
-    items.value = items.value.filter((item) => item.reference !== reference)
+  function remove(source: string): void {
+    items.value = items.value.filter((item) => item.source !== source)
   }
 
   // Not one another resolver opens, such as a torrent file, nor a whole location
-  const isMovable = (item: NewItem): boolean => Boolean(placeOf(item.reference)?.folder) && resolverOf(item) === 'naqel'
+  const isMovable = (item: NewItem): boolean => Boolean(placeOf(item.source)?.folder) && resolverOf(item) === 'naqel'
   /** Whether there's a choice to move: files or folders of a location, going to a location. */
   const canMove = computed(() => placeOf(to.value) !== null && items.value.some(isMovable))
   const move = computed({ get: () => canMove.value && wantsMove.value, set: (on: boolean) => (wantsMove.value = on) })
@@ -199,22 +199,22 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   const planned = computed(() =>
     items.value.map((item) => {
       const transfers: NewTransfer[] = item.file
-        ? [{ reference: item.reference, folder: item.file.isFolder ? item.file.name : undefined, resolver: 'naqel' }]
-        : transfersOf(item.reference).map((transfer) => ({ ...transfer, resolver: transfer.resolver ?? resolver.value }))
+        ? [{ source: item.source, folder: item.file.isFolder ? item.file.name : undefined, resolver: 'naqel' }]
+        : transfersOf(item.source).map((transfer) => ({ ...transfer, resolver: transfer.resolver ?? resolver.value }))
       return { item, transfers: isMoved(item) ? transfers.map((transfer) => ({ ...transfer, resolver: 'naqel', move: true })) : transfers }
     }),
   )
   const count = computed(() => planned.value.reduce((sum, each) => sum + each.transfers.length, 0))
 
   /** Whether something is sent by this page, which has to stay open for it. */
-  const fromDevice = computed(() => items.value.some((item) => item.device && isOfDevice(item.reference)))
+  const fromDevice = computed(() => items.value.some((item) => item.device && isOfDevice(item.source)))
 
   /** Whether an item is downloaded, uploaded, copied or moved, from where it's from and where they go. */
   function typeFor(item: NewItem): TransferType {
     const destination = to.value === UPLOAD_LINK ? uploadTo.value : to.value === RULES || !to.value ? 'location:' : to.value
-    return typeOf({ reference: item.reference, destination, resolver: resolverOf(item), move: isMoved(item) })
+    return typeOf({ source: item.source, destination, resolver: resolverOf(item), move: isMoved(item) })
   }
-  const resolverOf = (item: NewItem): string => (item.file ? null : (stateOf(item.reference)?.asked ?? resolver.value ?? automaticOf(item.reference))) ?? 'naqel'
+  const resolverOf = (item: NewItem): string => (item.file ? null : (stateOf(item.source)?.asked ?? resolver.value ?? automaticOf(item.source))) ?? 'naqel'
 
   // What would take what comes in any order, such as a torrent, where they go in order
   const goingInOrder = computed(() => {
@@ -246,7 +246,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     const most = settings.workFolder && mostInWorkFolder(settings.workFolder)
     if (!most) return null
     for (const item of throughWorkFolder.value) {
-      const state = stateOf(item.reference)
+      const state = stateOf(item.source)
       const needed = 2 * (choiceSize(state?.drafts ?? []) ?? 0)
       if (needed > most) return { name: state?.view?.title || nameOf(item), needed, most }
     }
@@ -256,7 +256,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   /** How big an item is, as its location says, or what's chosen of what its link holds; null where that isn't known. */
   function sizeOf(item: NewItem): number | null {
     if (item.file) return item.file.size
-    const state = stateOf(item.reference)
+    const state = stateOf(item.source)
     return totalSize(itemsBlocks(state?.view).map((block) => chosenSize(block, state!.chosen[block.key] ?? [])))
   }
   const size = computed(() => totalSize(items.value.map(sizeOf)))
@@ -266,7 +266,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     const item = items.value.find((each) => each.problem?.code === 'UnsupportedLink')
     if (!item) return null
     const upload = to.value === UPLOAD_LINK
-    const scheme = catalogQueryFor(upload ? uploadTo.value : item.reference)
+    const scheme = catalogQueryFor(upload ? uploadTo.value : item.source)
     return scheme ? { scheme, upload } : null
   })
 
@@ -284,7 +284,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     }
     // A torrent of which no file is chosen, or a playlist of which no video is, has nothing to download
     const none = unchosen()
-    if (none) return { problem: t('transfers.adding.chooseSome', { what: translatePlugin(none.pluginId, `jobSettings.${none.block.key}.title`, none.block.title), link: none.link }) }
+    if (none) return { problem: t('transfers.adding.chooseSome', { what: translatePlugin(none.pluginId, `transferSettings.${none.block.key}.title`, none.block.title), link: none.link }) }
     return { transfers: planned.value.flatMap((each) => each.transfers.map((transfer) => ({ ...transfer, destination }))) }
   }
 
@@ -325,8 +325,8 @@ export const useNewTransfer = defineStore('new-transfer', () => {
       const devices = sent.flatMap(({ item }) => (item.file && item.device ? [item.device] : []))
       const links = await deviceFiles.announce(devices, stopped)
       const linkOf = new Map(devices.map((device, i) => [placeholderOf(device), links[i]!]))
-      const results = await transfers.addAll(asked.transfers.map((transfer) => ({ ...transfer, reference: linkOf.get(transfer.reference) ?? transfer.reference })), { writeMode: writeMode.value, labels: labels.value }, stopped)
-      asked.transfers.forEach(({ reference }, i) => results[i]!.error && linkOf.has(reference) && deviceFiles.forget(linkOf.get(reference)!))
+      const results = await store.addAll(asked.transfers.map((transfer) => ({ ...transfer, source: linkOf.get(transfer.source) ?? transfer.source })), { writeMode: writeMode.value, labels: labels.value }, stopped)
+      asked.transfers.forEach(({ source }, i) => results[i]!.error && linkOf.has(source) && deviceFiles.forget(linkOf.get(source)!))
       const failed = notAdded(sent, results)
       if (failed.length === 0) close()
       else items.value = failed

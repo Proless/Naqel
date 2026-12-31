@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { JobInfo } from '../../api/client'
+import type { TransferInfo } from '../../api/client'
 import { useTransfer } from '../../composables/useTransfer'
 import { attentionIcon } from '../../lib/groups'
 import TransferButtons from './TransferButtons.vue'
@@ -8,14 +8,14 @@ import TransferName from './TransferName.vue'
 import TransferTypeLabel from './TransferTypeLabel.vue'
 
 // A transfer that needs the user: why, and what to do about it
-const props = defineProps<{ job: JobInfo }>()
-const { name, typeText, typeIcon, attention, main, menu, open } = useTransfer(() => props.job)
+const props = defineProps<{ transfer: TransferInfo }>()
+const { name, typeText, typeIcon, attention, main, menu, open } = useTransfer(() => props.transfer)
 </script>
 
 <template>
-  <TransferItem :job="job">
+  <TransferItem :transfer="transfer">
     <div class="attention">
-      <UIcon :name="attentionIcon(job)" class="attention__icon" aria-hidden="true" />
+      <UIcon :name="attentionIcon(transfer)" class="attention__icon" aria-hidden="true" />
       <div class="attention__body">
         <div class="attention__text">
           <TransferName :name="name" class="attention__name" @open="open" />

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTransferActions } from '../../composables/useTransferActions'
-import type { JobInfo } from '../../api/client'
+import type { TransferInfo } from '../../api/client'
 import { canPause } from '../../lib/actions'
 import { amountParts, rate } from '../../lib/format'
 import { useTransfers } from '../../stores/transfers'
@@ -11,19 +11,19 @@ import SpeedLimit from './SpeedLimit.vue'
 
 // In the heading of the transfers in progress: how fast they go together, now and over the last minutes, the limit for it, and
 // pausing them all, with those in the queue, as those would start in their place
-const props = defineProps<{ jobs: JobInfo[]; queued: JobInfo[] }>()
+const props = defineProps<{ transfers: TransferInfo[]; queued: TransferInfo[] }>()
 const actions = useTransferActions()
-const transfers = useTransfers()
+const store = useTransfers()
 const { t } = useI18n()
-const speed = computed(() => amountParts(rate(transfers.activity.bytesPerSecond)))
-const pausable = computed(() => props.jobs.some((job) => canPause(job.state)))
+const speed = computed(() => amountParts(rate(store.activity.bytesPerSecond)))
+const pausable = computed(() => props.transfers.some((transfer) => canPause(transfer.state)))
 </script>
 
 <template>
   <SpeedGraph />
   <p v-if="speed[0]" class="speed headline" data-testid="speed"><bdi>{{ speed[0] }}<span class="speed__unit">&nbsp;{{ speed[1] }}</span></bdi></p>
   <span class="limit"><SpeedLimit /></span>
-  <AppButton v-if="pausable" kind="secondary" icon="i-lucide-pause" :aria-label="t('transfers.group.pauseAll')" @click="actions.pause([...jobs, ...queued])">
+  <AppButton v-if="pausable" kind="secondary" icon="i-lucide-pause" :aria-label="t('transfers.group.pauseAll')" @click="actions.pause([...transfers, ...queued])">
     <span class="pause__word">{{ t('transfers.group.pauseAll') }}</span>
   </AppButton>
 </template>

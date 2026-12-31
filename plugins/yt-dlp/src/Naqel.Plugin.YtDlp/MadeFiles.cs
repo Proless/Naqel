@@ -4,7 +4,7 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
-/// What yt-dlp made in a job's folder that isn't all saved yet, kept with the job: after a pause, a restart, or where it
+/// What yt-dlp made in a transfer's folder that isn't all saved yet, kept with the transfer: after a pause, a restart, or where it
 /// couldn't be saved, it's saved from there, and yt-dlp isn't asked for it again, nor for anything once it had it all.
 /// </summary>
 internal sealed class MadeFiles : IDisposable
@@ -13,16 +13,16 @@ internal sealed class MadeFiles : IDisposable
     public const string Key = "made";
 
     private readonly IEngineState _state;
-    private readonly string _jobId;
+    private readonly string _transferId;
     private readonly string _folder;
     // Held while it's kept, as what's made and what's saved change it at once
     private readonly SemaphoreSlim _keeping = new(1, 1);
     private volatile Kept _kept;
 
-    private MadeFiles(IEngineState state, string jobId, string folder, Kept kept)
+    private MadeFiles(IEngineState state, string transferId, string folder, Kept kept)
     {
         _state = state;
-        _jobId = jobId;
+        _transferId = transferId;
         _folder = folder;
         _kept = kept;
     }
@@ -30,17 +30,17 @@ internal sealed class MadeFiles : IDisposable
     /// <summary>What there is, in the order it was made.</summary>
     public IReadOnlyList<MadeFile> Files => _kept.Files;
 
-    /// <summary>Whether yt-dlp made all the job asked for, saved since or not.</summary>
+    /// <summary>Whether yt-dlp made all the transfer asked for, saved since or not.</summary>
     public bool IsAll => _kept.IsAll;
 
     /// <summary>
-    /// What a job kept, but for what isn't in its folder anymore though it isn't saved: yt-dlp has to make that anew.
+    /// What a transfer kept, but for what isn't in its folder anymore though it isn't saved: yt-dlp has to make that anew.
     /// </summary>
-    public static async Task<MadeFiles> LoadAsync(IEngineState state, string jobId, string folder, Func<MadeFile, MadePart, bool> isSaved, CancellationToken cancellationToken)
+    public static async Task<MadeFiles> LoadAsync(IEngineState state, string transferId, string folder, Func<MadeFile, MadePart, bool> isSaved, CancellationToken cancellationToken)
     {
-        var kept = await state.GetAsync(jobId, Key, cancellationToken).ConfigureAwait(false) is { } text && JsonSerializer.Deserialize<Kept>(text) is { } read ? read : new Kept(IsAll: false, []);
+        var kept = await state.GetAsync(transferId, Key, cancellationToken).ConfigureAwait(false) is { } text && JsonSerializer.Deserialize<Kept>(text) is { } read ? read : new Kept(IsAll: false, []);
         List<MadeFile> there = [.. kept.Files.Where(file => file.Parts.All(part => isSaved(file, part) || File.Exists(Path.Combine(folder, part.Path))))];
-        return new MadeFiles(state, jobId, folder, new Kept(kept.IsAll && there.Count == kept.Files.Count, there));
+        return new MadeFiles(state, transferId, folder, new Kept(kept.IsAll && there.Count == kept.Files.Count, there));
     }
 
     /// <summary>
@@ -53,7 +53,7 @@ internal sealed class MadeFiles : IDisposable
         DeleteBut([.. file.Parts.Select(part => part.Path)], file.Path);
     }
 
-    /// <summary>Keeps that yt-dlp made all the job asked for.</summary>
+    /// <summary>Keeps that yt-dlp made all the transfer asked for.</summary>
     public Task HasAllAsync(CancellationToken cancellationToken) => ChangeAsync(kept => kept with { IsAll = true }, cancellationToken);
 
     /// <summary>Forgets a file once it's saved, and deletes what's left of it.</summary>
@@ -86,7 +86,7 @@ internal sealed class MadeFiles : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Naqel deletes it with the job's folder
+            // Naqel deletes it with the transfer's folder
         }
     }
 
@@ -98,7 +98,7 @@ internal sealed class MadeFiles : IDisposable
         try
         {
             var changed = change(_kept);
-            await _state.SetAsync(_jobId, Key, JsonSerializer.Serialize(changed), cancellationToken).ConfigureAwait(false);
+            await _state.SetAsync(_transferId, Key, JsonSerializer.Serialize(changed), cancellationToken).ConfigureAwait(false);
             _kept = changed;
         }
         finally
@@ -111,7 +111,7 @@ internal sealed class MadeFiles : IDisposable
 }
 
 /// <summary>A video yt-dlp made, with what's kept of it.</summary>
-/// <param name="Path">Its file's path in the job's folder, with <c>/</c></param>
+/// <param name="Path">Its file's path in the transfer's folder, with <c>/</c></param>
 /// <param name="Length">How long that is, in bytes</param>
 /// <param name="Id">The video's id (<see cref="YtDlpFile.Id"/>)</param>
 /// <param name="Video">What yt-dlp says of it (<see cref="YtDlpFile.Video"/>)</param>
@@ -120,11 +120,11 @@ internal sealed class MadeFiles : IDisposable
 internal sealed record MadeFile(string Path, long Length, string? Id, IReadOnlyDictionary<string, string> Video, bool InPlaylist, IReadOnlyList<MadePart> Parts)
 {
     /// <summary>The video as the user sees it until it's saved, downloaded whole.</summary>
-    public JobFile Shown => new("", Video.GetValueOrDefault("title") ?? System.IO.Path.GetFileNameWithoutExtension(Path), Length, Length, Done: false);
+    public TransferFile Shown => new("", Video.GetValueOrDefault("title") ?? System.IO.Path.GetFileNameWithoutExtension(Path), Length, Length, Done: false);
 }
 
 /// <summary>One of a video's files.</summary>
-/// <param name="Path">Its path in the job's folder, with <c>/</c></param>
+/// <param name="Path">Its path in the transfer's folder, with <c>/</c></param>
 /// <param name="Ending">What its name has after the video's</param>
 /// <param name="Length">How long it is, in bytes</param>
 internal sealed record MadePart(string Path, string Ending, long Length);

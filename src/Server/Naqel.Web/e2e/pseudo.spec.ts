@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { appLibraries, desktopLibraries, webLibraries } from '../src/lib/about'
 import { accountPage, accountView, answerAccountPage } from './account-page'
-import { galleryJobs } from './jobs'
+import { galleryTransfers } from './transfers'
 import { servers, setAppearance } from './servers'
 
 // Every word the UI shows comes from the catalog. Pseudo-localized, each message shows between
@@ -16,7 +16,7 @@ async function untranslated(request: APIRequestContext): Promise<string[]> {
     typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []
   const data = await Promise.all(['/api/v1/locations', '/api/v1/locations/downloads/details', '/api/v1/settings/work-folder', '/api/v1/storage-kinds', '/api/v1/plugins', '/api/v1/plugins/Naqel.Plugin.BitTorrent/settings', '/api/v1/engines', '/api/v1/resolvers', '/api/v1/accounts', '/api/v1/accounts/services', '/api/info'].map(get))
   const libraries = [...webLibraries, ...appLibraries, ...desktopLibraries].flatMap((library) => [library.name, library.licence])
-  return [...data.flatMap(strings), ...strings(accountView()), ...galleryJobs().flatMap(strings), ...libraries]
+  return [...data.flatMap(strings), ...strings(accountView()), ...galleryTransfers().flatMap(strings), ...libraries]
 }
 
 // Whether text is the server's data as the UI shows it: whole, a link's host, a long name's start or end, which are
@@ -36,7 +36,7 @@ test('every word on every page comes from the catalog', async ({ page, request }
   test.slow()
   const data = new Set((await untranslated(request)).map((text) => text.trim()).filter(Boolean))
   await page.addInitScript(() => localStorage.setItem('naqel-pseudo', 'on'))
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
+  await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: galleryTransfers() }))
   await answerAccountPage(page)
   const found: string[] = []
   for (const path of ['/choose-plugins', '/transfers', '/locations', '/locations/downloads', '/locations/downloads/trash', '/settings/transfers', '/settings/plugins', '/settings/plugins/bittorrent', '/settings/plugin-sources', '/settings/accounts', '/settings/access', '/settings/appearance', '/settings/language', '/about', accountPage]) {

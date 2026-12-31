@@ -194,13 +194,13 @@ public sealed class ConnectionTests : IAsyncLifetime
         {
             Assert.Equal(HttpStatusCode.Redirect, opened.StatusCode);
         }
-        using (var jobs = await window.GetAsync(new Uri("api/v1/jobs", UriKind.Relative), Token))
+        using (var transfers = await window.GetAsync(new Uri("api/v1/transfers", UriKind.Relative), Token))
         {
-            Assert.Equal(HttpStatusCode.OK, jobs.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, transfers.StatusCode);
         }
         await using (var client = await connector.ClientAsync(added, Token))
         {
-            Assert.Empty(await client.Jobs.ListAsync(Token));
+            Assert.Empty(await client.Transfers.ListAsync(Token));
         }
 
         // Forgotten, its key goes there and here
@@ -208,7 +208,7 @@ public sealed class ConnectionTests : IAsyncLifetime
         Assert.Empty(connector.Connections);
         Assert.Null(await keys.GetAsync(added.Id, Token));
         await using var withOldKey = new NaqelClient(server.Server.BaseAddress, new NaqelClientOptions { CreateHandler = server.Server.CreateHandler, ApiKey = key });
-        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => withOldKey.Jobs.ListAsync(Token))).Code);
+        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => withOldKey.Transfers.ListAsync(Token))).Code);
     }
 
     // A keyring whose prompt the user dismisses while it's locked

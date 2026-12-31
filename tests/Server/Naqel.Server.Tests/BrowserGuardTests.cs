@@ -70,7 +70,7 @@ public sealed class BrowserGuardTests : IAsyncLifetime
     {
         var server = Start();
 
-        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(server, HttpMethod.Post, "http://localhost/api/v1/jobs/pause", (header, value)));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(server, HttpMethod.Post, "http://localhost/api/v1/transfers/pause", (header, value)));
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(server, HttpMethod.Delete, "http://localhost/api/v1/locations/downloads", (header, value)));
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(server, HttpMethod.Get, "http://localhost/api/v1/events", (header, value)));
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(server, HttpMethod.Post, "http://localhost/api/v1/events/negotiate", (header, value)));
@@ -100,18 +100,18 @@ public sealed class BrowserGuardTests : IAsyncLifetime
     {
         var server = Start();
 
-        using var refused = await SendAsync(server, HttpMethod.Get, "http://rebound.evil.example/api/v1/jobs");
+        using var refused = await SendAsync(server, HttpMethod.Get, "http://rebound.evil.example/api/v1/transfers");
 
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         Assert.Contains("NAQEL_ALLOWEDHOSTS", (await refused.ProblemAsync()).GetProperty("detail").GetString(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(server, HttpMethod.Get, "http://rebound.evil.example/"));
-        Assert.Equal(HttpStatusCode.OK, await StatusAsync(server, HttpMethod.Get, "http://nas.local/api/v1/jobs"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(server, HttpMethod.Get, "http://nas.local/api/v1/transfers"));
     }
 
     [Fact]
     public async Task With_a_password_or_its_hosts_named_its_opened_by_a_sites_name_too()
     {
-        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(Start(password: "a-password"), HttpMethod.Get, "http://naqel.example.com/api/v1/jobs"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(Start(password: "a-password"), HttpMethod.Get, "http://naqel.example.com/api/v1/transfers"));
         await _servers[0].DisposeAsync();
 
         var named = Start(allowedHosts: "naqel.example.com;localhost");

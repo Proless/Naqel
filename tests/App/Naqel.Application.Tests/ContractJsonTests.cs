@@ -13,22 +13,22 @@ public sealed class ContractJsonTests
 {
     private static T RoundTrip<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, NaqelJson.Options), NaqelJson.Options)!;
 
-    private static readonly JobInfo Job = new()
+    private static readonly TransferInfo Transfer = new()
     {
-        Id = "job-1",
-        Reference = new Uri("https://example.test/a.bin"),
+        Id = "transfer-1",
+        Source = new Uri("https://example.test/a.bin"),
         Destination = new Uri("location://downloads/"),
         Engine = "naqel",
-        State = JobState.AwaitingResponse,
+        State = TransferStatus.AwaitingResponse,
         Added = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero),
-        Progress = new JobSnapshot
+        Progress = new TransferSnapshot
         {
             Transferred = 5,
             Total = 10,
             Checked = 3,
-            Files = [new JobFile("", "a.bin", 10, 5, Done: false) { Parts = [new JobPart(0, 5, 5, PartState.Done), new JobPart(5, null, 0, PartState.Running)] }]
+            Files = [new TransferFile("", "a.bin", 10, 5, Done: false) { Parts = [new TransferPart(0, 5, 5, PartState.Done), new TransferPart(5, null, 0, PartState.Running)] }]
         },
-        Limits = new JobLimits { MaxConnections = 2 },
+        Limits = new TransferLimits { MaxConnections = 2 },
         WriteMode = WriteMode.Fail,
         Settings = new Dictionary<string, string> { ["quality"] = "720" },
         Labels = new HashSet<string>(["video"]),
@@ -42,39 +42,39 @@ public sealed class ContractJsonTests
         ContinuedFrom = "before",
         FollowUpProblem = "One\nTwo",
         HasLinkPasswords = true,
-        Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) { Key = "errors.broke", Arguments = new Dictionary<string, string> { ["host"] = "a.test" }, RetryDelay = TimeSpan.FromMinutes(90) },
+        Error = new TransferError(TransferErrorKind.Network, "It broke", IsTransient: true) { Key = "errors.broke", Arguments = new Dictionary<string, string> { ["host"] = "a.test" }, RetryDelay = TimeSpan.FromMinutes(90) },
         WaitsUntil = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero)
     };
 
     // A record compares its lists by reference, so a file is compared apart from its parts
-    private static readonly JobPart[] NoParts = [];
+    private static readonly TransferPart[] NoParts = [];
 
-    private static IEnumerable<(JobFile File, string Parts)> Shape(IEnumerable<JobFile> files) =>
+    private static IEnumerable<(TransferFile File, string Parts)> Shape(IEnumerable<TransferFile> files) =>
         files.Select(file => (file with { Parts = NoParts }, string.Join("; ", file.Parts)));
 
     [Fact]
-    public void A_job_comes_back_whole()
+    public void A_transfer_comes_back_whole()
     {
-        var back = RoundTrip(Job);
+        var back = RoundTrip(Transfer);
 
-        Assert.Equal(Job.Id, back.Id);
-        Assert.Equal(Job.Reference, back.Reference);
-        Assert.Equal(JobState.AwaitingResponse, back.State);
-        Assert.Equal(Shape(Job.Progress.Files), Shape(back.Progress.Files));
+        Assert.Equal(Transfer.Id, back.Id);
+        Assert.Equal(Transfer.Source, back.Source);
+        Assert.Equal(TransferStatus.AwaitingResponse, back.State);
+        Assert.Equal(Shape(Transfer.Progress.Files), Shape(back.Progress.Files));
         Assert.Equal((5, 10, 3), (back.Progress.Transferred, back.Progress.Total, back.Progress.Checked));
-        Assert.Equal(Job.Limits, back.Limits);
+        Assert.Equal(Transfer.Limits, back.Limits);
         Assert.Equal(WriteMode.Fail, back.WriteMode);
         Assert.Equal("720", Assert.Single(back.Settings).Value);
         Assert.Equal(["video"], back.Labels);
         Assert.Equal(("A film", "A film", "Some.Plugin", true, "films", true), (back.Title, back.GivenTitle, back.AddedBy, back.ByRules, back.Folder, back.Move));
-        Assert.Equal((Job.ContinuedFrom, Job.FollowUpProblem, true), (back.ContinuedFrom, back.FollowUpProblem, back.HasLinkPasswords));
-        Assert.Equal(Job.MovedTo, back.MovedTo);
-        Assert.Equal(Job.ContinuedAs, back.ContinuedAs);
+        Assert.Equal((Transfer.ContinuedFrom, Transfer.FollowUpProblem, true), (back.ContinuedFrom, back.FollowUpProblem, back.HasLinkPasswords));
+        Assert.Equal(Transfer.MovedTo, back.MovedTo);
+        Assert.Equal(Transfer.ContinuedAs, back.ContinuedAs);
 
-        var links = new JobFileLinks("a/b.bin", "b.bin", [new SourceLink(new Uri("https://example.test/b?key=1%2F2"), IsDirect: true)]);
+        var links = new TransferFileLinks("a/b.bin", "b.bin", [new SourceLink(new Uri("https://example.test/b?key=1%2F2"), IsDirect: true)]);
         var linksBack = RoundTrip(links);
         Assert.Equal((links.Path, links.Name, links.Links[0]), (linksBack.Path, linksBack.Name, Assert.Single(linksBack.Links)));
-        Assert.Equal(Job.Error, back.Error);
+        Assert.Equal(Transfer.Error, back.Error);
     }
 
     [Theory]
@@ -84,7 +84,7 @@ public sealed class ContractJsonTests
     [InlineData("")]
     public void Text_that_isnt_a_link_is_read_as_one_that_isnt_absolute(string text)
     {
-        var link = JsonSerializer.Deserialize<AddJobRequest>(JsonSerializer.Serialize(new { reference = text }), NaqelJson.Options)!.Reference;
+        var link = JsonSerializer.Deserialize<AddTransferRequest>(JsonSerializer.Serialize(new { source = text }), NaqelJson.Options)!.Source;
 
         Assert.False(link.IsAbsoluteUri);
         Assert.Equal(link, RoundTrip(link));
@@ -93,10 +93,10 @@ public sealed class ContractJsonTests
     [Fact]
     public void Enums_are_written_by_name_and_names_in_camel_case()
     {
-        var json = JsonSerializer.Serialize(new AddJobRequest(new Uri("https://example.com/a.iso")) { WriteMode = WriteMode.KeepBoth }, NaqelJson.Options);
+        var json = JsonSerializer.Serialize(new AddTransferRequest(new Uri("https://example.com/a.iso")) { WriteMode = WriteMode.KeepBoth }, NaqelJson.Options);
 
         Assert.Contains("\"writeMode\":\"KeepBoth\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"reference\":\"https://example.com/a.iso\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"source\":\"https://example.com/a.iso\"", json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -114,14 +114,14 @@ public sealed class ContractJsonTests
             ]
         })
         {
-            JobId = "job-1",
+            TransferId = "transfer-1",
             Arguments = new Dictionary<string, string> { ["site"] = "example.com" }
         }, time)
         { PluginId = "Example.Plugin" };
         NaqelEvent[] events =
         [
-            new JobChanged { Time = time, Kind = JobEventKind.StateChanged, Job = Job, PreviousState = JobState.Transferring },
-            new JobsProgressed { Time = time, Jobs = [new JobProgress("job-1", Job.Progress)] },
+            new TransferChanged { Time = time, Kind = TransferEventKind.StateChanged, Transfer = Transfer, PreviousState = TransferStatus.Transferring },
+            new TransfersProgressed { Time = time, Transfers = [new TransferReport("transfer-1", Transfer.Progress)] },
             new PromptOpened { Time = time, Prompt = prompt },
             new PromptClosed { Time = time, PromptId = "q1" },
             new LocationsChanged { Time = time },
@@ -129,20 +129,20 @@ public sealed class ContractJsonTests
             new PluginsChanged { Time = time },
             new EnginesChanged { Time = time },
             new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [Fact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
-            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Scheme = ColorScheme.Dark, Language = "ar", WriteMode = WriteMode.Overwrite, Rules = [new DestinationRule(new Uri("location://media/")) { Folder = "films/{channel}", Sites = ["example.com"], Types = [FileType.Video], Labels = ["films"], Enabled = false }] } }
+            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveTransfers = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Scheme = ColorScheme.Dark, Language = "ar", WriteMode = WriteMode.Overwrite, Rules = [new DestinationRule(new Uri("location://media/")) { Folder = "films/{channel}", Sites = ["example.com"], Types = [FileType.Video], Labels = ["films"], Enabled = false }] } }
         ];
 
         var back = events.Select(RoundTrip).ToList();
 
         Assert.Equal(events.Select(e => e.GetType()), back.Select(e => e.GetType()));
         Assert.All(back, e => Assert.Equal(time, e.Time));
-        var changed = Assert.IsType<JobChanged>(back[0]);
-        Assert.Equal(JobState.Transferring, changed.PreviousState);
-        Assert.Equal("job-1", changed.Job.Id);
-        Assert.Equal(10, Assert.Single(Assert.IsType<JobsProgressed>(back[1]).Jobs).Progress.Total);
+        var changed = Assert.IsType<TransferChanged>(back[0]);
+        Assert.Equal(TransferStatus.Transferring, changed.PreviousState);
+        Assert.Equal("transfer-1", changed.Transfer.Id);
+        Assert.Equal(10, Assert.Single(Assert.IsType<TransfersProgressed>(back[1]).Transfers).Progress.Total);
         var opened = Assert.IsType<PromptOpened>(back[2]).Prompt;
         Assert.Equal([1, 2, 3], opened.Request.View.Image.ToArray());
-        Assert.Equal("job-1", opened.Request.JobId);
+        Assert.Equal("transfer-1", opened.Request.TransferId);
         Assert.Equal("text", Assert.Single(Assert.IsType<FieldsBlock>(opened.Request.View.Blocks[0]).Fields).Key);
         Assert.Equal([("page", new Uri("https://example.com/")), ("send", null)], Assert.IsType<ActionsBlock>(opened.Request.View.Blocks[1]).Actions.Select(button => (button.Key, button.Url)));
         Assert.Equal(["send"], opened.Request.Responses.Select(button => button.Key));
@@ -154,7 +154,7 @@ public sealed class ContractJsonTests
         Assert.Equal(ColorScheme.Dark, Assert.IsType<SettingsChanged>(back[9]).Settings.Scheme);
         Assert.Equal(WriteMode.Overwrite, Assert.IsType<SettingsChanged>(back[9]).Settings.WriteMode);
         Assert.Contains("\"scheme\":\"Dark\"", JsonSerializer.Serialize(events[9], NaqelJson.Options), StringComparison.Ordinal);
-        Assert.Contains("\"type\":\"job\"", JsonSerializer.Serialize(events[0], NaqelJson.Options), StringComparison.Ordinal);
+        Assert.Contains("\"type\":\"transfer\"", JsonSerializer.Serialize(events[0], NaqelJson.Options), StringComparison.Ordinal);
         Assert.Equal(1_500, Assert.Single(Assert.Single(Assert.IsType<EnginesProgressed>(back[8]).Engines).Facts).Number);
     }
 

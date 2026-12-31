@@ -22,7 +22,7 @@
 		<PackageVersion Include="SMBLibrary" Version="1.5.8.1" />
 	</ItemGroup>
 
-	<!-- The job store, in SQLite through EF Core, with its secrets encrypted by data protection -->
+	<!-- The transfer store, in SQLite through EF Core, with its secrets encrypted by data protection -->
 	<ItemGroup Label="Data">
 		<PackageVersion Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="10.0.15" />
 		<PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />

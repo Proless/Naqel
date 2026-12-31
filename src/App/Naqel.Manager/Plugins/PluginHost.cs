@@ -29,8 +29,8 @@ public sealed class PluginHost : IAsyncDisposable
     private readonly PluginHostOptions _options;
     private readonly List<(PluginManifest Manifest, Action<IPluginRegistry> Register)> _builtIn = [];
     private volatile IAccounts? _accounts;
-    private volatile Func<string, NewJob, CancellationToken, Task<JobInfo>>? _addJob;
-    private volatile Func<IReadOnlyList<JobInfo>>? _allJobs;
+    private volatile Func<string, NewTransfer, CancellationToken, Task<TransferInfo>>? _addTransfer;
+    private volatile Func<IReadOnlyList<TransferInfo>>? _allTransfers;
     private readonly Dictionary<string, PluginSettings> _settings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PluginEntries> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _lock = new();
@@ -89,14 +89,14 @@ public sealed class PluginHost : IAsyncDisposable
     public void Bind(IAccounts accounts) => _accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
 
     /// <summary>
-    /// Gives the plugins the jobs (<see cref="IPluginContext.Jobs"/>), once there's a manager of them: those there are from
-    /// <paramref name="all"/>, and theirs added through <paramref name="add"/>, which gets the plugin's id and the job. Until
+    /// Gives the plugins the transfers (<see cref="IPluginContext.Transfers"/>), once there's a manager of them: those there are from
+    /// <paramref name="all"/>, and theirs added through <paramref name="add"/>, which gets the plugin's id and the transfer. Until
     /// then, there are none, and a plugin that adds one is refused.
     /// </summary>
-    public void Bind(Func<IReadOnlyList<JobInfo>> all, Func<string, NewJob, CancellationToken, Task<JobInfo>> add)
+    public void Bind(Func<IReadOnlyList<TransferInfo>> all, Func<string, NewTransfer, CancellationToken, Task<TransferInfo>> add)
     {
-        _allJobs = all ?? throw new ArgumentNullException(nameof(all));
-        _addJob = add ?? throw new ArgumentNullException(nameof(add));
+        _allTransfers = all ?? throw new ArgumentNullException(nameof(all));
+        _addTransfer = add ?? throw new ArgumentNullException(nameof(add));
     }
 
     /// <summary>
@@ -432,7 +432,7 @@ public sealed class PluginHost : IAsyncDisposable
         var data = Path.Combine(_options.DataDirectory, manifest.Id);
         Directory.CreateDirectory(data);
         var translations = PluginTranslations.Read(directory);
-        var given = new Context(manifest, settings, entries, new Accounts(this, registry.Registrations), new Websites(_options.Websites, manifest), new Jobs(this, manifest.Id), _options.Downloads, data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment));
+        var given = new Context(manifest, settings, entries, new Accounts(this, registry.Registrations), new Websites(_options.Websites, manifest), new Transfers(this, manifest.Id), _options.Http, data, _options.Environment, new PluginLocalizer(translations.ForLanguage, _options.Environment));
 
         INaqelPlugin? plugin = null;
         // On a thread of its own, on which one that never ends is left behind
@@ -458,7 +458,7 @@ public sealed class PluginHost : IAsyncDisposable
         return new LoadedPlugin(manifest, directory, translations, settings, entries, registry.Registrations, context, plugin);
     }
 
-    // What others name or look up by its name is one plugin's: locations their kind of storage, jobs their resolver, accounts
+    // What others name or look up by its name is one plugin's: locations their kind of storage, transfers their resolver, accounts
     // their service. A second would decide nothing
     private void CheckNotTaken(PluginRegistrations brings)
     {
@@ -546,7 +546,7 @@ public sealed class PluginHost : IAsyncDisposable
         _entries.Remove(pluginId);
     }
 
-    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, IWebsites Websites, IJobs Jobs, IDownloads Downloads, string DataDirectory,
+    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, IWebsites Websites, ITransfers Transfers, IHttpSources Http, string DataDirectory,
         IAppEnvironment Environment, IPluginLocalizer Localizer) : IPluginContext;
 
     // The user was told of a plugin that says so in its manifest, before they installed it
@@ -560,15 +560,15 @@ public sealed class PluginHost : IAsyncDisposable
         public Task RenewAsync(IReadOnlyList<WebsiteSignIn> given, IReadOnlyList<WebsiteCookie> cookies, CancellationToken cancellationToken) => Allowed.RenewAsync(given, cookies, cancellationToken);
     }
 
-    // The jobs and the accounts exist once the manager does, which needs the plugins first
-    private sealed class Jobs(PluginHost host, string pluginId) : IJobs
+    // The transfers and the accounts exist once the manager does, which needs the plugins first
+    private sealed class Transfers(PluginHost host, string pluginId) : ITransfers
     {
-        public IReadOnlyList<JobInfo> All => host._allJobs?.Invoke() ?? [];
+        public IReadOnlyList<TransferInfo> All => host._allTransfers?.Invoke() ?? [];
 
-        public Task<JobInfo> AddAsync(NewJob job, CancellationToken cancellationToken)
+        public Task<TransferInfo> AddAsync(NewTransfer transfer, CancellationToken cancellationToken)
         {
-            ArgumentNullException.ThrowIfNull(job);
-            return (host._addJob ?? throw new InvalidOperationException("Naqel is still starting"))(pluginId, job, cancellationToken);
+            ArgumentNullException.ThrowIfNull(transfer);
+            return (host._addTransfer ?? throw new InvalidOperationException("Naqel is still starting"))(pluginId, transfer, cancellationToken);
         }
     }
 

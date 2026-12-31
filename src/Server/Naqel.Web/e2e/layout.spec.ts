@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { accountPage, answerAccountPage } from './account-page'
-import { galleryJobs } from './jobs'
+import { galleryTransfers } from './transfers'
 import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
@@ -16,7 +16,7 @@ for (const [language, locale, dir, colorScheme] of [['german', 'de-DE', 'ltr', '
     test('no page is wider than a phone', async ({ page }) => {
       // It opens every page, one after another
       test.slow()
-      await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
+      await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: galleryTransfers() }))
       await answerAccountPage(page)
       for (const path of pages) {
         await page.goto(`/${path}`)

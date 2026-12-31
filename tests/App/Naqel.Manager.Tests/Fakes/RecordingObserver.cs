@@ -5,10 +5,10 @@ namespace Naqel.Manager.Tests.Fakes;
 /// <summary>
 /// Keeps every event it gets, optionally waiting at a gate or throwing first.
 /// </summary>
-public sealed class RecordingObserver : IJobObserver
+public sealed class RecordingObserver : ITransferObserver
 {
     private readonly Lock _lock = new();
-    private readonly List<JobEvent> _events = [];
+    private readonly List<TransferEvent> _events = [];
 
     /// <summary>Every event waits for this before it's handled, if set.</summary>
     public Task? Gate { get; set; }
@@ -16,7 +16,7 @@ public sealed class RecordingObserver : IJobObserver
     /// <summary>Throws instead of handling events, if set.</summary>
     public bool Throws { get; set; }
 
-    public IReadOnlyList<JobEvent> Events
+    public IReadOnlyList<TransferEvent> Events
     {
         get
         {
@@ -27,9 +27,9 @@ public sealed class RecordingObserver : IJobObserver
         }
     }
 
-    public IReadOnlyList<JobEventKind> Kinds(string jobId) => [.. Events.Where(e => e.Job.Id == jobId).Select(e => e.Kind)];
+    public IReadOnlyList<TransferEventKind> Kinds(string transferId) => [.. Events.Where(e => e.Transfer.Id == transferId).Select(e => e.Kind)];
 
-    public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
+    public async Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken)
     {
         if (Gate != null)
         {
@@ -41,7 +41,7 @@ public sealed class RecordingObserver : IJobObserver
         }
         lock (_lock)
         {
-            _events.Add(jobEvent);
+            _events.Add(transferEvent);
         }
     }
 }

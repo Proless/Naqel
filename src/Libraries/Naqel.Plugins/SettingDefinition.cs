@@ -69,7 +69,7 @@ public sealed record SettingDefinition(string Key, string Title, SettingKind Kin
     /// <summary>
     /// Whether it's one most leave as it is, such as a video's file name: the UIs show it only once asked for more,
     /// and a transfer is added with it only where it was changed. Only for a transfer's own settings
-    /// (<see cref="ITransferEngine.JobSettings"/>).
+    /// (<see cref="ITransferEngine.TransferSettings"/>).
     /// </summary>
     public bool Advanced { get; init; }
 }

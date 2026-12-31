@@ -933,7 +933,7 @@
       "notWaiting": "Die Eingabeaufforderung {id} benötigt keine Antwort mehr",
       "noButton": "Die Eingabeaufforderung {id} hat keine Schaltfläche {button}"
     },
-    "jobs": {
+    "transfers": {
       "notFound": "Übertragung {id} existiert nicht",
       "destinationNotAbsolute": "{destination} ist kein gültiges Ziel",
       "noSuchLocation": "Speicherort {name} existiert nicht",
@@ -947,7 +947,7 @@
       "moveTo": "Wählen Sie einen Speicherort, in den die Dateien verschoben werden sollen",
       "copyIntoItself": "{path} kann nicht in sich selbst kopiert werden",
       "moveNowhere": "{path} befindet sich bereits in diesem Ordner",
-      "nothingUploads": "Speichern in {destination} nicht möglich: {scheme}-Links werden als Ziel nicht unterstützt",
+      "noDestinationFor": "Speichern in {destination} nicht möglich: {scheme}-Links werden als Ziel nicht unterstützt",
       "noSuchResolver": "Der Resolver {resolver} ist nicht verfügbar",
       "resolverDoesntTake": "{resolver} unterstützt {link} nicht",
       "fileName": "{name} ist kein gültiger Dateiname",
@@ -1025,7 +1025,7 @@
       "number": "{title} muss eine Zahl sein",
       "boolean": "{title} muss ein- oder ausgeschaltet sein",
       "choice": "{title} muss eines von {choices} sein",
-      "maxActiveJobs": "Die Anzahl gleichzeitiger Übertragungen muss mindestens 1 sein",
+      "maxActiveTransfers": "Die Anzahl gleichzeitiger Übertragungen muss mindestens 1 sein",
       "connections": "Die Anzahl der Verbindungen pro Übertragung muss mindestens 1 sein",
       "negativeLimit": "Begrenzungen dürfen nicht negativ sein",
       "emptySource": "Geben Sie für jede Plugin-Quelle eine Adresse ein",
@@ -1115,7 +1115,7 @@
         }
       }
     },
-    "jobSettings": {
+    "transferSettings": {
       "files": {
         "title": "Dateien"
       }
@@ -1200,7 +1200,7 @@
       }
     },
     "naqel": {
-      "jobs": {
+      "transfers": {
         "fileInUse": "Eine andere Übertragung speichert {name} bereits. Diese Übertragung wird danach fortgesetzt."
       },
       "move": {

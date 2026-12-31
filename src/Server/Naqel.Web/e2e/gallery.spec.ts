@@ -1,29 +1,29 @@
 import { expect, test, type Page } from '@playwright/test'
-import { galleryJobs, speeds } from './jobs'
+import { galleryTransfers, speeds } from './transfers'
 import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
 
-const row = (page: Page, id: string) => page.locator(`[data-job="${id}"]`)
+const row = (page: Page, id: string) => page.locator(`[data-transfer="${id}"]`)
 const group = (page: Page, name: string) => page.getByTestId(`group-${name}`)
 // Those that failed alike are one row, and the others each their own
-const alone = (jobs: { id: string }[]) => jobs.filter(({ id }) => !id.startsWith('f')).length
+const alone = (transfers: { id: string }[]) => transfers.filter(({ id }) => !id.startsWith('f')).length
 
 // The list is the server's own route, answered here with a transfer in every state and of every type, so they can be seen
 // side by side, light and dark
 test('a transfer in every state', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.setViewportSize({ width: 1440, height: 900 })
-  const jobs = galleryJobs()
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
-  await page.route('**/api/v1/jobs/speed', (route) => route.fulfill({ json: speeds() }))
+  const transfers = galleryTransfers()
+  await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: transfers }))
+  await page.route('**/api/v1/transfers/speed', (route) => route.fulfill({ json: speeds() }))
   await page.goto('/transfers')
-  await expect(page.locator('[data-job]')).toHaveCount(alone(jobs))
+  await expect(page.locator('[data-transfer]')).toHaveCount(alone(transfers))
 
   // What needs the user first: why, and what to do about it; several that failed alike together
   const attention = group(page, 'attention')
   await expect(attention.getByRole('heading')).toContainText('Needs attention')
-  await expect(attention.locator('[data-job]')).toHaveCount(2)
+  await expect(attention.locator('[data-transfer]')).toHaveCount(2)
   await expect(row(page, 'g5')).toContainText('files.example.net · Response required')
   await expect(row(page, 'g8')).toContainText('downloads.example.com · The server has no such file (404).')
   await expect(row(page, 'g8').getByRole('button', { name: 'Retry' })).toBeVisible()
@@ -35,7 +35,7 @@ test('a transfer in every state', async ({ page }) => {
   await alike.getByRole('button', { name: 'Hide the transfers' }).click()
 
   // What's in progress, of every type: from and to, how fast, how long is left, its parts as its progress
-  await expect(group(page, 'in-progress').locator('[data-job]')).toHaveCount(4)
+  await expect(group(page, 'in-progress').locator('[data-transfer]')).toHaveCount(4)
   const first = row(page, 'g1')
   await expect(first).toContainText('Download')
   await expect(first).toContainText(/releases\.ubuntu\.com\s*downloads/)
@@ -87,11 +87,11 @@ test('a transfer in every state', async ({ page }) => {
 // The same rows in Arabic, right to left, where a link or a path in a line keeps its own direction
 test('a transfer in every state, in Arabic', async ({ browser }) => {
   const page = await browser.newPage({ locale: 'ar', baseURL: servers.open, viewport: { width: 1440, height: 900 } })
-  const jobs = galleryJobs()
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
+  const transfers = galleryTransfers()
+  await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: transfers }))
   await page.goto('/transfers')
 
-  await expect(page.locator('[data-job]')).toHaveCount(alone(jobs))
+  await expect(page.locator('[data-transfer]')).toHaveCount(alone(transfers))
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
   await expect(row(page, 'g4')).toContainText('في قائمة الانتظار')
   await expect(row(page, 'g6')).toContainText('42')
@@ -112,11 +112,11 @@ test('a transfer in every state, in Arabic', async ({ browser }) => {
 // On a phone the same, with the filters behind buttons, and the details over the page
 test('a transfer in every state, on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const jobs = galleryJobs()
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
+  const transfers = galleryTransfers()
+  await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: transfers }))
   await page.goto('/transfers')
 
-  await expect(page.locator('[data-job]')).toHaveCount(alone(jobs))
+  await expect(page.locator('[data-transfer]')).toHaveCount(alone(transfers))
   await expect(row(page, 'g1')).toContainText('12.4 MB/s')
   // A name too long for the row keeps its end, with its extension
   const [end, button] = await Promise.all([row(page, 'g9').getByText('-2026-part2.zip', { exact: true }), row(page, 'g9').getByRole('button', { name: 'Pause' })].map((each) => each.boundingBox()))
@@ -127,12 +127,12 @@ test('a transfer in every state, on a phone', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Filter by name' }).click()
   await page.getByRole('textbox', { name: 'Filter by name' }).fill('chapter-02')
-  await expect(page.locator('[data-job]')).toHaveCount(1)
+  await expect(page.locator('[data-transfer]')).toHaveCount(1)
   await page.getByRole('textbox', { name: 'Filter by name' }).fill('')
   await page.getByTestId('filters').click()
   await page.getByTestId('type').click()
   await page.getByRole('option', { name: 'Upload' }).click()
-  await expect(page.locator('[data-job]')).toHaveCount(1)
+  await expect(page.locator('[data-transfer]')).toHaveCount(1)
   await page.keyboard.press('Escape')
 
   await row(page, 'g2').getByRole('button', { name: 'quarterly-report.zip' }).click()

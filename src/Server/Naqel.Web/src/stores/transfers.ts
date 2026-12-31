@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, shallowRef } from 'vue'
-import { api, dataOf, serverMessage, type JobInfo } from '../api/client'
+import { api, dataOf, serverMessage, type TransferInfo } from '../api/client'
 import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, type Added, type NewTransfer, type WriteMode } from '../lib/jobs'
+import { activity, apply, type Added, type NewTransfer, type WriteMode } from '../lib/transfers'
 
 /**
  * How transfers are added: what they do with a file that's there (the setting's unless given), the resolver chosen for
@@ -12,20 +12,20 @@ import { activity, apply, type Added, type NewTransfer, type WriteMode } from '.
 export type AddOptions = { writeMode?: WriteMode; labels?: string[] }
 
 /**
- * The server's jobs, its transfers of every type, in the order they were added: listed whole, then kept up to date by the events. Each job is
- * replaced by id, so a row re-renders only when its own job changes.
+ * The server's transfers, of every type, in the order they were added: listed whole, then kept up to date by the events. Each transfer is
+ * replaced by id, so a row re-renders only when its own transfer changes.
  */
 export const useTransfers = defineStore('transfers', () => {
-  const byId = shallowReactive(new Map<string, JobInfo>())
-  /** Whether the jobs have been listed once, so the list shows skeleton rows until then. */
+  const byId = shallowReactive(new Map<string, TransferInfo>())
+  /** Whether the transfers have been listed once, so the list shows skeleton rows until then. */
   const loaded = shallowRef(false)
 
   const all = computed(() => [...byId.values()])
   const now = computed(() => activity(byId.values()))
 
-  function reset(jobs: JobInfo[]): void {
+  function reset(transfers: TransferInfo[]): void {
     byId.clear()
-    jobs.forEach((job) => byId.set(job.id, job))
+    transfers.forEach((transfer) => byId.set(transfer.id, transfer))
     loaded.value = true
   }
 
@@ -38,8 +38,8 @@ export const useTransfers = defineStore('transfers', () => {
    * settings where it has any; says for each, in their order, whether it was added, or why not. Stopped by the signal before that step, it adds none.
    */
   async function addAll(transfers: NewTransfer[], { writeMode, labels }: AddOptions = {}, signal?: AbortSignal): Promise<Added[]> {
-    const body = transfers.map(({ reference, destination, folder, title, settings, resolver, move }) => ({
-      reference,
+    const body = transfers.map(({ source, destination, folder, title, settings, resolver, move }) => ({
+      source,
       destination,
       folder,
       title,
@@ -49,13 +49,13 @@ export const useTransfers = defineStore('transfers', () => {
       settings,
       move,
     }))
-    return dataOf(await api.POST('/api/v1/jobs/batch', { body, signal })).map(({ error }) =>
+    return dataOf(await api.POST('/api/v1/transfers/batch', { body, signal })).map(({ error }) =>
       error ? { error: serverMessage(error.key, error.arguments, error.message), code: error.code } : {},
     )
   }
 
-  const reasons = (failures: components['schemas']['JobFailure'][]) => failures.map(({ error }) => serverMessage(error.key, error.arguments, error.message))
-  const path = (id: string) => ({ params: { path: { jobId: id } } })
+  const reasons = (failures: components['schemas']['TransferFailure'][]) => failures.map(({ error }) => serverMessage(error.key, error.arguments, error.message))
+  const path = (id: string) => ({ params: { path: { transferId: id } } })
 
   return {
     all,
@@ -68,7 +68,7 @@ export const useTransfers = defineStore('transfers', () => {
     /** Keeps a file from this device with the server, such as a torrent file, and gives the link to add it by */
     storeFile: async (file: File): Promise<string> =>
       dataOf(
-        await api.POST('/api/v1/jobs/files', {
+        await api.POST('/api/v1/transfers/files', {
           params: { query: { name: file.name } },
           // The file as it is, which the description can only call a stream
           body: file as never,
@@ -76,15 +76,15 @@ export const useTransfers = defineStore('transfers', () => {
           headers: { 'Content-Type': 'application/octet-stream' },
         }),
       ).link,
-    setResolver: (id: string, resolver: string) => api.PUT('/api/v1/jobs/{jobId}/resolver', { ...path(id), body: { resolver } }),
+    setResolver: (id: string, resolver: string) => api.PUT('/api/v1/transfers/{transferId}/resolver', { ...path(id), body: { resolver } }),
     /** Pauses transfers, each by itself, in one request; says of each that couldn't be why. So do resuming and removing. */
-    pause: async (ids: string[]) => reasons(dataOf(await api.POST('/api/v1/jobs/pause', { body: ids }))),
-    resume: async (ids: string[]) => reasons(dataOf(await api.POST('/api/v1/jobs/resume', { body: ids }))),
-    remove: async (ids: string[], deleteData: boolean) => reasons(dataOf(await api.POST('/api/v1/jobs/remove', { params: { query: { deleteData } }, body: ids }))),
+    pause: async (ids: string[]) => reasons(dataOf(await api.POST('/api/v1/transfers/pause', { body: ids }))),
+    resume: async (ids: string[]) => reasons(dataOf(await api.POST('/api/v1/transfers/resume', { body: ids }))),
+    remove: async (ids: string[], deleteData: boolean) => reasons(dataOf(await api.POST('/api/v1/transfers/remove', { params: { query: { deleteData } }, body: ids }))),
     /** The links its files come from, besides its own, as far as they're known now. */
-    linksOf: async (id: string) => dataOf(await api.GET('/api/v1/jobs/{jobId}/links', path(id))),
-    setLimits: (id: string, limits: components['schemas']['JobLimits']) =>
-      api.PUT('/api/v1/jobs/{jobId}/limits', { ...path(id), body: limits }),
-    setLabels: (id: string, labels: string[]) => api.PUT('/api/v1/jobs/{jobId}/labels', { ...path(id), body: labels }),
+    linksOf: async (id: string) => dataOf(await api.GET('/api/v1/transfers/{transferId}/links', path(id))),
+    setLimits: (id: string, limits: components['schemas']['TransferLimits']) =>
+      api.PUT('/api/v1/transfers/{transferId}/limits', { ...path(id), body: limits }),
+    setLabels: (id: string, labels: string[]) => api.PUT('/api/v1/transfers/{transferId}/labels', { ...path(id), body: labels }),
   }
 })

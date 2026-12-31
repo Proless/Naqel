@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { takeAdded } from './jobs'
+import { takeAdded } from './transfers'
 import { itemsIn, newOf, pasteLinks, sendTo } from './new'
 import { servers } from './servers'
 
@@ -113,7 +113,7 @@ test("New saves links to a folder picked on the computer, and a folder location'
   await expect(newOf(page).getByRole('combobox', { name: 'To', exact: true })).toContainText('/home/sam/Downloads')
   await newOf(page).getByRole('button', { name: 'Add transfer' }).click()
   await expect(newOf(page)).toHaveCount(0)
-  expect(added).toEqual([{ reference: 'https://example.test/a.iso', destination: 'file:///home/sam/Downloads/', writeMode: 'KeepBoth' }])
+  expect(added).toEqual([{ source: 'https://example.test/a.iso', destination: 'file:///home/sam/Downloads/', writeMode: 'KeepBoth' }])
   expect((await sent(page)).filter((message) => message.call === 'pickFolder')).toHaveLength(1)
 
   await page.goto('/locations')

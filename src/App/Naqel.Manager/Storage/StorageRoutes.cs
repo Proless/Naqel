@@ -6,7 +6,7 @@ using Naqel.Storage;
 namespace Naqel.Manager;
 
 /// <summary>
-/// How the content of an engine's jobs gets to a destination.
+/// How the content of an engine's transfers gets to a destination.
 /// </summary>
 internal enum StorageRoute
 {
@@ -19,21 +19,21 @@ internal enum StorageRoute
     /// </summary>
     InOrder,
 
-    /// <summary>The engine writes it into a folder of the job's own, from which each file is saved once it's whole.</summary>
+    /// <summary>The engine writes it into a folder of the transfer's own, from which each file is saved once it's whole.</summary>
     WorkFolder
 }
 
 /// <summary>
-/// The ways from engines to the storages jobs save to: the storage a link stands for, a folder of this computer being one
+/// The ways from engines to the storages transfers save to: the storage a link stands for, a folder of this computer being one
 /// as a location is, and whether there's a way from what an engine needs to what that storage can do.
 /// </summary>
 /// <param name="locations">The storage locations</param>
-/// <param name="localFiles">Whether jobs save to and read from paths of this computer</param>
+/// <param name="localFiles">Whether transfers save to and read from paths of this computer</param>
 /// <param name="engine">Naqel's own engine, whose resolvers upload to links, as it is now</param>
 internal sealed class StorageRoutes(StorageLocations locations, bool localFiles, Func<NaqelEngine?> engine)
 {
     /// <summary>
-    /// The storage and the path in it that <paramref name="reference"/> stands for: a link into a location, or, where jobs
+    /// The storage and the path in it that <paramref name="reference"/> stands for: a link into a location, or, where transfers
     /// use local paths, a <c>file:</c> link, whose storage is the folder it names or the one the file it names is in.
     /// <c>false</c> for anything else, such as a link to upload to.
     /// </summary>
@@ -77,13 +77,13 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles,
     public string? FolderOf(Uri destination) => destination.Scheme == StorageLocations.Scheme && TryLocate(destination, out var storage, out _) && storage is FileStorage folder ? folder.Root : null;
 
     /// <summary>
-    /// What uploads to <paramref name="destination"/>, or <c>null</c> where it isn't a link that something uploads to, such as
+    /// What writes to <paramref name="destination"/>, or <c>null</c> where it isn't a link that something writes to, such as
     /// one to a storage, which <see cref="TryLocate"/> finds.
     /// </summary>
-    public NaqelEngine? UploaderTo(Uri destination) =>
-        destination is { IsAbsoluteUri: true, IsFile: false } && destination.Scheme != StorageLocations.Scheme && Engine is { } uploader && uploader.UploadsTo(destination) ? uploader : null;
+    public NaqelEngine? WriterTo(Uri destination) =>
+        destination is { IsAbsoluteUri: true, IsFile: false } && destination.Scheme != StorageLocations.Scheme && Engine is { } writer && writer.WritesTo(destination) ? writer : null;
 
-    /// <summary>Naqel's own engine, which moves what other engines have made to where their jobs go, where there is one.</summary>
+    /// <summary>Naqel's own engine, which moves what other engines have made to where their transfers go, where there is one.</summary>
     public NaqelEngine? Engine => engine();
 
     /// <summary>
@@ -95,9 +95,9 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles,
         return needs switch
         {
             StorageNeeds.Transfers => StorageRoute.Direct,
-            StorageNeeds.LocalFolder when storage != null || UploaderTo(destination) != null => StorageRoute.WorkFolder,
+            StorageNeeds.LocalFolder when storage != null || WriterTo(destination) != null => StorageRoute.WorkFolder,
             StorageNeeds.RandomAccess when storage != null => StorageAbilities.Of(storage).RandomAccess ? StorageRoute.Direct : StorageRoute.InOrder,
-            StorageNeeds.RandomAccess when UploaderTo(destination) != null => StorageRoute.InOrder,
+            StorageNeeds.RandomAccess when WriterTo(destination) != null => StorageRoute.InOrder,
             _ => null
         };
     }

@@ -90,9 +90,9 @@ export const useLocations = defineStore('locations', () => {
         // Whatever changed, such as a share that went missing, may be what they say
         asked.clear()
         void load().catch(() => undefined)
-      } else if (event.type === 'job' && (event.kind === 'Completed' || event.job.state === 'Failed')) {
-        const { job } = event
-        const names = new Set([job.destination, job.move ? job.reference : null].flatMap((link) => placeOf(link)?.name ?? []))
+      } else if (event.type === 'transfer' && (event.kind === 'Completed' || event.transfer.state === 'Failed')) {
+        const { transfer } = event
+        const names = new Set([transfer.destination, transfer.move ? transfer.source : null].flatMap((link) => placeOf(link)?.name ?? []))
         for (const name of names) {
           changes.value = { ...changes.value, [name]: (changes.value[name] ?? 0) + 1 }
           askDetails(name, true)

@@ -7,7 +7,7 @@ namespace Naqel.Manager.Tests;
 
 /// <summary>
 /// Plugins loading and unloading while Naqel runs: what they register joins and leaves the engine and the manager, a
-/// plugin a running job uses isn't taken away, a turned-off plugin doesn't load, and an unloaded one leaves memory.
+/// plugin a running transfer uses isn't taken away, a turned-off plugin doesn't load, and an unloaded one leaves memory.
 /// </summary>
 public sealed class PluginRuntimeTests : IAsyncDisposable
 {
@@ -18,7 +18,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
     private readonly MemorySettingsStore _settings = new();
     private readonly Fakes.ManualTime _time = new();
     private TimeSpan _answersWithin = TimeSpan.FromSeconds(30);
-    private JobManager? _manager;
+    private TransferManager? _manager;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -67,7 +67,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         }
     }
 
-    private async Task<(PluginHost Host, PluginRuntime Runtime, JobManager Manager)> StartAsync(params string[] disabled)
+    private async Task<(PluginHost Host, PluginRuntime Runtime, TransferManager Manager)> StartAsync(params string[] disabled)
     {
         var host = new PluginHost(new PluginHostOptions
         {
@@ -83,17 +83,17 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         engineOptions.SourceResolvers.Add(new FileSourceResolver());
         engineOptions.TargetResolvers.Add(new FileTargetResolver());
         var engine = new NaqelEngine(engineOptions);
-        var options = new JobManagerOptions();
+        var options = new TransferManagerOptions();
         options.Engines.Add(engine);
         set.ApplyTo(options);
-        _manager = new JobManager(options);
+        _manager = new TransferManager(options);
         host.Bind(_manager.Accounts);
         await _manager.StartAsync(Token);
         return (host, new PluginRuntime(host, _manager, engine), _manager);
     }
 
-    private static Task StateAsync(JobManager manager, string jobId, JobState state) =>
-        EventuallyAsync(() => manager.Find(jobId)?.State == state, $"job {jobId} is {state}");
+    private static Task StateAsync(TransferManager manager, string transferId, TransferStatus state) =>
+        EventuallyAsync(() => manager.Find(transferId)?.State == state, $"transfer {transferId} is {state}");
 
     private static async Task EventuallyAsync(Func<bool> condition, string because)
     {
@@ -113,15 +113,15 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_plugin_loaded_while_naqel_runs_resolves_new_jobs_and_once_unloaded_doesnt()
+    public async Task A_plugin_loaded_while_naqel_runs_resolves_new_transfers_and_once_unloaded_doesnt()
     {
         var (host, runtime, manager) = await StartAsync();
         Assert.Empty(host.Current.SourceResolvers);
         Install();
 
         var plugin = await runtime.LoadAsync(Id, Token);
-        var job = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
         await runtime.UnloadAsync(Id, cancellationToken: Token);
 
         Assert.NotNull(plugin);
@@ -159,8 +159,8 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         Assert.Equal(["naqel"], manager.Resolvers.All.Select(resolver => resolver.Name));
         await Assert.ThrowsAsync<TransferException>(() => manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token));
         // Naqel goes on without it, and its observers hear nothing more
-        var job = await manager.AddAsync(new Uri("file://" + Path.Combine(Plugins, Id, PluginManifest.FileName)), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri("file://" + Path.Combine(Plugins, Id, PluginManifest.FileName)), Output, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
         Assert.False(File.Exists(Path.Combine(_temp, "data", Id, "events.txt")));
 
         // Once it can, it loads as any other
@@ -185,23 +185,23 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_plugin_a_running_job_uses_cant_be_unloaded_until_the_job_stops_running()
+    public async Task A_plugin_a_running_transfer_uses_cant_be_unloaded_until_the_transfer_stops_running()
     {
         Install();
         var (host, runtime, manager) = await StartAsync();
         var forever = await manager.AddAsync(new Uri("greeting:forever"), Output, cancellationToken: Token);
-        await StateAsync(manager, forever.Id, JobState.Transferring);
+        await StateAsync(manager, forever.Id, TransferStatus.Transferring);
 
-        var inUse = runtime.JobsUsing(Id);
+        var inUse = runtime.TransfersUsing(Id);
         var refused = await Assert.ThrowsAsync<PluginInUseException>(() => runtime.UnloadAsync(Id, cancellationToken: Token));
-        // Refusing leaves the plugin as it was: it still resolves new jobs
+        // Refusing leaves the plugin as it was: it still resolves new transfers
         var other = await manager.AddAsync(new Uri("greeting:other"), Output, cancellationToken: Token);
-        await StateAsync(manager, other.Id, JobState.Completed);
+        await StateAsync(manager, other.Id, TransferStatus.Completed);
         await manager.PauseAsync(forever.Id, Token);
         await runtime.UnloadAsync(Id, cancellationToken: Token);
 
-        Assert.Equal([forever.Id], inUse.Select(job => job.Id));
-        Assert.Equal([forever.Id], refused.Jobs.Select(job => job.Id));
+        Assert.Equal([forever.Id], inUse.Select(transfer => transfer.Id));
+        Assert.Equal([forever.Id], refused.Transfers.Select(transfer => transfer.Id));
         Assert.Empty(host.Current.Plugins);
     }
 
@@ -214,8 +214,8 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         Assert.Equal([Id], host.Current.Disabled.Select(plugin => plugin.Id));
 
         await runtime.LoadAsync(Id, Token);
-        var job = await manager.AddAsync(new Uri("greeting:on"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri("greeting:on"), Output, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
         await runtime.UnloadAsync(Id, disable: true, Token);
 
         Assert.Empty(host.Current.Plugins);
@@ -233,7 +233,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         await EventuallyAsync(() => Life.Length > 0, "its work started");
         await runtime.UnloadAsync(Id, cancellationToken: Token);
 
-        Assert.Equal(["started with 0 jobs", "stopped", "disposed"], Life);
+        Assert.Equal(["started with 0 transfers", "stopped", "disposed"], Life);
         // Loaded while Naqel runs, it starts by itself
         await runtime.LoadAsync(Id, Token);
         await EventuallyAsync(() => Life.Length == 4, "its work started again");
@@ -246,12 +246,12 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         var (_, runtime, manager) = await StartAsync();
         runtime.StartWork();
         await EventuallyAsync(() => Life.Length > 0, "its work started");
-        var job = await manager.AddAsync(new Uri("greeting:forever"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Transferring);
+        var transfer = await manager.AddAsync(new Uri("greeting:forever"), Output, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Transferring);
 
         await Assert.ThrowsAsync<PluginInUseException>(() => runtime.UnloadAsync(Id, cancellationToken: Token));
 
-        Assert.Equal(["started with 0 jobs"], Life);
+        Assert.Equal(["started with 0 transfers"], Life);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runtime.UnloadAsync(Id, cancellationToken: new CancellationToken(canceled: true)));
 
         await EventuallyAsync(() => Life.Length == 3, "its work started again");
-        Assert.Equal(["started with 0 jobs", "stopped", "started with 0 jobs"], Life);
+        Assert.Equal(["started with 0 transfers", "stopped", "started with 0 transfers"], Life);
         Assert.Single(host.Current.Plugins);
     }
 
@@ -282,7 +282,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         await host.DisposeAsync();
         await host.DisposeAsync();
 
-        Assert.Equal(["started with 0 jobs", "stopped", "disposed"], Life);
+        Assert.Equal(["started with 0 transfers", "stopped", "disposed"], Life);
     }
 
     [Fact]
@@ -297,8 +297,8 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         var plugin = host.Current.Plugins.Single();
         await EventuallyAsync(() => plugin.LastFault != null, "its failure is known");
         Assert.Equal("It stumbled", plugin.LastFault!.Reason);
-        var job = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
     }
 
     [Fact]
@@ -332,8 +332,8 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         Assert.Equal("It didn't answer within 0.1 seconds", plugin.LastFault!.Reason);
         await host.SetSettingsAsync(Id, new Dictionary<string, string?> { ["greeting"] = "hi" }, Token);
         await EventuallyAsync(() => !plugin.Unresponsive, "it answered");
-        var job = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
     }
 
     [Fact]
@@ -348,14 +348,14 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         var unloading = runtime.UnloadAsync(Id, cancellationToken: Token);
         await EventuallyAsync(() =>
         {
-            _time.Advance(JobManager.UnloadsWithin);
+            _time.Advance(TransferManager.UnloadsWithin);
             return unloading.IsCompleted;
         }, "it's unloaded");
 
         await EventuallyAsync(() => Life.Length > 1, "it's disposed");
         Assert.Contains("still hadn't ended", (await unloading).LastFault!.Reason, StringComparison.Ordinal);
         Assert.Empty(host.Current.Plugins);
-        Assert.Equal(["started with 0 jobs", "disposed"], Life);
+        Assert.Equal(["started with 0 transfers", "disposed"], Life);
     }
 
     [Theory]
@@ -378,9 +378,9 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
     {
         Install();
         var (_, runtime, manager) = await StartAsync();
-        var job = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
-        await manager.RemoveAsync(job.Id, cancellationToken: Token);
+        var transfer = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
+        await manager.RemoveAsync(transfer.Id, cancellationToken: Token);
 
         var context = await UnloadAsync(runtime);
 

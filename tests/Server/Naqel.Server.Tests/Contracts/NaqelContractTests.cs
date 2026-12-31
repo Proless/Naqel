@@ -14,7 +14,7 @@ using Naqel.Storage;
 namespace Naqel.Server.Tests;
 
 /// <summary>
-/// Naqel through its contracts, on a real database and real files in a temporary folder: jobs, storage locations,
+/// Naqel through its contracts, on a real database and real files in a temporary folder: transfers, storage locations,
 /// prompts, accounts, plugins and settings, and what survives a restart. They run through <see cref="NaqelClient"/> on a
 /// server, which hands everything to the same <see cref="NaqelApp"/> the desktop app runs, so they check the app, the API and
 /// the client in one. The server has a password, and the client one of its API keys, as the desktop app has.
@@ -136,11 +136,11 @@ public sealed partial class NaqelContractTests : IAsyncLifetime
     private static async Task<string?> KeyOfAsync(Func<Task> operation) => (await Assert.ThrowsAsync<NaqelException>(operation)).Key;
 
     // What a transfer writes is flushed to the disk, which takes seconds each time while others keep the disk busy, as in CI on Windows
-    private static async Task CompletedAsync(INaqel naqel, string jobId)
+    private static async Task CompletedAsync(INaqel naqel, string transferId)
     {
-        JobInfo? job = null;
-        await Eventually.Async(() => (job = naqel.Jobs.GetAsync(jobId, Token).Result).State == JobState.Completed,
-            () => $"job {jobId} completed, which is {job?.State} after {job?.Progress.Transferred} bytes: {job?.Error?.Message ?? "no error"}", TimeSpan.FromMinutes(1));
+        TransferInfo? transfer = null;
+        await Eventually.Async(() => (transfer = naqel.Transfers.GetAsync(transferId, Token).Result).State == TransferStatus.Completed,
+            () => $"transfer {transferId} completed, which is {transfer?.State} after {transfer?.Progress.Transferred} bytes: {transfer?.Error?.Message ?? "no error"}", TimeSpan.FromMinutes(1));
     }
 
     // A plugin in the plugins folder, as the catalog leaves it after installing

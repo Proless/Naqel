@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the server's Docker image as a user would, and checks it works: it answers, its password keeps others out, an
 # API key lets an app in, the plugins it's told to install are loaded and /downloads is the default location from the
-# first start, a folder mounted as the work folder is used from then on too, the web UI's files are sent compressed, a magnet link goes to BitTorrent, yt-dlp takes any link chosen for it, and a job downloads over HTTP into
+# first start, a folder mounted as the work folder is used from then on too, the web UI's files are sent compressed, a magnet link goes to BitTorrent, yt-dlp takes any link chosen for it, and a transfer downloads over HTTP into
 # the folder mounted there. The download is the server's own OpenAPI description, so nothing outside is needed. Needs
 # docker, curl and python3, and the plugins' packages, in artifacts/plugins unless NAQEL_PLUGIN_PACKAGES names another folder.
 #
@@ -63,7 +63,7 @@ done
 [ "${whole:-0}" -gt $((${compressed:-0} * 3)) ] || fail "the web UI's files aren't a third of their size compressed: ${compressed:-0} of ${whole:-0} bytes"
 echo "sends the web UI's files compressed: $compressed of $whole bytes"
 
-[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/jobs")" = 401 ] || fail "jobs without a password or key weren't refused"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/transfers")" = 401 ] || fail "transfers without a password or key weren't refused"
 curl -sf -c "$cookies" -X POST "$base/api/v1/auth/sign-in" -H 'content-type: application/json' -d "{\"password\":\"$password\"}" \
     || fail "signing in with the password failed"
 key="$(curl -sf -b "$cookies" -X POST "$base/api/v1/auth/keys" -H 'content-type: application/json' -d '{"name":"smoke"}' | json 'v["key"]')"
@@ -95,9 +95,9 @@ echo "BitTorrent, WebDAV, SFTP, SMB, ntfy, Gotify, Webhook, yt-dlp and Real-Debr
 
 # A magnet link goes to BitTorrent, into the default location; it's removed before it finds any peers
 magnet='magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=smoke'
-torrent="$(curl "${api[@]}" -X POST "$base/api/v1/jobs" -d "{\"reference\":\"$magnet\"}" | json 'v["engine"]+" "+v["id"]')"
+torrent="$(curl "${api[@]}" -X POST "$base/api/v1/transfers" -d "{\"source\":\"$magnet\"}" | json 'v["engine"]+" "+v["id"]')"
 [ "${torrent%% *}" = bittorrent ] || fail "the magnet link didn't go to BitTorrent: $torrent"
-curl "${api[@]}" -X DELETE "$base/api/v1/jobs/${torrent#* }" >/dev/null || fail "the magnet link's job couldn't be removed"
+curl "${api[@]}" -X DELETE "$base/api/v1/transfers/${torrent#* }" >/dev/null || fail "the magnet link's transfer couldn't be removed"
 echo "a magnet link went to BitTorrent"
 
 # yt-dlp is an engine for any link, before Naqel's own; nothing is added to it, as it would fetch yt-dlp first
@@ -106,14 +106,14 @@ case "$video" in *"ytdlp* "*naqel) ;; *) fail "yt-dlp isn't an engine for any li
 echo "yt-dlp is an engine for any link: $video"
 
 # No destination: the default location
-job="$(curl "${api[@]}" -X POST "$base/api/v1/jobs" -d '{"reference":"http://localhost:8080/api/openapi/v1.json"}' | json 'v["id"]')"
+transfer="$(curl "${api[@]}" -X POST "$base/api/v1/transfers" -d '{"source":"http://localhost:8080/api/openapi/v1.json"}' | json 'v["id"]')"
 for _ in $(seq 1 60); do
-    state="$(curl "${api[@]}" "$base/api/v1/jobs/$job" | json 'v["state"]')"
+    state="$(curl "${api[@]}" "$base/api/v1/transfers/$transfer" | json 'v["state"]')"
     [ "$state" = Completed ] && break
-    [ "$state" = Failed ] && fail "the job failed: $(curl "${api[@]}" "$base/api/v1/jobs/$job")"
+    [ "$state" = Failed ] && fail "the transfer failed: $(curl "${api[@]}" "$base/api/v1/transfers/$transfer")"
     sleep 1
 done
-[ "$state" = Completed ] || fail "the job didn't complete: $state"
+[ "$state" = Completed ] || fail "the transfer didn't complete: $state"
 grep -q '"openapi"' "$downloads"/*.json || fail "the downloaded file isn't in the mounted folder: $(ls -la "$downloads")"
 echo "downloaded over HTTP into the mounted folder: $(ls "$downloads")"
 echo "The image works."

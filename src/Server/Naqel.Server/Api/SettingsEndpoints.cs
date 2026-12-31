@@ -26,6 +26,6 @@ internal static class SettingsEndpoints
 
         settings.MapPost("/work-folder/use-without-mount", (WorkFolderRequest request, INaqel naqel, CancellationToken cancellationToken) =>
             naqel.Settings.UseWorkFolderWithoutMountAsync(request.Path, cancellationToken))
-            .WithName("UseWorkFolderWithoutMount").WithSummary("Goes on with a work folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on.");
+            .WithName("UseWorkFolderWithoutMount").WithSummary("Goes on with a work folder as it is, though the share or the disk it was on isn't there; the transfers that waited for that go on.");
     }
 }

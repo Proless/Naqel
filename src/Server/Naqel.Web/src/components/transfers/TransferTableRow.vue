@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { JobInfo } from '../../api/client'
+import type { TransferInfo } from '../../api/client'
 import { useTransfer } from '../../composables/useTransfer'
 import { absoluteTime, bytes } from '../../lib/format'
 import ProgressLine from '../common/ProgressLine.vue'
@@ -10,10 +10,10 @@ import TransferName from './TransferName.vue'
 
 // A transfer in the table of its group, selected with its box, or with Shift with all from the last one to it. Every row is as
 // high as the others, on one line, or on a phone on two: its name, and where it stands below it.
-const props = defineProps<{ job: JobInfo; selected: boolean }>()
+const props = defineProps<{ transfer: TransferInfo; selected: boolean }>()
 const emit = defineEmits<{ select: [range: boolean] }>()
 const { t } = useI18n()
-const { name, group, type, typeText, typeIcon, from, to, speed, left, status, held, failure, reason, done, bar, main, menu, shown, open } = useTransfer(() => props.job)
+const { name, group, type, typeText, typeIcon, from, to, speed, left, status, held, failure, reason, done, bar, main, menu, shown, open } = useTransfer(() => props.transfer)
 
 const running = computed(() => group.value === 'in-progress')
 const state = computed(() => (group.value === 'attention' ? reason.value : running.value && speed.value ? speed.value : status.value))
@@ -22,10 +22,10 @@ const more = computed(() => {
   if (group.value === 'attention') return reason.value
   if (held.value) return failure.value
   if (running.value) return left.value || undefined
-  return done.value && props.job.completed ? absoluteTime(new Date(props.job.completed)) : undefined
+  return done.value && props.transfer.completed ? absoluteTime(new Date(props.transfer.completed)) : undefined
 })
 const size = computed(() => {
-  const { transferred, total } = props.job.progress
+  const { transferred, total } = props.transfer.progress
   return total === null && transferred === 0 ? '' : bytes(total ?? transferred)
 })
 
@@ -45,8 +45,8 @@ function onClick(event: MouseEvent): void {
     :class="{ 'row--selected': selected, 'row--shown': shown }"
     :aria-current="shown || undefined"
     data-row
-    :data-job="job.id"
-    :data-state="job.state"
+    :data-transfer="transfer.id"
+    :data-state="transfer.state"
     :data-type="type"
     @click="onClick"
   >
@@ -67,7 +67,7 @@ function onClick(event: MouseEvent): void {
     <td class="cell cell--state" :title="more">
       <div class="state">
         <ProgressLine v-if="bar && !held && group !== 'attention'" :value="bar.value" :state="bar.state" size="sm" :label="name" class="state__bar" />
-        <component :is="done && job.completed ? 'time' : 'span'" class="state__text place" dir="auto" :datetime="done ? (job.completed ?? undefined) : undefined">{{ state }}</component>
+        <component :is="done && transfer.completed ? 'time' : 'span'" class="state__text place" dir="auto" :datetime="done ? (transfer.completed ?? undefined) : undefined">{{ state }}</component>
       </div>
     </td>
     <td class="cell cell--size">{{ size }}</td>

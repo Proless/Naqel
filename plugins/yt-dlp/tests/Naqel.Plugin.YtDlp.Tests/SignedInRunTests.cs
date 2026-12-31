@@ -23,7 +23,7 @@ public sealed class SignedInRunTests : IAsyncLifetime
     private readonly FakeYtDlp _ytDlp = new();
     private readonly FakeNaqel _naqel = new();
     private YtDlpEngine _engine = null!;
-    private JobManager _manager = null!;
+    private TransferManager _manager = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -39,7 +39,7 @@ public sealed class SignedInRunTests : IAsyncLifetime
         _engine = new YtDlpEngine(key => key == YtDlpPlugin.AutoUpdateSetting ? "false" : null, tools, _ytDlp, Path.Combine(_temp, "plugin"), new HttpClient(new FakePictures()), _naqel.Websites, new FakeEntries(), _naqel.Localizer);
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Path.Combine(_temp, "downloads")));
-        _manager = new JobManager(new JobManagerOptions { Locations = locations, Engines = { _engine } });
+        _manager = new TransferManager(new TransferManagerOptions { Locations = locations, Engines = { _engine } });
         await _manager.StartAsync(Token);
     }
 
@@ -60,8 +60,8 @@ public sealed class SignedInRunTests : IAsyncLifetime
         _ytDlp.Renew = cookies => cookies.Replace("youtube-1", "youtube-2", StringComparison.Ordinal);
 
         await InspectAsync();
-        var job = await AddAsync();
-        await Wait.UntilAsync(() => _manager.Find(job)!.State == JobState.Completed, () => $"it's downloaded: {_manager.Find(job)!.Error}");
+        var transfer = await AddAsync();
+        await Wait.UntilAsync(() => _manager.Find(transfer)!.State == TransferStatus.Completed, () => $"it's downloaded: {_manager.Find(transfer)!.Error}");
 
         // Nothing where nobody is signed in, then a look and a download, each with both sites', and nothing of them on the command line
         var all = CookiesFile.Write([.. YouTube.Cookies, .. Vimeo.Cookies]);
@@ -78,13 +78,13 @@ public sealed class SignedInRunTests : IAsyncLifetime
     {
         _naqel.Websites.SignIn(YouTube);
         _ytDlp.Hold = new TaskCompletionSource();
-        var job = await AddAsync();
+        var transfer = await AddAsync();
         await _ytDlp.Halfway.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
         // As a virus scanner does; only on Windows does it keep the file from being deleted
         using (File.Open(_ytDlp.SecretFiles[^1], FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
-            await _manager.PauseAsync(job, Token);
-            await Wait.UntilAsync(() => _manager.Find(job)!.State == JobState.Paused, () => "the job paused");
+            await _manager.PauseAsync(transfer, Token);
+            await Wait.UntilAsync(() => _manager.Find(transfer)!.State == TransferStatus.Paused, () => "the transfer paused");
         }
 
         await Wait.UntilAsync(() => Directory.GetFileSystemEntries(SignInFolder).Length == 0, () => "the file is gone");
@@ -130,10 +130,10 @@ public sealed class SignedInRunTests : IAsyncLifetime
 
     private async Task<string> AddAsync() => (await _manager.AddAsync(Clip, new Uri("location://downloads/"), cancellationToken: Token)).Id;
 
-    private async Task<JobError> FailedAsync()
+    private async Task<TransferError> FailedAsync()
     {
-        var job = await AddAsync();
-        await Wait.UntilAsync(() => _manager.Find(job)!.State == JobState.Failed, () => "it failed");
-        return _manager.Find(job)!.Error!;
+        var transfer = await AddAsync();
+        await Wait.UntilAsync(() => _manager.Find(transfer)!.State == TransferStatus.Failed, () => "it failed");
+        return _manager.Find(transfer)!.Error!;
     }
 }

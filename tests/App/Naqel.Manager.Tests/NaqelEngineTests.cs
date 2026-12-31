@@ -10,23 +10,23 @@ namespace Naqel.Manager.Tests;
 /// <summary>
 /// Tests that measure how long something takes run alone, after the others: on a CI runner with a few processors, test
 /// classes running alongside can hold the thread pool's threads, with synchronous file work, so a transfer's every
-/// step waits for one. Lifting a job's limit once took 5.6 s on Windows that way, the pool growing from 5 threads to
+/// step waits for one. Lifting a transfer's limit once took 5.6 s on Windows that way, the pool growing from 5 threads to
 /// 10 meanwhile, where it takes about 40 ms.
 /// </summary>
 [CollectionDefinition(nameof(TimingCollection), DisableParallelization = true)]
 public sealed class TimingCollection;
 
 /// <summary>
-/// Naqel's own engine behind the manager: jobs of one file or a folder, pausing and resuming, restarts, failures and
+/// Naqel's own engine behind the manager: transfers of one file or a folder, pausing and resuming, restarts, failures and
 /// limits, with real files.
 /// </summary>
 [Collection(nameof(TimingCollection))]
 public sealed class NaqelEngineTests : IAsyncDisposable
 {
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelManagerTests", Guid.NewGuid().ToString("N"));
-    private readonly List<JobManager> _managers = [];
+    private readonly List<TransferManager> _managers = [];
     private readonly SlowResolver _slow = new();
-    private readonly MemoryJobStore _store = new();
+    private readonly MemoryTransferStore _store = new();
     private readonly StorageLocations _locations = new();
 
     public NaqelEngineTests()
@@ -54,7 +54,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         }
     }
 
-    private async Task<JobManager> StartAsync(TransferOptions? transfers = null, int maxActive = 10, IJobPlacement? placement = null)
+    private async Task<TransferManager> StartAsync(TransferOptions? transfers = null, int maxActive = 10, ITransferPlacement? placement = null)
     {
         var engineOptions = new NaqelEngineOptions
         {
@@ -72,24 +72,24 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         engineOptions.TargetResolvers.Add(_locations);
         engineOptions.TargetResolvers.Add(new FileTargetResolver());
         engineOptions.TargetResolvers.Add(new UploadLinks());
-        var options = new JobManagerOptions { Store = _store, Locations = _locations, MaxActiveJobs = maxActive, Placement = placement };
+        var options = new TransferManagerOptions { Store = _store, Locations = _locations, MaxActiveTransfers = maxActive, Placement = placement };
         options.Engines.Add(new NaqelEngine(engineOptions));
-        var manager = new JobManager(options);
+        var manager = new TransferManager(options);
         _managers.Add(manager);
         await manager.StartAsync(Token);
         return manager;
     }
 
-    private static async Task<JobInfo> EventuallyAsync(JobManager manager, string jobId, Func<JobInfo, bool> condition, string because)
+    private static async Task<TransferInfo> EventuallyAsync(TransferManager manager, string transferId, Func<TransferInfo, bool> condition, string because)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         while (true)
         {
-            var job = manager.Find(jobId)!;
-            if (condition(job))
+            var transfer = manager.Find(transferId)!;
+            if (condition(transfer))
             {
-                return job;
+                return transfer;
             }
             try
             {
@@ -97,41 +97,41 @@ public sealed class NaqelEngineTests : IAsyncDisposable
             }
             catch (OperationCanceledException) when (!Token.IsCancellationRequested)
             {
-                Assert.Fail($"Timed out waiting until {because}; the job is {job.State} with {job.Progress.Transferred} bytes, {job.Error?.Message}");
+                Assert.Fail($"Timed out waiting until {because}; the transfer is {transfer.State} with {transfer.Progress.Transferred} bytes, {transfer.Error?.Message}");
             }
         }
     }
 
-    private static Task<JobInfo> StateAsync(JobManager manager, string jobId, JobState state) =>
-        EventuallyAsync(manager, jobId, job => job.State == state, $"the job is {state}");
+    private static Task<TransferInfo> StateAsync(TransferManager manager, string transferId, TransferStatus state) =>
+        EventuallyAsync(manager, transferId, transfer => transfer.State == state, $"the transfer is {state}");
 
     [Fact]
-    public async Task A_job_resumed_as_it_says_that_it_failed_runs_again()
+    public async Task A_transfer_resumed_as_it_says_that_it_failed_runs_again()
     {
         await using var engine = new NaqelEngine(new NaqelEngineOptions());
         var host = new RefusingHost();
         await engine.StartAsync(host, Token);
 
-        host.Job.SetResult(await engine.AddAsync(new JobRequest("1", new Uri("https://example.test/a"), new Uri("location://out/")), Token));
+        host.Transfer.SetResult(await engine.AddAsync(new TransferRequest("1", new Uri("https://example.test/a"), new Uri("location://out/")), Token));
 
         await host.RanTwice.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
     }
 
-    // Has no job do anything, and has the first that failed asked to go on before its run has ended
+    // Has no transfer do anything, and has the first that failed asked to go on before its run has ended
     private sealed class RefusingHost : IEngineHost
     {
         private int _runs;
         private int _resumed;
 
-        public TaskCompletionSource<IEngineJob> Job { get; } = new();
+        public TaskCompletionSource<IEngineTransfer> Transfer { get; } = new();
 
         public TaskCompletionSource RanTwice { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public IEngineState State => throw new NotSupportedException();
 
-        public IUserPrompt PromptFor(string jobId) => throw new NotSupportedException();
+        public IUserPrompt PromptFor(string transferId) => throw new NotSupportedException();
 
-        public Task<IJobFiles> OpenFilesAsync(JobRequest request, CancellationToken cancellationToken)
+        public Task<ITransferFiles> OpenFilesAsync(TransferRequest request, CancellationToken cancellationToken)
         {
             if (Interlocked.Increment(ref _runs) == 2)
             {
@@ -140,11 +140,11 @@ public sealed class NaqelEngineTests : IAsyncDisposable
             throw new TransferException("Not now", TransferErrorKind.NotFound);
         }
 
-        public void Report(string jobId, JobSnapshot snapshot)
+        public void Report(string transferId, TransferSnapshot snapshot)
         {
-            if (snapshot.State == JobState.Failed && Interlocked.Exchange(ref _resumed, 1) == 0)
+            if (snapshot.State == TransferStatus.Failed && Interlocked.Exchange(ref _resumed, 1) == 0)
             {
-                Job.Task.WaitAsync(Token).GetAwaiter().GetResult().ResumeAsync(Token);
+                Transfer.Task.WaitAsync(Token).GetAwaiter().GetResult().ResumeAsync(Token);
             }
         }
     }
@@ -164,7 +164,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_folder_is_one_job_with_a_file_for_each_of_its_files()
+    public async Task A_folder_is_one_transfer_with_a_file_for_each_of_its_files()
     {
         var folder = Path.Combine(_temp, "in");
         Directory.CreateDirectory(Path.Combine(folder, "sub"));
@@ -172,8 +172,8 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         File.WriteAllBytes(Path.Combine(folder, "sub", "b.txt"), Content(2_000, 2));
         var manager = await StartAsync();
 
-        var job = await manager.AddAsync(new Uri(folder), Output, cancellationToken: Token);
-        var done = await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri(folder), Output, cancellationToken: Token);
+        var done = await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(["a.txt", "sub/b.txt"], done.Progress.Files.Select(file => file.Path).Order(StringComparer.Ordinal));
         Assert.All(done.Progress.Files, file => Assert.True(file.Done));
@@ -182,19 +182,19 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_paused_job_continues_where_it_stopped()
+    public async Task A_paused_transfer_continues_where_it_stopped()
     {
         var source = Slow("big.bin", 200_000);
         var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri("slow:big.bin"), Output, cancellationToken: Token);
-        await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
+        var transfer = await manager.AddAsync(new Uri("slow:big.bin"), Output, cancellationToken: Token);
+        await EventuallyAsync(manager, transfer.Id, transfer => transfer.Progress.Transferred > 20_000, "some bytes arrived");
 
-        await manager.PauseAsync(job.Id, Token);
+        await manager.PauseAsync(transfer.Id, Token);
         await Task.Delay(100, Token);
-        Assert.Equal(JobState.Paused, manager.Find(job.Id)!.State);
+        Assert.Equal(TransferStatus.Paused, manager.Find(transfer.Id)!.State);
 
-        await manager.ResumeAsync(job.Id, Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        await manager.ResumeAsync(transfer.Id, Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(source.Content, File.ReadAllBytes(Path.Combine(_temp, "out", "big.bin")));
         // The second run asked only for what the first hadn't kept: more than 20 KB had arrived before the pause, and
@@ -215,37 +215,37 @@ public sealed class NaqelEngineTests : IAsyncDisposable
             ProgressInterval = TimeSpan.FromMilliseconds(10),
             Retry = new RetryPolicy { MaxRetries = 0 }
         });
-        var job = await manager.AddAsync(new Uri("slow:big.bin"), Output, cancellationToken: Token);
+        var transfer = await manager.AddAsync(new Uri("slow:big.bin"), Output, cancellationToken: Token);
 
-        var running = await EventuallyAsync(manager, job.Id, job => job.Progress.Files is [{ Parts.Count: 4 }], "the file was split into its parts");
+        var running = await EventuallyAsync(manager, transfer.Id, transfer => transfer.Progress.Files is [{ Parts.Count: 4 }], "the file was split into its parts");
         var parts = running.Progress.Files[0].Parts;
         Assert.Equal(0, parts[0].Start);
         Assert.Equal(200_000, parts.Sum(part => part.Length));
         Assert.Contains(parts, part => part.State == PartState.Running);
 
-        await manager.PauseAsync(job.Id, Token);
-        await StateAsync(manager, job.Id, JobState.Paused);
+        await manager.PauseAsync(transfer.Id, Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Paused);
         await Task.Delay(50, Token);
-        Assert.Empty(manager.Find(job.Id)!.Progress.Files[0].Parts);
+        Assert.Empty(manager.Find(transfer.Id)!.Progress.Files[0].Parts);
 
-        await manager.ResumeAsync(job.Id, Token);
-        var done = await StateAsync(manager, job.Id, JobState.Completed);
+        await manager.ResumeAsync(transfer.Id, Token);
+        var done = await StateAsync(manager, transfer.Id, TransferStatus.Completed);
         Assert.Empty(done.Progress.Files[0].Parts);
     }
 
     [Fact]
-    public async Task After_a_restart_a_job_continues_from_its_checkpoint_and_skips_finished_files()
+    public async Task After_a_restart_a_transfer_continues_from_its_checkpoint_and_skips_finished_files()
     {
         var first = Slow("a.bin", 5_000, seed: 1, delayMs: 0);
         var second = Slow("b.bin", 200_000, seed: 2);
         var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri("slow:folder/"), Output, cancellationToken: Token);
-        await EventuallyAsync(manager, job.Id, job => job.Progress.Files.Count == 2 && job.Progress.Files[1].Transferred > 20_000, "the second file is under way");
+        var transfer = await manager.AddAsync(new Uri("slow:folder/"), Output, cancellationToken: Token);
+        await EventuallyAsync(manager, transfer.Id, transfer => transfer.Progress.Files.Count == 2 && transfer.Progress.Files[1].Transferred > 20_000, "the second file is under way");
         var firstReads = first.Reads.Count;
         await manager.DisposeAsync();
 
         var restarted = await StartAsync();
-        await StateAsync(restarted, job.Id, JobState.Completed);
+        await StateAsync(restarted, transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(first.Content, File.ReadAllBytes(Path.Combine(_temp, "out", "a.bin")));
         Assert.Equal(second.Content, File.ReadAllBytes(Path.Combine(_temp, "out", "b.bin")));
@@ -262,16 +262,16 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         gone.Failure = new TransferException("The host has no such file", TransferErrorKind.NotFound, side: TransferSide.Source);
         var manager = await StartAsync();
 
-        var job = await manager.AddAsync(new Uri("slow:folder/"), Output, cancellationToken: Token);
-        var failed = await StateAsync(manager, job.Id, JobState.Failed);
+        var transfer = await manager.AddAsync(new Uri("slow:folder/"), Output, cancellationToken: Token);
+        var failed = await StateAsync(manager, transfer.Id, TransferStatus.Failed);
 
         Assert.Equal((TransferErrorKind.NotFound, "b.bin: The host has no such file"), (failed.Error!.Kind, failed.Error.Message));
         Assert.Equal([true, false, true], failed.Progress.Files.Select(file => file.Done));
         Assert.Equal(["a.bin", "c.bin"], FilesIn(Path.Combine(_temp, "out")));
 
         gone.Failure = null;
-        await manager.ResumeAsync(job.Id, Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        await manager.ResumeAsync(transfer.Id, Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
         Assert.Equal(["a.bin", "b.bin", "c.bin"], FilesIn(Path.Combine(_temp, "out")));
         Assert.Equal((1, 1), (first.Reads.Count, last.Reads.Count));
     }
@@ -279,14 +279,14 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     [Theory]
     [InlineData(TransferErrorKind.AccessDenied)]
     [InlineData(TransferErrorKind.QuotaExceeded)]
-    public async Task A_failure_thats_about_more_than_one_file_stops_the_job_there(TransferErrorKind kind)
+    public async Task A_failure_thats_about_more_than_one_file_stops_the_transfer_there(TransferErrorKind kind)
     {
         Slow("a.bin", 1_000, delayMs: 0).Failure = new TransferException("Not with this account", kind, side: TransferSide.Source);
         var next = Slow("b.bin", 1_000, delayMs: 0);
         var manager = await StartAsync();
 
-        var job = await manager.AddAsync(new Uri("slow:folder/"), Output, cancellationToken: Token);
-        var failed = await StateAsync(manager, job.Id, JobState.Failed);
+        var transfer = await manager.AddAsync(new Uri("slow:folder/"), Output, cancellationToken: Token);
+        var failed = await StateAsync(manager, transfer.Id, TransferStatus.Failed);
 
         Assert.Equal((kind, "Not with this account"), (failed.Error!.Kind, failed.Error.Message));
         Assert.Empty(next.Reads);
@@ -301,35 +301,35 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         _slow.Unnamed.UnionWith(["a.bin", "film.mkv"]);
         var manager = await StartAsync();
 
-        var job = await manager.AddAsync(new Uri("slow:folder/"), StorageLocations.UriOf("media"), cancellationToken: Token);
-        var running = await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 20_000, "some of the second arrived");
+        var transfer = await manager.AddAsync(new Uri("slow:folder/"), StorageLocations.UriOf("media"), cancellationToken: Token);
+        var running = await EventuallyAsync(manager, transfer.Id, transfer => transfer.Progress.Transferred > 20_000, "some of the second arrived");
         Assert.Equal(["links/a.bin", "links/film.mkv"], running.Progress.Files.Select(file => file.Path));
         Assert.Equal(200_000, running.Progress.Files[1].Length);
         await manager.DisposeAsync();
         manager = await StartAsync();
-        var done = await StateAsync(manager, job.Id, JobState.Completed);
+        var done = await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(["links/a.bin", "links/film.mkv"], done.Progress.Files.Select(file => file.Path));
         Assert.Equal(source.Content, File.ReadAllBytes(Path.Combine(root, "links", "film.mkv")));
         Assert.True(source.Reads[^1].Start >= 19_000, $"Continued from {source.Reads[^1].Start}");
-        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        await manager.RemoveAsync(transfer.Id, deleteData: true, Token);
         Assert.Empty(FilesIn(Path.Combine(root, "links")));
     }
 
     [Fact]
-    public async Task Lifting_a_running_jobs_limit_lets_it_finish_at_once()
+    public async Task Lifting_a_running_transfers_limit_lets_it_finish_at_once()
     {
         Slow("lifted.bin", 200_000, delayMs: 0);
         var manager = await StartAsync();
         // 200 KB at 20 KB/s would take ten seconds
-        var job = await manager.AddAsync(new Uri("slow:lifted.bin"), Output, limits: new JobLimits { MaxBytesPerSecond = 20_000 }, cancellationToken: Token);
-        var started = await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 0, "the transfer started");
+        var transfer = await manager.AddAsync(new Uri("slow:lifted.bin"), Output, limits: new TransferLimits { MaxBytesPerSecond = 20_000 }, cancellationToken: Token);
+        var started = await EventuallyAsync(manager, transfer.Id, transfer => transfer.Progress.Transferred > 0, "the transfer started");
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var pool = ThreadPoolNow();
-        await manager.SetJobLimitsAsync(job.Id, JobLimits.None, Token);
+        await manager.SetTransferLimitsAsync(transfer.Id, TransferLimits.None, Token);
         var lifted = watch.Elapsed;
-        await StateAsync(manager, job.Id, JobState.Completed);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
         // Say enough to tell where the time went, should it ever be slow again: lifting the limit, the transfer, or a
         // thread pool short of threads (see TimingCollection)
@@ -370,7 +370,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
             : [];
 
     [Fact]
-    public async Task What_a_job_saves_is_read_back_and_compared_when_the_user_wants_that()
+    public async Task What_a_transfer_saves_is_read_back_and_compared_when_the_user_wants_that()
     {
         var root = Path.Combine(_temp, "cloud");
         var film = Content(40_000, 1);
@@ -400,18 +400,18 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var manager = await StartAsync();
         manager.CheckSavedFiles = true;
 
-        var job = await manager.AddAsync(new Uri(source), StorageLocations.UriOf("cloud"), cancellationToken: Token);
-        var checking = await EventuallyAsync(manager, job.Id, job => job is { State: JobState.Checking, Progress.Checked: 5_000 }, "it's checked");
+        var transfer = await manager.AddAsync(new Uri(source), StorageLocations.UriOf("cloud"), cancellationToken: Token);
+        var checking = await EventuallyAsync(manager, transfer.Id, transfer => transfer is { State: TransferStatus.Checking, Progress.Checked: 5_000 }, "it's checked");
 
         Assert.Equal((40_000, 40_000, 0), (checking.Progress.Transferred, checking.Progress.Total, checking.Progress.Rate));
         Assert.Empty(Assert.Single(checking.Progress.Files).Parts);
         // Stopped meanwhile, it's checked anew once it goes on
-        await manager.PauseAsync(job.Id, Token);
-        var paused = await EventuallyAsync(manager, job.Id, job => job is { State: JobState.Paused, Progress.Checked: null }, "it's paused");
+        await manager.PauseAsync(transfer.Id, Token);
+        var paused = await EventuallyAsync(manager, transfer.Id, transfer => transfer is { State: TransferStatus.Paused, Progress.Checked: null }, "it's paused");
         Assert.Equal(40_000, paused.Progress.Transferred);
         goOn.SetResult();
-        await manager.ResumeAsync(job.Id, Token);
-        var done = await StateAsync(manager, job.Id, JobState.Completed);
+        await manager.ResumeAsync(transfer.Id, Token);
+        var done = await StateAsync(manager, transfer.Id, TransferStatus.Completed);
         Assert.Null(done.Progress.Checked);
         Assert.Equal(film, File.ReadAllBytes(Path.Combine(root, "film.mkv")));
         Assert.Equal(2, target!.Reads);
@@ -419,14 +419,14 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         // One that starts once it's turned off isn't
         manager.CheckSavedFiles = false;
         var second = await manager.AddAsync(new Uri(source), StorageLocations.UriOf("cloud"), cancellationToken: Token);
-        await StateAsync(manager, second.Id, JobState.Completed);
+        await StateAsync(manager, second.Id, TransferStatus.Completed);
         Assert.Equal(0, target.Reads);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task What_an_upload_that_was_stopped_left_goes_once_it_starts_over_or_its_job_is_removed(bool removed)
+    public async Task What_an_upload_that_was_stopped_left_goes_once_it_starts_over_or_its_transfer_is_removed(bool removed)
     {
         var root = Path.Combine(_temp, "cloud");
         _locations.Add("cloud", new CloudStorage(new FileStorage(root)) { Wrap = target => new LeavingTarget(target) });
@@ -435,68 +435,68 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         source.Gate = held.Task;
         var manager = await StartAsync(placement: new Placement());
         // The user's rules say that it goes there only once it's known what it is
-        var job = await manager.AddAsync(new Uri("slow:film.mkv"), new Uri("https://example.test/upload"), with: job => job with { ByRules = true }, cancellationToken: Token);
-        await EventuallyAsync(manager, job.Id, _ => Directory.Exists(root) && FilesIn(root).Length > 0, "it's being uploaded");
-        await manager.PauseAsync(job.Id, Token);
-        await StateAsync(manager, job.Id, JobState.Paused);
+        var transfer = await manager.AddAsync(new Uri("slow:film.mkv"), new Uri("https://example.test/upload"), with: transfer => transfer with { ByRules = true }, cancellationToken: Token);
+        await EventuallyAsync(manager, transfer.Id, _ => Directory.Exists(root) && FilesIn(root).Length > 0, "it's being uploaded");
+        await manager.PauseAsync(transfer.Id, Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Paused);
         Assert.EndsWith(".naqel-part", Assert.Single(FilesIn(root)), StringComparison.Ordinal);
 
         if (removed)
         {
-            await manager.RemoveAsync(job.Id, cancellationToken: Token);
+            await manager.RemoveAsync(transfer.Id, cancellationToken: Token);
         }
         else
         {
             held.SetResult();
-            await manager.ResumeAsync(job.Id, Token);
-            await StateAsync(manager, job.Id, JobState.Completed);
+            await manager.ResumeAsync(transfer.Id, Token);
+            await StateAsync(manager, transfer.Id, TransferStatus.Completed);
         }
 
         Assert.Equal(removed ? [] : ["films/film.mkv"], FilesIn(root));
     }
 
-    private sealed class Placement : IJobPlacement
+    private sealed class Placement : ITransferPlacement
     {
-        public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content) => StorageLocations.UriOf("cloud", "films");
+        public Uri? Place(TransferInfo transfer, ITransferEngine engine, TransferContent content) => StorageLocations.UriOf("cloud", "films");
     }
 
     [Fact]
-    public async Task Removing_a_completed_job_with_its_data_deletes_its_files_from_the_location()
+    public async Task Removing_a_completed_transfer_with_its_data_deletes_its_files_from_the_location()
     {
         var root = Location("media");
         var folder = Folder(("a.txt", 100), ("sub/b.txt", 2_000));
         File.WriteAllBytes(Path.Combine(_temp, "media-other.txt"), [1]);
         var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media"), cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media"), cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
         Directory.CreateDirectory(root);
-        File.WriteAllBytes(Path.Combine(root, "not-this-jobs.txt"), [1]);
+        File.WriteAllBytes(Path.Combine(root, "not-this-transfers.txt"), [1]);
 
-        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        await manager.RemoveAsync(transfer.Id, deleteData: true, Token);
 
-        Assert.Equal(["not-this-jobs.txt"], FilesIn(root));
+        Assert.Equal(["not-this-transfers.txt"], FilesIn(root));
         // The folder made for one of them is gone with it
         Assert.Empty(Directory.GetDirectories(root));
-        Assert.Null(manager.Find(job.Id));
+        Assert.Null(manager.Find(transfer.Id));
     }
 
     [Fact]
-    public async Task Removing_a_job_with_its_data_keeps_the_folder_it_saved_to_and_those_with_something_else_in_them()
+    public async Task Removing_a_transfer_with_its_data_keeps_the_folder_it_saved_to_and_those_with_something_else_in_them()
     {
         var root = Location("media");
         var folder = Folder(("a/one.txt", 100), ("a/b/two.txt", 100), ("c/d/three.txt", 100));
         var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media", "backup"), cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media", "backup"), cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
         File.WriteAllBytes(Path.Combine(root, "backup", "a", "note.txt"), [1]);
 
-        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        await manager.RemoveAsync(transfer.Id, deleteData: true, Token);
         Assert.Equal(["backup/a/note.txt"], FilesIn(root));
         Assert.Equal(["backup", "backup/a"], FoldersIn(root));
 
         File.Delete(Path.Combine(root, "backup", "a", "note.txt"));
         var again = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media", "backup"), cancellationToken: Token);
-        await StateAsync(manager, again.Id, JobState.Completed);
+        await StateAsync(manager, again.Id, TransferStatus.Completed);
         await manager.RemoveAsync(again.Id, deleteData: true, Token);
         Assert.Equal(["backup"], FoldersIn(root));
     }
@@ -509,56 +509,56 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task Removing_an_unfinished_job_discards_what_its_target_kept_also_without_deleting_its_files(bool located, bool deleteData)
+    public async Task Removing_an_unfinished_transfer_discards_what_its_target_kept_also_without_deleting_its_files(bool located, bool deleteData)
     {
         Slow("a.bin", 1_000, delayMs: 0);
         Slow("sub/big.bin", 200_000);
         var root = located ? Location("media") : Path.Combine(_temp, "out");
         var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri("slow:folder/"), located ? StorageLocations.UriOf("media") : Output, cancellationToken: Token);
-        await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
-        await manager.PauseAsync(job.Id, Token);
+        var transfer = await manager.AddAsync(new Uri("slow:folder/"), located ? StorageLocations.UriOf("media") : Output, cancellationToken: Token);
+        await EventuallyAsync(manager, transfer.Id, transfer => transfer.Progress.Transferred > 20_000, "some bytes arrived");
+        await manager.PauseAsync(transfer.Id, Token);
         Assert.Equal(["a.bin", "sub/big.bin" + StorageFileNames.PartialExtension], FilesIn(root));
 
-        await manager.RemoveAsync(job.Id, deleteData, Token);
+        await manager.RemoveAsync(transfer.Id, deleteData, Token);
 
         // What finished stays unless it's to go too
         Assert.Equal(deleteData ? [] : ["a.bin"], FilesIn(root));
         Assert.Empty(Directory.GetDirectories(root));
-        Assert.Null(await _store.GetEngineStateAsync(job.Id, "checkpoint:sub/big.bin", Token));
+        Assert.Null(await _store.GetEngineStateAsync(transfer.Id, "checkpoint:sub/big.bin", Token));
     }
 
     [Fact]
-    public async Task An_unfinished_job_is_removed_also_when_what_its_target_kept_cant_be_reached()
+    public async Task An_unfinished_transfer_is_removed_also_when_what_its_target_kept_cant_be_reached()
     {
         Slow("big.bin", 200_000);
         var root = Location("media");
         var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri("slow:big.bin"), StorageLocations.UriOf("media"), cancellationToken: Token);
-        await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
-        await manager.PauseAsync(job.Id, Token);
+        var transfer = await manager.AddAsync(new Uri("slow:big.bin"), StorageLocations.UriOf("media"), cancellationToken: Token);
+        await EventuallyAsync(manager, transfer.Id, transfer => transfer.Progress.Transferred > 20_000, "some bytes arrived");
+        await manager.PauseAsync(transfer.Id, Token);
         _locations.Remove("media");
 
-        await manager.RemoveAsync(job.Id, cancellationToken: Token);
+        await manager.RemoveAsync(transfer.Id, cancellationToken: Token);
 
-        Assert.Null(manager.Find(job.Id));
+        Assert.Null(manager.Find(transfer.Id));
         Assert.Equal(["big.bin" + StorageFileNames.PartialExtension], FilesIn(root));
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task The_folder_jobs_were_given_of_their_own_goes_with_the_last_of_them(bool located)
+    public async Task The_folder_transfers_were_given_of_their_own_goes_with_the_last_of_them(bool located)
     {
         var root = located ? Location("media") : Path.Combine(_temp, "out");
         var into = new Uri((located ? StorageLocations.UriOf("media") : Output).AbsoluteUri + "talks/a%20list/");
         Slow("big.bin", 200_000);
         var manager = await StartAsync();
-        var first = await manager.AddAsync(new Uri("slow:big.bin"), into, with: job => job with { Folder = "a list" }, cancellationToken: Token);
+        var first = await manager.AddAsync(new Uri("slow:big.bin"), into, with: transfer => transfer with { Folder = "a list" }, cancellationToken: Token);
         // One that hasn't saved anything there yet, but may still
-        var second = await manager.AddAsync(new Uri("slow:nothing.bin"), into, with: job => job with { Folder = "a list" }, cancellationToken: Token);
-        await StateAsync(manager, second.Id, JobState.Failed);
-        await EventuallyAsync(manager, first.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
+        var second = await manager.AddAsync(new Uri("slow:nothing.bin"), into, with: transfer => transfer with { Folder = "a list" }, cancellationToken: Token);
+        await StateAsync(manager, second.Id, TransferStatus.Failed);
+        await EventuallyAsync(manager, first.Id, transfer => transfer.Progress.Transferred > 20_000, "some bytes arrived");
 
         await manager.RemoveAsync(first.Id, cancellationToken: Token);
         Assert.Equal(["talks", "talks/a list"], FoldersIn(root));
@@ -570,7 +570,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Removing_a_job_that_kept_both_files_deletes_only_its_own_in_a_location_and_a_folder()
+    public async Task Removing_a_transfer_that_kept_both_files_deletes_only_its_own_in_a_location_and_a_folder()
     {
         var shared = Location("shared");
         var output = Path.Combine(_temp, "out");
@@ -583,8 +583,8 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var manager = await StartAsync();
         var plain = await manager.AddAsync(new Uri(folder), Output, writeMode: WriteMode.KeepBoth, cancellationToken: Token);
         var beside = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("shared"), writeMode: WriteMode.KeepBoth, cancellationToken: Token);
-        await StateAsync(manager, plain.Id, JobState.Completed);
-        await StateAsync(manager, beside.Id, JobState.Completed);
+        await StateAsync(manager, plain.Id, TransferStatus.Completed);
+        await StateAsync(manager, beside.Id, TransferStatus.Completed);
         Assert.Equal(["a (1).txt", "a.txt"], FilesIn(shared));
         Assert.Equal(["a (1).txt", "a.txt"], FilesIn(output));
 
@@ -600,27 +600,27 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Removing_a_job_with_its_data_deletes_its_files_from_a_folder_of_the_computer_with_the_folders_made_for_them()
+    public async Task Removing_a_transfer_with_its_data_deletes_its_files_from_a_folder_of_the_computer_with_the_folders_made_for_them()
     {
         var output = Path.Combine(_temp, "out");
         var folder = Folder(("a.txt", 100), ("sub/deep/b.txt", 2_000));
         var single = Path.Combine(_temp, "single.txt");
         File.WriteAllBytes(single, [1, 2, 3]);
         var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri(folder), Output, cancellationToken: Token);
+        var transfer = await manager.AddAsync(new Uri(folder), Output, cancellationToken: Token);
         // One its destination names itself, beside something else
         var named = await manager.AddAsync(new Uri(single), new Uri(Path.Combine(_temp, "named", "renamed.txt")), cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
-        await StateAsync(manager, named.Id, JobState.Completed);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
+        await StateAsync(manager, named.Id, TransferStatus.Completed);
         Assert.Equal(["renamed.txt"], FilesIn(Path.Combine(_temp, "named")));
-        File.WriteAllBytes(Path.Combine(output, "not-this-jobs.txt"), [1]);
+        File.WriteAllBytes(Path.Combine(output, "not-this-transfers.txt"), [1]);
         // One the user deleted already
         File.Delete(Path.Combine(output, "a.txt"));
 
-        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        await manager.RemoveAsync(transfer.Id, deleteData: true, Token);
         await manager.RemoveAsync(named.Id, deleteData: true, Token);
 
-        Assert.Equal(["not-this-jobs.txt"], FilesIn(output));
+        Assert.Equal(["not-this-transfers.txt"], FilesIn(output));
         Assert.Empty(Directory.GetDirectories(output));
         Assert.Empty(FilesIn(Path.Combine(_temp, "named")));
         // What they were copied from stays
@@ -632,7 +632,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     [InlineData(WriteMode.KeepBoth)]
     [InlineData(WriteMode.Overwrite)]
     [InlineData(WriteMode.Fail)]
-    public async Task A_jobs_write_mode_decides_what_happens_to_a_file_thats_there_in_a_location_and_a_folder(WriteMode mode)
+    public async Task A_transfers_write_mode_decides_what_happens_to_a_file_thats_there_in_a_location_and_a_folder(WriteMode mode)
     {
         var root = Location("media");
         Directory.CreateDirectory(root);
@@ -645,8 +645,8 @@ public sealed class NaqelEngineTests : IAsyncDisposable
 
         var located = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media"), writeMode: mode, cancellationToken: Token);
         var plain = await manager.AddAsync(new Uri(folder), Output, writeMode: mode, cancellationToken: Token);
-        var states = new[] { await StateAsync(manager, located.Id, mode == WriteMode.Fail ? JobState.Failed : JobState.Completed),
-            await StateAsync(manager, plain.Id, mode == WriteMode.Fail ? JobState.Failed : JobState.Completed) };
+        var states = new[] { await StateAsync(manager, located.Id, mode == WriteMode.Fail ? TransferStatus.Failed : TransferStatus.Completed),
+            await StateAsync(manager, plain.Id, mode == WriteMode.Fail ? TransferStatus.Failed : TransferStatus.Completed) };
 
         Assert.All(states, state => Assert.Equal(mode, state.WriteMode));
         foreach (var where in new[] { root, output })
@@ -668,14 +668,14 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         _slow.Describe = false;
         var manager = await StartAsync();
 
-        var job = await manager.AddAsync(new Uri("slow:named.bin"), StorageLocations.UriOf("media"), cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri("slow:named.bin"), StorageLocations.UriOf("media"), cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(source.Content, File.ReadAllBytes(Path.Combine(root, "named.bin")));
     }
 
     [Fact]
-    public async Task A_storage_is_asked_to_copy_a_file_of_a_job_by_itself()
+    public async Task A_storage_is_asked_to_copy_a_file_of_a_transfer_by_itself()
     {
         var root = Path.Combine(_temp, "cloud");
         Directory.CreateDirectory(root);
@@ -684,8 +684,8 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         _locations.Add("cloud", new CloudStorage(new FileStorage(root)) { Wrap = target => new AskedTarget(target, asked) });
         await using var manager = await StartAsync();
 
-        var job = await manager.AddAsync(new Uri("location://cloud/a.bin"), new Uri("location://cloud/copy.bin"), cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri("location://cloud/a.bin"), new Uri("location://cloud/copy.bin"), cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
         Assert.Equal([Path.Combine(root, "a.bin")], asked);
         Assert.Equal(Content(5_000, 1), File.ReadAllBytes(Path.Combine(root, "copy.bin")));
@@ -719,14 +719,14 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         await using var manager = await StartAsync();
         string[] Folders() => [.. Directory.GetDirectories(Path.Combine(_temp, "to"), "*", SearchOption.AllDirectories).Select(folder => Path.GetRelativePath(Path.Combine(_temp, "to"), folder).Replace('\\', '/')).Order(StringComparer.Ordinal)];
 
-        var job = await manager.AddAsync(new Uri("location://from/trip/"), new Uri("location://to/trip/"), cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri("location://from/trip/"), new Uri("location://to/trip/"), cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(["trip", "trip/days", "trip/days/one", "trip/none", "trip/none/deep", "trip/there"], Folders());
         Assert.Equal(Content(5_000, 1), File.ReadAllBytes(Path.Combine(_temp, "to", "trip", "days", "one", "a.jpg")));
 
         // Not the one that was there before
-        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        await manager.RemoveAsync(transfer.Id, deleteData: true, Token);
         Assert.Equal(["trip", "trip/there"], Folders());
     }
 
@@ -749,11 +749,11 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         return source;
     }
 
-    private static Task<JobInfo> WaitsAsync(JobManager manager, string jobId) =>
-        EventuallyAsync(manager, jobId, job => job is { State: JobState.Queued, WaitsUntil: null, Error.Key: "naqel.jobs.fileInUse" }, "it waits for the file");
+    private static Task<TransferInfo> WaitsAsync(TransferManager manager, string transferId) =>
+        EventuallyAsync(manager, transferId, transfer => transfer is { State: TransferStatus.Queued, WaitsUntil: null, Error.Key: "naqel.transfers.fileInUse" }, "it waits for the file");
 
     [Fact]
-    public async Task A_job_that_replaces_a_file_another_writes_waits_for_it_without_holding_a_place()
+    public async Task A_transfer_that_replaces_a_file_another_writes_waits_for_it_without_holding_a_place()
     {
         var (located, plain, root) = SameFile("film.bin");
         Gated("one", 1, out var gate);
@@ -762,48 +762,48 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var manager = await StartAsync(maxActive: 2);
 
         var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token);
-        await StateAsync(manager, first.Id, JobState.Transferring);
+        await StateAsync(manager, first.Id, TransferStatus.Transferring);
         var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Overwrite, cancellationToken: Token);
         var waiting = await WaitsAsync(manager, second.Id);
         var third = await manager.AddAsync(new Uri("slow:other"), new Uri("location://media/other.bin"), writeMode: WriteMode.Overwrite, cancellationToken: Token);
-        await StateAsync(manager, third.Id, JobState.Completed);
+        await StateAsync(manager, third.Id, TransferStatus.Completed);
 
         Assert.Equal("Another transfer is saving film.bin. This transfer continues when the other one finishes.", waiting.Error!.Message);
         Assert.Equal("film.bin", waiting.Error.Arguments["name"]);
         Assert.Empty(two.Reads);
-        Assert.Equal(JobState.Queued, manager.Find(second.Id)!.State);
+        Assert.Equal(TransferStatus.Queued, manager.Find(second.Id)!.State);
         gate.SetResult();
-        await StateAsync(manager, first.Id, JobState.Completed);
-        Assert.Null((await StateAsync(manager, second.Id, JobState.Completed)).Error);
+        await StateAsync(manager, first.Id, TransferStatus.Completed);
+        Assert.Null((await StateAsync(manager, second.Id, TransferStatus.Completed)).Error);
         Assert.Equal(["film.bin", "other.bin"], FilesIn(root));
         Assert.Equal(two.Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
         Assert.Equal(other.Content, File.ReadAllBytes(Path.Combine(root, "other.bin")));
     }
 
     [Fact]
-    public async Task Jobs_that_replace_the_same_file_do_so_in_the_order_they_were_added()
+    public async Task Transfers_that_replace_the_same_file_do_so_in_the_order_they_were_added()
     {
         var (located, plain, root) = SameFile("film.bin");
         Gated("one", 1, out var gate);
         var sources = Enumerable.Range(2, 5).Select(number => Slow($"number{number}", 3_000, number)).ToList();
         var manager = await StartAsync();
 
-        var jobs = new List<JobInfo> { await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token) };
-        await StateAsync(manager, jobs[0].Id, JobState.Transferring);
+        var transfers = new List<TransferInfo> { await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token) };
+        await StateAsync(manager, transfers[0].Id, TransferStatus.Transferring);
         for (var number = 2; number < 7; number++)
         {
-            jobs.Add(await manager.AddAsync(new Uri($"slow:number{number}"), number % 2 == 0 ? plain : located, writeMode: WriteMode.Overwrite, cancellationToken: Token));
-            await WaitsAsync(manager, jobs[^1].Id);
+            transfers.Add(await manager.AddAsync(new Uri($"slow:number{number}"), number % 2 == 0 ? plain : located, writeMode: WriteMode.Overwrite, cancellationToken: Token));
+            await WaitsAsync(manager, transfers[^1].Id);
         }
         // One that's removed doesn't keep those after it waiting
-        await manager.RemoveAsync(jobs[2].Id, cancellationToken: Token);
-        jobs.RemoveAt(2);
+        await manager.RemoveAsync(transfers[2].Id, cancellationToken: Token);
+        transfers.RemoveAt(2);
         gate.SetResult();
 
         var done = new List<DateTimeOffset>();
-        foreach (var job in jobs)
+        foreach (var transfer in transfers)
         {
-            done.Add((await StateAsync(manager, job.Id, JobState.Completed)).Completed!.Value);
+            done.Add((await StateAsync(manager, transfer.Id, TransferStatus.Completed)).Completed!.Value);
         }
         Assert.Equal(done.Order(), done);
         Assert.Equal(sources[^1].Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
@@ -811,46 +811,46 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_job_that_waits_for_a_file_goes_on_when_the_one_that_wrote_it_is_paused()
+    public async Task A_transfer_that_waits_for_a_file_goes_on_when_the_one_that_wrote_it_is_paused()
     {
         var (located, plain, root) = SameFile("film.bin");
         var one = Gated("one", 1, out var gate);
         var two = Slow("two", 3_000, 2, delayMs: 0);
         var manager = await StartAsync();
         var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token);
-        await StateAsync(manager, first.Id, JobState.Transferring);
+        await StateAsync(manager, first.Id, TransferStatus.Transferring);
         var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Overwrite, cancellationToken: Token);
         await WaitsAsync(manager, second.Id);
 
         await manager.PauseAsync(first.Id, Token);
-        await StateAsync(manager, second.Id, JobState.Completed);
+        await StateAsync(manager, second.Id, TransferStatus.Completed);
         Assert.Equal(two.Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
 
         gate.SetResult();
         await manager.ResumeAsync(first.Id, Token);
-        await StateAsync(manager, first.Id, JobState.Completed);
+        await StateAsync(manager, first.Id, TransferStatus.Completed);
         Assert.Equal(one.Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
         Assert.Equal(["film.bin"], FilesIn(root));
     }
 
     [Fact]
-    public async Task A_job_that_waits_for_a_file_goes_on_once_its_written_though_the_other_has_more_to_write()
+    public async Task A_transfer_that_waits_for_a_file_goes_on_once_its_written_though_the_other_has_more_to_write()
     {
         var (_, plain, root) = SameFile("a.bin");
         Gated("a.bin", 1, out var writesA);
         var b = Gated("b.bin", 2, out var writesB);
         var manager = await StartAsync();
         var first = await manager.AddAsync(new Uri("slow:folder/"), StorageLocations.UriOf("media"), writeMode: WriteMode.Overwrite, cancellationToken: Token);
-        await StateAsync(manager, first.Id, JobState.Transferring);
+        await StateAsync(manager, first.Id, TransferStatus.Transferring);
         var two = Slow("two", 3_000, 3, delayMs: 0);
         var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Overwrite, cancellationToken: Token);
         await WaitsAsync(manager, second.Id);
 
         writesA.SetResult();
-        await StateAsync(manager, second.Id, JobState.Completed);
-        Assert.Equal(JobState.Transferring, manager.Find(first.Id)!.State);
+        await StateAsync(manager, second.Id, TransferStatus.Completed);
+        Assert.Equal(TransferStatus.Transferring, manager.Find(first.Id)!.State);
         writesB.SetResult();
-        await StateAsync(manager, first.Id, JobState.Completed);
+        await StateAsync(manager, first.Id, TransferStatus.Completed);
 
         Assert.Equal(two.Content, File.ReadAllBytes(Path.Combine(root, "a.bin")));
         Assert.Equal(b.Content, File.ReadAllBytes(Path.Combine(root, "b.bin")));
@@ -859,7 +859,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_job_that_keeps_both_takes_the_next_name_while_another_replaces_the_file(bool asLocation)
+    public async Task A_transfer_that_keeps_both_takes_the_next_name_while_another_replaces_the_file(bool asLocation)
     {
         var (located, plain, root) = SameFile("film.bin");
         Directory.CreateDirectory(root);
@@ -868,12 +868,12 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var two = Slow("two", 3_000, 2, delayMs: 0);
         var manager = await StartAsync();
         var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token);
-        await StateAsync(manager, first.Id, JobState.Transferring);
+        await StateAsync(manager, first.Id, TransferStatus.Transferring);
 
         var second = await manager.AddAsync(new Uri("slow:two"), asLocation ? located : plain, writeMode: WriteMode.KeepBoth, cancellationToken: Token);
-        await StateAsync(manager, second.Id, JobState.Completed);
+        await StateAsync(manager, second.Id, TransferStatus.Completed);
         gate.SetResult();
-        await StateAsync(manager, first.Id, JobState.Completed);
+        await StateAsync(manager, first.Id, TransferStatus.Completed);
 
         Assert.Equal(["film (1).bin", "film (2).bin", "film.bin"], FilesIn(root));
         Assert.Equal(one.Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
@@ -881,19 +881,19 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_job_thats_to_fail_on_a_file_does_so_at_once_while_another_writes_it()
+    public async Task A_transfer_thats_to_fail_on_a_file_does_so_at_once_while_another_writes_it()
     {
         var (located, plain, root) = SameFile("film.bin");
         var one = Gated("one", 1, out var gate);
         var two = Slow("two", 3_000, 2, delayMs: 0);
         var manager = await StartAsync();
         var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.KeepBoth, cancellationToken: Token);
-        await StateAsync(manager, first.Id, JobState.Transferring);
+        await StateAsync(manager, first.Id, TransferStatus.Transferring);
 
         var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Fail, cancellationToken: Token);
-        var failed = await StateAsync(manager, second.Id, JobState.Failed);
+        var failed = await StateAsync(manager, second.Id, TransferStatus.Failed);
         gate.SetResult();
-        await StateAsync(manager, first.Id, JobState.Completed);
+        await StateAsync(manager, first.Id, TransferStatus.Completed);
 
         Assert.Equal(TransferErrorKind.AlreadyExists, failed.Error!.Kind);
         Assert.Empty(two.Reads);

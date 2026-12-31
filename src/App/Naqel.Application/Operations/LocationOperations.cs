@@ -122,7 +122,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         // Whoever tries it wants to know how it is now, such as after mounting its share
         app.Details.Forget(location.Storage);
         await ThrowIfMissingAsync(location, cancellationToken).ConfigureAwait(false);
-        // Jobs that wait for it go on now, not only once it's looked at again
+        // Transfers that wait for it go on now, not only once it's looked at again
         await app.Manager.CheckQueueAsync(cancellationToken).ConfigureAwait(false);
         return await TryAsync(location.Storage, cancellationToken).ConfigureAwait(false);
     });
@@ -537,8 +537,8 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     private static async Task<(StorageItem Item, TrashedItem Trashed)> TrashedAsync(IStorage storage, string id, CancellationToken cancellationToken) =>
         await Trash.ReadAsync(storage, id ?? "", cancellationToken).ConfigureAwait(false) ?? throw Errors.NotFound("locations.notInTrash");
 
-    // Moves something with the jobs in step, once none that isn't completed uses it. Once begun it isn't stopped, such as
-    // by a browser that leaves: a server may move it all the same, and the jobs have to know
+    // Moves something with the transfers in step, once none that isn't completed uses it. Once begun it isn't stopped, such as
+    // by a browser that leaves: a server may move it all the same, and the transfers have to know
     private async Task<StorageItem> MoveAsync(string name, IStorageMove storage, StorageItem item, string to, bool deleting, CancellationToken cancellationToken)
     {
         if (app.Uploads.IsWriting(name, item.Path))
@@ -556,11 +556,11 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         catch (FilesInUseException ex)
         {
             throw ErrorMessages.Create(NaqelErrorCode.InvalidState, ex.Sharing ? "locations.shared" : "locations.inUse", ex,
-                ("name", item.Name), ("count", ex.Jobs.Count), ("transfers", Errors.FirstFew(ex.Jobs, TitleOf)));
+                ("name", item.Name), ("count", ex.Transfers.Count), ("transfers", Errors.FirstFew(ex.Transfers, TitleOf)));
         }
     }
 
-    private static string TitleOf(JobInfo job) => job.Progress.Files is [var only] ? only.Name : job.Title ?? job.Reference.ToString();
+    private static string TitleOf(TransferInfo transfer) => transfer.Progress.Files is [var only] ? only.Name : transfer.Title ?? transfer.Source.ToString();
 
     private static async Task DeleteAsync(IStorage storage, string path, CancellationToken cancellationToken)
     {

@@ -12,7 +12,7 @@ namespace Naqel.Client;
 internal sealed class ServerApi(HttpClient http, Func<Task> beforeSending)
 {
     /// <summary>
-    /// One segment of a path, such as a job's id, escaped. One that's empty, <c>.</c> or <c>..</c> would make another path of
+    /// One segment of a path, such as a transfer's id, escaped. One that's empty, <c>.</c> or <c>..</c> would make another path of
     /// it, such as the location's own of its trash's, and nothing on the server has it as its name or id.
     /// </summary>
     /// <exception cref="NaqelException">It isn't a segment (<see cref="NaqelErrorCode.NotFound"/>)</exception>

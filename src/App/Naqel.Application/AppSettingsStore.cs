@@ -25,12 +25,12 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
     // Each setting by its key: how it's kept, and what's read back, which leaves the default for what isn't one
     private static readonly Field[] Fields =
     [
-        new("maxActiveJobs", settings => Text(settings.MaxActiveJobs),
-            (settings, text) => TryNumber(text, out var number) && number is > 0 and <= int.MaxValue ? settings with { MaxActiveJobs = (int)number } : settings),
-        new("maxActiveJobsPerHost", settings => Text(settings.MaxActiveJobsPerHost),
-            (settings, text) => TryNumber(text, out var number) && number is >= 0 and <= int.MaxValue ? settings with { MaxActiveJobsPerHost = (int)number } : settings),
-        new("connectionsPerJob", settings => Text(settings.ConnectionsPerJob),
-            (settings, text) => TryNumber(text, out var number) && number is > 0 and <= int.MaxValue ? settings with { ConnectionsPerJob = (int)number } : settings),
+        new("maxActiveTransfers", settings => Text(settings.MaxActiveTransfers),
+            (settings, text) => TryNumber(text, out var number) && number is > 0 and <= int.MaxValue ? settings with { MaxActiveTransfers = (int)number } : settings),
+        new("maxActiveTransfersPerHost", settings => Text(settings.MaxActiveTransfersPerHost),
+            (settings, text) => TryNumber(text, out var number) && number is >= 0 and <= int.MaxValue ? settings with { MaxActiveTransfersPerHost = (int)number } : settings),
+        new("connectionsPerTransfer", settings => Text(settings.ConnectionsPerTransfer),
+            (settings, text) => TryNumber(text, out var number) && number is > 0 and <= int.MaxValue ? settings with { ConnectionsPerTransfer = (int)number } : settings),
         new("maxBytesPerSecond", settings => Text(settings.MaxBytesPerSecond),
             (settings, text) => TryNumber(text, out var number) && number >= 0 ? settings with { MaxBytesPerSecond = number } : settings),
         new("startFollowUps", settings => settings.StartFollowUps ? "true" : "false",

@@ -14,7 +14,7 @@ namespace Naqel.Plugin.Notifications;
 /// <param name="Name">The transfer's name, as the web UI shows it</param>
 /// <param name="Title">What happened: the transfer completed or failed</param>
 /// <param name="Message">Its name, and why it failed</param>
-internal sealed record TransferNotification(JobEvent Event, bool Completed, string Name, string Title, string Message)
+internal sealed record TransferNotification(TransferEvent Event, bool Completed, string Name, string Title, string Message)
 {
     /// <summary>The setting for the service's URL.</summary>
     public const string UrlSetting = "url";
@@ -54,23 +54,23 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     };
 
     /// <summary>
-    /// The notification for <paramref name="jobEvent"/>, or <c>null</c> when it isn't a transfer that completed or
+    /// The notification for <paramref name="transferEvent"/>, or <c>null</c> when it isn't a transfer that completed or
     /// failed, or the settings, read through <paramref name="setting"/>, don't want it told.
     /// </summary>
-    public static TransferNotification? Of(JobEvent jobEvent, Func<string, string?> setting, IPluginLocalizer localizer)
+    public static TransferNotification? Of(TransferEvent transferEvent, Func<string, string?> setting, IPluginLocalizer localizer)
     {
-        var completed = jobEvent.Kind == JobEventKind.Completed;
-        if (!(completed && IsOn(setting, CompletedSetting)) && !(jobEvent.Kind == JobEventKind.Failed && IsOn(setting, FailedSetting)))
+        var completed = transferEvent.Kind == TransferEventKind.Completed;
+        if (!(completed && IsOn(setting, CompletedSetting)) && !(transferEvent.Kind == TransferEventKind.Failed && IsOn(setting, FailedSetting)))
         {
             return null;
         }
-        var job = jobEvent.Job;
-        var name = NameOf(job);
+        var transfer = transferEvent.Transfer;
+        var name = NameOf(transfer);
         var title = completed ? localizer.Format("completed.title", "Transfer completed") : localizer.Format("failed.title", "Transfer failed");
-        var message = completed || job.Error == null
+        var message = completed || transfer.Error == null
             ? name
-            : localizer.Format("failed.message", "{name}: {reason}", new Dictionary<string, object?> { ["name"] = name, ["reason"] = job.Error.Message });
-        return new TransferNotification(jobEvent, completed, name, title, message);
+            : localizer.Format("failed.message", "{name}: {reason}", new Dictionary<string, object?> { ["name"] = name, ["reason"] = transfer.Error.Message });
+        return new TransferNotification(transferEvent, completed, name, title, message);
     }
 
     /// <summary>
@@ -95,22 +95,22 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     public static string? ValueOf(Func<string, string?> setting, string key) => setting(key)?.Trim() is { Length: > 0 } value ? value : null;
 
     /// <summary>
-    /// Sends <paramref name="jobEvent"/>'s notification to each of <paramref name="entries"/> that wants it, all at once,
+    /// Sends <paramref name="transferEvent"/>'s notification to each of <paramref name="entries"/> that wants it, all at once,
     /// with <paramref name="send"/>.
     /// </summary>
-    /// <param name="jobEvent">What happened</param>
+    /// <param name="transferEvent">What happened</param>
     /// <param name="entries">The plugin's entries, such as its topics</param>
     /// <param name="localizer">The plugin's messages</param>
     /// <param name="service">What an entry is called where it failed, such as <c>The webhook Home Assistant</c></param>
     /// <param name="send">Sends the notification to the entry</param>
     /// <param name="cancellationToken">Stops sending</param>
     /// <exception cref="HttpRequestException">One or more couldn't be sent, named with why; the others got it</exception>
-    public static async Task SendToEachAsync(JobEvent jobEvent, IEnumerable<PluginEntry> entries, IPluginLocalizer localizer, Func<PluginEntry, string> service,
+    public static async Task SendToEachAsync(TransferEvent transferEvent, IEnumerable<PluginEntry> entries, IPluginLocalizer localizer, Func<PluginEntry, string> service,
         Func<PluginEntry, TransferNotification, CancellationToken, Task> send, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(jobEvent);
+        ArgumentNullException.ThrowIfNull(transferEvent);
         var sent = entries
-            .Select(entry => (entry, notification: Of(jobEvent, entry.GetValue, localizer)))
+            .Select(entry => (entry, notification: Of(transferEvent, entry.GetValue, localizer)))
             .Where(wanted => wanted.notification != null)
             .Select(wanted => TryAsync(wanted.entry, wanted.notification!))
             .ToList();
@@ -175,24 +175,24 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     /// A transfer's name, as the web UI shows it: its one file's, what it was called when it was added, or the last part of
     /// what it transfers.
     /// </summary>
-    public static string NameOf(JobInfo job)
+    public static string NameOf(TransferInfo transfer)
     {
-        if (job.Progress.Files is [var file])
+        if (transfer.Progress.Files is [var file])
         {
             return file.Name;
         }
-        if (job.Title is { } title)
+        if (transfer.Title is { } title)
         {
             return title;
         }
-        var reference = job.Reference;
-        if (!reference.IsAbsoluteUri)
+        var source = transfer.Source;
+        if (!source.IsAbsoluteUri)
         {
-            return reference.OriginalString;
+            return source.OriginalString;
         }
-        var path = Uri.UnescapeDataString(reference.AbsolutePath).TrimEnd('/');
+        var path = Uri.UnescapeDataString(source.AbsolutePath).TrimEnd('/');
         var name = path[(path.LastIndexOf('/') + 1)..];
-        return name.Length > 0 ? name : reference.Host.Length > 0 ? reference.Host : reference.OriginalString;
+        return name.Length > 0 ? name : source.Host.Length > 0 ? source.Host : source.OriginalString;
     }
 
     private static bool IsOn(Func<string, string?> setting, string key) => string.Equals(setting(key), "true", StringComparison.OrdinalIgnoreCase);

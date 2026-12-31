@@ -35,7 +35,7 @@ public sealed class TorrentServerTests : TorrentTests
         await using (var manager = Manager(options, locations, run: Quick))
         {
             await manager.StartAsync(Token);
-            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new JobLimits { MaxBytesPerSecond = Scale * 600_000 }, cancellationToken: Token)).Id;
+            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new TransferLimits { MaxBytesPerSecond = Scale * 600_000 }, cancellationToken: Token)).Id;
             await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 4, () => $"it downloads {Now(manager, id)}");
             storage.BreakConnections();
             await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 2, () => $"it goes on {Now(manager, id)}");
@@ -47,8 +47,8 @@ public sealed class TorrentServerTests : TorrentTests
         await using (var manager = Manager(options, locations, run: Quick))
         {
             await manager.StartAsync(Token);
-            await manager.SetJobLimitsAsync(id, JobLimits.None, Token);
-            await UntilAsync(manager, id, JobState.Seeding);
+            await manager.SetTransferLimitsAsync(id, TransferLimits.None, Token);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
 
             AssertSaved(storage);
             // Not downloaded anew, but for what was on its way
@@ -56,7 +56,7 @@ public sealed class TorrentServerTests : TorrentTests
             await Swarm.StopSeedAsync();
             var fetched = await Swarm.FetchFilesAsync(Token);
             Assert.All(Swarm.Files.Zip(fetched), file => Assert.True(file.First.Content.AsSpan().SequenceEqual(file.Second), file.First.Path));
-            await UntilAsync(manager, id, JobState.Completed);
+            await UntilAsync(manager, id, TransferStatus.Completed);
         }
         AssertSaved(storage);
     }
@@ -78,7 +78,7 @@ public sealed class TorrentServerTests : TorrentTests
         await using (var manager = Manager(options, locations, run: Quick, configure: managed => managed.PrefersWorkFolder = whole))
         {
             await manager.StartAsync(Token);
-            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new JobLimits { MaxBytesPerSecond = Scale * 600_000 }, cancellationToken: Token)).Id;
+            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new TransferLimits { MaxBytesPerSecond = Scale * 600_000 }, cancellationToken: Token)).Id;
             await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 4, () => $"it downloads {Now(manager, id)}");
         }
 
@@ -87,8 +87,8 @@ public sealed class TorrentServerTests : TorrentTests
         await using (var manager = Manager(options, locations, run: Quick, configure: managed => managed.PrefersWorkFolder = whole))
         {
             await manager.StartAsync(Token);
-            await manager.SetJobLimitsAsync(id, JobLimits.None, Token);
-            await UntilAsync(manager, id, JobState.Seeding);
+            await manager.SetTransferLimitsAsync(id, TransferLimits.None, Token);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
 
             AssertSaved(storage);
             if (whole)
@@ -99,13 +99,13 @@ public sealed class TorrentServerTests : TorrentTests
             await Swarm.StopSeedAsync();
             var fetched = await Swarm.FetchFilesAsync(Token);
             Assert.All(Swarm.Files.Zip(fetched), file => Assert.True(file.First.Content.AsSpan().SequenceEqual(file.Second), file.First.Path));
-            await UntilAsync(manager, id, JobState.Completed);
+            await UntilAsync(manager, id, TransferStatus.Completed);
         }
         AssertSaved(storage);
     }
 
     // What to know of one that doesn't go on
-    private static string Now(JobManager manager, string id) => $"({manager.Find(id)!.State} with {manager.Find(id)!.Progress.Transferred} bytes, {manager.Find(id)!.Error?.Message})";
+    private static string Now(TransferManager manager, string id) => $"({manager.Find(id)!.State} with {manager.Find(id)!.Progress.Transferred} bytes, {manager.Find(id)!.Error?.Message})";
 
     private byte[] ContentOf(string path) => Swarm.Files.Single(file => path == $"{Swarm.FolderName}/{file.Path}").Content;
 

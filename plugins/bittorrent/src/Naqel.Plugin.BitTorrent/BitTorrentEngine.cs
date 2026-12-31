@@ -11,17 +11,17 @@ namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// BitTorrent on MonoTorrent: <c>magnet:</c> links, and <c>.torrent</c> files on this computer or in any
-/// location, saved to any storage files can be written to in any order, straight there. A job is one torrent,
+/// location, saved to any storage files can be written to in any order, straight there. A transfer is one torrent,
 /// whose id is its info hash; it seeds after its content is complete, until it has uploaded its share, then completes.
 /// </summary>
 /// <remarks>
 /// MonoTorrent speaks with trackers and peers, and Naqel reads and writes the files (<see cref="TorrentPieceWriter"/>). What
-/// a torrent holds is kept in the engine's folder, so a job continues after a restart even when its <c>.torrent</c> file is
+/// a torrent holds is kept in the engine's folder, so a transfer continues after a restart even when its <c>.torrent</c> file is
 /// gone, and what's there of it in the engine state (<see cref="TorrentProgress"/>).
 /// </remarks>
 public sealed class BitTorrentEngine : ITransferEngine
 {
-    /// <summary>The engine's name, kept with each of its jobs.</summary>
+    /// <summary>The engine's name, kept with each of its transfers.</summary>
     public const string EngineName = "bittorrent";
 
     /// <summary>How often running torrents report their progress.</summary>
@@ -37,7 +37,7 @@ public sealed class BitTorrentEngine : ITransferEngine
     private const long CacheBytes = 32 * 1024 * 1024;
 
     private readonly string _directory;
-    private readonly ConcurrentDictionary<string, TorrentJob> _jobs = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, TorrentTransfer> _transfers = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stopping = new();
     private readonly BlockCache _cache = new(CacheBytes);
     private readonly Func<IDhtEngine> _createDht;
@@ -70,7 +70,7 @@ public sealed class BitTorrentEngine : ITransferEngine
     public string Title => "BitTorrent";
 
     /// <inheritdoc />
-    public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, Seeding = true, JobViews = true };
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true, TransferLimits = true, EngineLimits = true, DeleteData = true, Seeding = true, TransferViews = true };
 
     /// <inheritdoc />
     /// <remarks>How it runs: its port, and the DHT's nodes while it's on.</remarks>
@@ -94,7 +94,7 @@ public sealed class BitTorrentEngine : ITransferEngine
 
     /// <inheritdoc />
     /// <remarks>The files of a torrent to download (<see cref="InspectAsync"/> offers them), all of them where none is chosen.</remarks>
-    public IReadOnlyList<SettingDefinition> JobSettings { get; } = [new(TorrentFiles.Setting, "Files", SettingKind.Choice) { Multiple = true }];
+    public IReadOnlyList<SettingDefinition> TransferSettings { get; } = [new(TorrentFiles.Setting, "Files", SettingKind.Choice) { Multiple = true }];
 
     /// <summary>The options it runs with (<see cref="ApplyAsync"/>).</summary>
     public BitTorrentOptions Options => _options;
@@ -110,10 +110,10 @@ public sealed class BitTorrentEngine : ITransferEngine
     private ClientEngine Engine => _engine ?? throw new InvalidOperationException("The engine hasn't started");
 
     /// <inheritdoc />
-    public bool CanHandle(Uri reference) =>
-        reference is { IsAbsoluteUri: true }
-        && (string.Equals(reference.Scheme, "magnet", StringComparison.OrdinalIgnoreCase)
-            || reference.AbsolutePath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && (reference.IsFile || reference.Scheme == "location"));
+    public bool CanHandle(Uri source) =>
+        source is { IsAbsoluteUri: true }
+        && (string.Equals(source.Scheme, "magnet", StringComparison.OrdinalIgnoreCase)
+            || source.AbsolutePath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && (source.IsFile || source.Scheme == "location"));
 
     /// <inheritdoc />
     /// <remarks>A torrent's pieces come in any order.</remarks>
@@ -124,22 +124,22 @@ public sealed class BitTorrentEngine : ITransferEngine
     /// A torrent's name, size and files, to choose those to download; a magnet link's once a peer has sent what the
     /// torrent holds, kept to add it with, or else what the link says, with a notice that all of it will be transferred.
     /// </remarks>
-    public async Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    public async Task<PluginView?> InspectAsync(Uri source, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(reference);
-        if (!IsMagnet(reference))
+        ArgumentNullException.ThrowIfNull(source);
+        if (!IsMagnet(source))
         {
-            return TorrentFiles.ViewOf((await LoadAsync(reference, cancellationToken).ConfigureAwait(false)).Torrent, JobSettings);
+            return TorrentFiles.ViewOf((await LoadAsync(source, cancellationToken).ConfigureAwait(false)).Torrent, TransferSettings);
         }
-        var magnet = MagnetOf(reference);
+        var magnet = MagnetOf(source);
         // One that's a transfer already says what it holds, but can't be added again
-        if (_jobs.TryGetValue(IdOf(magnet.InfoHashes), out var job) && job.Torrent is { } torrent)
+        if (_transfers.TryGetValue(IdOf(magnet.InfoHashes), out var transfer) && transfer.Torrent is { } torrent)
         {
-            return TorrentFiles.ViewOf(torrent, JobSettings);
+            return TorrentFiles.ViewOf(torrent, TransferSettings);
         }
         if (await MetadataAsync(magnet).WaitAsync(cancellationToken).ConfigureAwait(false) is { } metadata)
         {
-            return TorrentFiles.ViewOf(Torrent.Load(metadata), JobSettings);
+            return TorrentFiles.ViewOf(Torrent.Load(metadata), TransferSettings);
         }
         return new PluginView
         {
@@ -225,69 +225,69 @@ public sealed class BitTorrentEngine : ITransferEngine
     }
 
     /// <inheritdoc />
-    public async Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken)
+    public async Task<IEngineTransfer> AddAsync(TransferRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var magnet = IsMagnet(request.Reference) ? MagnetOf(request.Reference) : null;
+        var magnet = IsMagnet(request.Source) ? MagnetOf(request.Source) : null;
         // A magnet link looked at is added with what a peer sent, as a torrent file is
-        var content = magnet == null ? (await LoadAsync(request.Reference, cancellationToken).ConfigureAwait(false)).Content
+        var content = magnet == null ? (await LoadAsync(request.Source, cancellationToken).ConfigureAwait(false)).Content
             : _metadata.TryRemove(IdOf(magnet.InfoHashes), out var fetching) && fetching is { IsValueCreated: true, Value.IsCompletedSuccessfully: true } ? fetching.Value.Result
             : null;
         var torrent = content == null ? null : Torrent.Load(content);
         TorrentFiles.ChosenOf(request.Settings, torrent?.Files.Count);
-        var job = new TorrentJob(this, request, IdOf(torrent?.InfoHashes ?? magnet!.InfoHashes), magnet, torrent, progress: null, uploaded: 0);
-        if (!_jobs.TryAdd(job.Id, job))
+        var transfer = new TorrentTransfer(this, request, IdOf(torrent?.InfoHashes ?? magnet!.InfoHashes), magnet, torrent, progress: null, uploaded: 0);
+        if (!_transfers.TryAdd(transfer.Id, transfer))
         {
-            job.Dispose();
+            transfer.Dispose();
             throw new InvalidOperationException("This torrent has already been added");
         }
         try
         {
             if (content != null)
             {
-                await KeepAsync(job.Id, content, cancellationToken).ConfigureAwait(false);
+                await KeepAsync(transfer.Id, content, cancellationToken).ConfigureAwait(false);
             }
         }
         catch
         {
-            Forget(job);
+            Forget(transfer);
             throw;
         }
-        job.Start();
-        return job;
+        transfer.Start();
+        return transfer;
     }
 
     /// <inheritdoc />
-    /// <remarks>It asks nothing of the job's storage, which may not be there.</remarks>
-    public async Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
+    /// <remarks>It asks nothing of the transfer's storage, which may not be there.</remarks>
+    public async Task<IEngineTransfer?> AttachAsync(TransferRequest request, string engineTransferId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentException.ThrowIfNullOrEmpty(engineJobId);
-        if (_jobs.TryGetValue(engineJobId, out var known) && known.Request.JobId == request.JobId)
+        ArgumentException.ThrowIfNullOrEmpty(engineTransferId);
+        if (_transfers.TryGetValue(engineTransferId, out var known) && known.Request.TransferId == request.TransferId)
         {
             return known;
         }
-        var file = TorrentFileOf(engineJobId);
+        var file = TorrentFileOf(engineTransferId);
         var torrent = File.Exists(file) ? await Torrent.LoadAsync(file).ConfigureAwait(false) : null;
-        var magnet = IsMagnet(request.Reference) && MagnetLink.TryParse(request.Reference.OriginalString, out var link) ? link : null;
+        var magnet = IsMagnet(request.Source) && MagnetLink.TryParse(request.Source.OriginalString, out var link) ? link : null;
         if (torrent == null && magnet == null)
         {
             return null;
         }
-        var uploaded = long.TryParse(await Host.State.GetAsync(request.JobId, TorrentJob.UploadedKey, cancellationToken).ConfigureAwait(false), out var bytes) ? bytes : 0;
-        var job = new TorrentJob(this, request, engineJobId, magnet, torrent, await Host.State.GetAsync(request.JobId, TorrentProgress.Key, cancellationToken).ConfigureAwait(false), uploaded);
-        // Another job has the torrent where this one completed before, and keeps it when this one is removed
-        if (_jobs.TryAdd(engineJobId, job))
+        var uploaded = long.TryParse(await Host.State.GetAsync(request.TransferId, TorrentTransfer.UploadedKey, cancellationToken).ConfigureAwait(false), out var bytes) ? bytes : 0;
+        var transfer = new TorrentTransfer(this, request, engineTransferId, magnet, torrent, await Host.State.GetAsync(request.TransferId, TorrentProgress.Key, cancellationToken).ConfigureAwait(false), uploaded);
+        // Another transfer has the torrent where this one completed before, and keeps it when this one is removed
+        if (_transfers.TryAdd(engineTransferId, transfer))
         {
             // Where a destination is a file's name, only its storage can say so
             if (request.Destination.AbsolutePath.EndsWith('/'))
             {
                 var files = await Host.OpenFilesAsync(request, cancellationToken).ConfigureAwait(false);
-                job.SetSaved(from saved in await files.GetSavedAsync(cancellationToken).ConfigureAwait(false) let place = TorrentStore.PlaceOf(saved) where place != null select (place.Value, saved));
+                transfer.SetSaved(from saved in await files.GetSavedAsync(cancellationToken).ConfigureAwait(false) let place = TorrentStore.PlaceOf(saved) where place != null select (place.Value, saved));
             }
-            job.Report();
+            transfer.Report();
         }
-        return job;
+        return transfer;
     }
 
     /// <inheritdoc />
@@ -305,10 +305,10 @@ public sealed class BitTorrentEngine : ITransferEngine
     public async ValueTask DisposeAsync()
     {
         await _stopping.CancelAsync().ConfigureAwait(false);
-        await Task.WhenAll(_jobs.Values.Select(job => job.StopAsync())).ConfigureAwait(false);
-        foreach (var job in _jobs.Values)
+        await Task.WhenAll(_transfers.Values.Select(transfer => transfer.StopAsync())).ConfigureAwait(false);
+        foreach (var transfer in _transfers.Values)
         {
-            job.Dispose();
+            transfer.Dispose();
         }
         // Not while its settings change
         await _changing.WaitAsync().ConfigureAwait(false);
@@ -318,20 +318,20 @@ public sealed class BitTorrentEngine : ITransferEngine
     }
 
     /// <summary>
-    /// Has MonoTorrent take a job's torrent, or its magnet link until it's known what that stands for, stopped, with nothing of
+    /// Has MonoTorrent take a transfer's torrent, or its magnet link until it's known what that stands for, stopped, with nothing of
     /// it there.
     /// </summary>
-    internal async Task<TorrentManager> AddAsync(TorrentJob job, CancellationToken cancellationToken)
+    internal async Task<TorrentManager> AddAsync(TorrentTransfer transfer, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         // Where MonoTorrent makes the files that are empty, as it has none written
-        var directory = FilesDirectoryOf(job.Id);
-        var manager = job.Torrent is { } torrent
-            ? await Engine.AddAsync(torrent, directory, SettingsOf(job.Limits)).ConfigureAwait(false)
-            : await Engine.AddAsync(job.Magnet!, directory, SettingsOf(job.Limits)).ConfigureAwait(false);
-        job.Use(manager);
+        var directory = FilesDirectoryOf(transfer.Id);
+        var manager = transfer.Torrent is { } torrent
+            ? await Engine.AddAsync(torrent, directory, SettingsOf(transfer.Limits)).ConfigureAwait(false)
+            : await Engine.AddAsync(transfer.Magnet!, directory, SettingsOf(transfer.Limits)).ConfigureAwait(false);
+        transfer.Use(manager);
         // Those it has by now
-        await job.SetLimitsAsync(job.Limits, cancellationToken).ConfigureAwait(false);
+        await transfer.SetLimitsAsync(transfer.Limits, cancellationToken).ConfigureAwait(false);
         return manager;
     }
 
@@ -368,14 +368,14 @@ public sealed class BitTorrentEngine : ITransferEngine
     private static extern void UpdateLimiters(TorrentManager manager);
 
     /// <summary>Has MonoTorrent forget a torrent that stopped.</summary>
-    internal async Task RemoveAsync(TorrentJob job, TorrentManager? manager)
+    internal async Task RemoveAsync(TorrentTransfer transfer, TorrentManager? manager)
     {
         if (manager == null)
         {
             return;
         }
         Writer.Use(manager, content: null);
-        job.Use(null);
+        transfer.Use(null);
         for (var tries = 1; ; tries++)
         {
             try
@@ -390,7 +390,7 @@ public sealed class BitTorrentEngine : ITransferEngine
                 await StopAsync(manager).ConfigureAwait(false);
             }
         }
-        var directory = FilesDirectoryOf(job.Id);
+        var directory = FilesDirectoryOf(transfer.Id);
         try
         {
             if (Directory.Exists(directory))
@@ -404,14 +404,14 @@ public sealed class BitTorrentEngine : ITransferEngine
         }
     }
 
-    /// <summary>Forgets a job that doesn't run, with its torrent, unless another has that.</summary>
-    internal void Forget(TorrentJob job)
+    /// <summary>Forgets a transfer that doesn't run, with its torrent, unless another has that.</summary>
+    internal void Forget(TorrentTransfer transfer)
     {
-        if (_jobs.TryRemove(KeyValuePair.Create(job.Id, job)))
+        if (_transfers.TryRemove(KeyValuePair.Create(transfer.Id, transfer)))
         {
-            File.Delete(TorrentFileOf(job.Id));
+            File.Delete(TorrentFileOf(transfer.Id));
         }
-        job.Dispose();
+        transfer.Dispose();
     }
 
     /// <summary>Keeps what a torrent holds, to go on with after a restart.</summary>
@@ -423,11 +423,11 @@ public sealed class BitTorrentEngine : ITransferEngine
         File.Move(file + ".new", file, overwrite: true);
     }
 
-    /// <summary>Keeps blocks of the files a job saves in memory, or <c>null</c> in a folder, as its system does.</summary>
+    /// <summary>Keeps blocks of the files a transfer saves in memory, or <c>null</c> in a folder, as its system does.</summary>
     internal BlockCache? CacheFor(Uri destination) =>
         Host.TryLocate(destination, out var storage, out _) && storage is ILocalStorage ? null : _cache;
 
-    internal static TorrentSettings SettingsOf(JobLimits limits)
+    internal static TorrentSettings SettingsOf(TransferLimits limits)
     {
         var builder = new TorrentSettingsBuilder { MaximumDownloadRate = RateOf(limits.MaxBytesPerSecond) };
         if (limits.MaxConnections is int connections)
@@ -480,36 +480,36 @@ public sealed class BitTorrentEngine : ITransferEngine
 
     private string FilesDirectoryOf(string id) => Path.Combine(_directory, "files", id);
 
-    private static bool IsMagnet(Uri reference) => string.Equals(reference.Scheme, "magnet", StringComparison.OrdinalIgnoreCase);
+    private static bool IsMagnet(Uri source) => string.Equals(source.Scheme, "magnet", StringComparison.OrdinalIgnoreCase);
 
-    private static MagnetLink MagnetOf(Uri reference) =>
-        MagnetLink.TryParse(reference.OriginalString, out var magnet)
+    private static MagnetLink MagnetOf(Uri source) =>
+        MagnetLink.TryParse(source.OriginalString, out var magnet)
             ? magnet
-            : throw new TransferException($"{reference} isn't a magnet link with an info hash", TransferErrorKind.Protocol, side: TransferSide.Source);
+            : throw new TransferException($"{source} isn't a magnet link with an info hash", TransferErrorKind.Protocol, side: TransferSide.Source);
 
-    private async Task<(Torrent Torrent, byte[] Content)> LoadAsync(Uri reference, CancellationToken cancellationToken)
+    private async Task<(Torrent Torrent, byte[] Content)> LoadAsync(Uri source, CancellationToken cancellationToken)
     {
-        var content = await ReadAsync(reference, cancellationToken).ConfigureAwait(false);
+        var content = await ReadAsync(source, cancellationToken).ConfigureAwait(false);
         try
         {
             return (Torrent.Load(content), content);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw new TransferException($"{reference} isn't a torrent file: {ex.Message}", TransferErrorKind.Protocol, side: TransferSide.Source, innerException: ex);
+            throw new TransferException($"{source} isn't a torrent file: {ex.Message}", TransferErrorKind.Protocol, side: TransferSide.Source, innerException: ex);
         }
     }
 
     // A torrent file, wherever its storage is
-    private async Task<byte[]> ReadAsync(Uri reference, CancellationToken cancellationToken)
+    private async Task<byte[]> ReadAsync(Uri source, CancellationToken cancellationToken)
     {
-        if (!Host.TryLocate(reference, out var storage, out var path))
+        if (!Host.TryLocate(source, out var storage, out var path))
         {
-            throw new TransferException($"BitTorrent can only read torrent files on this computer or in locations, not {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+            throw new TransferException($"BitTorrent can only read torrent files on this computer or in locations, not {source}", TransferErrorKind.Unsupported, side: TransferSide.Source);
         }
         if (await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is not { IsFolder: false } file)
         {
-            throw new TransferException($"Torrent file {reference} not found", TransferErrorKind.NotFound, side: TransferSide.Source);
+            throw new TransferException($"Torrent file {source} not found", TransferErrorKind.NotFound, side: TransferSide.Source);
         }
         using var read = await storage.OpenRead(file).OpenReadAsync(new ReadRequest(ByteRange.All), cancellationToken).ConfigureAwait(false);
         using var content = new MemoryStream();
@@ -518,7 +518,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         {
             if (content.Length + count > MostTorrentBytes)
             {
-                throw new TransferException($"{reference} is too large for a torrent file", TransferErrorKind.Protocol, side: TransferSide.Source);
+                throw new TransferException($"{source} is too large for a torrent file", TransferErrorKind.Protocol, side: TransferSide.Source);
             }
             content.Write(buffer, 0, count);
         }

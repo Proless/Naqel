@@ -44,13 +44,13 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
 
     private string Default => Path.Combine(data, "work");
 
-    /// <summary>Where the jobs' folders are now, and the most bytes they may have there together, if there's a limit.</summary>
+    /// <summary>Where the transfers' folders are now, and the most bytes they may have there together, if there's a limit.</summary>
     public (string Root, long? Limit) Current => (RootOf(FolderOf(settings.Current)), LimitOf(settings.Current));
 
-    /// <summary>Whether jobs work there also where they could do without, if there's room.</summary>
+    /// <summary>Whether transfers work there also where they could do without, if there's room.</summary>
     public bool IsPreferred => UseOf(settings.Current) == WorkFolderUse.WhenThereIsRoom;
 
-    /// <summary>Where the jobs' folders were before.</summary>
+    /// <summary>Where the transfers' folders were before.</summary>
     public IReadOnlyList<string> Formers => [.. _roots.Prepend(Default).Where(root => root != Current.Root)];
 
     /// <summary>Reads which folders there were, as Naqel starts, maybe with another than it had.</summary>
@@ -62,14 +62,14 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
         await KeepAsync(Current.Root, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Forgets the folders of before that are gone, once the manager has looked what jobs have in them.</summary>
+    /// <summary>Forgets the folders of before that are gone, once the manager has looked what transfers have in them.</summary>
     public async Task ForgetFormersAsync(CancellationToken cancellationToken)
     {
         var gone = new List<string>();
         foreach (var root in _roots.Where(root => root != Current.Root))
         {
             var folder = NamedOf(root)!;
-            // One that can't be reached now may have a job's content
+            // One that can't be reached now may have a transfer's content
             if (await mounts.MissingAsync(folder, StorageOf(folder), fresh: false, cancellationToken).ConfigureAwait(false) == null && !Directory.Exists(root))
             {
                 gone.Add(root);
@@ -105,8 +105,8 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
     public Task ForgetMountAsync(IStorage location, CancellationToken cancellationToken) =>
         location is FileStorage { Root: var folder } && folder != FolderOf(settings.Current) ? mounts.ForgetAsync(folder, cancellationToken) : Task.CompletedTask;
 
-    /// <summary>Has jobs work where the settings say now.</summary>
-    public async Task ApplyAsync(JobManager manager, CancellationToken cancellationToken)
+    /// <summary>Has transfers work where the settings say now.</summary>
+    public async Task ApplyAsync(TransferManager manager, CancellationToken cancellationToken)
     {
         var (root, limit) = Current;
         await KeepAsync(root, cancellationToken).ConfigureAwait(false);
@@ -114,10 +114,10 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
     }
 
     /// <summary>
-    /// Why the jobs' folders can't be used where they are, or <c>null</c> where they can: what the folder is on isn't there, or
+    /// Why the transfers' folders can't be used where they are, or <c>null</c> where they can: what the folder is on isn't there, or
     /// it isn't itself.
     /// </summary>
-    public async Task<JobError?> MissingAsync(string root, bool fresh, CancellationToken cancellationToken)
+    public async Task<TransferError?> MissingAsync(string root, bool fresh, CancellationToken cancellationToken)
     {
         if (NamedOf(root) is not { } folder)
         {
@@ -125,13 +125,13 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
         }
         if (await mounts.MissingAsync(folder, StorageOf(folder), fresh, cancellationToken).ConfigureAwait(false) is { } missing)
         {
-            return JobErrorOf(ErrorFor(missing, folder));
+            return TransferErrorOf(ErrorFor(missing, folder));
         }
-        return Directory.Exists(folder) ? null : JobErrorOf(ErrorMessages.Create(NaqelErrorCode.InvalidState, "workFolder.notFound", ("path", folder)));
+        return Directory.Exists(folder) ? null : TransferErrorOf(ErrorMessages.Create(NaqelErrorCode.InvalidState, "workFolder.notFound", ("path", folder)));
     }
 
     /// <summary>What's known of the folder in use.</summary>
-    public async Task<WorkFolderInfo> DescribeAsync(JobManager manager, CancellationToken cancellationToken)
+    public async Task<WorkFolderInfo> DescribeAsync(TransferManager manager, CancellationToken cancellationToken)
     {
         var now = settings.Current;
         var folder = FolderOf(now);
@@ -158,7 +158,7 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
         }
         catch (TimeoutException)
         {
-            return info with { Problem = JobErrorOf(ErrorFor(new MissingStorage(folder, Silent: true), folder)) };
+            return info with { Problem = TransferErrorOf(ErrorFor(new MissingStorage(folder, Silent: true), folder)) };
         }
     }
 
@@ -327,7 +327,7 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
         }
     }
 
-    // What a test leaves, and the folders made for it, but for those jobs may be about to work in
+    // What a test leaves, and the folders made for it, but for those transfers may be about to work in
     private void DeleteUnused(string file, string renamed, string root)
     {
         try
@@ -349,7 +349,7 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
     private static NaqelException ErrorFor(MissingStorage missing, string folder) =>
         ErrorMessages.Create(NaqelErrorCode.InvalidState, missing.Silent ? "workFolder.silent" : "workFolder.missing", ("backend", missing.Backend), ("path", folder));
 
-    // What a job that needs the folder waits with, which the UIs word themselves, whatever engine runs the job
-    private static JobError JobErrorOf(NaqelException error) =>
+    // What a transfer that needs the folder waits with, which the UIs word themselves, whatever engine runs the transfer
+    private static TransferError TransferErrorOf(NaqelException error) =>
         new(TransferErrorKind.Network, error.Message, IsTransient: true) { Key = $"naqel.{error.Key}", Arguments = error.Arguments.ToDictionary(StringComparer.Ordinal) };
 }

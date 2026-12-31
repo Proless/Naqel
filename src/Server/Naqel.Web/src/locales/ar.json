@@ -933,7 +933,7 @@
       "notWaiting": "لم تعد المطالبة {id} بحاجة إلى رد",
       "noButton": "لا يوجد في المطالبة {id} زر {button}"
     },
-    "jobs": {
+    "transfers": {
       "notFound": "عملية النقل {id} غير موجودة",
       "destinationNotAbsolute": "{destination} ليست وجهة صالحة",
       "noSuchLocation": "الموقع {name} غير موجود",
@@ -947,7 +947,7 @@
       "moveTo": "اختر موقعًا لنقل الملفات إليه",
       "copyIntoItself": "لا يمكن نسخ {path} إلى داخل نفسه",
       "moveNowhere": "{path} موجود في هذا المجلد بالفعل",
-      "nothingUploads": "تعذّر الحفظ في {destination}: روابط {scheme} غير مدعومة كوجهة",
+      "noDestinationFor": "تعذّر الحفظ في {destination}: روابط {scheme} غير مدعومة كوجهة",
       "noSuchResolver": "المُحلِّل {resolver} غير متاح",
       "resolverDoesntTake": "لا يدعم {resolver} الرابط {link}",
       "fileName": "{name} ليس اسم ملف صالحًا",
@@ -1025,7 +1025,7 @@
       "number": "يجب أن يكون {title} رقمًا",
       "boolean": "يجب أن يكون {title} مفعّلًا أو معطّلًا",
       "choice": "يجب أن يكون {title} أحد {choices}",
-      "maxActiveJobs": "يجب ألا يقل عدد عمليات النقل المتزامنة عن 1",
+      "maxActiveTransfers": "يجب ألا يقل عدد عمليات النقل المتزامنة عن 1",
       "connections": "يجب ألا يقل عدد الاتصالات لكل عملية نقل عن 1",
       "negativeLimit": "لا يمكن أن تكون الحدود سالبة",
       "emptySource": "أدخل عنوانًا لكل مصدر إضافات",
@@ -1115,7 +1115,7 @@
         }
       }
     },
-    "jobSettings": {
+    "transferSettings": {
       "files": {
         "title": "الملفات"
       }
@@ -1200,7 +1200,7 @@
       }
     },
     "naqel": {
-      "jobs": {
+      "transfers": {
         "fileInUse": "تحفظ عملية نقل أخرى الملف {name}. ستُستأنف هذه العملية بعد اكتمال الأخرى."
       },
       "move": {

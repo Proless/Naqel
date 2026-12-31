@@ -2,7 +2,7 @@ namespace Naqel.Plugins;
 
 /// <summary>
 /// What a plugin gets while it registers: what it is, its settings and the entries of its lists, the accounts of its
-/// services, the websites the user signed in to, a way to add jobs, downloads over HTTP, a folder of its own, Naqel's version and language, and its own messages in that language.
+/// services, the websites the user signed in to, a way to add transfers, downloads over HTTP, a folder of its own, Naqel's version and language, and its own messages in that language.
 /// </summary>
 public interface IPluginContext
 {
@@ -33,15 +33,15 @@ public interface IPluginContext
     IWebsites Websites { get; }
 
     /// <summary>
-    /// Adds jobs, for a plugin that has some of its own, such as a feed's new episodes.
+    /// Adds transfers, for a plugin that has some of its own, such as a feed's new episodes.
     /// </summary>
-    IJobs Jobs { get; }
+    ITransfers Transfers { get; }
 
     /// <summary>
-    /// Downloads over HTTP, for a plugin whose service hands out links to its files. Those of a website the user signed in to
-    /// are signed in.
+    /// Sources over HTTP, for a plugin whose service hands out links to its files. Links to a website the user signed in to
+    /// are read signed in.
     /// </summary>
-    IDownloads Downloads { get; }
+    IHttpSources Http { get; }
 
     /// <summary>
     /// A folder of the plugin's own for data it keeps, such as a cache, which stays when the plugin is updated.

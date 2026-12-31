@@ -23,12 +23,12 @@ internal sealed class PromptOperations(NaqelApp app) : IPromptOperations
             : Task.FromException(Errors.NotFound("prompts.notWaiting", ("id", promptId)));
     }
 
-    // A prompt with the plugin it's from, as far as Naqel knows it: a job's, its resolver's; one while signing in, the
+    // A prompt with the plugin it's from, as far as Naqel knows it: a transfer's, its resolver's; one while signing in, the
     // service's
     internal PromptInfo ToInfo(PendingPrompt pending) => new(pending.Id, pending.Request, pending.Opened)
     {
-        PluginId = pending.Request.JobId is { } jobId
-            ? app.Manager.Find(jobId) is { } job ? app.PluginIdOf(job.Resolver) : null
+        PluginId = pending.Request.TransferId is { } transferId
+            ? app.Manager.Find(transferId) is { } transfer ? app.PluginIdOf(transfer.Resolver) : null
             : pending.Service is { } service ? app.PluginIdOf(registrations => registrations.AccountProviders.Any(provider => provider.Service == service)) : null
     };
 }

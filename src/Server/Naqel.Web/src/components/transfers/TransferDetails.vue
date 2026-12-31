@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useLanguage } from '../../composables/useLanguage'
 import { useOpenDialog } from '../../composables/useOpenDialogs'
 import { useTransferActions } from '../../composables/useTransferActions'
-import { jobName } from '../../lib/format'
+import { transferName } from '../../lib/format'
 import TransferPanel from './TransferPanel.vue'
 
 // The details of the transfer that's shown: beside the list where there's room (1280px), so the list stays in use, and
@@ -14,18 +14,18 @@ const actions = useTransferActions()
 const { t } = useI18n()
 const { dir } = useLanguage()
 const beside = useMediaQuery('(min-width: 1280px)')
-const job = computed(() => actions.shown.value)
-const name = computed(() => (job.value ? jobName(job.value) : ''))
+const transfer = computed(() => actions.shown.value)
+const name = computed(() => (transfer.value ? transferName(transfer.value) : ''))
 const over = computed({
-  get: () => job.value !== null && !beside.value,
+  get: () => transfer.value !== null && !beside.value,
   set: (open) => {
     if (!open) actions.close()
   },
 })
 const opened = useOpenDialog(() => over.value)
 // While it slides out, what it showed is still there
-const last = ref(job.value)
-watch(job, (now) => {
+const last = ref(transfer.value)
+watch(transfer, (now) => {
   if (now) last.value = now
 })
 
@@ -33,7 +33,7 @@ watch(job, (now) => {
 const aside = useTemplateRef<HTMLElement>('aside')
 let before: HTMLElement | null = null
 watch(
-  () => (beside.value ? job.value?.id : undefined),
+  () => (beside.value ? transfer.value?.id : undefined),
   async (id, was) => {
     if (id) {
       if (!was) before = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -48,14 +48,14 @@ watch(
 </script>
 
 <template>
-  <Teleport v-if="job && beside" defer to="#beside">
+  <Teleport v-if="transfer && beside" defer to="#beside">
     <aside ref="aside" class="beside" tabindex="-1" :aria-label="name" data-testid="details" @keydown.esc="actions.close">
-      <TransferPanel :job="job" />
+      <TransferPanel :transfer="transfer" />
     </aside>
   </Teleport>
   <USlideover :key="opened" v-model:open="over" :title="name" :description="t('transfers.row.details')" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-xl' }">
     <template #content>
-      <div v-if="last" class="over" data-testid="details"><TransferPanel :job="job ?? last" /></div>
+      <div v-if="last" class="over" data-testid="details"><TransferPanel :transfer="transfer ?? last" /></div>
     </template>
   </USlideover>
 </template>

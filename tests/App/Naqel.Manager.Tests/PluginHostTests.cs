@@ -15,7 +15,7 @@ public sealed class PluginHostTests : IAsyncDisposable
     private static readonly string TestPlugin = Path.Combine(AppContext.BaseDirectory, "test-plugin", "Naqel.TestPlugin.dll");
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelPluginTests", Guid.NewGuid().ToString("N"));
-    private readonly List<JobManager> _managers = [];
+    private readonly List<TransferManager> _managers = [];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -54,32 +54,32 @@ public sealed class PluginHostTests : IAsyncDisposable
     private PluginHost Host(ISettingsStore? settings = null, TimeProvider? time = null) =>
         new(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Data, Settings = settings ?? new MemorySettingsStore(), TimeProvider = time ?? TimeProvider.System });
 
-    private async Task<JobManager> StartAsync(PluginSet set, PluginHost host)
+    private async Task<TransferManager> StartAsync(PluginSet set, PluginHost host)
     {
         var engineOptions = new NaqelEngineOptions();
         set.ApplyTo(engineOptions);
         engineOptions.TargetResolvers.Add(new FileTargetResolver());
-        var options = new JobManagerOptions();
+        var options = new TransferManagerOptions();
         options.Engines.Add(new NaqelEngine(engineOptions));
         set.ApplyTo(options);
-        var manager = new JobManager(options);
+        var manager = new TransferManager(options);
         _managers.Add(manager);
         host.Bind(manager.Accounts);
         await manager.StartAsync(Token);
         return manager;
     }
 
-    private static async Task<JobInfo> CompletedAsync(JobManager manager, string jobId)
+    private static async Task<TransferInfo> CompletedAsync(TransferManager manager, string transferId)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         while (true)
         {
-            var job = manager.Find(jobId)!;
-            if (job.State is JobState.Completed or JobState.Failed)
+            var transfer = manager.Find(transferId)!;
+            if (transfer.State is TransferStatus.Completed or TransferStatus.Failed)
             {
-                Assert.True(job.State == JobState.Completed, job.Error?.Message);
-                return job;
+                Assert.True(transfer.State == TransferStatus.Completed, transfer.Error?.Message);
+                return transfer;
             }
             await Task.Delay(5, timeout.Token);
         }
@@ -161,8 +161,8 @@ public sealed class PluginHostTests : IAsyncDisposable
 
         async Task<string> GreetingAsync(string name)
         {
-            var job = await manager.AddAsync(new Uri("greeting:localized"), new Uri(Output, $"{name}/"), cancellationToken: Token);
-            await CompletedAsync(manager, job.Id);
+            var transfer = await manager.AddAsync(new Uri("greeting:localized"), new Uri(Output, $"{name}/"), cancellationToken: Token);
+            await CompletedAsync(manager, transfer.Id);
             return File.ReadAllText(Path.Combine(_temp, "out", name, "localized.txt"));
         }
 
@@ -203,15 +203,15 @@ public sealed class PluginHostTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_plugin_loads_in_a_context_of_its_own_and_its_resolver_and_observer_work_in_jobs()
+    public async Task A_plugin_loads_in_a_context_of_its_own_and_its_resolver_and_observer_work_in_transfers()
     {
         Install("Naqel.TestPlugin");
         var host = Host();
 
         var set = await host.LoadAsync(Token);
         var manager = await StartAsync(set, host);
-        var job = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
-        await CompletedAsync(manager, job.Id);
+        var transfer = await manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token);
+        await CompletedAsync(manager, transfer.Id);
 
         var plugin = Assert.Single(set.Plugins);
         Assert.Empty(set.Failures);

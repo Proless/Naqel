@@ -80,7 +80,7 @@ export function translateSetting<
 const ofSizes = /^naqel\.(disk|workFolder)\.(full|tooLarge)$/
 const sizesOf = (values: Record<string, unknown> | undefined) => Object.fromEntries(Object.entries(values ?? {}).map(([name, value]) => [name, bytes(Number(value))]))
 
-/** Translates a message a plugin may name by key, such as a prompt or a job's error; without a key, `fallback`. */
+/** Translates a message a plugin may name by key, such as a prompt or a transfer's error; without a key, `fallback`. */
 export function translatePluginMessage(pluginId: string | null | undefined, key: string | null | undefined, fallback: string, values?: Record<string, unknown>): string {
   // Naqel's own words, such as why a transfer waits for its location, whatever engine runs it
   if (key?.startsWith('naqel.')) return translatePlugin(null, key, fallback, ofSizes.test(key) ? sizesOf(values) : values)

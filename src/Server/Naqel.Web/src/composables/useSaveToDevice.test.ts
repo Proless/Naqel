@@ -12,9 +12,9 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: (to: string) => seen.we
 vi.mock('../stores/locations', () => ({ useLocations: () => ({ saveToDevice: async (name: string, paths: string[]) => void seen.asked.push([name, paths]) }) }))
 vi.mock('../stores/transfers', () => ({
   useTransfers: () => ({
-    addAll: async (transfers: { reference: string }[]) => {
+    addAll: async (transfers: { source: string }[]) => {
       seen.asked.push(transfers)
-      return transfers.map(({ reference }) => (seen.refused && reference.endsWith(seen.refused) ? { error: 'Refused' } : {}))
+      return transfers.map(({ source }) => (seen.refused && source.endsWith(seen.refused) ? { error: 'Refused' } : {}))
     },
   }),
 }))
@@ -68,8 +68,8 @@ describe('saving on the device', () => {
     expect(messages).toMatchObject([{ call: 'pickFolder', title: 'Save 2 files and folders to…' }])
     expect(seen.asked).toEqual([
       [
-        { reference: film.uri, destination: folder.uri, folder: 'New', resolver: 'naqel' },
-        { reference: note.uri, destination: folder.uri, folder: undefined, resolver: 'naqel' },
+        { source: film.uri, destination: folder.uri, folder: 'New', resolver: 'naqel' },
+        { source: note.uri, destination: folder.uri, folder: undefined, resolver: 'naqel' },
       ],
     ])
     expect(seen.notices.map(({ title, description }) => [title, description])).toEqual([["Couldn't save note.txt", 'Refused'], ['Saving New to this device', undefined]])

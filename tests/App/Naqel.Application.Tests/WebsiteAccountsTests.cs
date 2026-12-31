@@ -23,14 +23,14 @@ public sealed class WebsiteAccountsTests : IAsyncLifetime
     private readonly MemorySecretStore _secrets = new();
     private readonly ManualTime _time = new();
     private readonly WebsiteAccounts _websites;
-    private readonly JobManager _manager;
+    private readonly TransferManager _manager;
     private readonly List<SqliteConnection> _firefox = [];
     private PromptResponse? _next;
 
     public WebsiteAccountsTests()
     {
         _websites = new WebsiteAccounts(new Firefox([Path.Combine(_temp, "none"), Path.Combine(_temp, "firefox")], Path.Combine(_temp, "copies")), _time);
-        _manager = new JobManager(new JobManagerOptions { Engines = { new NaqelEngine(new NaqelEngineOptions()) }, AccountProviders = { _websites }, Secrets = _secrets });
+        _manager = new TransferManager(new TransferManagerOptions { Engines = { new NaqelEngine(new NaqelEngineOptions()) }, AccountProviders = { _websites }, Secrets = _secrets });
         _websites.Bind(_manager.Accounts);
     }
 

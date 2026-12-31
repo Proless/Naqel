@@ -12,9 +12,9 @@ namespace Naqel.Application;
 /// restart.
 /// </summary>
 /// <param name="directory">Where they're kept</param>
-/// <param name="manager">Knows which files jobs write, once Naqel started</param>
+/// <param name="manager">Knows which files transfers write, once Naqel started</param>
 /// <param name="time">The clock</param>
-internal sealed class LocationUploads(string directory, Func<JobManager> manager, TimeProvider time)
+internal sealed class LocationUploads(string directory, Func<TransferManager> manager, TimeProvider time)
 {
     private static readonly TimeSpan Unused = TimeSpan.FromDays(1);
     private static readonly TimeSpan BetweenSweeps = TimeSpan.FromHours(1);

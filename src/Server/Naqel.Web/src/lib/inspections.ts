@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import { translateSetting } from '../i18n/plugins'
-import type { NewTransfer } from './jobs'
+import type { NewTransfer } from './transfers'
 import { draftOf, isChanged, settingError, shownDrafts, valuesOf, type SettingDefinition, type SettingDraft } from './settings'
 import { chosenAgain, itemsBlocks, itemsValue, leavesOf, type ItemsBlock, type PluginView } from './views'
 
@@ -16,7 +16,7 @@ export function inspectionDrafts(definitions: readonly SettingDefinition[], plug
   return definitions
     .filter((definition) => definition.kind !== 'Secret' && (definition.kind !== 'Choice' || definition.choices.length > 0))
     .map((definition) => {
-      const translated = translateSetting(definition, pluginId, 'jobSettings')
+      const translated = translateSetting(definition, pluginId, 'transferSettings')
       const draft =
         translated.kind === 'Choice' && translated.default == null && !translated.multiple
           ? draftOf({ ...translated, default: SETTINGS_DEFAULT, choices: [SETTINGS_DEFAULT, ...translated.choices], choiceTitles: { ...translated.choiceTitles, [SETTINGS_DEFAULT]: t('transfers.adding.default') } })
@@ -75,7 +75,7 @@ export function transfersForEach(resolver: string, drafts: readonly SettingDraft
   const picked = new Set(chosen)
   return leavesOf(block.items)
     .filter((item) => picked.has(item.id))
-    .map((item) => ({ reference: item.link!, title: item.title, folder: item.folder, resolver, settings: Object.keys(values).length > 0 ? { [resolver]: values } : undefined }))
+    .map((item) => ({ source: item.link!, title: item.title, folder: item.folder, resolver, settings: Object.keys(values).length > 0 ? { [resolver]: values } : undefined }))
 }
 
 // What the address of a web page ends in, where it ends in anything

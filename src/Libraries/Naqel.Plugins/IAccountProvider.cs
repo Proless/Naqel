@@ -24,14 +24,14 @@ public interface IAccountProvider
     /// <summary>
     /// Signs in to a new account, asking the user what's needed.
     /// </summary>
-    /// <param name="reference">The link the account is for, such as a transfer's that failed for want of one, where the
+    /// <param name="link">The link the account is for, such as a transfer's that failed for want of one, where the
     /// user signs in for one: a provider for many sites asks about its site then; <c>null</c> otherwise</param>
     /// <param name="prompt">Prompts the user</param>
     /// <param name="secrets">Where to keep the account's secrets, once its id is known</param>
     /// <param name="cancellationToken">Stops signing in</param>
     /// <returns>The account</returns>
     /// <exception cref="TransferException">Signing in failed, such as with wrong credentials (<see cref="TransferErrorKind.Unauthorized"/>)</exception>
-    Task<AccountInfo> SignInAsync(Uri? reference, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken);
+    Task<AccountInfo> SignInAsync(Uri? link, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken);
 
     /// <summary>
     /// A token for the account: the current one, or with <paramref name="refresh"/> a fresh one because the current one

@@ -7,15 +7,15 @@ test.use({ baseURL: servers.actions })
 
 type Rule = { destination: string; folder: string; types: string[]; sites: string[]; labels: string[]; enabled: boolean }
 type Settings = { defaultDestination: string | null; rules: Rule[] }
-type Job = { id: string; destination: string; labels: string[] }
+type Transfer = { id: string; destination: string; labels: string[] }
 const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as Settings
-const jobsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/jobs')).json()) as Job[]
-const row = (page: Page, id: string) => page.locator(`[data-job="${id}"]`)
+const transfersOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/transfers')).json()) as Transfer[]
+const row = (page: Page, id: string) => page.locator(`[data-transfer="${id}"]`)
 
 let before: Settings
 test.beforeEach(async ({ request }) => {
   await ensureLocations(request)
-  for (const job of await jobsOf(request)) await request.delete(`/api/v1/jobs/${job.id}`)
+  for (const transfer of await transfersOf(request)) await request.delete(`/api/v1/transfers/${transfer.id}`)
   before = await settingsOf(request)
   await request.put('/api/v1/settings', { data: { ...before, defaultDestination: 'location://e2e-out/', rules: [] } })
 })
@@ -81,8 +81,8 @@ test('New goes by the rules, unless a location is chosen, and offers their label
   await page.screenshot({ path: `${screenshots}/new-by-rules.png` })
   await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(adding).toHaveCount(0)
-  await expect.poll(async () => (await jobsOf(request)).map((job) => [job.destination, job.labels])).toEqual([['location://e2e-out/sorted/work/Programs/', ['work']]])
-  const placed = (await jobsOf(request))[0]!
+  await expect.poll(async () => (await transfersOf(request)).map((transfer) => [transfer.destination, transfer.labels])).toEqual([['location://e2e-out/sorted/work/Programs/', ['work']]])
+  const placed = (await transfersOf(request))[0]!
   await expect(row(page, placed.id)).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
   await expect(row(page, placed.id)).toContainText('e2e-out / sorted/work/Programs')
   await row(page, placed.id).getByRole('button', { name: 'hello.bin', exact: true }).click()
@@ -95,5 +95,5 @@ test('New goes by the rules, unless a location is chosen, and offers their label
   await adding.getByRole('textbox', { name: 'Folder' }).fill('chosen')
   await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(adding).toHaveCount(0)
-  await expect.poll(async () => (await jobsOf(request)).map((job) => job.destination)).toContain('location://e2e-out/chosen/')
+  await expect.poll(async () => (await transfersOf(request)).map((transfer) => transfer.destination)).toContain('location://e2e-out/chosen/')
 })

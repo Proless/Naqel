@@ -21,7 +21,7 @@ public sealed class NaqelAppOptions
     public ISecretProtector? SecretProtector { get; init; }
 
     /// <summary>
-    /// Whether jobs may read and save local files anywhere, as the desktop app does. A server says no, so jobs reach
+    /// Whether transfers may read and save local files anywhere, as the desktop app does. A server says no, so transfers reach
     /// its files only through the storage locations set up on it.
     /// </summary>
     public bool LocalFiles { get; init; } = true;
@@ -79,7 +79,7 @@ public sealed class NaqelAppOptions
     public IList<BuiltInPlugin> BuiltIns { get; } = new List<BuiltInPlugin>();
 
     /// <summary>
-    /// How often the progress of running jobs is reported.
+    /// How often the progress of running transfers is reported.
     /// </summary>
     public TimeSpan ProgressInterval { get; init; } = TimeSpan.FromMilliseconds(500);
 

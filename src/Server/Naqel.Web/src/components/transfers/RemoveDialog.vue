@@ -1,23 +1,23 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { JobInfo } from '../../api/client'
-import { jobName } from '../../lib/format'
+import type { TransferInfo } from '../../api/client'
+import { transferName } from '../../lib/format'
 
 // Asks before removing transfers; deleting what they saved can't be undone, so it's a choice of its own, and none for moves, as what
 // they moved is nowhere else
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ jobs: readonly JobInfo[]; deleteData?: boolean }>()
+const props = defineProps<{ transfers: readonly TransferInfo[]; deleteData?: boolean }>()
 const emit = defineEmits<{ remove: [deleteData: boolean] }>()
 const { t } = useI18n()
 // Starts as asked each time, such as from "Remove and delete files"
 const deleteData = ref(false)
-const moves = computed(() => props.jobs.some((job) => job.move))
-const deletable = computed(() => props.jobs.some((job) => !job.move))
+const moves = computed(() => props.transfers.some((transfer) => transfer.move))
+const deletable = computed(() => props.transfers.some((transfer) => !transfer.move))
 watch(open, (isOpen) => isOpen && (deleteData.value = (props.deleteData ?? false) && deletable.value))
 
 const title = computed(() =>
-  props.jobs.length === 1 ? t('transfers.remove.one', { name: jobName(props.jobs[0]!) }) : t('transfers.remove.many', { count: props.jobs.length }),
+  props.transfers.length === 1 ? t('transfers.remove.one', { name: transferName(props.transfers[0]!) }) : t('transfers.remove.many', { count: props.transfers.length }),
 )
 </script>
 

@@ -1,4 +1,4 @@
-import type { JobInfo, JobState } from '../api/client'
+import type { TransferInfo, TransferStatus } from '../api/client'
 import { currentLocale, t } from '../i18n'
 
 const units = ['B', 'KB', 'MB', 'GB', 'TB'] as const
@@ -91,7 +91,7 @@ export function percent(transferred: number, total: number | null): number | nul
  * How many bytes of a transfer are done: those moved, or, while what an engine made is put where the transfer goes, or what's
  * saved is read back and compared, those saved or compared.
  */
-export function progressOf({ state, progress }: Pick<JobInfo, 'state' | 'progress'>): number {
+export function progressOf({ state, progress }: Pick<TransferInfo, 'state' | 'progress'>): number {
   return (state === 'Checking' ? progress.checked : state === 'Saving' ? progress.saved : null) ?? progress.transferred
 }
 
@@ -136,79 +136,79 @@ export function magnetText(link: string): string {
 }
 
 /**
- * A job's name: its one file's, or what its engine learned it's called, such as a torrent's name, or the folder all its files
+ * A transfer's name: its one file's, or what its engine learned it's called, such as a torrent's name, or the folder all its files
  * are in, such as a playlist's, or what it was called as it was added, such as a playlist's video, or what its link says: a
  * magnet link's own name, or the last part of another.
  */
-export function jobName(job: Pick<JobInfo, 'reference' | 'progress'> & Partial<Pick<JobInfo, 'title'>>): string {
-  const files = job.progress.files
+export function transferName(transfer: Pick<TransferInfo, 'source' | 'progress'> & Partial<Pick<TransferInfo, 'title'>>): string {
+  const files = transfer.progress.files
   if (files.length === 1) {
     return files[0]!.name
   }
-  if (job.progress.title) {
-    return job.progress.title
+  if (transfer.progress.title) {
+    return transfer.progress.title
   }
   const folders = new Set(files.map((file) => (file.path.includes('/') ? file.path.slice(0, file.path.indexOf('/')) : '')))
   const [folder] = folders
   if (folders.size === 1 && folder) {
     return folder
   }
-  if (job.title) {
-    return job.title
+  if (transfer.title) {
+    return transfer.title
   }
   try {
-    const url = new URL(job.reference)
-    if (isMagnet(job.reference)) {
-      return url.searchParams.get('dn')?.trim() || magnetText(job.reference)
+    const url = new URL(transfer.source)
+    if (isMagnet(transfer.source)) {
+      return url.searchParams.get('dn')?.trim() || magnetText(transfer.source)
     }
     const path = decodeURIComponent(url.pathname.replace(/\/+$/, ''))
     const name = path.slice(path.lastIndexOf('/') + 1)
-    return name || url.host || job.reference
+    return name || url.host || transfer.source
   } catch {
-    return job.reference
+    return transfer.source
   }
 }
 
-/** A job's state, as the UI says it. */
-export function stateText(state: JobState): string {
+/** A transfer's state, as the UI says it. */
+export function stateText(state: TransferStatus): string {
   return t(`states.${state}`)
 }
 
-/** When a job that was asked to come back later is tried again, or null for one that isn't waiting for a time. */
-export function waitsUntil(job: Pick<JobInfo, 'waitsUntil'>): Date | null {
-  return job.waitsUntil ? new Date(job.waitsUntil) : null
+/** When a transfer that was asked to come back later is tried again, or null for one that isn't waiting for a time. */
+export function waitsUntil(transfer: Pick<TransferInfo, 'waitsUntil'>): Date | null {
+  return transfer.waitsUntil ? new Date(transfer.waitsUntil) : null
 }
 
 /**
- * Whether a job waits in the queue for as long as it takes: for what its location or the work folder is on, such as a share
+ * Whether a transfer waits in the queue for as long as it takes: for what its location or the work folder is on, such as a share
  * that isn't mounted, for a file another writes, or for room.
  */
-export function isHeld(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): boolean {
-  return job.state === 'Queued' && job.error != null && !job.waitsUntil
+export function isHeld(transfer: Pick<TransferInfo, 'state' | 'waitsUntil' | 'error'>): boolean {
+  return transfer.state === 'Queued' && transfer.error != null && !transfer.waitsUntil
 }
 
-/** Whether a job waits for files of the user's device while no page or app that has them is open: only the user can bring them back. */
-export function lacksDevice(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): boolean {
-  return isHeld(job) && job.error?.key?.endsWith('.absent') === true
+/** Whether a transfer waits for files of the user's device while no page or app that has them is open: only the user can bring them back. */
+export function lacksDevice(transfer: Pick<TransferInfo, 'state' | 'waitsUntil' | 'error'>): boolean {
+  return isHeld(transfer) && transfer.error?.key?.endsWith('.absent') === true
 }
 
-/** What a job that waits for as long as it takes waits for, in a few words; its error says it in full. */
-export function waitsForText({ error }: Pick<JobInfo, 'error'>): string {
+/** What a transfer that waits for as long as it takes waits for, in a few words; its error says it in full. */
+export function waitsForText({ error }: Pick<TransferInfo, 'error'>): string {
   const name = error?.arguments?.name
   if (name) return t('transfers.row.waitsFor', { name })
   if (error?.key?.endsWith('.absent')) return t('transfers.row.waitsForDevice')
   return error?.key?.endsWith('.full') ? t('transfers.row.waitsForSpace') : t('transfers.row.waitsForWorkFolder')
 }
 
-/** Where a job stands, as the UI says it: its state, or that it waits, to be tried again, or for something it needs. */
-export function statusText(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): string {
-  return waitsUntil(job) || isHeld(job) ? t('states.Waiting') : stateText(job.state)
+/** Where a transfer stands, as the UI says it: its state, or that it waits, to be tried again, or for something it needs. */
+export function statusText(transfer: Pick<TransferInfo, 'state' | 'waitsUntil' | 'error'>): string {
+  return waitsUntil(transfer) || isHeld(transfer) ? t('states.Waiting') : stateText(transfer.state)
 }
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 
-/** The colour of a job's state: what it means for the user, never decoration. */
-export function stateTone(state: JobState): Tone {
+/** The colour of a transfer's state: what it means for the user, never decoration. */
+export function stateTone(state: TransferStatus): Tone {
   switch (state) {
     case 'Transferring':
     case 'Preparing':
@@ -227,17 +227,17 @@ export function stateTone(state: JobState): Tone {
   }
 }
 
-/** Whether a job is under way: finding out what to move, moving it, or putting it in its place. */
-export function isRunning(state: JobState): boolean {
+/** Whether a transfer is under way: finding out what to move, moving it, or putting it in its place. */
+export function isRunning(state: TransferStatus): boolean {
   return state === 'Preparing' || state === 'Checking' || isMoving(state)
 }
 
-/** Whether a job's content is on its way, from where it is or from where its engine made it, at a speed. */
-export function isMoving(state: JobState): boolean {
+/** Whether a transfer's content is on its way, from where it is or from where its engine made it, at a speed. */
+export function isMoving(state: TransferStatus): boolean {
   return state === 'Transferring' || state === 'Saving'
 }
 
-/** Whether a job's content is all there. */
-export function isDone(state: JobState): boolean {
+/** Whether a transfer's content is all there. */
+export function isDone(state: TransferStatus): boolean {
   return state === 'Completed' || state === 'Seeding'
 }

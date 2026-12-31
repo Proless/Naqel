@@ -6,8 +6,8 @@ namespace Naqel.Plugins;
 /// Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what
 /// they are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in
 /// it is kept by key, and handed back to the plugin when it's asked again, as <see cref="RefreshOn"/> says, or used,
-/// as the settings of a job added with it. An engine shows one for a link before a job is added for it
-/// (<see cref="ITransferEngine.InspectAsync"/>), and one for a job while it runs (<see cref="IEngineJob.GetViewAsync"/>);
+/// as the settings of a transfer added with it. An engine shows one for a link before a transfer is added for it
+/// (<see cref="ITransferEngine.InspectAsync"/>), and one for a transfer while it runs (<see cref="IEngineTransfer.GetViewAsync"/>);
 /// a plugin's page is one (<see cref="PluginPage"/>).
 /// </summary>
 public sealed record PluginView
@@ -104,8 +104,8 @@ public enum NoticeTone
 public sealed record FactsBlock(IReadOnlyList<Fact> Facts) : ViewBlock;
 
 /// <summary>
-/// Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's
-/// <see cref="ITransferEngine.JobSettings"/>, with the choices and the default that fit the link.
+/// Fields to fill in, drawn and checked as settings are: for a link's transfer, each has the key of one of the engine's
+/// <see cref="ITransferEngine.TransferSettings"/>, with the choices and the default that fit the link.
 /// </summary>
 /// <param name="Fields">The fields, in order; one that doesn't apply is left out</param>
 public sealed record FieldsBlock(IReadOnlyList<SettingDefinition> Fields) : ViewBlock;
@@ -113,15 +113,15 @@ public sealed record FieldsBlock(IReadOnlyList<SettingDefinition> Fields) : View
 /// <summary>
 /// Items to choose from, such as a torrent's files or a playlist's videos, as a list, or as a tree where items hold
 /// others, as folders do. What's chosen is the ids of the items chosen that hold none, separated by commas, kept as
-/// <see cref="Key"/>; for a link's job, that's one of the engine's <see cref="ITransferEngine.JobSettings"/>, a
+/// <see cref="Key"/>; for a link's transfer, that's one of the engine's <see cref="ITransferEngine.TransferSettings"/>, a
 /// <see cref="SettingKind.Choice"/> that's <see cref="SettingDefinition.Multiple"/> with no choices of its own.
 /// </summary>
 /// <param name="Key">The key of what's chosen</param>
-/// <param name="Title">What the items are, in English, such as <c>Files</c>; worded as the setting <see cref="Key"/> is, <c>jobSettings.&lt;key&gt;.title</c> for a job's</param>
+/// <param name="Title">What the items are, in English, such as <c>Files</c>; worded as the setting <see cref="Key"/> is, <c>transferSettings.&lt;key&gt;.title</c> for a transfer's</param>
 /// <param name="Items">The items, in order</param>
 /// <remarks>
-/// Where every item has a link of its own (<see cref="ViewItem.Link"/>), the user can have a job for each item chosen instead
-/// of one for all of them, a link standing for several things then: each job is for the item's link, with the same resolver
+/// Where every item has a link of its own (<see cref="ViewItem.Link"/>), the user can have a transfer for each item chosen instead
+/// of one for all of them, a link standing for several things then: each transfer is for the item's link, with the same resolver
 /// and what's chosen in the view but for <see cref="Key"/> and <see cref="ListSettings"/>, and goes into the item's
 /// <see cref="ViewItem.Folder"/>, so what's saved is in the same place either way.
 /// </remarks>
@@ -129,11 +129,11 @@ public sealed record ItemsBlock(string Key, string Title, IReadOnlyList<ViewItem
 {
     /// <summary>
     /// The keys of the view's fields that are about the items together, such as how many of a playlist's videos to download,
-    /// which a job for one item alone doesn't get.
+    /// which a transfer for one item alone doesn't get.
     /// </summary>
     public IReadOnlyList<string> ListSettings { get; init; } = [];
 
-    /// <summary>Whether there are more items than those listed, which only one job for all of them gets.</summary>
+    /// <summary>Whether there are more items than those listed, which only one transfer for all of them gets.</summary>
     public bool HasMore { get; init; }
 }
 
@@ -161,7 +161,7 @@ public sealed record ViewItem(string Id, string Title)
     public Uri? Link { get; init; }
 
     /// <summary>
-    /// Where a job for all the items puts it, as a <see cref="RelativePath"/>, such as a folder of the playlist's name; empty
+    /// Where a transfer for all the items puts it, as a <see cref="RelativePath"/>, such as a folder of the playlist's name; empty
     /// for the destination itself.
     /// </summary>
     public string Folder { get; init; } = "";
@@ -246,7 +246,7 @@ public sealed record GroupBlock(string Key, string Title, IReadOnlyList<ViewBloc
 /// <summary>
 /// Buttons, such as a search's: pressing one asks the page again with what's typed in its fields
 /// (<see cref="PageRequest.Action"/>), or responds to a prompt (<see cref="PromptResponse.Action"/>). Only a page's and a
-/// prompt's: a UI leaves them out of a link's view and a job's, where nothing would take the response.
+/// prompt's: a UI leaves them out of a link's view and a transfer's, where nothing would take the response.
 /// </summary>
 /// <param name="Actions">The buttons, in order; the first <see cref="ActionKind.Primary"/> one is also what pressing
 /// Enter in a field does</param>

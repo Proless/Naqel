@@ -6,8 +6,8 @@ Naqel.Plugins.Testing.FakeEnvironment
 Naqel.Plugins.Testing.FakeEnvironment.FakeEnvironment() -> void
 Naqel.Plugins.Testing.FakeEntries
 Naqel.Plugins.Testing.FakeEntries.FakeEntries() -> void
-Naqel.Plugins.Testing.FakeJobs
-Naqel.Plugins.Testing.FakeJobs.FakeJobs() -> void
+Naqel.Plugins.Testing.FakeTransfers
+Naqel.Plugins.Testing.FakeTransfers.FakeTransfers() -> void
 Naqel.Plugins.Testing.FakeEntries.Changed -> System.Action<string!>?
 Naqel.Plugins.Testing.FakeSettings.Changed -> System.Action<string!>?
 Naqel.Plugins.Testing.FakeSettings
@@ -23,7 +23,7 @@ Naqel.Plugins.Testing.PluginTexts.<Clone>$() -> Naqel.Plugins.Testing.PluginText
 Naqel.Plugins.Testing.PluginTexts.PluginTexts() -> void
 Naqel.Plugins.Testing.FakeNaqel
 Naqel.Plugins.Testing.FakeEnvironment.Version.get -> string!
-Naqel.Plugins.Testing.FakeJobs.All.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.JobInfo!>!
+Naqel.Plugins.Testing.FakeTransfers.All.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TransferInfo!>!
 Naqel.Plugins.Testing.FakeEnvironment.Version.set -> void
 Naqel.Plugins.Testing.FakeEnvironment.Language.get -> string!
 Naqel.Plugins.Testing.PluginTexts.Messages.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
@@ -42,12 +42,12 @@ Naqel.Plugins.Testing.FakeNaqel.FakeNaqel(string? pluginDirectory = null) -> voi
 Naqel.Plugins.Testing.FakeNaqel.Manifest.get -> Naqel.Plugins.PluginManifest!
 Naqel.Plugins.Testing.FakeNaqel.Settings.get -> Naqel.Plugins.Testing.FakeSettings!
 Naqel.Plugins.Testing.FakeSettings.this[string! key].get -> string?
-Naqel.Plugins.Testing.FakeJobs.Added.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.NewJob!>!
+Naqel.Plugins.Testing.FakeTransfers.Added.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.NewTransfer!>!
 Naqel.Plugins.Testing.FakeEntries.Add(string! kind, string! name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! values) -> Naqel.Plugins.PluginEntry!
 Naqel.Plugins.Testing.FakeNaqel.Environment.get -> Naqel.Plugins.Testing.FakeEnvironment!
-Naqel.Plugins.Testing.FakeJobs.Set(Naqel.Plugins.JobInfo! job) -> void
+Naqel.Plugins.Testing.FakeTransfers.Set(Naqel.Plugins.TransferInfo! transfer) -> void
 Naqel.Plugins.Testing.FakeNaqel.Entries.get -> Naqel.Plugins.Testing.FakeEntries!
-Naqel.Plugins.Testing.FakeNaqel.Jobs.get -> Naqel.Plugins.Testing.FakeJobs!
+Naqel.Plugins.Testing.FakeNaqel.Transfers.get -> Naqel.Plugins.Testing.FakeTransfers!
 Naqel.Plugins.Testing.FakeNaqel.Accounts.get -> Naqel.Plugins.Testing.FakeAccounts!
 Naqel.Plugins.Testing.FakeAccounts.OfService(string! service) -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.AccountInfo!>!
 Naqel.Plugins.Testing.FakeNaqel.Localizer.get -> Naqel.Plugins.IPluginLocalizer!
@@ -57,10 +57,10 @@ Naqel.Plugins.Testing.FakeSettings.this[string! key].set -> void
 Naqel.Plugins.Testing.FakeSettings.GetValue(string! key) -> string?
 Naqel.Plugins.Testing.FakeNaqel.Resolvers.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TransferResolver!>!
 Naqel.Plugins.Testing.FakeNaqel.Engines.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ITransferEngine!>!
-Naqel.Plugins.Testing.FakeNaqel.Observers.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.IJobObserver!>!
+Naqel.Plugins.Testing.FakeNaqel.Observers.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ITransferObserver!>!
 Naqel.Plugins.Testing.FakeNaqel.StorageKinds.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.StorageKind!>!
 Naqel.Plugins.Testing.FakeNaqel.AccountProviders.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.IAccountProvider!>!
-Naqel.Plugins.Testing.FakeJobs.AddAsync(Naqel.Plugins.NewJob! job, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.JobInfo!>!
+Naqel.Plugins.Testing.FakeTransfers.AddAsync(Naqel.Plugins.NewTransfer! transfer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.TransferInfo!>!
 Naqel.Plugins.Testing.FakeEntries.OfKind(string! kind) -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginEntry!>!
 Naqel.Plugins.Testing.FakeNaqel.Actions.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginAction!>!
 Naqel.Plugins.Testing.FakeAccounts.GetTokenAsync(string! service, string! accountId, bool refresh, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
@@ -74,12 +74,12 @@ Naqel.Plugins.Testing.FakeNaqel.ShowPageAsync(string! key, Naqel.Plugins.PageReq
 Naqel.Plugins.Testing.FakeNaqel.RunActionAsync(string! key, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? values = null, string? entryKind = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
 Naqel.Plugins.Testing.FakeNaqel.FindTranslationProblems(System.Collections.Generic.IEnumerable<string!>! languages, Naqel.Plugins.Testing.PluginTexts? texts = null) -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Plugins.Testing.FakeNaqel.DisposeAsync() -> System.Threading.Tasks.ValueTask
-Naqel.Plugins.Testing.FakeDownloads
-Naqel.Plugins.Testing.FakeDownloads.FakeDownloads() -> void
-Naqel.Plugins.Testing.FakeDownloads.Asked.get -> System.Collections.Generic.IReadOnlyList<(System.Uri! Link, Naqel.Plugins.DownloadOptions! Options)>!
-Naqel.Plugins.Testing.FakeDownloads.Add(System.Uri! link, byte[]! content) -> void
-Naqel.Plugins.Testing.FakeDownloads.SourceOf(System.Uri! link, Naqel.Plugins.DownloadOptions? options = null) -> Naqel.ILinkedSource!
-Naqel.Plugins.Testing.FakeNaqel.Downloads.get -> Naqel.Plugins.Testing.FakeDownloads!
+Naqel.Plugins.Testing.FakeHttpSources
+Naqel.Plugins.Testing.FakeHttpSources.FakeHttpSources() -> void
+Naqel.Plugins.Testing.FakeHttpSources.Asked.get -> System.Collections.Generic.IReadOnlyList<(System.Uri! Link, Naqel.Plugins.HttpLinkOptions! Options)>!
+Naqel.Plugins.Testing.FakeHttpSources.Add(System.Uri! link, byte[]! content) -> void
+Naqel.Plugins.Testing.FakeHttpSources.SourceOf(System.Uri! link, Naqel.Plugins.HttpLinkOptions? options = null) -> Naqel.ILinkedSource!
+Naqel.Plugins.Testing.FakeNaqel.Http.get -> Naqel.Plugins.Testing.FakeHttpSources!
 Naqel.Plugins.Testing.FakeWebsites
 Naqel.Plugins.Testing.FakeNaqel.Websites.get -> Naqel.Plugins.Testing.FakeWebsites!
 Naqel.Plugins.Testing.FakeWebsites.Renewed.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.WebsiteCookie!>!

@@ -10,10 +10,10 @@ namespace Naqel.Contracts;
 /// </remarks>
 public interface INaqel
 {
-    /// <summary>Jobs: adding, pausing, resuming, removing and limiting them.</summary>
-    IJobOperations Jobs { get; }
+    /// <summary>Transfers: adding, pausing, resuming, removing and limiting them.</summary>
+    ITransferOperations Transfers { get; }
 
-    /// <summary>Storage locations: the places jobs save to and read from.</summary>
+    /// <summary>Storage locations: the places transfers save to and read from.</summary>
     ILocationOperations Locations { get; }
 
     /// <summary>The prompts waiting for the user's response.</summary>
@@ -26,17 +26,17 @@ public interface INaqel
     IPluginOperations Plugins { get; }
 
     /// <summary>
-    /// The engines that run jobs: Naqel's own, and those plugins bring, such as BitTorrent.
+    /// The engines that run transfers: Naqel's own, and those plugins bring, such as BitTorrent.
     /// </summary>
     IEngineOperations Engines { get; }
 
     /// <summary>
-    /// The resolvers, which say how Naqel gets at what a link leads to, to choose one for a job.
+    /// The resolvers, which say how Naqel gets at what a link leads to, to choose one for a transfer.
     /// </summary>
     IResolverOperations Resolvers { get; }
 
     /// <summary>
-    /// The files of the user's own device, which jobs read as whoever has them sends them.
+    /// The files of the user's own device, which transfers read as whoever has them sends them.
     /// </summary>
     IDeviceFileOperations DeviceFiles { get; }
 

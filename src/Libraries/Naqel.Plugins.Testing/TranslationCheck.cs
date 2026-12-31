@@ -69,7 +69,7 @@ internal static partial class TranslationCheck
         }
         foreach (var engine in naqel.Engines)
         {
-            AddSettings(needed, "jobSettings", engine.JobSettings);
+            AddSettings(needed, "transferSettings", engine.TransferSettings);
         }
         foreach (var provider in naqel.AccountProviders)
         {
