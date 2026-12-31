@@ -26,12 +26,12 @@ public sealed class SwitcherTests : IAsyncLifetime
 
     public ValueTask DisposeAsync() => _servers.DisposeAsync();
 
-    private (ConnectionSwitcher Switcher, FileKeyStore Keys) Switcher(WebApplicationFactory<global::Program>? server, IConnectionView? view = null)
+    private (ConnectionSwitcher Switcher, FileKeyStore Keys) Switcher(WebApplicationFactory<global::Program>? server, IConnectionView? view = null, bool onlyServers = false)
     {
         var keys = new FileKeyStore(_servers.Desktop);
         var store = new ConnectionStore(_servers.Desktop);
         var connector = new ServerConnector(store, keys, server == null ? null : server.Server.CreateHandler);
-        var local = (LocalAddress, (Func<Uri>)(() => new Uri(LocalAddress, $"api/v1/auth/link?token=local-{++_localSignIns}")));
+        (Uri, Func<Uri>)? local = onlyServers ? null : (LocalAddress, () => new Uri(LocalAddress, $"api/v1/auth/link?token=local-{++_localSignIns}"));
         return (new ConnectionSwitcher(connector, store, local, view ?? _view), keys);
     }
 
@@ -111,6 +111,68 @@ public sealed class SwitcherTests : IAsyncLifetime
         Assert.Null(switcher.Current);
         Assert.True(_view.Pages[^1].Local);
     }
+
+    [Fact]
+    public async Task With_only_servers_another_one_is_shown_in_place_of_this_computer_or_one_is_added()
+    {
+        var server = _servers.Start(password: null);
+        var (switcher, _) = Switcher(server, onlyServers: true);
+        Assert.False(switcher.HasLocal);
+        await switcher.StartAsync(Token);
+        Assert.Equal((null, 1), (switcher.Current, _view.NoServers));
+        Assert.Empty(_view.Pages);
+        await Assert.ThrowsAsync<InvalidOperationException>(switcher.ShowLocalAsync);
+
+        var nas = await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
+        var office = await switcher.AddAsync("Office", server.Server.BaseAddress.AbsoluteUri, null, Token);
+        await switcher.ForgetAsync(office, Token);
+        Assert.Equal(nas.Id, switcher.Current?.Id);
+
+        // What was shown last isn't known, such as when this computer was
+        File.Delete(Path.Combine(_servers.Desktop, ConnectionStore.CurrentFileName));
+        var (next, _) = Switcher(server, onlyServers: true);
+        await next.StartAsync(Token);
+        Assert.Equal(nas.Id, next.Current?.Id);
+
+        await next.ForgetAsync(nas, Token);
+        Assert.Equal((null, 2), (next.Current, _view.NoServers));
+        await next.ReloadAsync(Token);
+        Assert.Equal(3, _view.NoServers);
+        Assert.All(_view.Pages, page => Assert.False(page.Local));
+    }
+
+    [Fact]
+    public Task With_only_servers_nothing_offers_this_computer() => TestApp.RunAsync(async () =>
+    {
+        var window = new WebWindow();
+        window.Show();
+        try
+        {
+            var server = _servers.Start(password: null);
+            var (switcher, _) = Switcher(server, window, onlyServers: true);
+            window.Switcher = switcher;
+            await switcher.StartAsync(Token);
+            Assert.True(window.Servers!.IsVisible);
+            Assert.False(window.Servers.HasBack);
+            var button = (SwitcherButton)window.TitleBarLeftContent!;
+            Assert.Equal(["Add a server…", "Servers…"], button.Items.Select(item => (string)item.Header!));
+            window.UpdateLayout();
+            Assert.Contains("Servers", Text(button));
+
+            var nas = await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
+            Assert.False(window.Servers.IsVisible);
+            window.ShowProblem(nas, new ConnectionException(ConnectionProblem.Unreachable, "nas:8080 doesn't answer"));
+            Assert.Equal(["Try again", "Servers…"], Buttons(window));
+            Click(window, "Servers…");
+            Assert.True(window.Servers.IsVisible);
+            Assert.True(window.Servers.HasBack);
+            Assert.DoesNotContain("This computer", Texts(window));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 
     [Fact]
     public Task The_switcher_names_what_is_shown_and_offers_this_computer_the_servers_and_adding_one() => TestApp.RunAsync(async () =>
@@ -257,5 +319,9 @@ public sealed class SwitcherTests : IAsyncLifetime
         public void ShowPage(Uri link, Uri site, bool local) => Pages.Add((link, site, local));
 
         public void ShowProblem(ServerConnection connection, ConnectionException problem) => Problems.Add((connection, problem));
+
+        public int NoServers { get; private set; }
+
+        public void ShowNoServer() => NoServers++;
     }
 }

@@ -93,7 +93,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     /// <summary>Says why Naqel can't be shown, in place of it.</summary>
     public void ShowProblem(string problem) => ShowMessage(problem, []);
 
-    /// <summary>Says why a server can't be shown, with what can be done: try again, sign in again, or this computer.</summary>
+    /// <summary>Says why a server can't be shown, with what can be done: try again, sign in again, or this computer or the servers.</summary>
     public void ShowProblem(ServerConnection connection, ConnectionException problem)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -103,13 +103,18 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         {
             actions.Insert(0, (Localizer.Format("window.signInAgain"), () => ShowServers(connection)));
         }
-        actions.Add((Localizer.Format("switcher.thisComputer"), () => _ = _switcher?.ShowLocalAsync()));
+        actions.Add(_switcher?.HasLocal == false
+            ? (Localizer.Format("switcher.servers"), () => ShowServers(null))
+            : (Localizer.Format("switcher.thisComputer"), () => _ = _switcher?.ShowLocalAsync()));
         ShowMessage(Localizer.Format("window.cantShow", ("server", connection.Name), ("problem", problem.Message.TrimEnd('.'))), actions);
     }
 
     /// <summary>Says why what was dropped couldn't be sent to the server shown.</summary>
     public void ShowNotSent(string server, string problem) =>
         ShowMessage(Localizer.Format("window.cantSend", ("server", server), ("problem", problem.TrimEnd('.'))), [(Localizer.Format("window.back"), () => _ = _switcher?.ReloadAsync())]);
+
+    /// <summary>Opens the servers to add one, as there's nothing else to show.</summary>
+    public void ShowNoServer() => ShowServers(null);
 
     /// <summary>Opens the servers in place of the page: to add one, or with one to sign in to again.</summary>
     public void ShowServers(ServerConnection? signInAgain)

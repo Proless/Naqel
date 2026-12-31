@@ -116,8 +116,13 @@ internal sealed class ServersPanel : UserControl
         }
         _addressFields.IsVisible = signInAgain == null;
         _servers.IsVisible = signInAgain == null;
+        // There's nothing to go back to until there's a server, with only those
+        _back.IsVisible = _switcher.HasLocal || _switcher.Servers.Count > 0;
         FillList();
     }
+
+    /// <summary>Whether it offers to go back to the page, for the tests.</summary>
+    internal bool HasBack => _back.IsVisible;
 
     /// <summary>The panel's fields and buttons, for the tests.</summary>
     internal (TextBox Name, TextBox Address, TextBox Password, Button Submit, TextBlock Problem, StackPanel List) Parts => (_name, _address, _password, _submit, _problem, _list);

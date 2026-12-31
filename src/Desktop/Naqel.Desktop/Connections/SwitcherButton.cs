@@ -6,7 +6,7 @@ using Naqel.Desktop.Localization;
 namespace Naqel.Desktop.Connections;
 
 /// <summary>
-/// The switcher in the window's title bar: it names the Naqel shown, and its menu switches to this computer
+/// The switcher in the window's title bar: it names the Naqel shown, and its menu switches to this computer, if it has one,
 /// or one of the servers, adds a server, or opens the servers to change them.
 /// </summary>
 internal sealed class SwitcherButton : Button
@@ -53,19 +53,25 @@ internal sealed class SwitcherButton : Button
     // The name of what's shown, such as "This computer" or "NAS"
     private void Update()
     {
-        _name.Text = _switcher.Current?.Name ?? Localizer.Format("switcher.thisComputer");
+        _name.Text = _switcher.Current?.Name ?? Localizer.Format(_switcher.HasLocal ? "switcher.thisComputer" : "servers.yours");
         ToolTip.SetTip(this, Localizer.Format("switcher.which"));
     }
 
     private void FillMenu()
     {
         _menu.Items.Clear();
-        _menu.Items.Add(Item(Localizer.Format("switcher.thisComputer"), _switcher.Current == null, () => _ = _switcher.ShowLocalAsync()));
+        if (_switcher.HasLocal)
+        {
+            _menu.Items.Add(Item(Localizer.Format("switcher.thisComputer"), _switcher.Current == null, () => _ = _switcher.ShowLocalAsync()));
+        }
         foreach (var server in _switcher.Servers)
         {
             _menu.Items.Add(Item(server.Name, _switcher.Current?.Id == server.Id, () => _ = _switcher.ShowAsync(server), server.Address.Authority));
         }
-        _menu.Items.Add(new Separator());
+        if (_menu.Items.Count > 0)
+        {
+            _menu.Items.Add(new Separator());
+        }
         _menu.Items.Add(Item(Localizer.Format("switcher.addServer"), false, () => ShowServers(null)));
         _menu.Items.Add(Item(Localizer.Format("switcher.servers"), false, () => ShowServers(null)));
     }

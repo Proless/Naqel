@@ -14,8 +14,8 @@ using Naqel.Desktop.Localization;
 namespace Naqel.Desktop;
 
 /// <summary>
-/// The app: starts Naqel on its data folder and serves it to the window, which shows the web UI, this computer's or a
-/// server's, and keeps a tray icon, so closing the window hides it while the transfers go on. Links another start of Naqel
+/// The app: starts this computer's Naqel on its data folder, unless it's used with only servers, and shows its web UI or a server's in the
+/// window, and keeps a tray icon, so closing the window hides it while the transfers go on. Links another start of Naqel
 /// hands over open in the window.
 /// </summary>
 // Avalonia never disposes the application; QuitAsync stops what it holds before the app ends
@@ -82,15 +82,25 @@ internal sealed partial class App : Avalonia.Application
             // This computer's transfers go on as Naqel starts, and those from servers once the app has their keys
             var connectorReady = new TaskCompletionSource<ServerConnector>(TaskCreationOptions.RunContinuationsAsynchronously);
             var serverFiles = _serverFiles = new ServerFiles(connectorReady.Task);
+            var use = new AppUse(command.DataDirectory);
+            var onlyServers = use.OnlyServers == true;
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
-            var thisComputer = _thisComputer = await Task.Run(() => ThisComputer.StartAsync(command.DataDirectory, serverFiles, Path.Combine(AppContext.BaseDirectory, "wwwroot"))).ConfigureAwait(true);
-            Use(await thisComputer.Naqel.Settings.GetAsync().ConfigureAwait(true));
+            var thisComputer = _thisComputer = onlyServers ? null : await Task.Run(() => ThisComputer.StartAsync(command.DataDirectory, serverFiles, Path.Combine(AppContext.BaseDirectory, "wwwroot"))).ConfigureAwait(true);
+            if (thisComputer != null)
+            {
+                Use(await thisComputer.Naqel.Settings.GetAsync().ConfigureAwait(true));
+            }
+            else
+            {
+                Localizer.SetLanguage(null);
+            }
+            void Follow(NaqelSettings settings) => Dispatcher.UIThread.Post(() => Use(settings));
             var notifier = SystemNotifier.Create(SaveIcon(command.DataDirectory));
             var integration = SystemIntegration.Create(Launch.Current(command.DataArguments));
             var services = new WindowServices(_window!);
             // The page asks the app for what only it can do; the app tells the user through the system while they
             // don't look at the page, which tells them itself
-            _window!.LocalBridge = new DesktopBridge(new BridgeHost(services, integration), _window.RunScriptAsync);
+            _window!.LocalBridge = thisComputer == null ? null : new DesktopBridge(new BridgeHost(services, integration), _window.RunScriptAsync);
             Action<string, string> NotifyUnless(Func<bool> seen) => (title, message) => Dispatcher.UIThread.Post(() =>
             {
                 if (!seen())
@@ -99,19 +109,19 @@ internal sealed partial class App : Avalonia.Application
                 }
             });
             // A server's page says nothing of this computer's transfers, such as those that save its files here
-            var local = new DesktopEvents(thisComputer.Naqel, NotifyUnless(() => IsLookedAt() && _window.Switcher?.Current == null)) { OnSettings = settings => Dispatcher.UIThread.Post(() => Use(settings)) };
-            local.Start();
+            var local = thisComputer == null ? null : new DesktopEvents(thisComputer.Naqel, NotifyUnless(() => IsLookedAt() && _window.Switcher?.Current == null)) { OnSettings = Follow };
+            local?.Start();
             _window.Open(command.DataDirectory, services.OpenUrlAsync);
             // This computer's Naqel or one of the servers, whichever was shown last. The app follows this
-            // computer's always, as its downloads go on, and the server shown; the tray acts on the one shown
+            // computer's always, as its transfers go on, and the server shown; the tray acts on the one shown
             _keys = await KeyStores.OpenAsync(command.DataDirectory).ConfigureAwait(true);
             var connections = new ConnectionStore(command.DataDirectory);
             var connector = new ServerConnector(connections, _keys);
             connectorReady.SetResult(connector);
-            var switcher = new ConnectionSwitcher(connector, connections, thisComputer.Page, _window);
-            var transfers = thisComputer.Naqel.Transfers;
-            _window.ServerBridge = shown => new ServerPageBridge(shown, services.PickFolderAsync, transfers, switcher.ShowLocalAsync, _window.RunScriptAsync);
-            _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), NotifyUnless(IsLookedAt));
+            var switcher = new ConnectionSwitcher(connector, connections, thisComputer?.Page, _window);
+            var transfers = thisComputer?.Naqel.Transfers;
+            _window.ServerBridge = transfers == null ? null : shown => new ServerPageBridge(shown, services.PickFolderAsync, transfers, switcher.ShowLocalAsync, _window.RunScriptAsync);
+            _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), NotifyUnless(IsLookedAt)) { OnServerSettings = thisComputer == null ? Follow : null };
             switcher.Changed += (_, _) => _ = FollowShownAsync(switcher);
             _window.Switcher = switcher;
             _dropped = new DroppedItems(connection => switcher.ClientAsync(connection));
@@ -140,7 +150,7 @@ internal sealed partial class App : Avalonia.Application
     }
 
     /// <summary>
-    /// Speaks this computer's Naqel's language, and is light or dark as it is, as the page does.
+    /// Speaks this computer's Naqel's language, and is light or dark as it is, as the page does; with only servers, the one shown's.
     /// </summary>
     internal void Use(NaqelSettings settings)
     {
@@ -209,6 +219,9 @@ internal sealed partial class App : Avalonia.Application
         _show?.Header = Localizer.Format("tray.show");
         _pauseAll?.Header = name == null ? Localizer.Format("tray.pauseAll") : Localizer.Format("tray.pauseAllOn", ("server", name));
         _resumeAll?.Header = name == null ? Localizer.Format("tray.resumeAll") : Localizer.Format("tray.resumeAllOn", ("server", name));
+        // Without a Naqel, such as before the first server is added, there's nothing to pause
+        _pauseAll?.IsEnabled = _followed?.Shown != null;
+        _resumeAll?.IsEnabled = _followed?.Shown != null;
         _quit?.Header = Localizer.Format("tray.quit");
     }
 
@@ -220,9 +233,9 @@ internal sealed partial class App : Avalonia.Application
         var show = _show = new NativeMenuItem();
         show.Click += (_, _) => ShowWindow();
         var pauseAll = _pauseAll = new NativeMenuItem();
-        pauseAll.Click += (_, _) => Run(_followed == null ? null : _followed.Shown.PauseAllAsync);
+        pauseAll.Click += (_, _) => Run(_followed?.Shown is not { } shown ? null : shown.PauseAllAsync);
         var resumeAll = _resumeAll = new NativeMenuItem();
-        resumeAll.Click += (_, _) => Run(_followed == null ? null : _followed.Shown.ResumeAllAsync);
+        resumeAll.Click += (_, _) => Run(_followed?.Shown is not { } shown ? null : shown.ResumeAllAsync);
         var quit = _quit = new NativeMenuItem();
         quit.Click += (_, _) => _ = QuitAsync();
         UpdateTrayMenu();
