@@ -3,6 +3,7 @@ using System.Text.Json;
 using Naqel.Plugins;
 using NuGet.Common;
 using NuGet.Packaging;
+using NuGet.Packaging.Core;
 using NuGet.Protocol;
 using NuGet.Protocol.Core.Types;
 using NuGet.Versioning;
@@ -73,12 +74,17 @@ public sealed class PluginCatalog
     /// A catalog over <paramref name="sources"/>, such as <c>https://api.nuget.org/v3/index.json</c> or a folder, installing
     /// into <paramref name="pluginsDirectory"/>.
     /// </summary>
-    public PluginCatalog(string pluginsDirectory, IEnumerable<string> sources)
+    /// <param name="pluginsDirectory">Where plugins are installed</param>
+    /// <param name="sources">Where plugins come from, in order</param>
+    /// <param name="included">A folder with packages of Naqel's own plugins that came with the app, the last source, or
+    /// <c>null</c> for none</param>
+    public PluginCatalog(string pluginsDirectory, IEnumerable<string> sources, string? included = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(pluginsDirectory);
         ArgumentNullException.ThrowIfNull(sources);
         _plugins = Path.GetFullPath(pluginsDirectory);
-        Sources = [.. sources];
+        Included = included;
+        Sources = included == null ? [.. sources] : [.. sources, included];
     }
 
     // Who owns a package is known only where the source itself says it, not the package, as anyone can write one
@@ -97,6 +103,11 @@ public sealed class PluginCatalog
     /// Where plugins come from, in order.
     /// </summary>
     public IReadOnlyList<string> Sources { get; }
+
+    /// <summary>
+    /// The folder with the plugins that came with the app, among the <see cref="Sources"/>, or <c>null</c>.
+    /// </summary>
+    public string? Included { get; }
 
     /// <summary>
     /// The installed plugins, as their manifests describe them.
@@ -289,7 +300,12 @@ public sealed class PluginCatalog
         return null;
     }
 
-    private PluginOrigin From(string source, PackageOwner owner) => new()
+    // Those that came with the app are Naqel's own as much as the app is, so nuget.org has their updates
+    private PluginOrigin From(string source, PackageOwner owner) => source == Included ? new()
+    {
+        Official = true,
+        Publishers = CatalogEntry.PublishersOf(source, fromNuGetOrg: true, [OwnAccount])
+    } : new()
     {
         Official = owner.Accounts.Contains(OwnAccount, StringComparer.OrdinalIgnoreCase),
         Publishers = CatalogEntry.PublishersOf(source, IsNuGetOrg(source), owner.Accounts)
@@ -519,6 +535,55 @@ public sealed class PluginCatalog
             [.. results.Where(result => result.Problem == null).Select(result => result.Id)],
             [.. results.Select(result => result.Installed).OfType<InstalledPackage>()],
             results.Where(result => result.Problem != null).ToDictionary(result => result.Id, result => result.Problem!, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Installs the plugins that came with the app (<see cref="Included"/>), as Naqel starts: each that isn't installed, and in
+    /// place of Naqel's own that are older or can't load, so they're updated with the app. One installed this way before and
+    /// then removed stays removed, and one of the same id from elsewhere stays as it is. The changes are staged, as with
+    /// <see cref="InstallNamedAsync"/>.
+    /// </summary>
+    /// <param name="before">Those that were installed already when this was last done</param>
+    /// <param name="cancellationToken">Stops installing</param>
+    public async Task<NamedPlugins> InstallIncludedAsync(IReadOnlySet<string> before, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        var (done, added, problems) = (new List<string>(), new List<InstalledPackage>(), new Dictionary<string, Exception>(StringComparer.OrdinalIgnoreCase));
+        var installed = Installed.ToDictionary(manifest => manifest.Id, StringComparer.OrdinalIgnoreCase);
+        var pending = Pending.Select(change => change.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string[] files = Included == null ? [] : Directory.GetFiles(Included, "*.nupkg");
+        foreach (var file in files.Order(StringComparer.Ordinal))
+        {
+            var id = Path.GetFileName(file);
+            try
+            {
+                PackageIdentity package;
+                using (var reader = new PackageArchiveReader(file))
+                {
+                    package = reader.GetIdentity();
+                }
+                id = package.Id;
+                var there = Directory.Exists(Path.Combine(_plugins, id));
+                var wanted = there ? IsOlder(package) : !before.Contains(id, StringComparer.OrdinalIgnoreCase);
+                if (wanted && !pending.Contains(id))
+                {
+                    added.Add(await InstallAsync(id, package.Version.ToNormalizedString(), Included, cancellationToken).ConfigureAwait(false));
+                }
+                done.Add(id);
+            }
+#pragma warning disable CA1031 // One can fail in any way; Naqel starts without it, and tries again on its next start
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+            {
+                problems[id] = ex;
+            }
+        }
+        return new NamedPlugins(done, added, problems);
+
+        // Whether the one installed is Naqel's own, and older or not for this Naqel; one without a manifest can't be anything
+        bool IsOlder(PackageIdentity package) => !installed.TryGetValue(package.Id, out var manifest)
+            || OriginOf(manifest.Id) is { Official: true }
+            && (!PluginContract.Supports(manifest.ApiVersion) || !NuGetVersion.TryParse(manifest.Version, out var version) || version < package.Version);
     }
 
     /// <summary>

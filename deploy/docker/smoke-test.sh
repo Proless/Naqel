@@ -7,9 +7,11 @@
 #
 #   dotnet pack plugins/Plugins.slnx --output artifacts/plugins
 #   docker build -f deploy/docker/Dockerfile -t naqel:dev . && deploy/docker/smoke-test.sh naqel:dev
+#   deploy/docker/smoke-test.sh naqel:full full     # one with all plugins in it, which isn't told to install any
 set -euo pipefail
 
 image="${1:-naqel:dev}"
+kind="${2:-}"
 name="naqel-smoke-$$"
 password="smoke-password"
 files="$(mktemp -d)"
@@ -38,8 +40,9 @@ fail() {
 
 json() { python3 -c "import json,sys; v=json.load(sys.stdin); print($1)"; }
 
+[ "$kind" = full ] && plugins=() || plugins=(-v "$packages:/plugins:ro" -e NAQEL_PLUGINSOURCES__0=/plugins -e NAQEL_PLUGINS="$all")
 docker run -d --name "$name" -p 127.0.0.1::8080 -v "$name:/data" -v "$files:/files" -v "$work:/work" \
-    -v "$packages:/plugins:ro" -e NAQEL_PLUGINSOURCES__0=/plugins -e NAQEL_PLUGINS="$all" -e NAQEL_PASSWORD="$password" -e NAQEL_WORKFOLDER=/work -e NAQEL_WORKFOLDERLIMIT=500GB "$image" >/dev/null
+    "${plugins[@]}" -e NAQEL_PASSWORD="$password" -e NAQEL_WORKFOLDER=/work -e NAQEL_WORKFOLDERLIMIT=500GB "$image" >/dev/null
 wait_until_up() {
     # The port on this side is picked anew at every start
     base="http://$(docker port "$name" 8080/tcp | head -1)"

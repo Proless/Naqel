@@ -4656,6 +4656,10 @@
             "type": "string",
             "description": "The source it's from."
           },
+          "included": {
+            "type": "boolean",
+            "description": "Whether it came with the app, so string PluginPackage.Source is a folder of its own."
+          },
           "compatible": {
             "type": "boolean",
             "description": "Whether it's built for this Naqel, so it can be installed."

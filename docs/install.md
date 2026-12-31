@@ -6,6 +6,12 @@ There's no stable release yet. The [edge build](https://github.com/Proless/Naqel
 
 Every download has all it needs in it, and `SHA256SUMS` beside them has their checksums.
 
+## With all plugins
+
+Naqel comes without [plugins](plugins/README.md), and offers its own to choose from. Each package is also there with all of them in it, to install without the internet and use at once: the one with `-full` in its name, such as `naqel-desktop-windows-x64-full-setup.exe`, and the image's tags that end in `-full`, such as `edge-full`. Everything below is the same for both.
+
+You can go from one to the other at any time by installing it over the one you have. The plugins stay, and in a *full* package they're updated with Naqel. yt-dlp's fetches yt-dlp itself the first time it's needed.
+
 ## The desktop app on Windows
 
 Windows 10 (1809) or later, on x64.

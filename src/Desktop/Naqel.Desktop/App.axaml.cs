@@ -92,6 +92,7 @@ internal sealed partial class App : Avalonia.Application
                 DataDirectory = command.DataDirectory,
                 DefaultLocation = KnownFolders.Downloads(),
                 DefaultLocationName = "downloads",
+                IncludedPlugins = NaqelAppOptions.IncludedPluginsBesideApp,
                 BuiltIns = { new BuiltInPlugin("servers", registry => registry.AddResolver(new TransferResolver { Sources = serverFiles, Role = ResolverRole.Protocol })) }
             };
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive

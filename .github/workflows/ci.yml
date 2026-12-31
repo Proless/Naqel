@@ -204,9 +204,9 @@ jobs:
       - name: Package for Linux
         if: matrix.os == 'ubuntu-latest'
         run: |
-          python3 build/package.py desktop linux-x64 --all --suffix "$SUFFIX"
-          python3 build/package.py server linux-x64 --all --suffix "$SUFFIX"
-          python3 build/package.py server linux-arm64 --all --suffix "$SUFFIX"
+          python3 build/package.py desktop linux-x64 --full --all --suffix "$SUFFIX"
+          python3 build/package.py server linux-x64 --full --all --suffix "$SUFFIX"
+          python3 build/package.py server linux-arm64 --full --all --suffix "$SUFFIX"
 
       - name: Install the Linux packages
         if: matrix.os == 'ubuntu-latest' && needs.version.outputs.packages == 'true'
@@ -223,9 +223,9 @@ jobs:
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
-          python build/package.py desktop win-x64 --all "--suffix=$env:SUFFIX"
+          python build/package.py desktop win-x64 --full --all "--suffix=$env:SUFFIX"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python build/package.py server win-x64 --all "--suffix=$env:SUFFIX"
+          python build/package.py server win-x64 --full --all "--suffix=$env:SUFFIX"
 
       - name: Install the Windows packages
         if: matrix.os == 'windows-latest' && needs.version.outputs.packages == 'true'
@@ -260,6 +260,11 @@ jobs:
 
       - name: Run it and check it works
         run: deploy/docker/smoke-test.sh naqel:ci
+
+      - name: Build and check the one with all plugins
+        run: |
+          docker build -f deploy/docker/Dockerfile --target full --build-context plugins=artifacts/plugins --build-arg "VERSION_SUFFIX=${{ needs.version.outputs.suffix }}" --tag naqel:ci-full .
+          deploy/docker/smoke-test.sh naqel:ci-full full
 
       - name: Run the web UI's browser tests against it
         run: deploy/docker/e2e-web.sh naqel:ci
@@ -334,9 +339,47 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-  # The libraries of a release, to nuget.org. Edge builds don't go there, where nothing can be deleted
+      - uses: actions/setup-dotnet@v4
+        if: steps.newest.outputs.newest == 'true'
+        with:
+          global-json-file: global.json
+
+      - name: Pack the plugins
+        if: steps.newest.outputs.newest == 'true'
+        run: dotnet pack plugins/Plugins.slnx --configuration Release --output artifacts/plugins "-p:VersionSuffix=${{ needs.version.outputs.suffix }}"
+
+      - id: full
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/naqel
+          flavor: latest=false
+          tags: |
+            type=raw,value=edge-full,enable=${{ github.ref_type == 'branch' }}
+            type=raw,value=${{ needs.version.outputs.version }}-full,enable=${{ github.ref_type == 'tag' }}
+            type=raw,value=latest-full,enable=${{ github.ref_type == 'tag' && needs.version.outputs.suffix == '' }}
+          labels: |
+            org.opencontainers.image.title=Naqel Server with all plugins
+            org.opencontainers.image.description=Naqel, a self-hosted hub for data transfers, with a web UI, a REST API and all of its own plugins
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+
+      # The same image with one more layer, so nearly all of it is there already
+      - uses: docker/build-push-action@v6
+        if: steps.newest.outputs.newest == 'true'
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: full
+          build-contexts: plugins=artifacts/plugins
+          build-args: VERSION_SUFFIX=${{ needs.version.outputs.suffix }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.full.outputs.tags }}
+          labels: ${{ steps.full.outputs.labels }}
+
+  # The libraries of a release, to nuget.org. Edge builds don't go there, where nothing can be deleted, and nothing does until
+  # the repository's variable PUBLISH_NUGET is true
   publish-nuget:
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    if: ${{ vars.PUBLISH_NUGET == 'true' && !cancelled() && startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     needs: [version, build, format, storages, packages, image]
     runs-on: ubuntu-latest
     environment: nuget
@@ -370,10 +413,10 @@ jobs:
 
   # The packages people install, on GitHub's releases page: the pre-release "edge" from main, and a tag's own release
   publish-release:
-    # publish-nuget is skipped on main, which would skip this too
+    # publish-nuget is skipped on main and while PUBLISH_NUGET is off, which would skip this too
     if: >-
       !cancelled() && github.event_name == 'push' && needs.publish-image.result == 'success'
-      && (needs.publish-nuget.result == 'success' || github.ref_type == 'branch')
+      && (needs.publish-nuget.result == 'success' || needs.publish-nuget.result == 'skipped')
     needs: [version, publish-image, publish-nuget]
     runs-on: ubuntu-latest
     permissions:
@@ -405,7 +448,7 @@ jobs:
             exit 0
           fi
           gh release delete edge --cleanup-tag --yes || true
-          gh release create edge packages/* --prerelease --target "$GITHUB_SHA" --title "Edge: $VERSION" --notes "What's on \`main\` at $GITHUB_SHA, for trying it out: it passed every test, but it's no release, and the next build replaces it. The server's image is \`ghcr.io/proless/naqel:edge\`."
+          gh release create edge packages/* --prerelease --target "$GITHUB_SHA" --title "Edge: $VERSION" --notes "What's on \`main\` at $GITHUB_SHA, for trying it out: it passed every test, but it's no release, and the next build replaces it. The packages named \`full\` have all of Naqel's plugins in them. The server's image is \`ghcr.io/proless/naqel:edge\`, and \`edge-full\` with all plugins."
 
       - name: Publish the release
         if: github.ref_type == 'tag'

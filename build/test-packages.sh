@@ -10,6 +10,7 @@ set -euo pipefail
 folder="$(cd "${1:-artifacts}" && pwd)"
 only="${2:-}"
 run="naqel-packages-$$"
+plugins="$(ls -d "$(dirname "${BASH_SOURCE[0]}")"/../plugins/*/src/*/ | wc -l)"
 trap 'docker rm -f "$run" >/dev/null 2>&1 || true; docker rmi "$run" >/dev/null 2>&1 || true' EXIT
 
 if [ "$only" != desktop ]; then
@@ -21,7 +22,8 @@ CMD ["/sbin/init"]
 DOCKERFILE
     docker run -d --name "$run" --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp "$run" >/dev/null
     docker cp "$folder/naqel-server-linux-x64.tar.gz" "$run:/root/server.tar.gz" >/dev/null
-    docker exec -i "$run" bash -s <<'TEST'
+    docker cp "$folder/naqel-server-linux-x64-full.tar.gz" "$run:/root/full.tar.gz" >/dev/null
+    docker exec -i -e plugins="$plugins" "$run" bash -s <<'TEST'
 set -euo pipefail
 fail() { echo "FAILED: $*" >&2; journalctl -u naqel-server --no-pager | tail -30 >&2; exit 1; }
 up() {
@@ -40,7 +42,12 @@ echo 'NAQEL_PASSWORD=kept' > /etc/naqel-server.conf
 up
 grep -q kept /etc/naqel-server.conf || fail "updating it replaced its settings"
 [ "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/transfers)" = 401 ] || fail "it doesn't use its settings"
-./naqel-server-linux-x64/install-server.sh --uninstall >/dev/null 2>&1 || fail "removing it failed"
+# The one with all plugins in place of the other, with its data
+tar -xf full.tar.gz
+./naqel-server-linux-x64-full/install-server.sh >/dev/null 2>&1 || fail "installing the one with all plugins failed"
+up
+[ "$(ls /var/lib/naqel/plugins | wc -l)" = "$plugins" ] || fail "not all $plugins plugins are installed: $(ls /var/lib/naqel/plugins)"
+./naqel-server-linux-x64-full/install-server.sh --uninstall >/dev/null 2>&1 || fail "removing it failed"
 [ ! -e /opt/naqel-server ] && [ -e /var/lib/naqel/naqel.db ] || fail "removing it left the app, or took the data"
 echo "The server installs, updates and is removed."
 TEST
@@ -50,7 +57,7 @@ fi
 if [ "$only" != server ]; then
     for system in ubuntu:24.04 debian:13; do
         echo "The desktop app, on $system"
-        docker run --rm -i --name "$run" --shm-size 512m -v "$folder:/packages:ro" "$system" bash -s <<'TEST'
+        docker run --rm -i -e plugins="$plugins" --name "$run" --shm-size 512m -v "$folder:/packages:ro" "$system" bash -s <<'TEST'
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -76,6 +83,9 @@ starts() {
 }
 starts /usr/bin/naqel deb
 starts /tmp/unpacked/naqel-desktop-linux-x64/Naqel tar
+apt-get install -y -qq --no-install-recommends --reinstall --allow-downgrades /packages/naqel-desktop-linux-x64-full.deb >/tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
+starts /usr/bin/naqel full
+[ "$(ls /home/someone/full/plugins | wc -l)" = "$plugins" ] || { echo "FAILED: not all $plugins plugins are installed: $(ls /home/someone/full/plugins)" >&2; exit 1; }
 apt-get remove -y -qq naqel >/dev/null 2>&1
 [ ! -e /usr/lib/naqel ] || { echo "FAILED: removing the package left $(ls /usr/lib/naqel)" >&2; exit 1; }
 TEST

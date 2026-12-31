@@ -38,6 +38,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [InstallDelete]
 ; What another version left
 Type: filesandordirs; Name: "{app}\wwwroot"
+Type: filesandordirs; Name: "{app}\plugins"
 Type: files; Name: "{app}\*.dll"
 
 [Files]

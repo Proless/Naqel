@@ -52,6 +52,18 @@ public sealed class NaqelAppOptions
     public IReadOnlyList<string> Plugins { get; init; } = [];
 
     /// <summary>
+    /// A folder with packages of Naqel's own plugins that came with the app: installed as Naqel starts and updated with the app,
+    /// where one the user removes stays removed. The packages with all plugins have <see cref="IncludedPluginsBesideApp"/>;
+    /// without the folder there are none.
+    /// </summary>
+    public string? IncludedPlugins { get; init; }
+
+    /// <summary>
+    /// Where <c>build/package.py</c> and the image put the plugins that come with the app.
+    /// </summary>
+    public static string IncludedPluginsBesideApp => Path.Combine(AppContext.BaseDirectory, "plugins");
+
+    /// <summary>
     /// A folder made a storage location on the first start, named <see cref="DefaultLocationName"/>, and where transfers go
     /// unless told otherwise, such as the system's Downloads folder. Made once: removed, it stays removed. <c>null</c>
     /// for none.

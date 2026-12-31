@@ -42,6 +42,7 @@ internal static class NaqelServer
             LocalFiles = false,
             DefaultPluginSources = [.. sources],
             Plugins = (configuration["Plugins"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            IncludedPlugins = NaqelAppOptions.IncludedPluginsBesideApp,
             DefaultLocation = location,
             WorkFolder = configuration["WorkFolder"] is { Length: > 0 } work ? Path.GetFullPath(work) : null,
             WorkFolderLimit = configuration["WorkFolderLimit"] is { Length: > 0 } limit

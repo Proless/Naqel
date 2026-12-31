@@ -472,6 +472,24 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
+    public async Task The_plugins_that_came_with_the_app_load_on_its_first_start_and_one_removed_stays_removed_but_is_offered()
+    {
+        PluginPackages.Write(Included, "Naqel.TestPlugin", "1.0.0");
+        var naqel = await StartAsync();
+
+        var first = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => !plugin.BuiltIn);
+        var offersAny = (await naqel.Settings.GetAsync(Token)).PluginsOffered;
+        await naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token);
+        await StopAsync(naqel);
+        naqel = await StartAsync();
+
+        Assert.Equal(("Naqel.TestPlugin", PluginStatus.Loaded, "1.0.0", true), (first.Id, first.Status, first.Version, offersAny));
+        Assert.All(await naqel.Plugins.ListAsync(Token), plugin => Assert.True(plugin.BuiltIn));
+        var offered = Assert.Single((await naqel.Plugins.SearchAsync("", Token)).Packages);
+        Assert.Equal(("Naqel.TestPlugin", true, true, false), (offered.Id, offered.Included, offered.Official, offered.NewPublisher));
+    }
+
+    [Fact]
     public async Task A_plugins_settings_are_checked_reach_the_plugin_and_secret_ones_are_never_shown_or_kept_plain()
     {
         InstallTestPlugin();

@@ -8,8 +8,9 @@ namespace Naqel.Application;
 /// Where plugins come from: the sources the user turned on, and the catalog that searches them all.
 /// </summary>
 /// <param name="pluginsDirectory">Where plugins are installed</param>
+/// <param name="included">The folder with the plugins that came with the app, or <c>null</c></param>
 /// <param name="settings">Says the user's sources, and keeps what's been installed from whom</param>
-internal sealed class PluginSources(string pluginsDirectory, AppSettingsStore settings)
+internal sealed class PluginSources(string pluginsDirectory, string? included, AppSettingsStore settings)
 {
     private readonly Lock _lock = new();
     private List<string> _searched = [];
@@ -26,11 +27,27 @@ internal sealed class PluginSources(string pluginsDirectory, AppSettingsStore se
                 if (_catalog == null || !_searched.SequenceEqual(searched, StringComparer.Ordinal))
                 {
                     _searched = searched;
-                    _catalog = new PluginCatalog(pluginsDirectory, searched);
+                    _catalog = new PluginCatalog(pluginsDirectory, searched, included);
                 }
                 return _catalog;
             }
         }
+    }
+
+    /// <summary>
+    /// Installs the plugins that came with the app, and updates them as the app is; one the user removes stays removed.
+    /// </summary>
+    public async Task InstallIncludedAsync(CancellationToken cancellationToken)
+    {
+        // What was removed is kept while an app without any is used
+        if (included == null)
+        {
+            return;
+        }
+        var before = await settings.LoadIncludedPluginsAsync(cancellationToken).ConfigureAwait(false);
+        var installed = await Catalog.InstallIncludedAsync(before, cancellationToken).ConfigureAwait(false);
+        await settings.SaveIncludedPluginsAsync(before.Union(installed.Done, StringComparer.OrdinalIgnoreCase), cancellationToken).ConfigureAwait(false);
+        Warn(installed);
     }
 
     /// <summary>
@@ -47,7 +64,12 @@ internal sealed class PluginSources(string pluginsDirectory, AppSettingsStore se
         var named = await Catalog.InstallNamedAsync(ids, before, cancellationToken).ConfigureAwait(false);
         await settings.SaveNamedPluginsAsync(named.Done, cancellationToken).ConfigureAwait(false);
         await AddPublishersAsync(named.Installed.SelectMany(package => package.Publishers), cancellationToken).ConfigureAwait(false);
-        foreach (var (id, problem) in named.Problems)
+        Warn(named);
+    }
+
+    private static void Warn(NamedPlugins plugins)
+    {
+        foreach (var (id, problem) in plugins.Problems)
         {
             Trace.TraceWarning($"The plugin {id} couldn't be installed, which the next start tries again: {problem.Message}");
         }

@@ -17,6 +17,13 @@ function Wait-Until([scriptblock] $Condition, [string] $Failure) {
     throw $Failure
 }
 
+# Those that came with the app are installed as it starts, all of them
+function Test-Plugins([string] $Data) {
+    $expected = @(Get-ChildItem (Join-Path $PSScriptRoot "../plugins/*/src/*/*.csproj")).Count
+    $installed = @(Get-ChildItem (Join-Path $Data "plugins") -Directory | Where-Object Name -NotLike ".*").Count
+    if ($installed -ne $expected) { throw "$installed of $expected plugins are installed" }
+}
+
 function Test-App([string] $Program, [string] $Data) {
     $process = Start-Process $Program -ArgumentList "--data", "`"$Data`"" -PassThru
     Wait-Until { Test-Path (Join-Path $Data "naqel.db") } "$Program didn't start"
@@ -27,14 +34,17 @@ function Test-App([string] $Program, [string] $Data) {
 }
 
 try {
-    $setup = Start-Process (Join-Path $Folder "naqel-desktop-windows-x64-setup.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$work\setup.log`"" -Wait -PassThru
-    if ($setup.ExitCode -ne 0) { Get-Content "$work\setup.log" -Tail 40; throw "The installer ended with $($setup.ExitCode)" }
-    $installed = Test-App (Join-Path $app "Naqel.exe") "$work\installed"
-    # Removed while it runs, as a user may
-    Start-Process (Join-Path $app "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
-    Wait-Until { -not (Test-Path (Join-Path $app "Naqel.exe")) } "Removing Naqel left it in $app"
-    if (-not $installed.HasExited) { throw "Removing Naqel left it running" }
-    "It installs and is removed"
+    foreach ($kind in "", "-full") {
+        $setup = Start-Process (Join-Path $Folder "naqel-desktop-windows-x64$kind-setup.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$work\setup.log`"" -Wait -PassThru
+        if ($setup.ExitCode -ne 0) { Get-Content "$work\setup.log" -Tail 40; throw "The installer ended with $($setup.ExitCode)" }
+        $installed = Test-App (Join-Path $app "Naqel.exe") "$work\installed$kind"
+        # Removed while it runs, as a user may
+        Start-Process (Join-Path $app "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
+        Wait-Until { -not (Test-Path (Join-Path $app "Naqel.exe")) } "Removing Naqel left it in $app"
+        if (-not $installed.HasExited) { throw "Removing Naqel left it running" }
+        if ($kind) { Test-Plugins "$work\installed$kind" }
+        "It installs and is removed$(if ($kind) { ', with all plugins' })"
+    }
 
     Expand-Archive (Join-Path $Folder "naqel-desktop-windows-x64.zip") $work
     Stop-Process (Test-App "$work\naqel-desktop-windows-x64\Naqel.exe" "$work\portable").Id

@@ -6,7 +6,11 @@
 # Its data (the database, plugins, keys and access) is in the /data volume. Transfers save only to the locations set up
 # on the server: /files is one from the first start, the default, so mount a folder there, which the image's user
 # (1654) can write to. It comes without plugins: NAQEL_PLUGINS names those to install as it starts, or they're added in the
-# web UI. With BitTorrent's, peers reach it on 6881, over TCP and UDP (its Port setting).
+# web UI. The target "full" has all of Naqel's plugins, from the build context "plugins", a folder with their packages:
+#
+#   docker build -f deploy/docker/Dockerfile --target full --build-context plugins=artifacts/plugins -t naqel:full .
+#
+# With BitTorrent's, peers reach it on 6881, over TCP and UDP (its Port setting).
 
 # The web UI, built where the image is built; it's the same files on every platform
 FROM --platform=$BUILDPLATFORM node:24-alpine AS web
@@ -34,7 +38,7 @@ RUN --mount=type=cache,id=naqel-nuget-$TARGETARCH,target=/root/.nuget/packages \
     && mkdir /data /files
 
 # Nothing runs in this stage, so an image for another platform builds without emulating it
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS app
 WORKDIR /app
 COPY --from=build /app ./
 # A named volume takes the folder's owner, so the server, which doesn't run as root, can write to it
@@ -48,3 +52,10 @@ ENV NAQEL_DATA=/data \
 EXPOSE 8080 6881 6881/udp
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Naqel.Server.dll"]
+
+# With all of Naqel's plugins, which it installs as it starts
+FROM app AS full
+COPY --from=plugins *.nupkg ./plugins/
+
+# What's built unless a target is named
+FROM app

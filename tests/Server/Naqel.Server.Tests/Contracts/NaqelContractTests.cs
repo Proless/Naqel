@@ -77,6 +77,9 @@ public sealed partial class NaqelContractTests : IAsyncLifetime
         }
     }
 
+    // What came with the app, where a test puts something there
+    private string Included => Path.Combine(_temp, "included");
+
     private Task<INaqel> StartAsync(bool localFiles = true, IReadOnlyList<PluginSource>? sources = null, IReadOnlyList<string>? plugins = null, string? defaultLocation = null, params BuiltInPlugin[] builtIns) =>
         StartAsync(workFolder: null, workFolderLimit: null, localFiles, sources, plugins, defaultLocation, builtIns);
 
@@ -87,6 +90,7 @@ public sealed partial class NaqelContractTests : IAsyncLifetime
             DataDirectory = Data,
             LocalFiles = localFiles,
             Plugins = plugins ?? [],
+            IncludedPlugins = Included,
             DefaultLocation = defaultLocation,
             WorkFolder = workFolder,
             WorkFolderLimit = workFolderLimit,
