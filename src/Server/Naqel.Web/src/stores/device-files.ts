@@ -64,7 +64,7 @@ export const useDeviceFiles = defineStore('device-files', () => {
   // What's transferred isn't asked for anymore
   function forgetDone(): void {
     for (const transfer of store.all) {
-      const id = deviceIdOf(transfer.reference)
+      const id = deviceIdOf(transfer.source)
       if (id && isDone(transfer.state)) all.delete(id)
     }
   }
@@ -109,7 +109,7 @@ export const useDeviceFiles = defineStore('device-files', () => {
   }
 
   /** Whether one of this page's files isn't transferred yet, which closing it would interrupt. */
-  const isNeeded = () => all.size > 0 && store.all.some((transfer) => !isDone(transfer.state) && transfer.state !== 'Failed' && all.has(deviceIdOf(transfer.reference) ?? ''))
+  const isNeeded = () => all.size > 0 && store.all.some((transfer) => !isDone(transfer.state) && transfer.state !== 'Failed' && all.has(deviceIdOf(transfer.source) ?? ''))
 
   addEventListener('beforeunload', (event) => {
     if (isNeeded()) event.preventDefault()

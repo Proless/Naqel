@@ -106,7 +106,7 @@ public sealed class CollectedFilesTests : IAsyncDisposable
     [InlineData("location://folder/here.mkv", "cloud", null, true, false)]
     // As it's to be
     [InlineData("slow:film.mkv", "cloud", 50_000, true, true)]
-    public async Task Only_what_gains_from_it_and_fits_is_collected(string reference, string to, int? limit, bool prefers, bool collected)
+    public async Task Only_what_gains_from_it_and_fits_is_collected(string source, string to, int? limit, bool prefers, bool collected)
     {
         Slow("film.mkv", 50_000);
         Directory.CreateDirectory(Path.Combine(_temp, "folder"));
@@ -114,7 +114,7 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         var goOn = new TaskCompletionSource();
         _uploading = goOn.Task;
         var manager = await StartAsync(limit: limit, prefers: prefers);
-        var transfer = await AddAsync(manager, reference, $"location://{to}/in/");
+        var transfer = await AddAsync(manager, source, $"location://{to}/in/");
 
         if (to == "cloud")
         {
@@ -222,8 +222,8 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         return manager;
     }
 
-    private static async Task<string> AddAsync(TransferManager manager, string reference, string destination = "location://cloud/") =>
-        (await manager.AddAsync(new Uri(reference), new Uri(destination), cancellationToken: Token)).Id;
+    private static async Task<string> AddAsync(TransferManager manager, string source, string destination = "location://cloud/") =>
+        (await manager.AddAsync(new Uri(source), new Uri(destination), cancellationToken: Token)).Id;
 
     private void AssertNothingHere() => Assert.Empty(Directory.EnumerateFiles(Work, "*", SearchOption.AllDirectories));
 

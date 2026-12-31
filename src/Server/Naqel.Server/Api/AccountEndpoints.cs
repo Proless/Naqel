@@ -21,7 +21,7 @@ internal static class AccountEndpoints
         // minutes, on the service's own page, and a proxy in front ends a request that's quiet for long: the sign-in goes on
         // without it, until the user responds to its prompt or declines
         accounts.MapPost("/{service}", (string service, SignInFor request, INaqel naqel, IHostApplicationLifetime lifetime, CancellationToken cancellationToken) =>
-                naqel.Accounts.SignInAsync(service, request.Reference, lifetime.ApplicationStopping).WaitAsync(cancellationToken))
+                naqel.Accounts.SignInAsync(service, request.Link, lifetime.ApplicationStopping).WaitAsync(cancellationToken))
             .WithName("SignIn").WithSummary("Signs in to a service; the user's responses come in while it waits, through the prompts. It goes on when the request ends, and an event tells once the account is there.");
 
         accounts.MapDelete("/{service}/{accountId}", (string service, string accountId, INaqel naqel, CancellationToken cancellationToken) =>
@@ -31,5 +31,5 @@ internal static class AccountEndpoints
 }
 
 /// <summary>What an account is signed in to for.</summary>
-/// <param name="Reference">The link it's for, such as a transfer's that failed for want of an account, or <c>null</c></param>
-internal sealed record SignInFor(Uri? Reference);
+/// <param name="Link">The link it's for, such as a transfer's that failed for want of an account, or <c>null</c></param>
+internal sealed record SignInFor(Uri? Link);

@@ -87,7 +87,7 @@ internal sealed class DiskRoom(TransferTable transfers, StorageRoutes routes, Wo
 
     // Whether a transfer moves files within one disk, where they're only renamed
     private async Task<bool> StaysOnDiskAsync(ManagedTransfer transfer, string folder, Looks looks) =>
-        transfer.Info.Move && routes.TryLocate(transfer.Info.Reference, out var storage, out _) && storage is FileStorage from &&
+        transfer.Info.Move && routes.TryLocate(transfer.Info.Source, out var storage, out _) && storage is FileStorage from &&
         (from.Root == folder || await LookAsync(from.Root, looks).ConfigureAwait(false) is { Backend: { } on } && on == (await LookAsync(folder, looks).ConfigureAwait(false))?.Backend);
 
     private static long LeftOf(ManagedTransfer transfer, StorageDetails disk, bool begun)

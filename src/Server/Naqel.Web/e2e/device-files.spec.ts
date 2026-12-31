@@ -7,14 +7,14 @@ import { ensureLocations, screenshots, servers, settled } from './servers'
 // Files and folders of the device the browser is on, sent as their transfers read them
 test.use({ baseURL: servers.actions })
 
-type Transfer = { id: string; state: string; reference: string; progress: { transferred: number; total: number | null }; error: { key: string } | null }
+type Transfer = { id: string; state: string; source: string; progress: { transferred: number; total: number | null }; error: { key: string } | null }
 const transfersOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/transfers')).json()) as Transfer[]
 const completed = (request: APIRequestContext) => expect.poll(async () => (await transfersOf(request)).map(({ state }) => state), { timeout: 20_000 }).not.toContainEqual(expect.not.stringMatching('Completed'))
 
 /** What a file on the WebDAV server has in it, where the tests can look themselves; what's elsewhere is copied there first. */
 const onWebDav = async (request: APIRequestContext, path: string) => (await request.get(`${servers.webdav}/${path}`)).body()
-async function copyToWebDav(request: APIRequestContext, reference: string, folder: string): Promise<void> {
-  expect((await request.post('/api/v1/transfers', { data: { reference, destination: `location://e2e-dav/${encodeURIComponent(folder)}/` } })).status()).toBe(201)
+async function copyToWebDav(request: APIRequestContext, source: string, folder: string): Promise<void> {
+  expect((await request.post('/api/v1/transfers', { data: { source, destination: `location://e2e-dav/${encodeURIComponent(folder)}/` } })).status()).toBe(201)
   await completed(request)
 }
 

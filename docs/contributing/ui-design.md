@@ -129,7 +129,7 @@ The same thing has the same word everywhere, in the UI, its errors and the docum
 | Word | Means | Not | In code | Arabic | German |
 |---|---|---|---|---|---|
 | transfer | moving data from a source to a destination, one file or many | job, task | `TransferInfo` | نقل | Übertragung |
-| source | what a transfer reads: a link, something in a location, or files of the user's device | origin | `Reference` | مصدر | Quelle |
+| source | what a transfer reads: a link, something in a location, or files of the user's device | origin | `Source` | مصدر | Quelle |
 | destination | where a transfer goes: a location, a folder in it, or a link | target | `Destination` | وجهة | Ziel |
 | download | a transfer from a link to a location | fetch | `'download'` | تنزيل | Download |
 | upload | a transfer from a location or a file to a link, or from the user's device | send | `'upload'` | رفع | Upload |

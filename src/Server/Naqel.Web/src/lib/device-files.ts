@@ -98,7 +98,7 @@ export const placeholderOf = ({ name, isFolder, size, files }: DeviceEntry): str
 const link = /^(?:device:\/|location:\/\/device-([0-9a-f]{12})\/)/
 
 /** Whether a link is to a file or folder of the user's device. */
-export const isOfDevice = (reference: string): boolean => link.test(reference)
+export const isOfDevice = (source: string): boolean => link.test(source)
 
 /** The id a transfer's file or folder of the user's device was announced with, or null for any other link. */
-export const deviceIdOf = (reference: string): string | null => link.exec(reference)?.[1] ?? null
+export const deviceIdOf = (source: string): string | null => link.exec(source)?.[1] ?? null

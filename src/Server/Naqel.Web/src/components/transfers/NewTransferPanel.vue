@@ -64,7 +64,7 @@ const shown = computed(() => (all.value ? draft.items : draft.items.slice(0, FIR
 const { signingIn, signIn } = useSignIn()
 async function signInFor(link: string, service: string): Promise<void> {
   if (!(await signIn(service, link))) return
-  draft.items.filter((item) => draft.stateOf(item.reference)?.signInTo === service).forEach((item) => draft.look(item.reference))
+  draft.items.filter((item) => draft.stateOf(item.source)?.signInTo === service).forEach((item) => draft.look(item.source))
 }
 
 // How much it is, where that's known of all of it, and what that leaves where it goes
@@ -103,11 +103,11 @@ async function add(): Promise<void> {
             </div>
           </UFormField>
           <ul v-if="draft.items.length > 0" :aria-label="t('transfers.adding.items')">
-            <template v-for="item in shown" :key="item.reference">
+            <template v-for="item in shown" :key="item.source">
               <NewItemRow v-if="item.file" :item="item">
                 <AppButton v-if="item.opener" kind="accent-link" class="self-start p-0" @click="draft.switchOpening(item)">{{ t('transfers.adding.openWith', { resolver: resolvers.titleOf(item.opener) }) }}</AppButton>
               </NewItemRow>
-              <NewLinkRow v-else :item="item" :signing-in="signingIn" @sign-in="signInFor(item.reference, $event)" />
+              <NewLinkRow v-else :item="item" :signing-in="signingIn" @sign-in="signInFor(item.source, $event)" />
             </template>
           </ul>
           <p v-else class="new__nothing"><UIcon name="i-lucide-files" class="new__nothing-icon" aria-hidden="true" />{{ t('transfers.adding.nothingYet') }}</p>

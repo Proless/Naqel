@@ -26,7 +26,7 @@ describe('the notices of transfers that end', () => {
   const dialog = ref(false)
 
   function end(kind: 'Failed' | 'Completed', name: string, message = 'Not found'): void {
-    const transfer = { id: name, reference: `https://example.test/${name}`, state: kind, engine: 'naqel', progress: { files: [] }, error: kind === 'Failed' ? { key: null, message, arguments: {} } : null }
+    const transfer = { id: name, source: `https://example.test/${name}`, state: kind, engine: 'naqel', progress: { files: [] }, error: kind === 'Failed' ? { key: null, message, arguments: {} } : null }
     useEnded().take({ type: 'transfer', time: '', kind, transfer: transfer as unknown as TransferInfo })
   }
 

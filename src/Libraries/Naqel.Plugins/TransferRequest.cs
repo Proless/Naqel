@@ -6,9 +6,9 @@ namespace Naqel.Plugins;
 /// A transfer for an engine to start.
 /// </summary>
 /// <param name="TransferId">The manager's id for the transfer, which the engine's state for it is kept under</param>
-/// <param name="Reference">What to transfer, such as a link, a <c>magnet:</c> link or a folder</param>
+/// <param name="Source">What to transfer, such as a link, a <c>magnet:</c> link or a folder</param>
 /// <param name="Destination">Where to put it, such as a folder</param>
-public sealed record TransferRequest(string TransferId, Uri Reference, Uri Destination)
+public sealed record TransferRequest(string TransferId, Uri Source, Uri Destination)
 {
     /// <summary>The name of the transfer's resolver (<see cref="TransferInfo.Resolver"/>).</summary>
     public string Resolver { get; init; } = "";

@@ -114,7 +114,7 @@ Everything the web UI does goes through the server's API, which scripts and othe
 curl -X POST http://nas:8080/api/v1/transfers \
   -H 'Authorization: Bearer naqel_…' \
   -H 'Content-Type: application/json' \
-  -d '{"reference": "https://example.com/file.zip"}'
+  -d '{"source": "https://example.com/file.zip"}'
 ```
 
 That adds a transfer from the link to the default location. `GET /api/v1/transfers` lists the transfers, and `/api/v1/events` tells what happens to them as it does, as a SignalR stream. To be told only when one completes or fails, a [webhook](../plugins/webhook/README.md) is simpler. [The server's readme](../src/Server/README.md#the-api) has more. Until the first stable release, the API may change.

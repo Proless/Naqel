@@ -213,7 +213,7 @@ public sealed class YtDlpEngine : ITransferEngine
     /// settings say, which also say what a preset leaves open: the language of the sound, and yt-dlp's own options.
     /// </summary>
     /// <exception cref="RefusedChoiceException">The preset chosen was removed</exception>
-    internal Preset PresetOf(Uri reference, IReadOnlyDictionary<string, string> settings)
+    internal Preset PresetOf(Uri source, IReadOnlyDictionary<string, string> settings)
     {
         var defaults = Preset.OfSettings(_setting);
         var chosen = settings.GetValueOrDefault(PresetSetting) switch
@@ -221,7 +221,7 @@ public sealed class YtDlpEngine : ITransferEngine
             Preset.None => null,
             { Length: > 0 } id => Presets.FirstOrDefault(preset => preset.Id == id) ?? throw new RefusedChoiceException("noPreset", "The preset no longer exists"),
             // A link to YouTube Music is to a song
-            _ => Presets.FirstOrDefault(preset => preset.IsDefault) ?? (YouTube.IsMusic(reference) ? Preset.BuiltIn.Single(preset => preset.Id == Preset.Music) : null)
+            _ => Presets.FirstOrDefault(preset => preset.IsDefault) ?? (YouTube.IsMusic(source) ? Preset.BuiltIn.Single(preset => preset.Id == Preset.Music) : null)
         };
         return chosen == null ? defaults : chosen with { AudioLanguage = chosen.AudioLanguage ?? defaults.AudioLanguage, Options = chosen.Options ?? defaults.Options };
     }
@@ -265,21 +265,21 @@ public sealed class YtDlpEngine : ITransferEngine
     /// A web link to a site yt-dlp knows, unless the plugin's settings leave its domain out, or to a domain they add; a
     /// domain stands for its subdomains too, as <c>youtube.com</c> does for <c>m.youtube.com</c>.
     /// </remarks>
-    public bool CanHandle(Uri reference) =>
-        reference is { IsAbsoluteUri: true } && (reference.Scheme == Uri.UriSchemeHttps || reference.Scheme == Uri.UriSchemeHttp)
-        && (IsIn(reference, _setting(YtDlpPlugin.SitesSetting))
-            || !IsIn(reference, _setting(YtDlpPlugin.ExcludedSetting) ?? string.Join('\n', YtDlpPlugin.DefaultExcluded)) && Sites.Know(reference));
+    public bool CanHandle(Uri source) =>
+        source is { IsAbsoluteUri: true } && (source.Scheme == Uri.UriSchemeHttps || source.Scheme == Uri.UriSchemeHttp)
+        && (IsIn(source, _setting(YtDlpPlugin.SitesSetting))
+            || !IsIn(source, _setting(YtDlpPlugin.ExcludedSetting) ?? string.Join('\n', YtDlpPlugin.DefaultExcluded)) && Sites.Know(source));
 
     /// <inheritdoc />
     /// <remarks>YouTube's links have several hosts, which are one site to ask only so much of.</remarks>
-    public TransferHost? HostOf(Uri reference)
+    public TransferHost? HostOf(Uri source)
     {
-        ArgumentNullException.ThrowIfNull(reference);
-        return YouTube.Is(reference) ? new TransferHost("youtube.com") : null;
+        ArgumentNullException.ThrowIfNull(source);
+        return YouTube.Is(source) ? new TransferHost("youtube.com") : null;
     }
 
-    private static bool IsIn(Uri reference, string? domains) => YtDlpPlugin.SitesOf(domains).Any(domain =>
-        reference.IdnHost.Equals(domain, StringComparison.OrdinalIgnoreCase) || reference.IdnHost.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase));
+    private static bool IsIn(Uri source, string? domains) => YtDlpPlugin.SitesOf(domains).Any(domain =>
+        source.IdnHost.Equals(domain, StringComparison.OrdinalIgnoreCase) || source.IdnHost.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Gets the programs that aren't there, and a new yt-dlp once a day while it's kept up to date; and has a new one say
@@ -322,15 +322,15 @@ public sealed class YtDlpEngine : ITransferEngine
     /// gets the programs too, and goes on with that when the caller stops waiting. Looking again with another preset asks
     /// the site nothing anew.
     /// </remarks>
-    public async Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    public async Task<PluginView?> InspectAsync(Uri source, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(settings);
         await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
         Preset preset;
         try
         {
-            preset = PresetOf(reference, settings);
+            preset = PresetOf(source, settings);
         }
         catch (RefusedChoiceException refused)
         {
@@ -338,9 +338,9 @@ public sealed class YtDlpEngine : ITransferEngine
         }
         var extra = ExtraOptions.Parse(preset.With(settings).Options);
         // Of a channel, the part chosen, or its videos where it's several
-        var channel = YouTube.IsWholeChannel(reference);
+        var channel = YouTube.IsWholeChannel(source);
         var tabs = PlaylistChoices.TabsOf(settings);
-        var looked = channel ? YouTube.TabOf(reference, tabs[0]) : reference;
+        var looked = channel ? YouTube.TabOf(source, tabs[0]) : source;
         var link = (looked.AbsoluteUri, IsWholePlaylist(settings), string.Join('\n', extra.Connection));
         // With what's chosen, it was looked at a moment ago
         if (settings.Count == 0 || !_looks.TryGetValue(link, out var look) || _time.GetUtcNow() - look.At > LookedAt)
@@ -383,9 +383,9 @@ public sealed class YtDlpEngine : ITransferEngine
         };
     }
 
-    private async Task<Look> LookAsync(Uri reference, bool whole, IReadOnlyList<string> connection, CancellationToken cancellationToken)
+    private async Task<Look> LookAsync(Uri source, bool whole, IReadOnlyList<string> connection, CancellationToken cancellationToken)
     {
-        var description = await WordedAsync(reference, () => DescribeAsync(reference, whole, connection, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var description = await WordedAsync(source, () => DescribeAsync(source, whole, connection, cancellationToken), cancellationToken).ConfigureAwait(false);
         var (image, type) = description.Thumbnail is { } thumbnail ? await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
         return new Look(_time.GetUtcNow(), description, image, type);
     }
@@ -513,10 +513,10 @@ public sealed class YtDlpEngine : ITransferEngine
 
     /// <summary>Has yt-dlp describe a link: a video, or a playlist with its first videos.</summary>
     /// <exception cref="TransferException">yt-dlp can't read it, saying why</exception>
-    internal Task<VideoDescription> DescribeAsync(Uri reference, bool wholePlaylist, IReadOnlyList<string> connection, CancellationToken cancellationToken) =>
+    internal Task<VideoDescription> DescribeAsync(Uri source, bool wholePlaylist, IReadOnlyList<string> connection, CancellationToken cancellationToken) =>
         // With -v it also says whether a video is in a playlist the link names. A playlist is listed quickly, without looking
         // at any of its videos, and only as far as is shown: the fewest requests its site can be asked with
-        ReadAsync([.. CommonArguments(wholePlaylist), .. connection, "-v", "--flat-playlist", "--playlist-items", "1:" + MostListed.ToString(CultureInfo.InvariantCulture), "--dump-single-json", "--", reference.AbsoluteUri],
+        ReadAsync([.. CommonArguments(wholePlaylist), .. connection, "-v", "--flat-playlist", "--playlist-items", "1:" + MostListed.ToString(CultureInfo.InvariantCulture), "--dump-single-json", "--", source.AbsoluteUri],
             (described, output) => new VideoDescription(described, output.InPlaylist), cancellationToken);
 
     /// <summary>
@@ -546,9 +546,9 @@ public sealed class YtDlpEngine : ITransferEngine
     /// What to say where a site wants a sign-in, after what yt-dlp said, <c>{reason}</c>: another one where the user signed in
     /// to it already. Its key, among the messages before there's a transfer and the errors of one, and its English.
     /// </summary>
-    internal async Task<(string Key, string English)> SignInErrorAsync(Uri reference, CancellationToken cancellationToken)
+    internal async Task<(string Key, string English)> SignInErrorAsync(Uri source, CancellationToken cancellationToken)
     {
-        var signIns = (await _websites.GetSignInsAsync(cancellationToken).ConfigureAwait(false)).Where(signIn => signIn.IsFor(reference)).ToList();
+        var signIns = (await _websites.GetSignInsAsync(cancellationToken).ConfigureAwait(false)).Where(signIn => signIn.IsFor(source)).ToList();
         return signIns.Count == 0 ? ("signIn", "{reason} Sign in to the site under Accounts, then retry.")
             : signIns.TrueForAll(signIn => signIn.Cookies.Count == 0 && Sites.LoginsFor(signIn.Site).Count == 0)
                 ? ("signInWithCookies", "{reason} yt-dlp can't sign in to this site with a user name and password. Sign in with cookies under Accounts, then retry.")
@@ -556,7 +556,7 @@ public sealed class YtDlpEngine : ITransferEngine
     }
 
     // What a site that wants a sign-in said, in Naqel's language, as there's no transfer to keep it by its key
-    private async Task<T> WordedAsync<T>(Uri reference, Func<Task<T>> ask, CancellationToken cancellationToken)
+    private async Task<T> WordedAsync<T>(Uri source, Func<Task<T>> ask, CancellationToken cancellationToken)
     {
         try
         {
@@ -564,7 +564,7 @@ public sealed class YtDlpEngine : ITransferEngine
         }
         catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized)
         {
-            var (key, english) = await SignInErrorAsync(reference, cancellationToken).ConfigureAwait(false);
+            var (key, english) = await SignInErrorAsync(source, cancellationToken).ConfigureAwait(false);
             throw new TransferException(_localizer.Format(key, english, new Dictionary<string, object?> { ["reason"] = ex.Message }), ex.Kind, side: ex.Side, innerException: ex);
         }
     }

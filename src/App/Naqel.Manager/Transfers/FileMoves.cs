@@ -114,7 +114,7 @@ internal sealed class FileMoves(TransferTable transfers, SavedFiles saved, Actio
                 ? await FilesOfAsync(transfer, planned.Location).ConfigureAwait(false) : [];
             var saves = planned.PathOf(transfer.Info.Destination) is { } folder && planned.Moves(folder);
             // What a transfer copies or uploads, or a folder that's in
-            var reads = planned.PathOf(transfer.Info.Reference) is { } source && (planned.Moves(source) || source.Length == 0 || planned.From.StartsWith(source + "/", StringComparison.Ordinal));
+            var reads = planned.PathOf(transfer.Info.Source) is { } source && (planned.Moves(source) || source.Length == 0 || planned.From.StartsWith(source + "/", StringComparison.Ordinal));
             var has = files.Any(planned.Moves);
             // One that waits to share again, after a restart, has done all it writes
             var completed = transfer.Info.IsCompleted() || transfer.Info is { Completed: not null, State: TransferStatus.Queued };

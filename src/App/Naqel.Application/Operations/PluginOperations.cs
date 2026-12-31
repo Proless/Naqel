@@ -443,7 +443,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
 
     private static NaqelException InUse(string name, IReadOnlyList<TransferInfo> transfers)
     {
-        return ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", transfers.Count), ("links", Errors.FirstFew(transfers, transfer => transfer.Reference.OriginalString)));
+        return ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", transfers.Count), ("links", Errors.FirstFew(transfers, transfer => transfer.Source.OriginalString)));
     }
 
     // The plugins changed, and with them maybe the storage kinds the locations use, and the engines

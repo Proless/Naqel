@@ -29,7 +29,7 @@ export type ResolverSettings = Record<string, Record<string, string>>
  * A transfer to add: what it reads, where it goes, and the folder in there where it's one of several from a list, what it's
  * called until its files say, its own settings, its resolver where it's another than the others', and whether it moves what it reads.
  */
-export type NewTransfer = { reference: string; destination?: string; folder?: string; title?: string; settings?: ResolverSettings; resolver?: string; move?: boolean }
+export type NewTransfer = { source: string; destination?: string; folder?: string; title?: string; settings?: ResolverSettings; resolver?: string; move?: boolean }
 
 /** Nothing for a transfer that was added; otherwise why it wasn't, and the error's code, such as UnsupportedLink when no plugin handles it. */
 export type Added = { error?: string; code?: NaqelErrorCode }
@@ -63,14 +63,14 @@ export const typeLooks: Record<TransferType, { readonly label: string; icon: str
 }
 
 /** What says which type a transfer is. */
-export type Way = Pick<TransferInfo, 'reference' | 'destination' | 'resolver'> & { move?: boolean }
+export type Way = Pick<TransferInfo, 'source' | 'destination' | 'resolver'> & { move?: boolean }
 
 export function typeOf(transfer: Way): TransferType {
   if (transfer.move) return 'move'
   if (!own.has(schemeOf(transfer.destination))) return 'upload'
-  if (isOfDevice(transfer.reference) && transfer.resolver === 'naqel') return 'upload'
+  if (isOfDevice(transfer.source) && transfer.resolver === 'naqel') return 'upload'
   // Another resolver than Naqel's own, such as BitTorrent, gets the content elsewhere, even for a torrent file in a location
-  if (!own.has(schemeOf(transfer.reference)) || transfer.resolver !== 'naqel') return 'download'
+  if (!own.has(schemeOf(transfer.source)) || transfer.resolver !== 'naqel') return 'download'
   return 'copy'
 }
 
@@ -112,13 +112,13 @@ function decoded(path: string): string {
 
 /** The site a transfer is with: where an upload goes, or where the others come from, a location by its name alone. */
 export function siteOf(transfer: Way): string {
-  return placeParts(typeOf(transfer) === 'upload' ? transfer.destination : transfer.reference)[0] ?? ''
+  return placeParts(typeOf(transfer) === 'upload' ? transfer.destination : transfer.source)[0] ?? ''
 }
 
 /** The storage locations a transfer reads from or saves to, by name. */
-export function locationsOf(transfer: Pick<TransferInfo, 'reference' | 'destination'>): string[] {
+export function locationsOf(transfer: Pick<TransferInfo, 'source' | 'destination'>): string[] {
   const names = new Set<string>()
-  for (const link of [transfer.reference, transfer.destination].filter((each) => !isOfDevice(each))) {
+  for (const link of [transfer.source, transfer.destination].filter((each) => !isOfDevice(each))) {
     try {
       const url = new URL(link)
       if (url.protocol === 'location:' && url.hostname) names.add(url.hostname)
@@ -215,5 +215,5 @@ export function apply(byId: Map<string, TransferInfo>, event: NaqelEvent): void 
  */
 export function signInLink(transfer: TransferInfo): string | null {
   if (transfer.state !== 'Failed' || transfer.error?.kind !== 'Unauthorized') return null
-  return transfer.error.side === 'Target' ? transfer.destination : transfer.reference
+  return transfer.error.side === 'Target' ? transfer.destination : transfer.source
 }

@@ -50,17 +50,17 @@ public interface ITransferEngine : IAsyncDisposable
     IReadOnlyList<SettingDefinition> TransferSettings => [];
 
     /// <summary>
-    /// Whether the engine takes transfers for <paramref name="reference"/>, from a quick look at it such as its scheme,
+    /// Whether the engine takes transfers for <paramref name="source"/>, from a quick look at it such as its scheme,
     /// without a request.
     /// </summary>
-    bool CanHandle(Uri reference);
+    bool CanHandle(Uri source);
 
     /// <summary>
-    /// Where a transfer for <paramref name="reference"/> gets its content from, for how many run at once from there, or
+    /// Where a transfer for <paramref name="source"/> gets its content from, for how many run at once from there, or
     /// <c>null</c> for the host in the link, as unless an engine says otherwise. Asked whenever a queued transfer may start, so
     /// it's quick, without a request.
     /// </summary>
-    TransferHost? HostOf(Uri reference) => null;
+    TransferHost? HostOf(Uri source) => null;
 
     /// <summary>
     /// Looks at a link before a transfer is added for it, with whatever the engine needs for that, such as a request to its
@@ -68,13 +68,13 @@ public interface ITransferEngine : IAsyncDisposable
     /// torrent's files to choose from. The UIs ask as links are typed, show the view on the link's card, and add the transfer
     /// with what's chosen in it as its settings.
     /// </summary>
-    /// <param name="reference">The link, which the engine takes</param>
+    /// <param name="source">The link, which the engine takes</param>
     /// <param name="settings">What's chosen for the transfer so far, by key; empty the first time</param>
     /// <param name="cancellationToken">Stops looking, such as when the link is typed on</param>
     /// <returns>What it found, or <c>null</c> when it has nothing to say before the transfer runs, as unless an engine says
     /// otherwise; the UIs then offer its <see cref="TransferSettings"/> as they are</returns>
     /// <exception cref="TransferException">The link can't be read, saying why; it may be added all the same</exception>
-    Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
+    Task<PluginView?> InspectAsync(Uri source, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
         Task.FromResult<PluginView?>(null);
 
     /// <summary>

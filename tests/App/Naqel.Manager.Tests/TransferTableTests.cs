@@ -10,7 +10,7 @@ public sealed class TransferTableTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static ManagedTransfer TransferOf(string id) => new(
-        new TransferInfo { Id = id, Reference = new Uri("fake://" + id), Destination = new Uri("file:///downloads/"), Engine = "fake" }, engine: null, engineTransferId: null);
+        new TransferInfo { Id = id, Source = new Uri("fake://" + id), Destination = new Uri("file:///downloads/"), Engine = "fake" }, engine: null, engineTransferId: null);
 
     [Theory]
     [InlineData(false)]

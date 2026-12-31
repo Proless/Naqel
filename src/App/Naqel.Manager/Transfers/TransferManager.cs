@@ -277,14 +277,14 @@ public sealed class TransferManager : IAsyncDisposable
 
     /// <summary>
     /// Adds a transfer, which waits in the queue until it may start. It goes to the resolver named <paramref name="resolver"/>, or
-    /// else to the first that takes <paramref name="reference"/> (<see cref="Resolvers"/>).
+    /// else to the first that takes <paramref name="source"/> (<see cref="Resolvers"/>).
     /// </summary>
-    /// <param name="reference">What to transfer, such as a link or a folder</param>
+    /// <param name="source">What to transfer, such as a link or a folder</param>
     /// <param name="destination">Where to put it, such as a folder</param>
     /// <param name="labels">Labels for the transfer, if any</param>
     /// <param name="limits">The transfer's own limits, if any</param>
     /// <param name="writeMode">What the transfer's writes do when a file is there already</param>
-    /// <param name="resolver">The name of the resolver for it, one that takes <paramref name="reference"/> or can be
+    /// <param name="resolver">The name of the resolver for it, one that takes <paramref name="source"/> or can be
     /// chosen for any link (<see cref="CatalogResolver.AcceptsAnyLink"/>), or <c>null</c> for the first that takes it</param>
     /// <param name="resolverSettings">The transfer's own settings (<see cref="CatalogResolver.TransferSettings"/>) for each resolver
     /// it may go to, by the resolver's name; the transfer keeps those of the one it goes to</param>
@@ -292,15 +292,15 @@ public sealed class TransferManager : IAsyncDisposable
     /// (<see cref="TransferInfo.Move"/>), if anything</param>
     /// <param name="cancellationToken">Stops adding</param>
     /// <returns>The transfer, as it was added</returns>
-    /// <exception cref="TransferException">No resolver takes <paramref name="reference"/>, or the one named doesn't
+    /// <exception cref="TransferException">No resolver takes <paramref name="source"/>, or the one named doesn't
     /// (<see cref="TransferErrorKind.Unsupported"/>)</exception>
     /// <exception cref="ArgumentException">There's no resolver named <paramref name="resolver"/>, or a setting isn't one of
     /// its transfers' or can't have its value</exception>
-    public async Task<TransferInfo> AddAsync(Uri reference, Uri destination, IEnumerable<string>? labels = null, TransferLimits? limits = null,
+    public async Task<TransferInfo> AddAsync(Uri source, Uri destination, IEnumerable<string>? labels = null, TransferLimits? limits = null,
         WriteMode writeMode = WriteMode.KeepBoth, string? resolver = null,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, Func<TransferInfo, TransferInfo>? with = null,
         CancellationToken cancellationToken = default) =>
-        await AddAsync(Prepare(reference, destination, labels, limits, writeMode, resolver, resolverSettings, with), cancellationToken).ConfigureAwait(false);
+        await AddAsync(Prepare(source, destination, labels, limits, writeMode, resolver, resolverSettings, with), cancellationToken).ConfigureAwait(false);
 
     /// <summary>
     /// Adds a transfer that was checked, and starts it if it may start.
@@ -369,19 +369,19 @@ public sealed class TransferManager : IAsyncDisposable
     /// <summary>
     /// Checks a transfer as adding it does, with the same parameters and exceptions, without adding it yet.
     /// </summary>
-    public PreparedTransfer Prepare(Uri reference, Uri destination, IEnumerable<string>? labels = null, TransferLimits? limits = null,
+    public PreparedTransfer Prepare(Uri source, Uri destination, IEnumerable<string>? labels = null, TransferLimits? limits = null,
         WriteMode writeMode = WriteMode.KeepBoth, string? resolver = null,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, Func<TransferInfo, TransferInfo>? with = null)
     {
-        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
-        var taker = Resolvers.Match(reference, destination, resolver);
+        var taker = Resolvers.Match(source, destination, resolver);
         var settings = resolverSettings?.GetValueOrDefault(taker.Name) ?? new Dictionary<string, string>();
         if (taker.ValidateSettings(settings) is { } problem)
         {
             throw new ArgumentException(problem, nameof(resolverSettings));
         }
-        return Prepare(taker, reference, destination, labels, limits, writeMode, settings, with);
+        return Prepare(taker, source, destination, labels, limits, writeMode, settings, with);
     }
 
     /// <summary>
@@ -389,16 +389,16 @@ public sealed class TransferManager : IAsyncDisposable
     /// </summary>
     /// <exception cref="ArgumentException">There's no way from the resolver's engine to <paramref name="destination"/>
     /// (<see cref="CanSaveTo"/>)</exception>
-    public PreparedTransfer Prepare(CatalogResolver resolver, Uri reference, Uri destination, IEnumerable<string>? labels = null, TransferLimits? limits = null,
+    public PreparedTransfer Prepare(CatalogResolver resolver, Uri source, Uri destination, IEnumerable<string>? labels = null, TransferLimits? limits = null,
         WriteMode writeMode = WriteMode.KeepBoth, IReadOnlyDictionary<string, string>? settings = null, Func<TransferInfo, TransferInfo>? with = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
-        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(source);
         ThrowIfCannotSave(resolver.Engine, destination, nameof(destination));
         var transfer = new TransferInfo
         {
             Id = Guid.NewGuid().ToString("N"),
-            Reference = reference,
+            Source = source,
             Destination = destination,
             Engine = resolver.Engine.Name,
             Resolver = resolver.Name,
@@ -422,14 +422,14 @@ public sealed class TransferManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Whether a transfer for <paramref name="reference"/> would save to <paramref name="destination"/> in the very folder it reads,
+    /// Whether a transfer for <paramref name="source"/> would save to <paramref name="destination"/> in the very folder it reads,
     /// so whatever it saved would be the folder's too.
     /// </summary>
-    public bool SavesIntoItself(Uri reference, Uri destination)
+    public bool SavesIntoItself(Uri source, Uri destination)
     {
-        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
-        return _routes.IsWithin(destination, reference);
+        return _routes.IsWithin(destination, source);
     }
 
     private void ThrowIfCannotSave(ITransferEngine engine, Uri destination, string parameter)
@@ -542,7 +542,7 @@ public sealed class TransferManager : IAsyncDisposable
                 // Only Naqel's own engine moves files, and starting over would delete what was moved
                 throw new InvalidOperationException("A transfer that moves files can't go to another resolver");
             }
-            var taker = Resolvers.Match(transfer.Info.Reference, transfer.Info.Destination, resolver);
+            var taker = Resolvers.Match(transfer.Info.Source, transfer.Info.Destination, resolver);
             ThrowIfCannotSave(taker.Engine, transfer.Info.Destination, nameof(resolver));
             await TakeFromEngineAsync(transfer, deleteData: true).ConfigureAwait(false);
             transfer.EngineTransferId = null;
@@ -1121,7 +1121,7 @@ public sealed class TransferManager : IAsyncDisposable
         if (destination == null)
         {
             destination = transfer.Engine is { } engine && _placement?.Place(transfer.Info, engine, content) is { } placed ? placed : request.Destination;
-            if (LinkPasswords.Of(transfer.Info with { Reference = request.Reference, Destination = destination }) is { } passwords && passwords != transfer.Passwords)
+            if (LinkPasswords.Of(transfer.Info with { Source = request.Source, Destination = destination }) is { } passwords && passwords != transfer.Passwords)
             {
                 await _passwords.KeepAsync(request.TransferId, passwords, cancellationToken).ConfigureAwait(false);
                 transfer.Passwords = passwords;

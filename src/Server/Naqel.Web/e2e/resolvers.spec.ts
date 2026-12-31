@@ -4,7 +4,7 @@ import { ensureLocations, screenshots, servers, settled } from './servers'
 // Which resolver gets a link, and torrent files of the user's own device
 test.use({ baseURL: servers.actions })
 
-type Transfer = { id: string; reference: string; resolver: string; engine: string }
+type Transfer = { id: string; source: string; resolver: string; engine: string }
 const transfersOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/transfers')).json()) as Transfer[]
 const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as { resolverOrder: string[] }
 

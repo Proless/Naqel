@@ -155,7 +155,7 @@ public sealed class PluginGuardTests
     {
         public bool CanResolve(Uri reference) => reference.Scheme == "one";
 
-        public TransferHost? HostOf(Uri reference) => Broken<TransferHost?>();
+        public TransferHost? HostOf(Uri source) => Broken<TransferHost?>();
 
         public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
         {
@@ -191,7 +191,7 @@ public sealed class PluginGuardTests
 
         public EngineCapabilities Capabilities { get; } = new();
 
-        public bool CanHandle(Uri reference) => false;
+        public bool CanHandle(Uri source) => false;
 
         public Task StartAsync(IEngineHost host, CancellationToken cancellationToken) => Task.CompletedTask;
 

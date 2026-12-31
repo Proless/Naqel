@@ -231,7 +231,7 @@ Naqel.Plugins.PluginView.Blocks.get -> System.Collections.Generic.IReadOnlyList<
 Naqel.Plugins.PluginView.Blocks.init -> void
 Naqel.Plugins.PluginView.RefreshOn.init -> void
 Naqel.Plugins.PluginView.ImageType.init -> void
-Naqel.Plugins.ITransferEngine.InspectAsync(System.Uri! reference, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.PluginView?>!
+Naqel.Plugins.ITransferEngine.InspectAsync(System.Uri! source, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.PluginView?>!
 Naqel.Plugins.PluginView.RefreshOn.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Plugins.TextBlock.TextBlock(string! Text) -> void
 Naqel.Plugins.TextBlock.Key.get -> string?
@@ -445,11 +445,11 @@ Naqel.Plugins.TransferHost.Equals(Naqel.Plugins.TransferHost? other) -> bool
 Naqel.Plugins.TransferHost.<Clone>$() -> Naqel.Plugins.TransferHost!
 Naqel.Plugins.TransferHost.Deconstruct(out string! Name) -> void
 Naqel.Plugins.ISiteHost
-Naqel.Plugins.ISiteHost.HostOf(System.Uri! reference) -> Naqel.Plugins.TransferHost?
+Naqel.Plugins.ISiteHost.HostOf(System.Uri! source) -> Naqel.Plugins.TransferHost?
 Naqel.Plugins.TransferHost.TransferHost(string! Name) -> void
 Naqel.Plugins.TransferHost.MaxActiveTransfers.get -> int?
 Naqel.Plugins.TransferHost.MaxActiveTransfers.init -> void
-Naqel.Plugins.ITransferEngine.HostOf(System.Uri! reference) -> Naqel.Plugins.TransferHost?
+Naqel.Plugins.ITransferEngine.HostOf(System.Uri! source) -> Naqel.Plugins.TransferHost?
 Naqel.Plugins.ITransfers
 Naqel.Plugins.IPluginContext.Transfers.get -> Naqel.Plugins.ITransfers!
 Naqel.Plugins.SettingDefinition.Advanced.get -> bool
@@ -555,7 +555,7 @@ override Naqel.Plugins.PromptRequest.Equals(object? obj) -> bool
 Naqel.Plugins.PromptRequest.Equals(Naqel.Plugins.PromptRequest? other) -> bool
 Naqel.Plugins.PromptRequest.<Clone>$() -> Naqel.Plugins.PromptRequest!
 Naqel.Plugins.PromptRequest.Deconstruct(out string! Key, out string! Title, out Naqel.Plugins.PluginView! View) -> void
-Naqel.Plugins.IAccountProvider.SignInAsync(System.Uri? reference, Naqel.Plugins.IUserPrompt! prompt, System.Func<string!, Naqel.Plugins.IAccountSecrets!>! secrets, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.AccountInfo!>!
+Naqel.Plugins.IAccountProvider.SignInAsync(System.Uri? link, Naqel.Plugins.IUserPrompt! prompt, System.Func<string!, Naqel.Plugins.IAccountSecrets!>! secrets, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.AccountInfo!>!
 Naqel.Plugins.IEngineHost.PromptFor(string! transferId) -> Naqel.Plugins.IUserPrompt!
 Naqel.Plugins.IPluginRegistry.AddPage(Naqel.Plugins.PluginPage! page, System.Func<Naqel.Plugins.PageRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task<Naqel.Plugins.PageResponse!>!>! show) -> void
 Naqel.Plugins.IUserPrompt.PromptAsync(Naqel.Plugins.PromptRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.PromptResponse!>!
@@ -589,8 +589,8 @@ const Naqel.Plugins.PluginCategories.Storage = "storage" -> string!
 static Naqel.Plugins.PluginCategories.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Plugins.PluginManifest.Category.get -> string?
 Naqel.Plugins.PluginManifest.Category.init -> void
-Naqel.Plugins.NewTransfer.Reference.get -> System.Uri!
-Naqel.Plugins.NewTransfer.Reference.init -> void
+Naqel.Plugins.NewTransfer.Source.get -> System.Uri!
+Naqel.Plugins.NewTransfer.Source.init -> void
 Naqel.Plugins.NewTransfer
 override Naqel.Plugins.NewTransfer.ToString() -> string!
 static Naqel.Plugins.NewTransfer.operator !=(Naqel.Plugins.NewTransfer? left, Naqel.Plugins.NewTransfer? right) -> bool
@@ -599,7 +599,7 @@ override Naqel.Plugins.NewTransfer.GetHashCode() -> int
 override Naqel.Plugins.NewTransfer.Equals(object? obj) -> bool
 Naqel.Plugins.NewTransfer.Equals(Naqel.Plugins.NewTransfer? other) -> bool
 Naqel.Plugins.NewTransfer.<Clone>$() -> Naqel.Plugins.NewTransfer!
-Naqel.Plugins.NewTransfer.Deconstruct(out System.Uri! Reference) -> void
+Naqel.Plugins.NewTransfer.Deconstruct(out System.Uri! Source) -> void
 Naqel.Plugins.TransferResolver.HandlesAutomatically.init -> void
 Naqel.Plugins.TransferResolver.HandlesAutomatically.get -> System.Func<System.Uri!, bool>?
 Naqel.Plugins.EngineCapabilities.AcceptsAnyLink.get -> bool
@@ -608,7 +608,7 @@ Naqel.Plugins.EngineCapabilities.AcceptsAnyLink.init -> void
 Naqel.Plugins.SettingDefinition.VisibleWhen.get -> Naqel.Plugins.SettingCondition?
 Naqel.Plugins.ITransfers.AddAsync(Naqel.Plugins.NewTransfer! transfer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.TransferInfo!>!
 Naqel.Plugins.ILinkReader.ReadAsync(System.Uri! link, int maxBytes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<byte[]!>!
-Naqel.Plugins.NewTransfer.NewTransfer(System.Uri! Reference) -> void
+Naqel.Plugins.NewTransfer.NewTransfer(System.Uri! Source) -> void
 Naqel.Plugins.NewTransfer.Destination.get -> System.Uri?
 Naqel.Plugins.NewTransfer.Folder.get -> string!
 Naqel.Plugins.NewTransfer.Destination.init -> void

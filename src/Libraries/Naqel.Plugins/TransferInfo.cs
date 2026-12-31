@@ -11,7 +11,7 @@ public sealed record TransferInfo
     public required string Id { get; init; }
 
     /// <summary>What to transfer, as it was added.</summary>
-    public required Uri Reference { get; init; }
+    public required Uri Source { get; init; }
 
     /// <summary>Where to put it.</summary>
     public required Uri Destination { get; init; }
@@ -94,7 +94,7 @@ public sealed record TransferInfo
 
     /// <summary>
     /// Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of
-    /// <see cref="Reference"/> and <see cref="Destination"/>.
+    /// <see cref="Source"/> and <see cref="Destination"/>.
     /// </summary>
     public bool HasLinkPasswords { get; init; }
 

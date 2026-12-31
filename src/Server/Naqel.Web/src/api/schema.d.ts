@@ -1375,7 +1375,7 @@ export interface components {
              * Format: uri
              * @description What to transfer, such as a link
              */
-            reference: string;
+            source: string;
             /**
              * Format: uri
              * @description Where to put it, such as `location://downloads/`, or `null` for where the user's rules say
@@ -1388,7 +1388,7 @@ export interface components {
              */
             folder?: string;
             /**
-             * @description Whether to move what Uri AddTransferRequest.Reference leads to, a file or folder in a location, to Uri? AddTransferRequest.Destination, in
+             * @description Whether to move what Uri AddTransferRequest.Source leads to, a file or folder in a location, to Uri? AddTransferRequest.Destination, in
              *     the same location or another, rather than copy it: each original is deleted once its copy is there and was compared with
              *     it. Removing the transfer never deletes what it moved.
              */
@@ -1568,7 +1568,7 @@ export interface components {
             /** @description Transfers can keep uploading after their content is complete, such as torrents that seed. */
             seeding?: boolean;
             /**
-             * @description The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri reference)), such
+             * @description The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri source)), such
              *     as a video engine for a page of a site it doesn't list; it tries the link, and the transfer fails when it can't.
              */
             acceptsAnyLink?: boolean;
@@ -1660,7 +1660,7 @@ export interface components {
              * Format: uri
              * @description The link
              */
-            reference: string;
+            source: string;
             /**
              * @description The name of the resolver to look at it, as in string? AddTransferRequest.Resolver; `null` for the first that
              *     takes it.
@@ -2257,7 +2257,7 @@ export interface components {
          *     they are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in
          *     it is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,
          *     as the settings of a transfer added with it. An engine shows one for a link before a transfer is added for it
-         *     (Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a transfer while it runs (Task&lt;PluginView?&gt; IEngineTransfer.GetViewAsync(CancellationToken cancellationToken));
+         *     (Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri source, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a transfer while it runs (Task&lt;PluginView?&gt; IEngineTransfer.GetViewAsync(CancellationToken cancellationToken));
          *     a plugin's page is one (PluginPage).
          */
         PluginView: {
@@ -2513,7 +2513,7 @@ export interface components {
              * Format: uri
              * @description The link it's for, such as a transfer's that failed for want of an account, or `null`
              */
-            reference: null | string;
+            link: null | string;
         };
         /** @description A link that signs a browser in once. */
         SignInLink: {
@@ -2743,7 +2743,7 @@ export interface components {
              * Format: uri
              * @description What to transfer, as it was added.
              */
-            reference: string;
+            source: string;
             /**
              * Format: uri
              * @description Where to put it.
@@ -2811,7 +2811,7 @@ export interface components {
             followUpProblem?: null | string;
             /**
              * @description Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of
-             *     Uri TransferInfo.Reference and Uri TransferInfo.Destination.
+             *     Uri TransferInfo.Source and Uri TransferInfo.Destination.
              */
             hasLinkPasswords?: boolean;
             /**

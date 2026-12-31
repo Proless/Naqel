@@ -91,10 +91,10 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
         IReadOnlyList<TransferInfo> transfers;
         while (!(transfers = await naqel.Transfers.ListAsync(Token)).All(transfer => transfer.State is TransferStatus.Completed or TransferStatus.Failed))
         {
-            Assert.True(DateTime.UtcNow < until, "Waited in vain for " + string.Join(", ", transfers.Select(transfer => $"{transfer.Reference}: {transfer.State} {transfer.Error?.Message}")));
+            Assert.True(DateTime.UtcNow < until, "Waited in vain for " + string.Join(", ", transfers.Select(transfer => $"{transfer.Source}: {transfer.State} {transfer.Error?.Message}")));
             await Task.Delay(50, Token);
         }
-        Assert.Equal([(TransferStatus.Completed, null), (TransferStatus.Completed, null), (TransferStatus.Failed, TransferErrorKind.NotFound)], transfers.OrderBy(transfer => transfer.Reference.AbsoluteUri.Contains("gone", StringComparison.Ordinal)).Select(transfer => (transfer.State, transfer.Error?.Kind)));
+        Assert.Equal([(TransferStatus.Completed, null), (TransferStatus.Completed, null), (TransferStatus.Failed, TransferErrorKind.NotFound)], transfers.OrderBy(transfer => transfer.Source.AbsoluteUri.Contains("gone", StringComparison.Ordinal)).Select(transfer => (transfer.State, transfer.Error?.Kind)));
         Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(picked, "Movie #1 & más", "film.mkv"), Token));
         Assert.True(Directory.Exists(Path.Combine(picked, "Movie #1 & más", "empty")));
         Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(picked, "notes 100%.txt"), Token));

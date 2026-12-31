@@ -170,10 +170,10 @@ public sealed class HostTests
     [Fact]
     public void The_user_is_told_of_downloads_that_end_and_prompts()
     {
-        var transfer = new TransferInfo { Id = "1", Reference = new Uri("https://example.test/files/movie%20night.mkv"), Destination = new Uri("file:///downloads/"), Engine = "naqel" };
+        var transfer = new TransferInfo { Id = "1", Source = new Uri("https://example.test/files/movie%20night.mkv"), Destination = new Uri("file:///downloads/"), Engine = "naqel" };
         Assert.Equal(("Transfer completed", "movie night.mkv"), DesktopEvents.NotificationOf(new TransferChanged { Kind = TransferEventKind.Completed, Transfer = transfer }));
         // One added from a list is called what the list calls it
-        var listed = transfer with { Reference = new Uri("https://example.test/watch?v=1"), GivenTitle = "Movie night" };
+        var listed = transfer with { Source = new Uri("https://example.test/watch?v=1"), GivenTitle = "Movie night" };
         Assert.Equal(("Transfer completed", "Movie night"), DesktopEvents.NotificationOf(new TransferChanged { Kind = TransferEventKind.Completed, Transfer = listed }));
         var failed = transfer with { Error = new TransferError(TransferErrorKind.Network, "The connection was reset", true) };
         Assert.Equal(("Transfer failed", "movie night.mkv: The connection was reset"), DesktopEvents.NotificationOf(new TransferChanged { Kind = TransferEventKind.Failed, Transfer = failed }));

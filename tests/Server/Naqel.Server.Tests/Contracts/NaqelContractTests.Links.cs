@@ -16,9 +16,9 @@ public sealed partial class NaqelContractTests
     // Takes the links the test plugin's engine fails at
     private sealed class FaultySchemeResolver : ISourceResolver
     {
-        public bool CanResolve(Uri reference) => reference.Scheme == "faulty";
+        public bool CanResolve(Uri source) => source.Scheme == "faulty";
 
-        public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        public async IAsyncEnumerable<Resolved> ResolveAsync(Uri source, ResolveContext context, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await Task.CompletedTask;
             yield break;
@@ -170,7 +170,7 @@ public sealed partial class NaqelContractTests
 
         // Called what the list calls them until they say themselves
         var transfers = await DoneAsync(ToDownloads);
-        Assert.Equal([("greeting:bye", "good, bye.txt"), ("greeting:hello", "hello.txt")], transfers.Select(transfer => (transfer.Reference.OriginalString, transfer.Title!)));
+        Assert.Equal([("greeting:bye", "good, bye.txt"), ("greeting:hello", "hello.txt")], transfers.Select(transfer => (transfer.Source.OriginalString, transfer.Title!)));
         Assert.All(transfers, transfer => Assert.Equal(new Uri("location://downloads/everyone/"), transfer.Destination));
         Assert.Equal(["everyone/bye.txt", "everyone/hello.txt"], Saved());
 
@@ -243,9 +243,9 @@ public sealed partial class NaqelContractTests
 
         public StorageNeeds Needs { get; init; }
 
-        public bool CanHandle(Uri reference) => reference.Scheme == scheme;
+        public bool CanHandle(Uri source) => source.Scheme == scheme;
 
-        public Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
+        public Task<PluginView?> InspectAsync(Uri source, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
             throw new TransferException("For members only", TransferErrorKind.Unauthorized, side: TransferSide.Source);
 
         public Task StartAsync(IEngineHost host, CancellationToken cancellationToken) => Task.CompletedTask;

@@ -119,7 +119,7 @@ public sealed class TestPlugin : INaqelPlugin, IAsyncDisposable
         {
             View = new PluginView
             {
-                Blocks = [new TableBlock("transfers", "Transfers", [new TableColumn("link", "Link", FactKind.Text)], [.. context.Transfers.All.Select(transfer => new TableRow(transfer.Id, [TableCell.TextOf(transfer.Reference.OriginalString)]))])]
+                Blocks = [new TableBlock("transfers", "Transfers", [new TableColumn("link", "Link", FactKind.Text)], [.. context.Transfers.All.Select(transfer => new TableRow(transfer.Id, [TableCell.TextOf(transfer.Source.OriginalString)]))])]
             }
         }));
     }
@@ -191,22 +191,22 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
 
     public IReadOnlyList<Fact> Facts { get; } = [Fact.TextOf("state", "State", "Idle"), Fact.NumberOf("transfers", "Transfers", FactKind.Count, 0)];
 
-    public bool CanHandle(Uri reference) => reference.Scheme == "faulty" ? throw new InvalidOperationException("It can't say") : reference.Scheme == "idle";
+    public bool CanHandle(Uri source) => source.Scheme == "faulty" ? throw new InvalidOperationException("It can't say") : source.Scheme == "idle";
 
     /// <summary>
     /// Looks at a link: one ending in <c>gone</c> can't be read, and any other is shown, by what's after its scheme, with
     /// a picture, how long it is, and the paces it has, one fewer once slow is chosen, which is why it's looked at again.
     /// </summary>
-    public Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    public Task<PluginView?> InspectAsync(Uri source, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
-        if (reference.OriginalString.EndsWith("gone", StringComparison.Ordinal))
+        if (source.OriginalString.EndsWith("gone", StringComparison.Ordinal))
         {
             throw new TransferException("It's gone", TransferErrorKind.NotFound, side: TransferSide.Source);
         }
         var slow = settings.GetValueOrDefault("pace") == "slow";
         return Task.FromResult<PluginView?>(new PluginView
         {
-            Title = reference.AbsolutePath,
+            Title = source.AbsolutePath,
             Image = new byte[] { 1, 2, 3 },
             ImageType = "image/png",
             Facts = [Fact.NumberOf("length", "Length", FactKind.Duration, 90)],
@@ -249,7 +249,7 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
 
     /// <summary>Takes only its own links, as transfers that run until they're removed, doing nothing.</summary>
     public Task<IEngineTransfer> AddAsync(TransferRequest request, CancellationToken cancellationToken) =>
-        CanHandle(request.Reference)
+        CanHandle(request.Source)
             ? Task.FromResult<IEngineTransfer>(new IdleTransfer(_host!, request))
             : throw new NotSupportedException("The idle engine takes no transfers but its own");
 
@@ -329,7 +329,7 @@ public sealed class IdleTransfer : IEngineTransfer
 /// </summary>
 public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer, IAccounts accounts, IWebsites websites) : ISourceResolver, ISiteHost
 {
-    public TransferHost? HostOf(Uri reference) => reference.AbsolutePath == "forever" ? new TransferHost("forever") { MaxActiveTransfers = settings.GetValue("greeting") == "all at once" ? null : 1 } : null;
+    public TransferHost? HostOf(Uri source) => source.AbsolutePath == "forever" ? new TransferHost("forever") { MaxActiveTransfers = settings.GetValue("greeting") == "all at once" ? null : 1 } : null;
 
     public bool CanResolve(Uri reference)
     {

@@ -258,7 +258,7 @@ test("a running torrent's details show its peers, trackers and itself as its eng
   expect(asked.length).toBe(before)
 })
 
-type Inspect = { reference: string; resolver?: string; settings: Record<string, string> }
+type Inspect = { source: string; resolver?: string; settings: Record<string, string> }
 
 test("New has each link's resolver look at it, and sends it with what's chosen of what was found", async ({ page }) => {
   const posted = await takeAdded(page)
@@ -267,10 +267,10 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   await page.route('**/api/v1/transfers/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
-    if (asked.reference.includes('private')) return route.fulfill({ status: 500, json: { code: 'Failed', detail: 'This video is private' } })
-    if (asked.reference.includes('youtube')) return route.fulfill({ json: { resolver: 'ytdlp', view: inspectVideo(asked.settings.playlist === 'true') } })
-    if (asked.reference.includes('album')) return route.fulfill({ json: { resolver: 'bittorrent', view: inspectAlbum() } })
-    if (asked.reference.startsWith('magnet')) return route.fulfill({ json: { resolver: 'bittorrent', view: null } })
+    if (asked.source.includes('private')) return route.fulfill({ status: 500, json: { code: 'Failed', detail: 'This video is private' } })
+    if (asked.source.includes('youtube')) return route.fulfill({ json: { resolver: 'ytdlp', view: inspectVideo(asked.settings.playlist === 'true') } })
+    if (asked.source.includes('album')) return route.fulfill({ json: { resolver: 'bittorrent', view: inspectAlbum() } })
+    if (asked.source.startsWith('magnet')) return route.fulfill({ json: { resolver: 'bittorrent', view: null } })
     return route.fulfill({ json: { resolver: 'naqel', view: null } })
   })
   await page.goto('/transfers')
@@ -302,7 +302,7 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   await expect(card(magnet).getByRole('combobox', { name: 'Pace' })).toContainText('Default')
   await expect.poll(itemsIn(page)).toEqual([first, second, locked, magnet, album, file])
   await expect(adding.getByTestId('new-total')).toHaveText('6 transfers')
-  expect(inspected.map((asked) => asked.reference).sort()).toEqual([first, second, locked, magnet, album, file].sort())
+  expect(inspected.map((asked) => asked.source).sort()).toEqual([first, second, locked, magnet, album, file].sort())
   expect(inspected.every((asked) => asked.resolver === undefined && Object.keys(asked.settings).length === 0)).toBe(true)
 
   // Only the qualities the video has, each with what there is to say about it
@@ -341,7 +341,7 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   await expect(card(second)).toContainText('At the zoo')
   await expect(card(second)).toContainText('Videos 3')
   await expect(card(second).getByRole('combobox', { name: 'Quality' })).toHaveText('720p')
-  expect(inspected.at(-1)).toMatchObject({ reference: second, settings: { quality: '720p', playlist: 'true' } })
+  expect(inspected.at(-1)).toMatchObject({ source: second, settings: { quality: '720p', playlist: 'true' } })
   // Its videos, all chosen, to leave some out
   const videos = card(second).getByRole('region', { name: 'Videos' })
   await expect(videos.getByRole('checkbox')).toHaveCount(3)
@@ -376,11 +376,11 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   await adding.getByRole('button', { name: 'Add 6 transfers' }).click()
   await expect(adding).toHaveCount(0)
   expect(posted).toEqual([
-    expect.objectContaining({ reference: first, settings: { ytdlp: { quality: 'formats', videoFormat: '137', container: 'auto', subtitles: 'de,en', playlist: 'false' } } }),
-    expect.objectContaining({ reference: second, settings: { ytdlp: { quality: '720p', container: 'auto', playlist: 'true', videos: '1,3' } } }),
+    expect.objectContaining({ source: first, settings: { ytdlp: { quality: 'formats', videoFormat: '137', container: 'auto', subtitles: 'de,en', playlist: 'false' } } }),
+    expect.objectContaining({ source: second, settings: { ytdlp: { quality: '720p', container: 'auto', playlist: 'true', videos: '1,3' } } }),
     expect.not.objectContaining({ settings: expect.anything() }),
     expect.not.objectContaining({ settings: expect.anything() }),
-    expect.objectContaining({ reference: album, settings: { bittorrent: { files: '2' } } }),
+    expect.objectContaining({ source: album, settings: { bittorrent: { files: '2' } } }),
     expect.not.objectContaining({ settings: expect.anything() }),
   ])
 })
@@ -422,19 +422,19 @@ test('a playlist becomes one transfer, or one for each of its videos, which go i
   const added = await takeAdded(page)
   await adding.getByRole('button', { name: 'Add 2 transfers' }).click()
   await expect(adding).toHaveCount(0)
-  const video = (id: string, title: string) => ({ reference: `https://www.youtube.com/watch?v=${id}`, title, folder: 'At the zoo', resolver: 'ytdlp', settings: { ytdlp: { quality: 'best', container: 'auto' } } })
+  const video = (id: string, title: string) => ({ source: `https://www.youtube.com/watch?v=${id}`, title, folder: 'At the zoo', resolver: 'ytdlp', settings: { ytdlp: { quality: 'best', container: 'auto' } } })
   expect(added).toEqual([expect.objectContaining(video('zoo1', 'Me at the zoo')), expect.objectContaining(video('zoo3', 'Elephants'))])
 })
 
 test('a link alone can go to another resolver than the others, and a torrent to Real-Debrid once it is chosen', async ({ page }) => {
-  const posted = await takeAdded<{ reference: string; resolver?: string; settings?: unknown }>(page)
+  const posted = await takeAdded<{ source: string; resolver?: string; settings?: unknown }>(page)
   const inspected: Inspect[] = []
   await page.route('**/api/v1/transfers/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
-    if (!asked.reference.startsWith('magnet:')) return route.fulfill({ json: { resolver: 'naqel', view: null } })
+    if (!asked.source.startsWith('magnet:')) return route.fulfill({ json: { resolver: 'naqel', view: null } })
     if (asked.resolver !== 'real-debrid') return route.fulfill({ json: { resolver: 'bittorrent', view: null } })
-    return asked.reference.includes('signed-out')
+    return asked.source.includes('signed-out')
       ? route.fulfill({ status: 422, json: { code: 'SignInNeeded', detail: 'Not signed in to Real-Debrid. Sign in under Accounts', service: 'real-debrid' } })
       : route.fulfill({ json: { resolver: 'real-debrid', view: inspectAlbum() } })
   })
@@ -481,7 +481,7 @@ test('a link alone can go to another resolver than the others, and a torrent to 
 
   await adding.getByRole('button', { name: 'Add 3 transfers' }).click()
   await expect(adding).toHaveCount(0)
-  expect(posted.map(({ reference, resolver }) => [reference, resolver])).toEqual([[album, 'real-debrid'], [other, 'bittorrent'], [file, undefined]])
+  expect(posted.map(({ source, resolver }) => [source, resolver])).toEqual([[album, 'real-debrid'], [other, 'bittorrent'], [file, undefined]])
   expect(posted[0]!.settings).toEqual({ 'real-debrid': { files: '0,1' } })
 })
 

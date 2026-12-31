@@ -10,7 +10,7 @@ namespace Naqel.Manager;
 public sealed class TransferManagerOptions
 {
     /// <summary>
-    /// The engines, in order: a new transfer goes to the first that handles its reference, so engines for particular
+    /// The engines, in order: a new transfer goes to the first that handles its source, so engines for particular
     /// protocols come before Naqel's own engine, which handles anything its resolvers do. The resolvers plugins added to
     /// that one go right before it.
     /// </summary>

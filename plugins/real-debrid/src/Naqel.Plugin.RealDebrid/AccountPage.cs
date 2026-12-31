@@ -305,10 +305,10 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     {
         var there = transfers.All.Where(transfer => transfer.Resolver == RealDebridApi.Service).ToList();
         var transferIds = there.Select(transfer => transfer.Id).ToHashSet(StringComparer.Ordinal);
-        var references = there.Select(transfer => transfer.Reference).ToList();
-        var links = references.Select(link => link.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
-        var ids = references.Select(Torrents.IdOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        var hashes = references.Select(HashOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var sources = there.Select(transfer => transfer.Source).ToList();
+        var links = sources.Select(link => link.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+        var ids = sources.Select(Torrents.IdOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var hashes = sources.Select(HashOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var files = handedOut.Files;
         var downloads = account.Downloads.ToLookup(download => download.Link.AbsoluteUri, StringComparer.Ordinal);
         bool IsAdded(string file) => links.Contains(file) || downloads[file].Any(download => files.Contains(download.Id));
@@ -357,15 +357,15 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     };
 
     // What a magnet link's torrent is known by
-    private static string? HashOf(Uri reference)
+    private static string? HashOf(Uri source)
     {
         const string Start = "urn:btih:";
-        if (reference.Scheme != "magnet")
+        if (source.Scheme != "magnet")
         {
             return null;
         }
-        var at = reference.OriginalString.IndexOf(Start, StringComparison.OrdinalIgnoreCase);
-        return at < 0 ? null : reference.OriginalString[(at + Start.Length)..].Split('&')[0];
+        var at = source.OriginalString.IndexOf(Start, StringComparison.OrdinalIgnoreCase);
+        return at < 0 ? null : source.OriginalString[(at + Start.Length)..].Split('&')[0];
     }
 
     // What the accounts hold, asked anew once it's a while old: the page is asked for every few seconds while it's open. A failure

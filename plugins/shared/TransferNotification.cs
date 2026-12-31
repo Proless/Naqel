@@ -185,14 +185,14 @@ internal sealed record TransferNotification(TransferEvent Event, bool Completed,
         {
             return title;
         }
-        var reference = transfer.Reference;
-        if (!reference.IsAbsoluteUri)
+        var source = transfer.Source;
+        if (!source.IsAbsoluteUri)
         {
-            return reference.OriginalString;
+            return source.OriginalString;
         }
-        var path = Uri.UnescapeDataString(reference.AbsolutePath).TrimEnd('/');
+        var path = Uri.UnescapeDataString(source.AbsolutePath).TrimEnd('/');
         var name = path[(path.LastIndexOf('/') + 1)..];
-        return name.Length > 0 ? name : reference.Host.Length > 0 ? reference.Host : reference.OriginalString;
+        return name.Length > 0 ? name : source.Host.Length > 0 ? source.Host : source.OriginalString;
     }
 
     private static bool IsOn(Func<string, string?> setting, string key) => string.Equals(setting(key), "true", StringComparison.OrdinalIgnoreCase);

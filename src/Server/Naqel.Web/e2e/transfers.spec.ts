@@ -18,7 +18,7 @@ test('downloads show, change and go as they happen, with a toast when one finish
     expect(added.ok()).toBeTruthy()
   }
   const added = await request.post('/api/v1/transfers', {
-    data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', labels: ['e2e'] },
+    data: { source: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', labels: ['e2e'] },
   })
   expect(added.status()).toBe(201)
   const transfer = (await added.json()) as { id: string }

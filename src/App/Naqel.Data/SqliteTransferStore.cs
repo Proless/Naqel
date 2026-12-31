@@ -52,7 +52,7 @@ internal sealed class SqliteTransferStore(NaqelDatabase database) : ITransferSto
     private static void Fill(TransferRow row, StoredTransfer transfer)
     {
         var info = transfer.Transfer;
-        row.Reference = info.Reference.OriginalString;
+        row.Source = info.Source.OriginalString;
         row.Destination = info.Destination.OriginalString;
         row.Engine = info.Engine;
         row.Resolver = info.Resolver;
@@ -148,7 +148,7 @@ internal sealed class SqliteTransferStore(NaqelDatabase database) : ITransferSto
     private static TransferInfo ToTransfer(TransferRow row) => new()
     {
         Id = row.Id,
-        Reference = new Uri(row.Reference, UriKind.RelativeOrAbsolute),
+        Source = new Uri(row.Source, UriKind.RelativeOrAbsolute),
         Destination = new Uri(row.Destination, UriKind.RelativeOrAbsolute),
         Engine = row.Engine,
         Resolver = row.Resolver,

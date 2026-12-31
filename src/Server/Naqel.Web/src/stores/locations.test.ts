@@ -25,8 +25,8 @@ vi.mock('../api/client', async (original) => ({
 }))
 
 const location = (name: string, settings = {}, available = true) => ({ name, kind: 'folder', settings, available })
-const completed = (destination: string, reference = 'https://example.test/a', move = false) =>
-  ({ type: 'transfer', time: '', kind: 'Completed', transfer: { id: 'a', reference, destination, move } as TransferInfo }) as const
+const completed = (destination: string, source = 'https://example.test/a', move = false) =>
+  ({ type: 'transfer', time: '', kind: 'Completed', transfer: { id: 'a', source, destination, move } as TransferInfo }) as const
 
 describe('what is in the locations', () => {
   it('changed where a transfer ended, and where a move took its files from', async () => {

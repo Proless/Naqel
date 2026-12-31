@@ -58,7 +58,7 @@ internal static class NotificationFakes
     public static TransferInfo Transfer(TransferError? error = null) => new()
     {
         Id = "transfer-1",
-        Reference = new Uri("https://example.com/files/Gro%C3%9Fe%20Datei.iso"),
+        Source = new Uri("https://example.com/files/Gro%C3%9Fe%20Datei.iso"),
         Destination = new Uri("location://downloads/"),
         Engine = "http",
         State = error == null ? TransferStatus.Completed : TransferStatus.Failed,

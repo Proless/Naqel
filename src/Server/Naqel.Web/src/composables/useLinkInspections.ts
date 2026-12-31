@@ -107,7 +107,7 @@ export function useLinkInspections(
     if (!state) return
     try {
       const found = dataOf(
-        await api.POST('/api/v1/transfers/inspect', { body: { reference: link, resolver: state.asked ?? resolver.value, settings: valuesOf(state) }, signal: stop.signal }),
+        await api.POST('/api/v1/transfers/inspect', { body: { source: link, resolver: state.asked ?? resolver.value, settings: valuesOf(state) }, signal: stop.signal }),
       )
       if (stop.signal.aborted) return
       state.resolver = found.resolver
@@ -203,11 +203,11 @@ export function useLinkInspections(
      */
     transfersOf: (link: string): NewTransfer[] => {
       const state = byLink.get(link)
-      if (!state) return [{ reference: link }]
+      if (!state) return [{ source: link }]
       const block = state.each ? separableItems(state.view) : undefined
       if (state.resolver && block) return transfersForEach(state.resolver, state.drafts, block, state.chosen[block.key] ?? [])
       const values = valuesOf(state)
-      return [{ reference: link, resolver: state.asked ?? undefined, settings: state.resolver && Object.keys(values).length > 0 ? { [state.resolver]: values } : undefined }]
+      return [{ source: link, resolver: state.asked ?? undefined, settings: state.resolver && Object.keys(values).length > 0 ? { [state.resolver]: values } : undefined }]
     },
   }
 }

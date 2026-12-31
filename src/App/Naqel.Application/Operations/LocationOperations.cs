@@ -560,7 +560,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
     }
 
-    private static string TitleOf(TransferInfo transfer) => transfer.Progress.Files is [var only] ? only.Name : transfer.Title ?? transfer.Reference.ToString();
+    private static string TitleOf(TransferInfo transfer) => transfer.Progress.Files is [var only] ? only.Name : transfer.Title ?? transfer.Source.ToString();
 
     private static async Task DeleteAsync(IStorage storage, string path, CancellationToken cancellationToken)
     {

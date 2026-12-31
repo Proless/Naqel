@@ -92,7 +92,7 @@ export const useLocations = defineStore('locations', () => {
         void load().catch(() => undefined)
       } else if (event.type === 'transfer' && (event.kind === 'Completed' || event.transfer.state === 'Failed')) {
         const { transfer } = event
-        const names = new Set([transfer.destination, transfer.move ? transfer.reference : null].flatMap((link) => placeOf(link)?.name ?? []))
+        const names = new Set([transfer.destination, transfer.move ? transfer.source : null].flatMap((link) => placeOf(link)?.name ?? []))
         for (const name of names) {
           changes.value = { ...changes.value, [name]: (changes.value[name] ?? 0) + 1 }
           askDetails(name, true)

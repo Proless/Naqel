@@ -75,7 +75,7 @@ export function transfersForEach(resolver: string, drafts: readonly SettingDraft
   const picked = new Set(chosen)
   return leavesOf(block.items)
     .filter((item) => picked.has(item.id))
-    .map((item) => ({ reference: item.link!, title: item.title, folder: item.folder, resolver, settings: Object.keys(values).length > 0 ? { [resolver]: values } : undefined }))
+    .map((item) => ({ source: item.link!, title: item.title, folder: item.folder, resolver, settings: Object.keys(values).length > 0 ? { [resolver]: values } : undefined }))
 }
 
 // What the address of a web page ends in, where it ends in anything

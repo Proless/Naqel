@@ -52,7 +52,7 @@ const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 /** The transfers whose name or link has the search in it. */
 export function search(transfers: TransferInfo[], text: string): TransferInfo[] {
   const needle = text.trim().toLocaleLowerCase()
-  return needle ? transfers.filter((transfer) => transferName(transfer).toLocaleLowerCase().includes(needle) || transfer.reference.toLocaleLowerCase().includes(needle)) : transfers
+  return needle ? transfers.filter((transfer) => transferName(transfer).toLocaleLowerCase().includes(needle) || transfer.source.toLocaleLowerCase().includes(needle)) : transfers
 }
 
 /**

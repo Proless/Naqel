@@ -16,7 +16,7 @@ public sealed class ContractJsonTests
     private static readonly TransferInfo Transfer = new()
     {
         Id = "transfer-1",
-        Reference = new Uri("https://example.test/a.bin"),
+        Source = new Uri("https://example.test/a.bin"),
         Destination = new Uri("location://downloads/"),
         Engine = "naqel",
         State = TransferStatus.AwaitingResponse,
@@ -58,7 +58,7 @@ public sealed class ContractJsonTests
         var back = RoundTrip(Transfer);
 
         Assert.Equal(Transfer.Id, back.Id);
-        Assert.Equal(Transfer.Reference, back.Reference);
+        Assert.Equal(Transfer.Source, back.Source);
         Assert.Equal(TransferStatus.AwaitingResponse, back.State);
         Assert.Equal(Shape(Transfer.Progress.Files), Shape(back.Progress.Files));
         Assert.Equal((5, 10, 3), (back.Progress.Transferred, back.Progress.Total, back.Progress.Checked));
@@ -84,7 +84,7 @@ public sealed class ContractJsonTests
     [InlineData("")]
     public void Text_that_isnt_a_link_is_read_as_one_that_isnt_absolute(string text)
     {
-        var link = JsonSerializer.Deserialize<AddTransferRequest>(JsonSerializer.Serialize(new { reference = text }), NaqelJson.Options)!.Reference;
+        var link = JsonSerializer.Deserialize<AddTransferRequest>(JsonSerializer.Serialize(new { source = text }), NaqelJson.Options)!.Source;
 
         Assert.False(link.IsAbsoluteUri);
         Assert.Equal(link, RoundTrip(link));
@@ -96,7 +96,7 @@ public sealed class ContractJsonTests
         var json = JsonSerializer.Serialize(new AddTransferRequest(new Uri("https://example.com/a.iso")) { WriteMode = WriteMode.KeepBoth }, NaqelJson.Options);
 
         Assert.Contains("\"writeMode\":\"KeepBoth\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"reference\":\"https://example.com/a.iso\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"source\":\"https://example.com/a.iso\"", json, StringComparison.Ordinal);
     }
 
     [Fact]

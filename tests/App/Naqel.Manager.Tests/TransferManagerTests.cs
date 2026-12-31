@@ -64,7 +64,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
     private static Uri Link(int n) => new($"fake://host/{n}");
 
     // An engine that takes torrent files, as BitTorrent does
-    private static FakeEngine TorrentEngine() => new("torrents", "location") { Handles = reference => reference.AbsolutePath.EndsWith(".torrent", StringComparison.Ordinal) };
+    private static FakeEngine TorrentEngine() => new("torrents", "location") { Handles = source => source.AbsolutePath.EndsWith(".torrent", StringComparison.Ordinal) };
 
     #region Links with passwords
 
@@ -84,12 +84,12 @@ public sealed class TransferManagerTests : IAsyncDisposable
         void OnlyTheEngineHasThem()
         {
             var request = engine.Transfer(transfer.Id).Request;
-            Assert.Equal((link.OriginalString, destination.OriginalString), (request.Reference.OriginalString, request.Destination.OriginalString));
+            Assert.Equal((link.OriginalString, destination.OriginalString), (request.Source.OriginalString, request.Destination.OriginalString));
             var shown = manager.Find(transfer.Id)!;
-            Assert.Equal(("fake://host/a%20b", "fake://host/up/"), (shown.Reference.OriginalString, shown.Destination.OriginalString));
+            Assert.Equal(("fake://host/a%20b", "fake://host/up/"), (shown.Source.OriginalString, shown.Destination.OriginalString));
         }
         OnlyTheEngineHasThem();
-        Assert.Equal("fake://host/a%20b", transfer.Reference.OriginalString);
+        Assert.Equal("fake://host/a%20b", transfer.Source.OriginalString);
 
         await manager.PauseAsync(transfer.Id, Token);
         await manager.DisposeAsync();
@@ -400,7 +400,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
     [InlineData("here:new/", "location://films/new/", true)]
     [InlineData("location://films/new/", "here:", false)]
     [InlineData("https://example.test/new/", "https://example.test/new/", false)]
-    public async Task A_folder_is_known_to_have_what_would_be_saved_in_it(string reference, string destination, bool within)
+    public async Task A_folder_is_known_to_have_what_would_be_saved_in_it(string source, string destination, bool within)
     {
         var folder = Path.Combine(Path.GetTempPath(), "NaqelIntoItselfTests");
         var options = Options(new FakeEngine());
@@ -408,7 +408,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
         options.Locations.Add("cloud", new CloudStorage(new FileStorage(folder)));
         Uri LinkOf(string link) => new(link.StartsWith("here:", StringComparison.Ordinal) ? new Uri(folder + "/").AbsoluteUri + link["here:".Length..] : link);
 
-        Assert.Equal(within, (await StartAsync(options)).SavesIntoItself(LinkOf(reference), LinkOf(destination)));
+        Assert.Equal(within, (await StartAsync(options)).SavesIntoItself(LinkOf(source), LinkOf(destination)));
     }
 
     [Fact]
@@ -456,7 +456,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
 
         await EventuallyAsync(() => manager.Transfers.Count == 2, "the torrent file continued as a transfer");
         var torrent = manager.Transfers.Single(transfer => transfer.Id != download.Id);
-        Assert.Equal(("torrents", new Uri("location://downloads/film.torrent"), downloads), (torrent.Engine, torrent.Reference, torrent.Destination));
+        Assert.Equal(("torrents", new Uri("location://downloads/film.torrent"), downloads), (torrent.Engine, torrent.Source, torrent.Destination));
         // It writes as the download did, and its engine is told so
         Assert.Equal(WriteMode.Fail, naqel.Transfer(download.Id).Request.WriteMode);
         Assert.Equal(WriteMode.Fail, torrent.WriteMode);
@@ -493,7 +493,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
         await removing;
 
         await EventuallyAsync(() => added.Transfers.Count == 3, "the second one did too");
-        Assert.Equal(new Uri("location://downloads/b.torrent"), added.Transfers[2].Reference);
+        Assert.Equal(new Uri("location://downloads/b.torrent"), added.Transfers[2].Source);
         // Each says where it's from as it's added
         Assert.All(added.Transfers.Skip(1), transfer => Assert.Equal(download.Id, transfer.ContinuedFrom));
     }
@@ -531,7 +531,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
         });
 
         await EventuallyAsync(() => manager.Transfers.Count == 2, "the torrent file continued as a transfer");
-        Assert.Equal(new Uri("location://downloads/film%20(1).torrent"), manager.Transfers.Single(transfer => transfer.Id != download.Id).Reference);
+        Assert.Equal(new Uri("location://downloads/film%20(1).torrent"), manager.Transfers.Single(transfer => transfer.Id != download.Id).Source);
     }
 
     [Fact]
@@ -755,8 +755,8 @@ public sealed class TransferManagerTests : IAsyncDisposable
         // A service that fetches a file host's files, which lets two run at once; one it can't say anything of is the link's
         var engine = new FakeEngine
         {
-            Hosts = reference => reference.Host == "broken.test" ? throw new InvalidOperationException("No idea")
-                : reference.Host.StartsWith("hoster", StringComparison.Ordinal) ? new TransferHost("service.test") { MaxActiveTransfers = 2 } : null
+            Hosts = source => source.Host == "broken.test" ? throw new InvalidOperationException("No idea")
+                : source.Host.StartsWith("hoster", StringComparison.Ordinal) ? new TransferHost("service.test") { MaxActiveTransfers = 2 } : null
         };
         var options = Options(engine);
         options.MaxActiveTransfers = 10;
@@ -1180,11 +1180,11 @@ public sealed class TransferManagerTests : IAsyncDisposable
 
         var added = await manager.AddManyAsync([.. Enumerable.Range(1, 5).Select(n => manager.Prepare(Link(n), Destination, labels: ["many"]))], Token);
 
-        Assert.Equal(Enumerable.Range(1, 5).Select(Link), added.Select(transfer => transfer.Reference));
+        Assert.Equal(Enumerable.Range(1, 5).Select(Link), added.Select(transfer => transfer.Source));
         Assert.All(added, transfer => Assert.Equal(TransferStatus.Queued, transfer.State));
         Assert.Equal(added.Select(transfer => transfer.Id), manager.Transfers.Select(transfer => transfer.Id));
         await EventuallyAsync(() => engine.Transfers.Count == 2, "the first two started");
-        Assert.Equal([Link(1), Link(2)], engine.Transfers.Select(transfer => transfer.Request.Reference));
+        Assert.Equal([Link(1), Link(2)], engine.Transfers.Select(transfer => transfer.Request.Source));
     }
 
     [Fact]
@@ -1219,7 +1219,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
         await busy;
         // One added after them shows that nothing of them comes later
         await manager.AddAsync(Link(4), Destination, cancellationToken: Token);
-        Assert.Equal([Link(1), Link(4)], manager.Transfers.Select(transfer => transfer.Reference));
+        Assert.Equal([Link(1), Link(4)], manager.Transfers.Select(transfer => transfer.Source));
     }
 
     [Fact]
@@ -1258,7 +1258,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
         Assert.Empty(failed);
         Assert.All(added.Take(5), transfer => Assert.Equal(TransferStatus.Paused, manager.Find(transfer.Id)!.State));
         await EventuallyAsync(() => engine.Transfers.Count == 3, "the one left started");
-        Assert.Equal([Link(1), Link(2), Link(6)], engine.Transfers.Select(transfer => transfer.Request.Reference));
+        Assert.Equal([Link(1), Link(2), Link(6)], engine.Transfers.Select(transfer => transfer.Request.Source));
     }
 
     [Fact]
@@ -1275,7 +1275,7 @@ public sealed class TransferManagerTests : IAsyncDisposable
         Assert.Empty(await manager.ResumeManyAsync([.. added.Skip(1).Select(transfer => transfer.Id)], Token));
 
         await EventuallyAsync(() => engine.Transfers.Count == 2, "the second started");
-        Assert.Equal(Link(2), engine.Transfers[1].Request.Reference);
+        Assert.Equal(Link(2), engine.Transfers[1].Request.Source);
         Assert.Equal([TransferStatus.Paused, TransferStatus.Queued], new[] { added[0], added[2] }.Select(transfer => manager.Find(transfer.Id)!.State));
     }
 

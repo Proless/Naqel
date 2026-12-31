@@ -27,7 +27,7 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
     {
         try
         {
-            return await AddAsync(new AddTransferRequest(transfer.Reference)
+            return await AddAsync(new AddTransferRequest(transfer.Source)
             {
                 Destination = transfer.Destination,
                 Folder = transfer.Folder,
@@ -77,7 +77,7 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
     private PreparedTransfer Prepare(AddTransferRequest request, string? addedBy)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Reference is not { IsAbsoluteUri: true })
+        if (request.Source is not { IsAbsoluteUri: true })
         {
             throw Errors.Invalid("transfers.linkNotAbsolute");
         }
@@ -87,11 +87,11 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
         }
         // The resolver chosen, or else the first that takes the link, which gets only its own settings, checked as a
         // plugin's are
-        var resolver = ResolverFor(request.Reference, request.Destination, request.Move ? NaqelEngine.EngineName : request.Resolver);
+        var resolver = ResolverFor(request.Source, request.Destination, request.Move ? NaqelEngine.EngineName : request.Resolver);
         // Where the rules say, by what's known now, and again once the engine knows what the transfer holds
         var byRules = request.Destination == null && app.AppSettings.Current.Rules.Count > 0;
         var destination = request.Destination
-            ?? app.Rules.Find(request.Reference, resolver.Engine, request.Labels, content: null)
+            ?? app.Rules.Find(request.Source, resolver.Engine, request.Labels, content: null)
             ?? app.AppSettings.Current.DefaultDestination
             ?? throw Errors.Invalid("transfers.noDestination");
         destination = Destinations.FolderIn(destination, request.Folder);
@@ -99,12 +99,12 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
         CheckSaves(resolver, destination);
         if (request.Move)
         {
-            CheckMove(request.Reference, request.Destination == null ? null : destination);
+            CheckMove(request.Source, request.Destination == null ? null : destination);
         }
-        else if (resolver.Engine is NaqelEngine && app.Manager.SavesIntoItself(request.Reference, destination))
+        else if (resolver.Engine is NaqelEngine && app.Manager.SavesIntoItself(request.Source, destination))
         {
             // What it saved there would be the folder's too, and copied with it by the next run
-            throw Errors.Invalid("transfers.copyIntoItself", ("path", Uri.UnescapeDataString(request.Reference.AbsolutePath).Trim('/') is { Length: > 0 } path ? path : request.Reference.Host));
+            throw Errors.Invalid("transfers.copyIntoItself", ("path", Uri.UnescapeDataString(request.Source.AbsolutePath).Trim('/') is { Length: > 0 } path ? path : request.Source.Host));
         }
         // A transfer that doesn't say what to do with a file that's there gets the setting's, kept with it
         var writeMode = request.WriteMode ?? app.AppSettings.Current.WriteMode;
@@ -120,8 +120,8 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
         }
         var settings = request.Settings.GetValueOrDefault(resolver.Name) ?? new Dictionary<string, string>();
         CheckSettings(resolver, settings);
-        var title = (request.Title ?? MagnetNameOf(request.Reference))?.Trim();
-        return app.Manager.Prepare(resolver, request.Reference, destination, request.Labels, limits, writeMode, settings, transfer => transfer with
+        var title = (request.Title ?? MagnetNameOf(request.Source))?.Trim();
+        return app.Manager.Prepare(resolver, request.Source, destination, request.Labels, limits, writeMode, settings, transfer => transfer with
         {
             AddedBy = addedBy,
             ByRules = byRules,
@@ -132,22 +132,22 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
     }
 
     // What can be moved where: something in a location that can delete, to another place in one, as nothing else can take it back
-    private void CheckMove(Uri reference, Uri? destination)
+    private void CheckMove(Uri source, Uri? destination)
     {
-        if (reference.Scheme != StorageLocations.Scheme || reference.Host == StoredFiles.Location || !app.StorageLocations.TryLocate(reference, out var storage, out var from) ||
+        if (source.Scheme != StorageLocations.Scheme || source.Host == StoredFiles.Location || !app.StorageLocations.TryLocate(source, out var storage, out var from) ||
             storage is DeviceStorage || from.Length == 0 || StorageLocations.IsNaqels(from))
         {
             throw Errors.Invalid("transfers.moveFrom");
         }
         if (storage is not IStorageDelete)
         {
-            throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantDelete", ("name", app.LocationRegistry.Find(reference.Host)?.Stored.Title ?? reference.Host));
+            throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantDelete", ("name", app.LocationRegistry.Find(source.Host)?.Stored.Title ?? source.Host));
         }
         if (destination?.Scheme != StorageLocations.Scheme || !app.StorageLocations.TryLocate(destination, out _, out var to))
         {
             throw Errors.Invalid("transfers.moveTo");
         }
-        if (destination.Host != reference.Host)
+        if (destination.Host != source.Host)
         {
             return;
         }
@@ -155,7 +155,7 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
         {
             throw Errors.Invalid("locations.intoItself", ("path", from));
         }
-        if (to == from || !reference.AbsolutePath.EndsWith('/') && to == (from.LastIndexOf('/') is >= 0 and var slash ? from[..slash] : ""))
+        if (to == from || !source.AbsolutePath.EndsWith('/') && to == (from.LastIndexOf('/') is >= 0 and var slash ? from[..slash] : ""))
         {
             throw Errors.Invalid("transfers.moveNowhere", ("path", from));
         }
@@ -164,17 +164,17 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
     public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Reference is not { IsAbsoluteUri: true })
+        if (request.Source is not { IsAbsoluteUri: true })
         {
             throw Errors.Invalid("transfers.linkNotAbsolute");
         }
-        var resolver = ResolverFor(request.Reference, destination: null, request.Resolver);
+        var resolver = ResolverFor(request.Source, destination: null, request.Resolver);
         CheckSettings(resolver, request.Settings);
         try
         {
-            return new InspectedLink(resolver.Name, await resolver.InspectAsync(request.Reference, request.Settings, cancellationToken).ConfigureAwait(false));
+            return new InspectedLink(resolver.Name, await resolver.InspectAsync(request.Source, request.Settings, cancellationToken).ConfigureAwait(false));
         }
-        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized && app.ServiceOf(resolver.Name) is { } service && (service != WebsiteAccounts.ServiceName || request.Reference.Scheme is "http" or "https"))
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized && app.ServiceOf(resolver.Name) is { } service && (service != WebsiteAccounts.ServiceName || request.Source.Scheme is "http" or "https"))
         {
             throw new NaqelException(NaqelErrorCode.SignInNeeded, ex.Message, ex) { Service = service };
         }
@@ -256,24 +256,24 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
     }
 
     // What a magnet link says its torrent is called, if it does: the link itself is nothing to read
-    private static string? MagnetNameOf(Uri reference) =>
-        reference.IsAbsoluteUri && reference.Scheme == "magnet" ? HttpUtility.ParseQueryString(reference.Query)["dn"] : null;
+    private static string? MagnetNameOf(Uri source) =>
+        source.IsAbsoluteUri && source.Scheme == "magnet" ? HttpUtility.ParseQueryString(source.Query)["dn"] : null;
 
-    private CatalogResolver ResolverFor(Uri reference, Uri? destination, string? name)
+    private CatalogResolver ResolverFor(Uri source, Uri? destination, string? name)
     {
         // What the user wants of a file of their own is that it goes to the destination, whatever else could be made of it
-        if (name == null && app.StorageLocations.TryLocate(reference, out var storage, out _) && storage is DeviceStorage)
+        if (name == null && app.StorageLocations.TryLocate(source, out var storage, out _) && storage is DeviceStorage)
         {
             name = NaqelEngine.EngineName;
         }
         var chosen = name == null ? null : app.Manager.Resolvers.Find(name) ?? throw Errors.Invalid("transfers.noSuchResolver", ("resolver", name));
         try
         {
-            return app.Manager.Resolvers.Match(reference, destination, name);
+            return app.Manager.Resolvers.Match(source, destination, name);
         }
         catch (TransferException) when (chosen != null)
         {
-            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "transfers.resolverDoesntTake", ("resolver", chosen.Title), ("link", reference));
+            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "transfers.resolverDoesntTake", ("resolver", chosen.Title), ("link", source));
         }
     }
 
@@ -281,7 +281,7 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
     {
         ArgumentNullException.ThrowIfNull(resolver);
         var transfer = app.Manager.Find(transferId) ?? throw Errors.NotFound("transfers.notFound", ("id", transferId));
-        CheckSaves(ResolverFor(transfer.Reference, transfer.Destination, resolver), transfer.Destination);
+        CheckSaves(ResolverFor(transfer.Source, transfer.Destination, resolver), transfer.Destination);
         return app.Manager.SetResolverAsync(transferId, resolver, cancellationToken);
     });
 

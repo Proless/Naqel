@@ -7,21 +7,21 @@ namespace Naqel.Manager;
 /// The links of a transfer with a user name and password in them, such as <c>https://me:secret@example.com/file</c>, which only its
 /// engine gets: whatever else shows or keeps the transfer has them without.
 /// </summary>
-/// <param name="Reference">The transfer's link, or <c>null</c> where there's nothing secret in it</param>
+/// <param name="Source">The transfer's link, or <c>null</c> where there's nothing secret in it</param>
 /// <param name="Destination">Where the transfer goes, likewise</param>
-internal sealed record LinkPasswords(Uri? Reference, Uri? Destination)
+internal sealed record LinkPasswords(Uri? Source, Uri? Destination)
 {
     /// <summary>Those of a transfer as it's added, or <c>null</c> where its links have none.</summary>
     public static LinkPasswords? Of(TransferInfo transfer)
     {
-        var (reference, destination) = (HasOne(transfer.Reference), HasOne(transfer.Destination));
-        return reference || destination ? new LinkPasswords(reference ? transfer.Reference : null, destination ? transfer.Destination : null) : null;
+        var (source, destination) = (HasOne(transfer.Source), HasOne(transfer.Destination));
+        return source || destination ? new LinkPasswords(source ? transfer.Source : null, destination ? transfer.Destination : null) : null;
     }
 
     /// <summary>A transfer as it's shown and kept: its links, and what it says went wrong, without the passwords.</summary>
     public TransferInfo Hide(TransferInfo transfer) => transfer with
     {
-        Reference = Without(transfer.Reference),
+        Source = Without(transfer.Source),
         Destination = Without(transfer.Destination),
         Error = Hide(transfer.Error),
         Progress = transfer.Progress.Error == null ? transfer.Progress : transfer.Progress with { Error = Hide(transfer.Progress.Error) }
@@ -40,7 +40,7 @@ internal sealed record LinkPasswords(Uri? Reference, Uri? Destination)
     };
 
     // A link is written in a message as it was typed, or as Uri writes it, with some of its escapes undone
-    private string Hide(string text) => new[] { Reference, Destination }.OfType<Uri>()
+    private string Hide(string text) => new[] { Source, Destination }.OfType<Uri>()
         .SelectMany(link => new[] { link.UserInfo, link.GetComponents(UriComponents.UserInfo, UriFormat.SafeUnescaped), Uri.UnescapeDataString(link.UserInfo) })
         .Aggregate(text, (hidden, signIn) => hidden.Replace(signIn + "@", "", StringComparison.Ordinal));
 

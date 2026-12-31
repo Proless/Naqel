@@ -53,9 +53,9 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
     /// <summary>What the user is told of an event, if anything.</summary>
     public static (string Title, string Message)? NotificationOf(NaqelEvent @event) => @event switch
     {
-        TransferChanged { Kind: TransferEventKind.Completed } changed => (Localizer.Format("notifications.completed"), changed.Transfer.Title ?? NameOf(changed.Transfer.Reference)),
+        TransferChanged { Kind: TransferEventKind.Completed } changed => (Localizer.Format("notifications.completed"), changed.Transfer.Title ?? NameOf(changed.Transfer.Source)),
         TransferChanged { Kind: TransferEventKind.Failed } changed => (Localizer.Format("notifications.failed"),
-            Localizer.Format("notifications.failedWhy", ("name", changed.Transfer.Title ?? NameOf(changed.Transfer.Reference)), ("problem", changed.Transfer.Error?.Message ?? ""))),
+            Localizer.Format("notifications.failedWhy", ("name", changed.Transfer.Title ?? NameOf(changed.Transfer.Source)), ("problem", changed.Transfer.Error?.Message ?? ""))),
         PromptOpened opened => (Localizer.Format("notifications.prompt"), opened.Prompt.Request.Title),
         _ => null
     };

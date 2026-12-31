@@ -95,7 +95,7 @@ echo "BitTorrent, WebDAV, SFTP, SMB, ntfy, Gotify, Webhook, yt-dlp and Real-Debr
 
 # A magnet link goes to BitTorrent, into the default location; it's removed before it finds any peers
 magnet='magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=smoke'
-torrent="$(curl "${api[@]}" -X POST "$base/api/v1/transfers" -d "{\"reference\":\"$magnet\"}" | json 'v["engine"]+" "+v["id"]')"
+torrent="$(curl "${api[@]}" -X POST "$base/api/v1/transfers" -d "{\"source\":\"$magnet\"}" | json 'v["engine"]+" "+v["id"]')"
 [ "${torrent%% *}" = bittorrent ] || fail "the magnet link didn't go to BitTorrent: $torrent"
 curl "${api[@]}" -X DELETE "$base/api/v1/transfers/${torrent#* }" >/dev/null || fail "the magnet link's transfer couldn't be removed"
 echo "a magnet link went to BitTorrent"
@@ -106,7 +106,7 @@ case "$video" in *"ytdlp* "*naqel) ;; *) fail "yt-dlp isn't an engine for any li
 echo "yt-dlp is an engine for any link: $video"
 
 # No destination: the default location
-transfer="$(curl "${api[@]}" -X POST "$base/api/v1/transfers" -d '{"reference":"http://localhost:8080/api/openapi/v1.json"}' | json 'v["id"]')"
+transfer="$(curl "${api[@]}" -X POST "$base/api/v1/transfers" -d '{"source":"http://localhost:8080/api/openapi/v1.json"}' | json 'v["id"]')"
 for _ in $(seq 1 60); do
     state="$(curl "${api[@]}" "$base/api/v1/transfers/$transfer" | json 'v["state"]')"
     [ "$state" = Completed ] && break

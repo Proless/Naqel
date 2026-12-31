@@ -7,7 +7,7 @@ test.use({ baseURL: servers.actions })
 /** A download that takes about 40 s, at 50 KB/s, so it can be paused and resumed while it runs */
 async function slowTransfer(request: APIRequestContext, labels: string[] = []): Promise<string> {
   const added = await request.post('/api/v1/transfers', {
-    data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', limits: { maxBytesPerSecond: 50_000 }, labels },
+    data: { source: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', limits: { maxBytesPerSecond: 50_000 }, labels },
   })
   expect(added.status()).toBe(201)
   return ((await added.json()) as { id: string }).id

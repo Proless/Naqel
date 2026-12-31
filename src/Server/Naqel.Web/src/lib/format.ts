@@ -140,7 +140,7 @@ export function magnetText(link: string): string {
  * are in, such as a playlist's, or what it was called as it was added, such as a playlist's video, or what its link says: a
  * magnet link's own name, or the last part of another.
  */
-export function transferName(transfer: Pick<TransferInfo, 'reference' | 'progress'> & Partial<Pick<TransferInfo, 'title'>>): string {
+export function transferName(transfer: Pick<TransferInfo, 'source' | 'progress'> & Partial<Pick<TransferInfo, 'title'>>): string {
   const files = transfer.progress.files
   if (files.length === 1) {
     return files[0]!.name
@@ -157,15 +157,15 @@ export function transferName(transfer: Pick<TransferInfo, 'reference' | 'progres
     return transfer.title
   }
   try {
-    const url = new URL(transfer.reference)
-    if (isMagnet(transfer.reference)) {
-      return url.searchParams.get('dn')?.trim() || magnetText(transfer.reference)
+    const url = new URL(transfer.source)
+    if (isMagnet(transfer.source)) {
+      return url.searchParams.get('dn')?.trim() || magnetText(transfer.source)
     }
     const path = decodeURIComponent(url.pathname.replace(/\/+$/, ''))
     const name = path.slice(path.lastIndexOf('/') + 1)
-    return name || url.host || transfer.reference
+    return name || url.host || transfer.source
   } catch {
-    return transfer.reference
+    return transfer.source
   }
 }
 

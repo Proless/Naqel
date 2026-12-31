@@ -53,9 +53,9 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
     /// <summary>Where its transfers' content comes from, when it says.</summary>
     public Func<Uri, TransferHost?>? Hosts { get; init; }
 
-    public TransferHost? HostOf(Uri reference) => Hosts?.Invoke(reference);
+    public TransferHost? HostOf(Uri source) => Hosts?.Invoke(source);
 
-    public bool CanHandle(Uri reference) => reference.Scheme == scheme && (Handles?.Invoke(reference) ?? true);
+    public bool CanHandle(Uri source) => source.Scheme == scheme && (Handles?.Invoke(source) ?? true);
 
     public StorageNeeds Needs { get; set; }
 

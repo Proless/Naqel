@@ -13,7 +13,7 @@ const namesIn = async (request: APIRequestContext, path = '', location = 'e2e-fi
 
 /** Saves the test file into a folder of the location the tests tidy up. */
 async function save(request: APIRequestContext, folder: string, limits?: { maxBytesPerSecond: number }): Promise<string> {
-  const added = await request.post('/api/v1/transfers', { data: { reference: 'location://e2e-in/hello.bin', destination: `location://e2e-files/${folder}`, limits } })
+  const added = await request.post('/api/v1/transfers', { data: { source: 'location://e2e-in/hello.bin', destination: `location://e2e-files/${folder}`, limits } })
   expect(added.status()).toBe(201)
   const { id } = (await added.json()) as Transfer
   if (!limits) await expect.poll(async () => (await transferOf(request, id)).state, { timeout: 15_000 }).toBe('Completed')

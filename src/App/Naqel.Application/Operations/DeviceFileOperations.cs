@@ -58,7 +58,7 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
         var old = _all.Values.Where(files => time.GetUtcNow() - files.AddedAt > WithoutTransfer).ToList();
         if (old.Count > 0)
         {
-            var used = manager().Transfers.Select(transfer => FilesOf(transfer.Reference)).OfType<DeviceStorage>().ToHashSet();
+            var used = manager().Transfers.Select(transfer => FilesOf(transfer.Source)).OfType<DeviceStorage>().ToHashSet();
             old.Where(files => !used.Contains(files)).ToList().ForEach(Forget);
         }
     }
@@ -164,7 +164,7 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
     /// <inheritdoc />
     public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken)
     {
-        if (transferEvent.Kind == TransferEventKind.Removed && FilesOf(transferEvent.Transfer.Reference) is { } files && !manager().Transfers.Any(transfer => FilesOf(transfer.Reference) == files))
+        if (transferEvent.Kind == TransferEventKind.Removed && FilesOf(transferEvent.Transfer.Source) is { } files && !manager().Transfers.Any(transfer => FilesOf(transfer.Source) == files))
         {
             Forget(files);
         }

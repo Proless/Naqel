@@ -6,9 +6,9 @@ using Naqel.Storage;
 namespace Naqel.Manager;
 
 /// <summary>
-/// Naqel's own engine: a transfer resolves its reference with the source resolvers into one or more files, and moves each
+/// Naqel's own engine: a transfer resolves its source with the source resolvers into one or more files, and moves each
 /// to the target the destination resolves to, as a <see cref="TransferOperation"/>, with everything the transfer engine
-/// does. It handles every reference its resolvers handle, so it goes after engines for particular protocols.
+/// does. It handles every source its resolvers handle, so it goes after engines for particular protocols.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
@@ -160,39 +160,39 @@ public sealed class NaqelEngine : ITransferEngine
         });
 
     /// <summary>
-    /// The plugins a transfer's current or last run used: those whose resolvers resolved its reference or destination, and
+    /// The plugins a transfer's current or last run used: those whose resolvers resolved its source or destination, and
     /// whose code made its sources, targets and storages (see <see cref="PluginHost.OwnerOf"/>).
     /// </summary>
     public IReadOnlyCollection<string> PluginsUsedBy(string transferId) =>
         _transfers.TryGetValue(transferId, out var transfer) ? transfer.UsedPlugins : [];
 
     /// <inheritdoc />
-    public bool CanHandle(Uri reference) => reference != null && SourceResolvers.Any(resolver => resolver.Takes(reference));
+    public bool CanHandle(Uri source) => source != null && SourceResolvers.Any(resolver => resolver.Takes(source));
 
     /// <inheritdoc />
-    public TransferHost? HostOf(Uri reference) =>
-        Array.Find(_resolvers.Sources, resolver => resolver.Takes(reference)) is ISiteHost site
-            ? PluginGuard.Ask(site, nameof(ISiteHost.HostOf), () => site.HostOf(reference), otherwise: null) : null;
+    public TransferHost? HostOf(Uri source) =>
+        Array.Find(_resolvers.Sources, resolver => resolver.Takes(source)) is ISiteHost site
+            ? PluginGuard.Ask(site, nameof(ISiteHost.HostOf), () => site.HostOf(source), otherwise: null) : null;
 
     /// <inheritdoc />
     /// <remarks>
     /// A site's link shows what resolving it says, a file's name and size or a folder's files, and asks nothing more of
     /// the files themselves. There's no transfer yet, so its resolver has no <see cref="TransferContext"/> to ask the user through.
     /// </remarks>
-    public async Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    public async Task<PluginView?> InspectAsync(Uri source, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(source);
         var resolvers = _resolvers;
-        return Array.Find(resolvers.Sources, resolver => resolver.Takes(reference)) is { } resolver && resolvers.Shown.Contains(resolver)
-            ? await ViewOfAsync(reference, resolvers.Sources, cancellationToken).ConfigureAwait(false)
+        return Array.Find(resolvers.Sources, resolver => resolver.Takes(source)) is { } resolver && resolvers.Shown.Contains(resolver)
+            ? await ViewOfAsync(source, resolvers.Sources, cancellationToken).ConfigureAwait(false)
             : null;
     }
 
     /// <summary>What a link holds as the resolver chosen for it says.</summary>
-    internal Task<PluginView?> InspectWithAsync(ISourceResolver sources, Uri reference, CancellationToken cancellationToken) => ViewOfAsync(reference, [sources], cancellationToken);
+    internal Task<PluginView?> InspectWithAsync(ISourceResolver sources, Uri source, CancellationToken cancellationToken) => ViewOfAsync(source, [sources], cancellationToken);
 
-    private Task<PluginView?> ViewOfAsync(Uri reference, IReadOnlyList<ISourceResolver> sources, CancellationToken cancellationToken) =>
-        LinkFiles.ViewOfAsync(Resolve.SourcesAsync(reference, Guarded(sources), ResolveContext.Default.With(Reader), cancellationToken: cancellationToken), cancellationToken);
+    private Task<PluginView?> ViewOfAsync(Uri source, IReadOnlyList<ISourceResolver> sources, CancellationToken cancellationToken) =>
+        LinkFiles.ViewOfAsync(Resolve.SourcesAsync(source, Guarded(sources), ResolveContext.Default.With(Reader), cancellationToken: cancellationToken), cancellationToken);
 
     /// <inheritdoc />
     public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)

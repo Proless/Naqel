@@ -75,7 +75,7 @@ for (const [name, screen] of Object.entries(screens)) {
   test(`${name}: nothing axe finds, in light and dark, wide and on a phone`, async ({ page }) => {
     await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: screen.transfers ?? galleryTransfers() }))
     await page.route('**/api/v1/transfers/speed', (route) => route.fulfill({ json: speeds() }))
-    await page.route('**/api/v1/transfers/inspect', (route) => route.fulfill({ json: (route.request().postDataJSON() as { reference: string }).reference.includes('video') ? video : { resolver: 'naqel', view: null } }))
+    await page.route('**/api/v1/transfers/inspect', (route) => route.fulfill({ json: (route.request().postDataJSON() as { source: string }).source.includes('video') ? video : { resolver: 'naqel', view: null } }))
     await page.route('**/api/v1/locations/downloads/items*', (route) => route.fulfill({ json: files }))
     await page.route('**/api/v1/locations/downloads/trash', (route) => route.fulfill({ json: trash }))
     await page.route('**/api/v1/prompts', (route) => route.fulfill({ json: screen.prompts ?? [] }))

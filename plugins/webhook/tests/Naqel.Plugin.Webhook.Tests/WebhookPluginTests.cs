@@ -24,7 +24,7 @@ public sealed class WebhookPluginTests : IDisposable
           "transfer": {
             "id": "3f2a9c1e5b7d4e8a9c0b1d2e3f4a5b6c",
             "name": "Große Datei.iso",
-            "reference": "https://example.com/files/Gro%C3%9Fe%20Datei.iso",
+            "source": "https://example.com/files/Gro%C3%9Fe%20Datei.iso",
             "destination": "location://downloads/",
             "engine": "naqel",
             "state": "Failed",
@@ -201,8 +201,8 @@ public sealed class WebhookPluginTests : IDisposable
 
         await notifier.OnEventAsync(Completed(), Token);
         await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { Progress = new TransferSnapshot { Files = [new TransferFile("a/one.txt", "one.txt", 1, 1, true)] } } }, Token);
-        await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { Reference = new Uri("https://example.com/") } }, Token);
-        await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { Reference = new Uri("location://downloads/folder/") } }, Token);
+        await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { Source = new Uri("https://example.com/") } }, Token);
+        await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { Source = new Uri("location://downloads/folder/") } }, Token);
         await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { GivenTitle = "A song" } }, Token);
 
         Assert.Equal(["Große Datei.iso", "one.txt", "example.com", "folder", "A song"], _services.Requests.Select(request => request.Body.GetProperty("transfer").GetProperty("name").GetString()));

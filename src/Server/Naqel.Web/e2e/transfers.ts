@@ -8,10 +8,10 @@ const file = (name: string, length: number | null, transferred: number) => ({
   parts: [],
 })
 
-export function transfer(id: string, state: string, reference: string, name: string, transferred: number, total: number | null, rate = 0, extra = {}) {
+export function transfer(id: string, state: string, source: string, name: string, transferred: number, total: number | null, rate = 0, extra = {}) {
   return {
     id,
-    reference,
+    source,
     destination: 'location://downloads/',
     engine: 'naqel',
     resolver: 'naqel',

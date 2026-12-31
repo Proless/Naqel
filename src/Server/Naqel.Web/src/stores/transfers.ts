@@ -38,8 +38,8 @@ export const useTransfers = defineStore('transfers', () => {
    * settings where it has any; says for each, in their order, whether it was added, or why not. Stopped by the signal before that step, it adds none.
    */
   async function addAll(transfers: NewTransfer[], { writeMode, labels }: AddOptions = {}, signal?: AbortSignal): Promise<Added[]> {
-    const body = transfers.map(({ reference, destination, folder, title, settings, resolver, move }) => ({
-      reference,
+    const body = transfers.map(({ source, destination, folder, title, settings, resolver, move }) => ({
+      source,
       destination,
       folder,
       title,

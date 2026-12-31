@@ -16,15 +16,15 @@ namespace Naqel.Application;
 internal sealed class DestinationRules(AppSettingsStore settings, Destinations destinations, Func<ITransferEngine, Uri, bool> canSave, TimeProvider time) : ITransferPlacement
 {
     public Uri? Place(TransferInfo transfer, ITransferEngine engine, TransferContent content) =>
-        Find(transfer.Reference, engine, transfer.Labels, content) is { } destination ? Destinations.FolderIn(destination, transfer.Folder) : null;
+        Find(transfer.Source, engine, transfer.Labels, content) is { } destination ? Destinations.FolderIn(destination, transfer.Folder) : null;
 
     /// <summary>
     /// Where the first rule for a transfer says it goes, or <c>null</c> where there's none; a rule for a type of file isn't for a
     /// transfer whose <paramref name="content"/> isn't known yet.
     /// </summary>
-    public Uri? Find(Uri reference, ITransferEngine engine, IReadOnlyCollection<string> labels, TransferContent? content)
+    public Uri? Find(Uri source, ITransferEngine engine, IReadOnlyCollection<string> labels, TransferContent? content)
     {
-        var sites = SitesOf(reference, engine);
+        var sites = SitesOf(source, engine);
         var type = content == null ? null : FileTypes.Of(content.Files);
         foreach (var rule in settings.Current.Rules.Where(rule => rule.Enabled))
         {
@@ -94,10 +94,10 @@ internal sealed class DestinationRules(AppSettingsStore settings, Destinations d
 
     // The sites a link is from: as an engine for sites names it, such as youtube.com for youtu.be, then by its own host.
     // Naqel's own engine says only who fetches a file host's files. None for this side's own files.
-    private static List<string> SitesOf(Uri reference, ITransferEngine engine)
+    private static List<string> SitesOf(Uri source, ITransferEngine engine)
     {
-        var host = reference.IsFile || reference.Scheme == StorageLocations.Scheme ? "" : reference.IdnHost;
-        List<string?> sites = [engine is NaqelEngine ? null : engine.HostOf(reference)?.Name, WithoutWww(host.ToLowerInvariant())];
+        var host = source.IsFile || source.Scheme == StorageLocations.Scheme ? "" : source.IdnHost;
+        List<string?> sites = [engine is NaqelEngine ? null : engine.HostOf(source)?.Name, WithoutWww(host.ToLowerInvariant())];
         return [.. sites.OfType<string>().Where(site => site.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 

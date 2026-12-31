@@ -51,7 +51,7 @@ describe('the files this page sends', () => {
     expect(await files.announce(entry())).toEqual(['location://device-000000000000/a.txt'])
     await vi.waitFor(() => expect(sent()).toEqual([[0, 4], [4, 6]]))
 
-    const transfer = { id: '1', reference: 'location://device-000000000000/a.txt', state: 'Transferring' } as unknown as TransferInfo
+    const transfer = { id: '1', source: 'location://device-000000000000/a.txt', state: 'Transferring' } as unknown as TransferInfo
     useTransfers().reset([transfer])
     const closing = () => !dispatchEvent(new Event('beforeunload', { cancelable: true }))
     expect(closing()).toBe(true)

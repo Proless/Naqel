@@ -84,11 +84,11 @@ internal sealed class WebsiteAccounts(Firefox firefox, TimeProvider time) : IAcc
 
     /// <inheritdoc />
     /// <remarks>It asks again, saying why, until what's typed is a sign-in, or the user declines.</remarks>
-    public async Task<AccountInfo> SignInAsync(Uri? reference, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
+    public async Task<AccountInfo> SignInAsync(Uri? link, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(prompt);
         ArgumentNullException.ThrowIfNull(secrets);
-        var typed = reference == null ? null : (reference.Scheme == Uri.UriSchemeHttp ? Http : "") + WebsiteSignIn.SiteOf(reference.IdnHost);
+        var typed = link == null ? null : (link.Scheme == Uri.UriSchemeHttp ? Http : "") + WebsiteSignIn.SiteOf(link.IdnHost);
         string? method = null;
         Problem? problem = null;
         while (true)

@@ -53,15 +53,15 @@ internal sealed class TransferMove : IAsyncDisposable
     /// isn't completed uses it</exception>
     public static async Task<TransferMove> BeginAsync(EngineHost host, TransferRequest request, CancellationToken token)
     {
-        if (!TryLocate(host, request.Reference, out var from, out var root) || from is not IStorageDelete deletes || root.Length == 0)
+        if (!TryLocate(host, request.Source, out var from, out var root) || from is not IStorageDelete deletes || root.Length == 0)
         {
-            throw new TransferException($"Files can't be moved from {request.Reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+            throw new TransferException($"Files can't be moved from {request.Source}", TransferErrorKind.Unsupported, side: TransferSide.Source);
         }
         if (!TryLocate(host, request.Destination, out var to, out var within))
         {
             throw new TransferException($"Files can't be moved to {request.Destination}", TransferErrorKind.Unsupported, side: TransferSide.Target);
         }
-        var planned = new ItemMove(request.Reference.Host, root, within) { ToLocation = request.Destination.Host == request.Reference.Host ? null : request.Destination.Host };
+        var planned = new ItemMove(request.Source.Host, root, within) { ToLocation = request.Destination.Host == request.Source.Host ? null : request.Destination.Host };
         try
         {
             return new TransferMove(request.TransferId, host.State, (from, deletes, root), (to, within), await host.Moves.HoldAsync(request.TransferId, planned, token).ConfigureAwait(false));

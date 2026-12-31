@@ -212,7 +212,7 @@ internal sealed class Torrents : ITransferObserver
         {
             await ForgetAsync(transfer.Id, cancellationToken).ConfigureAwait(false);
         }
-        else if (transferEvent.Kind == TransferEventKind.Added && IdOf(transfer.Reference) is { } id)
+        else if (transferEvent.Kind == TransferEventKind.Added && IdOf(transfer.Source) is { } id)
         {
             // It may wait in the queue for long, and the user take the torrent out of the account meanwhile
             var (torrent, info) = await _api.FindTorrentAsync(id, cancellationToken).ConfigureAwait(false);

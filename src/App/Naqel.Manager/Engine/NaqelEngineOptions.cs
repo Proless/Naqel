@@ -8,7 +8,7 @@ namespace Naqel.Manager;
 public sealed class NaqelEngineOptions
 {
     /// <summary>
-    /// The resolvers that turn a transfer's reference into sources, in order. The engine handles every reference one of
+    /// The resolvers that find what's behind a transfer's source, in order. The engine handles every source one of
     /// them handles.
     /// </summary>
     public IList<ISourceResolver> SourceResolvers { get; } = new List<ISourceResolver>();

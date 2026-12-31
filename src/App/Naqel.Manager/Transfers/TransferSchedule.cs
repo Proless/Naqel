@@ -142,18 +142,18 @@ internal sealed class TransferSchedule(TransferTable transfers, ResolverCatalog 
     // Each location asked once for all of the transfers, as thousands can use the same
     private async Task<TransferError?> MissingAsync(ManagedTransfer transfer, Dictionary<string, TransferError?> asked, bool fresh)
     {
-        foreach (var reference in new[] { transfer.Info.Destination, transfer.Info.Reference })
+        foreach (var end in new[] { transfer.Info.Destination, transfer.Info.Source })
         {
-            if (!locations.CanResolve(reference))
+            if (!locations.CanResolve(end))
             {
                 continue;
             }
-            if (!asked.TryGetValue(reference.Host, out var missing))
+            if (!asked.TryGetValue(end.Host, out var missing))
             {
-                asked[reference.Host] = missing = await locations.MissingAsync(reference, fresh, transfers.Shutdown).ConfigureAwait(false);
+                asked[end.Host] = missing = await locations.MissingAsync(end, fresh, transfers.Shutdown).ConfigureAwait(false);
             }
             // What it's from isn't needed anymore once all of it is in its work folder
-            if (missing != null && (reference == transfer.Info.Destination || !await HasCollectedAsync(transfer).ConfigureAwait(false)))
+            if (missing != null && (end == transfer.Info.Destination || !await HasCollectedAsync(transfer).ConfigureAwait(false)))
             {
                 return missing;
             }
@@ -248,10 +248,10 @@ internal sealed class TransferSchedule(TransferTable transfers, ResolverCatalog 
     // and a link without one, such as a magnet link
     private static TransferHost? HostOf(ManagedTransfer transfer, IReadOnlyList<CatalogResolver> known)
     {
-        var reference = transfer.Info.Reference;
+        var source = transfer.Info.Source;
         try
         {
-            if (transfer.Engine != null && known.FirstOrDefault(resolver => resolver.Name == transfer.Info.Resolver)?.HostOf(reference) is { Name.Length: > 0 } host)
+            if (transfer.Engine != null && known.FirstOrDefault(resolver => resolver.Name == transfer.Info.Resolver)?.HostOf(source) is { Name.Length: > 0 } host)
             {
                 return host;
             }
@@ -262,7 +262,7 @@ internal sealed class TransferSchedule(TransferTable transfers, ResolverCatalog 
         {
             // The link's own, then
         }
-        if (!reference.IsAbsoluteUri || reference.IsFile || reference.Scheme == StorageLocations.Scheme || reference.IdnHost is not { Length: > 0 } name)
+        if (!source.IsAbsoluteUri || source.IsFile || source.Scheme == StorageLocations.Scheme || source.IdnHost is not { Length: > 0 } name)
         {
             return null;
         }

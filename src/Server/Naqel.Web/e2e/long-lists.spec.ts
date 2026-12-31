@@ -21,7 +21,7 @@ test.beforeEach(async ({ request }) => {
 test('several transfers are selected, paused, resumed and removed together', async ({ page, request }) => {
   // Slow enough to still run at the end; three at a time, as the settings have it
   const added = await request.post('/api/v1/transfers/batch', {
-    data: Array.from({ length: 6 }, () => ({ reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', limits: { maxBytesPerSecond: 50_000 } })),
+    data: Array.from({ length: 6 }, () => ({ source: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', limits: { maxBytesPerSecond: 50_000 } })),
   })
   expect(added.ok()).toBeTruthy()
   const states = async () => (await list(request)).map(({ state }) => (state === 'Paused' || state === 'Queued' ? state : 'Running'))

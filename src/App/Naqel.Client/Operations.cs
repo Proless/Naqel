@@ -163,8 +163,8 @@ internal sealed class AccountOperations(ServerApi api) : IAccountOperations
     public Task<IReadOnlyList<ServiceInfo>> ListServicesAsync(CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<ServiceInfo>>("accounts/services", cancellationToken);
 
-    public Task<AccountInfo> SignInAsync(string service, Uri? reference = null, CancellationToken cancellationToken = default) =>
-        api.SendAsync<AccountInfo>(HttpMethod.Post, $"accounts/{Segment(service)}", new { reference }, cancellationToken);
+    public Task<AccountInfo> SignInAsync(string service, Uri? link = null, CancellationToken cancellationToken = default) =>
+        api.SendAsync<AccountInfo>(HttpMethod.Post, $"accounts/{Segment(service)}", new { link }, cancellationToken);
 
     public Task SignOutAsync(string service, string accountId, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"accounts/{Segment(service)}/{Segment(accountId)}", cancellationToken);

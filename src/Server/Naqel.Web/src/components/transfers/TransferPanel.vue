@@ -138,9 +138,9 @@ watch(
   [() => props.transfer.id, isStuck, () => props.transfer.resolver],
   async () => {
     others.value = []
-    const { id, reference, resolver } = props.transfer
+    const { id, source, resolver } = props.transfer
     if (!isStuck.value) return
-    const names = (await resolvers.find([reference]).catch(() => []))[0]?.names ?? []
+    const names = (await resolvers.find([source]).catch(() => []))[0]?.names ?? []
     if (props.transfer.id === id) others.value = names.filter((each) => each !== resolver)
   },
   { immediate: true },
@@ -265,7 +265,7 @@ const links = computed(() =>
       <dl class="facts">
         <div class="facts__fact facts__fact--wide">
           <dt>{{ t('transfers.details.from') }}</dt>
-          <dd class="shortened line-clamp-3" dir="auto" :title="transfer.reference" data-testid="from">{{ isMagnet(transfer.reference) ? magnetText(transfer.reference) : transfer.reference }}</dd>
+          <dd class="shortened line-clamp-3" dir="auto" :title="transfer.source" data-testid="from">{{ isMagnet(transfer.source) ? magnetText(transfer.source) : transfer.source }}</dd>
         </div>
         <div class="facts__fact facts__fact--wide">
           <dt>{{ t('transfers.details.to') }}</dt>

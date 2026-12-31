@@ -157,8 +157,8 @@ public sealed record TransferFailure(string TransferId, NaqelError Error);
 /// <summary>
 /// A link to look at before a transfer is added for it.
 /// </summary>
-/// <param name="Reference">The link</param>
-public sealed record InspectLinkRequest(Uri Reference)
+/// <param name="Source">The link</param>
+public sealed record InspectLinkRequest(Uri Source)
 {
     /// <summary>
     /// The name of the resolver to look at it, as in <see cref="AddTransferRequest.Resolver"/>; <c>null</c> for the first that
@@ -200,8 +200,8 @@ public sealed record TransferView(PluginView? View);
 /// <summary>
 /// A transfer to add.
 /// </summary>
-/// <param name="Reference">What to transfer, such as a link</param>
-public sealed record AddTransferRequest(Uri Reference)
+/// <param name="Source">What to transfer, such as a link</param>
+public sealed record AddTransferRequest(Uri Source)
 {
     /// <summary>
     /// Where to put it, such as <c>location://downloads/</c>, or <c>null</c> for where the user's rules say
@@ -216,7 +216,7 @@ public sealed record AddTransferRequest(Uri Reference)
     public string Folder { get; init; } = "";
 
     /// <summary>
-    /// Whether to move what <see cref="Reference"/> leads to, a file or folder in a location, to <see cref="Destination"/>, in
+    /// Whether to move what <see cref="Source"/> leads to, a file or folder in a location, to <see cref="Destination"/>, in
     /// the same location or another, rather than copy it: each original is deleted once its copy is there and was compared with
     /// it. Removing the transfer never deletes what it moved.
     /// </summary>

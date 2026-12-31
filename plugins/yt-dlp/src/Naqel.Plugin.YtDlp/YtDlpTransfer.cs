@@ -266,7 +266,7 @@ internal sealed class YtDlpTransfer : IEngineTransfer, IDisposable
 
     private async Task<TransferError> SignInNeededAsync(Exception exception)
     {
-        var (key, english) = await _engine.SignInErrorAsync(_request.Reference, CancellationToken.None).ConfigureAwait(false);
+        var (key, english) = await _engine.SignInErrorAsync(_request.Source, CancellationToken.None).ConfigureAwait(false);
         return TransferError.From(exception) with
         {
             Message = english.Replace("{reason}", exception.Message, StringComparison.Ordinal),
@@ -282,7 +282,7 @@ internal sealed class YtDlpTransfer : IEngineTransfer, IDisposable
         {
             return started;
         }
-        var preset = _engine.PresetOf(_request.Reference, _request.Settings);
+        var preset = _engine.PresetOf(_request.Source, _request.Settings);
         await Host.State.SetAsync(Id, PresetKey, JsonSerializer.Serialize(preset), cancellationToken).ConfigureAwait(false);
         return preset;
     }
@@ -304,7 +304,7 @@ internal sealed class YtDlpTransfer : IEngineTransfer, IDisposable
 
         // The video, with its picture, and its qualities, each with how big it is
         var connection = ExtraOptions.Parse(preset.With(_request.Settings).Options).Connection;
-        var description = await _engine.DescribeAsync(_request.Reference, Playlist, connection, cancellationToken).ConfigureAwait(false);
+        var description = await _engine.DescribeAsync(_request.Source, Playlist, connection, cancellationToken).ConfigureAwait(false);
         var (image, type) = description.Thumbnail is { } thumbnail ? await _engine.ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
         var prompt = new PromptRequest(PromptKey, "Choose a quality", new PluginView
         {
@@ -352,8 +352,8 @@ internal sealed class YtDlpTransfer : IEngineTransfer, IDisposable
             return Saved;
         }
 
-        var many = YouTube.Is(_request.Reference) && _engine.IsOneOfMany();
-        var playlist = PlaylistChoices.Of(_request.Reference, _request.Settings, Playlist, _engine.IsEasy, many);
+        var many = YouTube.Is(_request.Source) && _engine.IsOneOfMany();
+        var playlist = PlaylistChoices.Of(_request.Source, _request.Settings, Playlist, _engine.IsEasy, many);
         Report(TransferStatus.Transferring);
         // Saving goes on beside yt-dlp, which is at the next video meanwhile
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

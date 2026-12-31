@@ -44,7 +44,7 @@ export function useTransfer(source: () => TransferInfo) {
   const group = computed(() => groupOf(transfer.value))
   const type = computed(() => typeOf(transfer.value))
   // One whose link names no place, such as a magnet link, is from what gets at it, such as BitTorrent
-  const from = computed(() => placeText(transfer.value.reference) || resolvers.titleOf(transfer.value.resolver))
+  const from = computed(() => placeText(transfer.value.source) || resolvers.titleOf(transfer.value.resolver))
   const to = computed(() => placeText(transfer.value.destination))
   const pluginId = computed(() => engines.pluginOf(transfer.value.engine))
   // What its engine says about it, such as a torrent's peers
@@ -112,7 +112,7 @@ export function useTransfer(source: () => TransferInfo) {
 
   /** Whether it waits for files of the user's device this page doesn't have, as it was loaded again, or is on another device. */
   const lost = computed(() => {
-    const id = deviceIdOf(transfer.value.reference)
+    const id = deviceIdOf(transfer.value.source)
     return id !== null && lacksDevice(transfer.value) && !deviceFiles.has(id)
   })
   const needsAccount = computed(() => actions.serviceFor(transfer.value) !== null)
@@ -123,7 +123,7 @@ export function useTransfer(source: () => TransferInfo) {
     if (needsAccount.value) return { label: t('transfers.row.signIn'), icon: 'i-lucide-log-in', needed: true, run: () => void actions.signIn(one) }
     if (state === 'Failed') return { label: t('transfers.row.retry'), icon: 'i-lucide-rotate-cw', needed: true, run: () => void actions.resume(one) }
     if (lost.value) {
-      const isFolder = transfer.value.reference.endsWith('/')
+      const isFolder = transfer.value.source.endsWith('/')
       return { label: isFolder ? t('transfers.row.chooseFolder') : t('transfers.row.chooseFile'), icon: 'i-lucide-file-up', needed: true, run: () => void actions.chooseAgain(transfer.value) }
     }
     if (held.value) return { label: t('transfers.row.retryNow'), icon: 'i-lucide-rotate-cw', needed: false, run: () => void actions.resume(one) }

@@ -15,18 +15,18 @@ const { t } = useI18n()
 const name = computed(() => props.title || nameOf(props.item))
 const type = computed(() => typeLooks[draft.typeFor(props.item)])
 // Of a folder where it's in too, not itself
-const from = computed(() => placeText(props.item.file ? props.item.reference.replace(/\/$/, '') : props.item.reference))
+const from = computed(() => placeText(props.item.file ? props.item.source.replace(/\/$/, '') : props.item.source))
 const size = computed(() => draft.sizeOf(props.item))
 // Not twice, where its resolver said the same as it looked at it
-const problem = computed(() => (props.item.problem?.error === draft.stateOf(props.item.reference)?.error ? undefined : props.item.problem?.error))
+const problem = computed(() => (props.item.problem?.error === draft.stateOf(props.item.source)?.error ? undefined : props.item.problem?.error))
 </script>
 
 <template>
-  <li class="item" :data-reference="item.reference" :aria-busy="busy">
+  <li class="item" :data-source="item.source" :aria-busy="busy">
     <img v-if="image" :src="image" alt="" class="item__image" />
     <span v-else class="item__tile" aria-hidden="true"><UIcon :name="iconFor(item)" /></span>
     <div class="item__what">
-      <p class="item__name" :title="item.file && item.device ? name : item.reference"><bdi>{{ name }}</bdi></p>
+      <p class="item__name" :title="item.file && item.device ? name : item.source"><bdi>{{ name }}</bdi></p>
       <div class="item__about">
         <span class="item__type"><UIcon :name="type.icon" aria-hidden="true" />{{ type.label }}</span>
         <span v-if="from" class="item__from"><bdi>{{ from }}</bdi></span>
@@ -35,7 +35,7 @@ const problem = computed(() => (props.item.problem?.error === draft.stateOf(prop
       </div>
     </div>
     <span v-if="size !== null" class="item__size">{{ bytes(size) }}</span>
-    <AppButton kind="quiet" square icon="i-lucide-x" class="item__remove" :aria-label="t('transfers.adding.remove', { name })" @click="draft.remove(item.reference)" />
+    <AppButton kind="quiet" square icon="i-lucide-x" class="item__remove" :aria-label="t('transfers.adding.remove', { name })" @click="draft.remove(item.source)" />
     <div v-if="$slots.default || problem" class="item__more">
       <p v-if="problem" class="item__problem" role="alert">{{ problem }}</p>
       <slot />

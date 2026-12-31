@@ -22,8 +22,8 @@ public sealed record TransferHost(string Name)
 public interface ISiteHost
 {
     /// <summary>
-    /// Where a transfer for <paramref name="reference"/>, a link the resolver handles, gets its content from, or <c>null</c>
+    /// Where a transfer for <paramref name="source"/>, a link the resolver handles, gets its content from, or <c>null</c>
     /// for the host in the link. Asked whenever a queued transfer may start, so it's quick, without a request.
     /// </summary>
-    TransferHost? HostOf(Uri reference);
+    TransferHost? HostOf(Uri source);
 }

@@ -93,7 +93,7 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
             {
                 ["id"] = transfer.Id,
                 ["name"] = notification.Name,
-                ["reference"] = transfer.Reference.OriginalString,
+                ["source"] = transfer.Source.OriginalString,
                 ["destination"] = transfer.Destination.OriginalString,
                 ["engine"] = transfer.Engine,
                 ["state"] = transfer.State.ToString(),

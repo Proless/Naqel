@@ -42,7 +42,7 @@ public sealed class FakeTransfers : ITransfers
         var info = new TransferInfo
         {
             Id = string.Create(CultureInfo.InvariantCulture, $"added-{_added.Count}"),
-            Reference = transfer.Reference,
+            Source = transfer.Source,
             Destination = transfer.Destination ?? new Uri("location://downloads/"),
             Engine = transfer.Resolver ?? "naqel",
             Resolver = transfer.Resolver ?? "naqel",

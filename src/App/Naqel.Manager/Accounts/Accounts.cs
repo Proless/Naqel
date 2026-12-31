@@ -60,13 +60,13 @@ public sealed class Accounts : IAccounts
     /// an account again replaces it.
     /// </summary>
     /// <param name="service">The service</param>
-    /// <param name="reference">The link the account is for, such as a transfer's that failed for want of one, or <c>null</c></param>
+    /// <param name="link">The link the account is for, such as a transfer's that failed for want of one, or <c>null</c></param>
     /// <param name="cancellationToken">Stops signing in</param>
     /// <exception cref="KeyNotFoundException">No provider signs in to <paramref name="service"/></exception>
-    public async Task<AccountInfo> SignInAsync(string service, Uri? reference = null, CancellationToken cancellationToken = default)
+    public async Task<AccountInfo> SignInAsync(string service, Uri? link = null, CancellationToken cancellationToken = default)
     {
         var provider = ProviderOf(service);
-        var account = await provider.SignInAsync(reference, _prompts.About(service), id => SecretsOf(service, id), cancellationToken).ConfigureAwait(false);
+        var account = await provider.SignInAsync(link, _prompts.About(service), id => SecretsOf(service, id), cancellationToken).ConfigureAwait(false);
         if (account.Service != service)
         {
             throw new InvalidOperationException($"The provider for {service} signed in to an account of {account.Service}");

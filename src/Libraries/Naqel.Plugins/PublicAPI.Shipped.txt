@@ -77,7 +77,7 @@ Naqel.Plugins.IPluginSettings.GetValue(string! key) -> string?
 Naqel.Plugins.ITransferEngine
 Naqel.Plugins.ITransferEngine.AddAsync(Naqel.Plugins.TransferRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.IEngineTransfer!>!
 Naqel.Plugins.ITransferEngine.AttachAsync(Naqel.Plugins.TransferRequest! request, string! engineTransferId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.IEngineTransfer?>!
-Naqel.Plugins.ITransferEngine.CanHandle(System.Uri! reference) -> bool
+Naqel.Plugins.ITransferEngine.CanHandle(System.Uri! source) -> bool
 Naqel.Plugins.ITransferEngine.Capabilities.get -> Naqel.Plugins.EngineCapabilities!
 Naqel.Plugins.ITransferEngine.Name.get -> string!
 Naqel.Plugins.ITransferEngine.SetLimitsAsync(Naqel.Plugins.EngineLimits! limits, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
@@ -160,8 +160,8 @@ Naqel.Plugins.TransferInfo.Limits.get -> Naqel.Plugins.TransferLimits!
 Naqel.Plugins.TransferInfo.Limits.init -> void
 Naqel.Plugins.TransferInfo.Progress.get -> Naqel.Plugins.TransferSnapshot!
 Naqel.Plugins.TransferInfo.Progress.init -> void
-Naqel.Plugins.TransferInfo.Reference.get -> System.Uri!
-Naqel.Plugins.TransferInfo.Reference.init -> void
+Naqel.Plugins.TransferInfo.Source.get -> System.Uri!
+Naqel.Plugins.TransferInfo.Source.init -> void
 Naqel.Plugins.TransferInfo.State.get -> Naqel.Plugins.TransferStatus
 Naqel.Plugins.TransferInfo.State.init -> void
 Naqel.Plugins.TransferLimits
@@ -187,17 +187,17 @@ Naqel.Plugins.TransferPart.Transferred.get -> long
 Naqel.Plugins.TransferPart.Transferred.init -> void
 Naqel.Plugins.TransferRequest
 Naqel.Plugins.TransferRequest.<Clone>$() -> Naqel.Plugins.TransferRequest!
-Naqel.Plugins.TransferRequest.Deconstruct(out string! TransferId, out System.Uri! Reference, out System.Uri! Destination) -> void
+Naqel.Plugins.TransferRequest.Deconstruct(out string! TransferId, out System.Uri! Source, out System.Uri! Destination) -> void
 Naqel.Plugins.TransferRequest.Destination.get -> System.Uri!
 Naqel.Plugins.TransferRequest.Destination.init -> void
 Naqel.Plugins.TransferRequest.Equals(Naqel.Plugins.TransferRequest? other) -> bool
 Naqel.Plugins.TransferRequest.TransferId.get -> string!
 Naqel.Plugins.TransferRequest.TransferId.init -> void
-Naqel.Plugins.TransferRequest.TransferRequest(string! TransferId, System.Uri! Reference, System.Uri! Destination) -> void
+Naqel.Plugins.TransferRequest.TransferRequest(string! TransferId, System.Uri! Source, System.Uri! Destination) -> void
 Naqel.Plugins.TransferRequest.Limits.get -> Naqel.Plugins.TransferLimits!
 Naqel.Plugins.TransferRequest.Limits.init -> void
-Naqel.Plugins.TransferRequest.Reference.get -> System.Uri!
-Naqel.Plugins.TransferRequest.Reference.init -> void
+Naqel.Plugins.TransferRequest.Source.get -> System.Uri!
+Naqel.Plugins.TransferRequest.Source.init -> void
 Naqel.Plugins.TransferSnapshot
 Naqel.Plugins.TransferSnapshot.<Clone>$() -> Naqel.Plugins.TransferSnapshot!
 Naqel.Plugins.TransferSnapshot.ContentComplete.get -> bool

@@ -57,22 +57,22 @@ public sealed class CatalogResolver
     /// <summary>
     /// Whether it takes a transfer when it's chosen for it.
     /// </summary>
-    /// <param name="reference">The link</param>
+    /// <param name="source">The link</param>
     /// <param name="destination">Where it goes, or <c>null</c> while that isn't known, as before the rules said</param>
-    public bool CanHandle(Uri reference, Uri? destination = null) =>
-        (Added?.Sources?.Takes(reference) ?? PluginGuard.Ask(Engine, nameof(ITransferEngine.CanHandle), () => Engine.CanHandle(reference), otherwise: false))
+    public bool CanHandle(Uri source, Uri? destination = null) =>
+        (Added?.Sources?.Takes(source) ?? PluginGuard.Ask(Engine, nameof(ITransferEngine.CanHandle), () => Engine.CanHandle(source), otherwise: false))
         && (Added?.Targets == null || destination != null && Added.Targets.Takes(destination));
 
     /// <summary>Whether it takes a transfer while no resolver is chosen for it, when it's its turn.</summary>
-    public bool HandlesAutomatically(Uri reference, Uri? destination = null) => CanHandle(reference, destination)
-        && (Added?.HandlesAutomatically is not { } automatically || PluginGuard.Ask(automatically, nameof(TransferResolver.HandlesAutomatically), () => automatically(reference), otherwise: false));
+    public bool HandlesAutomatically(Uri source, Uri? destination = null) => CanHandle(source, destination)
+        && (Added?.HandlesAutomatically is not { } automatically || PluginGuard.Ask(automatically, nameof(TransferResolver.HandlesAutomatically), () => automatically(source), otherwise: false));
 
-    /// <summary>Where a transfer for <paramref name="reference"/> gets its content from, as it says.</summary>
-    internal TransferHost? HostOf(Uri reference) => Added?.Sources is { } sources
-        ? sources is ISiteHost site ? PluginGuard.Ask(site, nameof(ISiteHost.HostOf), () => site.HostOf(reference), otherwise: null) : null
-        : PluginGuard.Ask(Engine, nameof(ITransferEngine.HostOf), () => Engine.HostOf(reference), otherwise: null);
+    /// <summary>Where a transfer for <paramref name="source"/> gets its content from, as it says.</summary>
+    internal TransferHost? HostOf(Uri source) => Added?.Sources is { } sources
+        ? sources is ISiteHost site ? PluginGuard.Ask(site, nameof(ISiteHost.HostOf), () => site.HostOf(source), otherwise: null) : null
+        : PluginGuard.Ask(Engine, nameof(ITransferEngine.HostOf), () => Engine.HostOf(source), otherwise: null);
 
     /// <summary>What it finds at a link before a transfer is added for it (<see cref="ITransferEngine.InspectAsync"/>).</summary>
-    public Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
-        Added?.Sources is { } sources && Engine is NaqelEngine own ? own.InspectWithAsync(sources, reference, cancellationToken) : Engine.InspectAsync(reference, settings, cancellationToken);
+    public Task<PluginView?> InspectAsync(Uri source, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
+        Added?.Sources is { } sources && Engine is NaqelEngine own ? own.InspectWithAsync(sources, source, cancellationToken) : Engine.InspectAsync(source, settings, cancellationToken);
 }

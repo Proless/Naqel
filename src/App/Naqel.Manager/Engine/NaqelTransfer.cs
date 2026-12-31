@@ -9,7 +9,7 @@ using Naqel.Storage;
 namespace Naqel.Manager;
 
 /// <summary>
-/// One transfer of Naqel's own engine: resolves its reference, then moves its files one after another.
+/// One transfer of Naqel's own engine: resolves its source, then moves its files one after another.
 /// </summary>
 internal sealed class NaqelTransfer : IEngineTransfer
 {
@@ -81,7 +81,7 @@ internal sealed class NaqelTransfer : IEngineTransfer
     {
         var before = _links ?? [];
         // Where a location's file is on its server is the location's to know: no one without its password gets it there
-        if (_items is not { } items || _request.Reference.Scheme == StorageLocations.Scheme)
+        if (_items is not { } items || _request.Source.Scheme == StorageLocations.Scheme)
         {
             return before;
         }
@@ -303,7 +303,7 @@ internal sealed class NaqelTransfer : IEngineTransfer
             var transferFiles = await _engine.Host.OpenFilesAsync(_request, token).ConfigureAwait(false);
             var done = (await transferFiles.GetSavedAsync(token).ConfigureAwait(false)).DistinctBy(file => file.Path).ToDictionary(file => file.Path, StringComparer.Ordinal);
 
-            // The whole reference first, so the transfer knows all its files and their size before moving any
+            // The whole source first, so the transfer knows all its files and their size before moving any
             var items = new List<ResolvedSource?>();
             var folders = new List<string>();
             var earlier = await LoadFilesAsync(token).ConfigureAwait(false);
@@ -347,7 +347,7 @@ internal sealed class NaqelTransfer : IEngineTransfer
             }
             // Those that took their names from their sources in an earlier run have them still
             var named = earlier.Where(file => file.SavedAs != null).DistinctBy(file => file.Path).ToDictionary(file => file.Path, StringComparer.Ordinal);
-            // Kept so the transfer's data can be found again without resolving its reference, such as to delete it
+            // Kept so the transfer's data can be found again without resolving its source, such as to delete it
             var known = items.OfType<ResolvedSource>().Select(item => named.GetValueOrDefault(item.Path) ?? new KnownFile(item.Path, NameOf(item), item.Info?.Length)).ToList();
             if (moving != null)
             {
@@ -403,7 +403,7 @@ internal sealed class NaqelTransfer : IEngineTransfer
                     files[i] = files[i] with { Parts = [], Done = false };
                 }
             }
-            if (items.Count == 0 && folders.Count == 0 && _request.Reference.AbsolutePath.EndsWith('/'))
+            if (items.Count == 0 && folders.Count == 0 && _request.Source.AbsolutePath.EndsWith('/'))
             {
                 // The folder itself, with nothing in it
                 folders.Add("");
@@ -634,7 +634,7 @@ internal sealed class NaqelTransfer : IEngineTransfer
     // What the transfer's link leads to. For one that moves files, nothing may be there anymore after an earlier run
     private async IAsyncEnumerable<Resolved> ResolveAsync(IReadOnlyList<ISourceResolver> sources, ResolveContext context, bool begun, [EnumeratorCancellation] CancellationToken token)
     {
-        var items = Resolve.ItemsAsync(_request.Reference, sources, context, cancellationToken: token).GetAsyncEnumerator(token);
+        var items = Resolve.ItemsAsync(_request.Source, sources, context, cancellationToken: token).GetAsyncEnumerator(token);
         await using (items.ConfigureAwait(false))
         {
             while (true)
@@ -792,12 +792,12 @@ internal sealed class NaqelTransfer : IEngineTransfer
         {
             return item.Path[(item.Path.LastIndexOf('/') + 1)..];
         }
-        var segments = _request.Reference.Segments;
-        return segments.Length > 0 ? Uri.UnescapeDataString(segments[^1].TrimEnd('/')) : _request.Reference.ToString();
+        var segments = _request.Source.Segments;
+        return segments.Length > 0 ? Uri.UnescapeDataString(segments[^1].TrimEnd('/')) : _request.Source.ToString();
     }
 
     /// <summary>
-    /// A file of the transfer, as its reference resolved: where it belongs, its name and its length, and where it went instead
+    /// A file of the transfer, as its source resolved: where it belongs, its name and its length, and where it went instead
     /// when only its source knew its name.
     /// </summary>
     private sealed record KnownFile(string Path, string Name, long? Length, string? SavedAs = null);

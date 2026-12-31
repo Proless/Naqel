@@ -139,9 +139,9 @@ public sealed partial class NaqelContractTests
         var nowhere = await Assert.ThrowsAsync<NaqelException>(() => naqel.Transfers.InspectAsync(new InspectLinkRequest(new Uri("nobody:clip")), Token));
         Assert.Equal((NaqelErrorCode.Failed, null), (nowhere.Code, nowhere.Service));
 
-        foreach (var reference in new[] { link, null })
+        foreach (var signedInFor in new[] { link, null })
         {
-            var signingIn = naqel.Accounts.SignInAsync("cloud", reference, Token);
+            var signingIn = naqel.Accounts.SignInAsync("cloud", signedInFor, Token);
             await Eventually.Async(() => naqel.Prompts.ListAsync(Token).Result.Count == 1, "it prompts");
             await naqel.Prompts.RespondAsync((await naqel.Prompts.ListAsync(Token))[0].Id, FakeAccountProvider.Response("code-alice"), Token);
             await signingIn;

@@ -30,7 +30,7 @@ export function useSignIn() {
    * Signs in to a service, for a link where it's for one; whether the account is there. While one waits for a response to
    * its prompt, which may have been put aside, it opens that again instead.
    */
-  async function signIn(service: string, reference: string | null = null): Promise<boolean> {
+  async function signIn(service: string, link: string | null = null): Promise<boolean> {
     const waiting = promptOf(service)
     if (waiting) prompts.show(waiting.id)
     if (waiting || running.value.has(service)) return false
@@ -38,7 +38,7 @@ export function useSignIn() {
     try {
       // For the service's name and its plugin
       if (!accounts.loaded) await accounts.load()
-      const account = await accounts.signIn(service, reference)
+      const account = await accounts.signIn(service, link)
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: signedInTo(service, account) })
       return true
     } catch (failure) {

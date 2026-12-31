@@ -35,8 +35,8 @@ describe('what is copied or moved out of a folder', () => {
 
   it('is a transfer each, a folder into one of its name, numbered where it is copied beside itself', () => {
     expect(transfersInto([films, note], 'nas', { location: 'backup', folder: 'my files' }, true, [])).toEqual([
-      { reference: 'location://nas/films/', destination: 'location://backup/my%20files/', folder: 'films', resolver: 'naqel', move: true },
-      { reference: 'location://nas/films/note.txt', destination: 'location://backup/my%20files/', folder: undefined, resolver: 'naqel', move: true },
+      { source: 'location://nas/films/', destination: 'location://backup/my%20files/', folder: 'films', resolver: 'naqel', move: true },
+      { source: 'location://nas/films/note.txt', destination: 'location://backup/my%20files/', folder: undefined, resolver: 'naqel', move: true },
     ])
     const beside = (location: string) => transfersInto([films], 'nas', { location, folder: '' }, false, [{ name: 'films' }, { name: 'Films (1)' }])[0]!.folder
     expect(beside('nas')).toBe('films (2)')
@@ -54,9 +54,9 @@ describe('what is copied or moved out of a folder', () => {
   })
 
   it('may be used by a transfer that is not completed', () => {
-    const using = (them: ReturnType<typeof item>, transfer: { state?: string; reference?: string; destination?: string; completed?: string; contentComplete?: boolean; file?: object }) => {
+    const using = (them: ReturnType<typeof item>, transfer: { state?: string; source?: string; destination?: string; completed?: string; contentComplete?: boolean; file?: object }) => {
       const { file, contentComplete, ...rest } = transfer
-      const all = [{ state: 'Transferring', reference: 'https://example.test/', destination: 'location://nas/', ...rest, progress: { contentComplete, files: file ? [file] : [] } }]
+      const all = [{ state: 'Transferring', source: 'https://example.test/', destination: 'location://nas/', ...rest, progress: { contentComplete, files: file ? [file] : [] } }]
       return usingAmong(all as unknown as TransferInfo[], 'nas', [them]) !== null
     }
     const saving = { destination: 'location://nas/films/2026/' }
@@ -66,9 +66,9 @@ describe('what is copied or moved out of a folder', () => {
     expect(using(note, saving)).toBe(false)
     expect(using(films, { destination: 'location://backup/films/' })).toBe(false)
     // What it reads: the item, something in it, or a folder it's in
-    for (const reference of ['location://nas/films/', 'location://nas/films/note.txt', 'location://nas/']) expect(using(films, { reference, destination: 'location://backup/' })).toBe(true)
-    expect(using(note, { reference: 'location://nas/films/', destination: 'location://backup/' })).toBe(true)
-    expect(using(note, { reference: 'location://nas/films/other.txt', destination: 'location://backup/' })).toBe(false)
+    for (const source of ['location://nas/films/', 'location://nas/films/note.txt', 'location://nas/']) expect(using(films, { source, destination: 'location://backup/' })).toBe(true)
+    expect(using(note, { source: 'location://nas/films/', destination: 'location://backup/' })).toBe(true)
+    expect(using(note, { source: 'location://nas/films/other.txt', destination: 'location://backup/' })).toBe(false)
     // What it saved, under the name that got, not one it's still to save or that another file had already
     const saved = (file: object) => using(note, { destination: 'location://nas/films/', file: { path: '', name: 'note.txt', ...file } })
     for (const location of ['/srv/nas/films/note.txt', 'C:\\nas\\films\\note.txt', 'location://nas/films/note.txt', 'films/note.txt']) expect(saved({ done: true, location })).toBe(true)

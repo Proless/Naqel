@@ -60,7 +60,7 @@ export function transfersInto(items: readonly Item[], from: string, to: { locati
     return numbered
   }
   return items.map((item) => ({
-    reference: item.uri,
+    source: item.uri,
     destination: destinationIn(to.location, to.folder),
     folder: item.isFolder ? (from === to.location && folderOf(item.path) === to.folder ? free(item.name) : item.name) : undefined,
     resolver: 'naqel',
@@ -92,7 +92,7 @@ export function usingAmong(transfers: Iterable<TransferInfo>, location: string, 
     // One that waits to seed again, as after a restart, was completed before
     const completed = transfer.state === 'Completed' || transfer.state === 'Seeding' || (transfer.state === 'Paused' && transfer.progress.contentComplete) || (transfer.state === 'Queued' && transfer.completed)
     if (completed) continue
-    const from = placeOf(transfer.reference)
+    const from = placeOf(transfer.source)
     if (from?.name === location && (has(from.folder) || !from.folder || items.some((item) => item.path.startsWith(`${from.folder}/`)))) return transfer
     const to = placeOf(transfer.destination)
     if (to?.name !== location) continue
@@ -109,7 +109,7 @@ export function folderOfLink(link: string): PickedItem | null {
   if (!/^(file|location):/i.test(link) || !link.endsWith('/') || !URL.canParse(link)) return null
   // Not just the location's name
   if (new URL(link).pathname === '/') return null
-  return { name: transferName({ reference: link, progress: { files: [] } as never }), uri: link, isFolder: true, size: null }
+  return { name: transferName({ source: link, progress: { files: [] } as never }), uri: link, isFolder: true, size: null }
 }
 
 /**

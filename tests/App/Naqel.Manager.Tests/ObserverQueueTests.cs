@@ -11,7 +11,7 @@ public sealed class ObserverQueueTests
 
     private static TransferEvent Completed(string id) => new(
         TransferEventKind.Completed,
-        new TransferInfo { Id = id, Reference = new Uri("fake://" + id), Destination = new Uri("file:///downloads/"), Engine = "fake" },
+        new TransferInfo { Id = id, Source = new Uri("fake://" + id), Destination = new Uri("file:///downloads/"), Engine = "fake" },
         DateTimeOffset.UnixEpoch);
 
     [Fact]

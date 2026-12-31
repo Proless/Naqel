@@ -34,5 +34,5 @@ public static class MoveErrors
             Arguments = arguments.ToDictionary(argument => argument.Name, argument => argument.Value)
         };
 
-    private static string NameOf(TransferInfo transfer) => transfer.Title ?? (transfer.Progress.Files is [var only] ? only.Name : transfer.Reference.ToString());
+    private static string NameOf(TransferInfo transfer) => transfer.Title ?? (transfer.Progress.Files is [var only] ? only.Name : transfer.Source.ToString());
 }

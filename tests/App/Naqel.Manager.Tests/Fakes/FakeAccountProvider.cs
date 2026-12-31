@@ -22,9 +22,9 @@ public sealed class FakeAccountProvider(string service = "cloud") : IAccountProv
     /// <summary>The response that signs in with the address the sign-in page ended on, with its <paramref name="code"/>.</summary>
     public static PromptResponse Response(string code) => new("signIn") { Values = new Dictionary<string, string> { ["address"] = code } };
 
-    public async Task<AccountInfo> SignInAsync(Uri? reference, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
+    public async Task<AccountInfo> SignInAsync(Uri? link, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
     {
-        SignedInFor.Add(reference);
+        SignedInFor.Add(link);
         // Its page to open, and what it ended on to paste
         var response = await prompt.PromptAsync(new PromptRequest("prompts.signIn", "Sign in to Cloud", new PluginView
         {

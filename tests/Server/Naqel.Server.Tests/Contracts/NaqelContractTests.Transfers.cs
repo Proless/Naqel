@@ -154,7 +154,7 @@ public sealed partial class NaqelContractTests
         await Eventually.Async(() => naqel.Transfers.ListAsync(Token).Result.Count == 2, "the plugin added a transfer");
         var added = (await naqel.Transfers.ListAsync(Token))[1];
         await CompletedAsync(naqel, added.Id);
-        Assert.Equal(("greeting:repeated", ToDownloads, WriteMode.Overwrite), (added.Reference.OriginalString, added.Destination, added.WriteMode));
+        Assert.Equal(("greeting:repeated", ToDownloads, WriteMode.Overwrite), (added.Source.OriginalString, added.Destination, added.WriteMode));
         Assert.Equal(["repeated"], added.Labels);
         Assert.Equal("Naqel.TestPlugin", added.AddedBy);
         Assert.Null(first.AddedBy);

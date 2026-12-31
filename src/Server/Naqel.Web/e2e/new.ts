@@ -4,10 +4,10 @@ import type { FileChooser, Locator, Page } from '@playwright/test'
 export const newOf = (page: Page): Locator => page.getByTestId('new')
 
 /** What's in New to transfer, a row each: one by what it's from, or all. */
-export const itemIn = (page: Page, reference?: string): Locator => newOf(page).locator(reference === undefined ? '[data-reference]' : `[data-reference="${reference}"]`)
+export const itemIn = (page: Page, source?: string): Locator => newOf(page).locator(source === undefined ? '[data-source]' : `[data-source="${source}"]`)
 
 /** What the rows in New are from, in their order, to be polled. */
-export const itemsIn = (page: Page) => (): Promise<(string | null)[]> => itemIn(page).evaluateAll((rows) => rows.map((row) => row.getAttribute('data-reference')))
+export const itemsIn = (page: Page) => (): Promise<(string | null)[]> => itemIn(page).evaluateAll((rows) => rows.map((row) => row.getAttribute('data-source')))
 
 /** Pastes links where a new transfer starts, on the bar or in New once it's open, as many at once as given. */
 export async function pasteLinks(page: Page, ...links: string[]): Promise<void> {

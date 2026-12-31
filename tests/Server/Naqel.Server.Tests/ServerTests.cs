@@ -233,8 +233,8 @@ public sealed class ServerTests : IAsyncLifetime
         // As a browser sends what was pasted, a host no link can have among them
         using var response = await api.PostAsync(new Uri("transfers/batch", UriKind.Relative), new StringContent("""
             [
-                { "reference": "https://ex*mple.com/a.iso", "destination": "location://downloads/" },
-                { "reference": "location://downloads/a.txt", "destination": "location://downloads/" }
+                { "source": "https://ex*mple.com/a.iso", "destination": "location://downloads/" },
+                { "source": "location://downloads/a.txt", "destination": "location://downloads/" }
             ]
             """, System.Text.Encoding.UTF8, "application/json"), Token);
 
@@ -243,7 +243,7 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal("transfers.linkNotAbsolute", results[0].GetProperty("error").GetProperty("key").GetString());
         Assert.Equal(JsonValueKind.Null, results[0].GetProperty("transfer").ValueKind);
         Assert.Equal(JsonValueKind.Null, results[1].GetProperty("error").ValueKind);
-        Assert.Equal("location://downloads/a.txt", results[1].GetProperty("transfer").GetProperty("reference").GetString());
+        Assert.Equal("location://downloads/a.txt", results[1].GetProperty("transfer").GetProperty("source").GetString());
     }
 
     private static async Task AssertProblemAsync(HttpStatusCode status, NaqelErrorCode code, Task<HttpResponseMessage> request)
@@ -264,7 +264,7 @@ public sealed class ServerTests : IAsyncLifetime
 
         // As a proxy in front ends it, while the user is on the service's page
         using var request = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var signingIn = api.PostAsJsonAsync(new Uri("accounts/cloud", UriKind.Relative), new { reference = (Uri?)null }, request.Token);
+        var signingIn = api.PostAsJsonAsync(new Uri("accounts/cloud", UriKind.Relative), new { source = (Uri?)null }, request.Token);
         var opened = await events.WaitForAsync<PromptOpened>(_ => true, "the prompt opened");
         await request.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signingIn);

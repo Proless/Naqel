@@ -50,7 +50,7 @@ internal sealed class ManagedTransfer(TransferInfo info, ITransferEngine? engine
     /// </summary>
     public int Holds { get; set; }
 
-    public TransferRequest Request => new(Info.Id, LinkPasswords.Whole(Info.Reference, Passwords?.Reference), LinkPasswords.Whole(Info.Destination, Passwords?.Destination)) { Resolver = Info.Resolver, Limits = Info.Limits, WriteMode = Info.WriteMode, Move = Info.Move, Settings = Info.Settings };
+    public TransferRequest Request => new(Info.Id, LinkPasswords.Whole(Info.Source, Passwords?.Source), LinkPasswords.Whole(Info.Destination, Passwords?.Destination)) { Resolver = Info.Resolver, Limits = Info.Limits, WriteMode = Info.WriteMode, Move = Info.Move, Settings = Info.Settings };
 
     public StoredTransfer Stored => new(Info, EngineTransferId);
 }

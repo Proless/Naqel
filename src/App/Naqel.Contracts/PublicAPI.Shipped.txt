@@ -15,8 +15,8 @@ Naqel.Contracts.AccountsChanged.AccountsChanged() -> void
 Naqel.Contracts.AccountsChanged.Equals(Naqel.Contracts.AccountsChanged? other) -> bool
 Naqel.Contracts.AddTransferRequest
 Naqel.Contracts.AddTransferRequest.<Clone>$() -> Naqel.Contracts.AddTransferRequest!
-Naqel.Contracts.AddTransferRequest.AddTransferRequest(System.Uri! Reference) -> void
-Naqel.Contracts.AddTransferRequest.Deconstruct(out System.Uri! Reference) -> void
+Naqel.Contracts.AddTransferRequest.AddTransferRequest(System.Uri! Source) -> void
+Naqel.Contracts.AddTransferRequest.Deconstruct(out System.Uri! Source) -> void
 Naqel.Contracts.AddTransferRequest.Destination.get -> System.Uri?
 Naqel.Contracts.AddTransferRequest.Destination.init -> void
 Naqel.Contracts.AddTransferRequest.Equals(Naqel.Contracts.AddTransferRequest? other) -> bool
@@ -24,8 +24,8 @@ Naqel.Contracts.AddTransferRequest.Labels.get -> System.Collections.Generic.IRea
 Naqel.Contracts.AddTransferRequest.Labels.init -> void
 Naqel.Contracts.AddTransferRequest.Limits.get -> Naqel.Plugins.TransferLimits?
 Naqel.Contracts.AddTransferRequest.Limits.init -> void
-Naqel.Contracts.AddTransferRequest.Reference.get -> System.Uri!
-Naqel.Contracts.AddTransferRequest.Reference.init -> void
+Naqel.Contracts.AddTransferRequest.Source.get -> System.Uri!
+Naqel.Contracts.AddTransferRequest.Source.init -> void
 Naqel.Contracts.AddLocationRequest
 Naqel.Contracts.AddLocationRequest.<Clone>$() -> Naqel.Contracts.AddLocationRequest!
 Naqel.Contracts.AddLocationRequest.Equals(Naqel.Contracts.AddLocationRequest? other) -> bool

@@ -47,31 +47,31 @@ public sealed class ResolverCatalog
     }
 
     /// <summary>
-    /// The resolver a transfer for <paramref name="reference"/> goes to: the one named, or else the first that takes it.
+    /// The resolver a transfer for <paramref name="source"/> goes to: the one named, or else the first that takes it.
     /// </summary>
-    /// <param name="reference">The link</param>
+    /// <param name="source">The link</param>
     /// <param name="destination">Where it goes, or <c>null</c> while that isn't known</param>
     /// <param name="name">The resolver's name, or <c>null</c></param>
-    /// <exception cref="TransferException">No resolver takes <paramref name="reference"/>, or the one named doesn't
+    /// <exception cref="TransferException">No resolver takes <paramref name="source"/>, or the one named doesn't
     /// (<see cref="TransferErrorKind.Unsupported"/>)</exception>
     /// <exception cref="ArgumentException">There's no resolver named <paramref name="name"/></exception>
-    public CatalogResolver Match(Uri reference, Uri? destination = null, string? name = null)
+    public CatalogResolver Match(Uri source, Uri? destination = null, string? name = null)
     {
-        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(source);
         if (name == null)
         {
-            return FindHandlers(reference, destination).FirstOrDefault()
-                ?? throw new TransferException($"No engine handles {LinkPasswords.Without(reference)}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+            return FindHandlers(source, destination).FirstOrDefault()
+                ?? throw new TransferException($"No engine handles {LinkPasswords.Without(source)}", TransferErrorKind.Unsupported, side: TransferSide.Source);
         }
         var named = Find(name) ?? throw new ArgumentException($"There's no resolver {name}", nameof(name));
-        return named.AcceptsAnyLink || named.CanHandle(reference, destination)
+        return named.AcceptsAnyLink || named.CanHandle(source, destination)
             ? named
-            : throw new TransferException($"The resolver {name} doesn't support {LinkPasswords.Without(reference)}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+            : throw new TransferException($"The resolver {name} doesn't support {LinkPasswords.Without(source)}", TransferErrorKind.Unsupported, side: TransferSide.Source);
     }
 
     /// <summary>The resolver called <paramref name="name"/>, or <c>null</c>.</summary>
     public CatalogResolver? Find(string name) => All.FirstOrDefault(resolver => resolver.Name == name);
 
     /// <summary>The resolvers that take a link while none is chosen for it, in order.</summary>
-    internal IEnumerable<CatalogResolver> FindHandlers(Uri reference, Uri? destination) => All.Where(resolver => resolver.HandlesAutomatically(reference, destination));
+    internal IEnumerable<CatalogResolver> FindHandlers(Uri source, Uri? destination) => All.Where(resolver => resolver.HandlesAutomatically(source, destination));
 }

@@ -24,8 +24,8 @@ internal sealed class FollowUpStarter(TransferManager manager) : ITransferObserv
         var problems = new List<string>();
         foreach (var file in transfer.Progress.Files.Where(file => file.Done))
         {
-            var reference = new Uri(transfer.Destination, Escaped(PathOf(file)));
-            var resolver = manager.Resolvers.FindHandlers(reference, transfer.Destination).FirstOrDefault(resolver => resolver.Name != transfer.Resolver && resolver.Name != NaqelEngine.EngineName);
+            var source = new Uri(transfer.Destination, Escaped(PathOf(file)));
+            var resolver = manager.Resolvers.FindHandlers(source, transfer.Destination).FirstOrDefault(resolver => resolver.Name != transfer.Resolver && resolver.Name != NaqelEngine.EngineName);
             if (resolver == null)
             {
                 continue;
@@ -33,7 +33,7 @@ internal sealed class FollowUpStarter(TransferManager manager) : ITransferObserv
             try
             {
                 // One the rules placed goes on where they say for what it holds, or else beside the file it continues
-                var next = await manager.AddAsync(manager.Prepare(resolver, reference, transfer.Destination, transfer.ByRules ? transfer.Labels : null, writeMode: transfer.WriteMode,
+                var next = await manager.AddAsync(manager.Prepare(resolver, source, transfer.Destination, transfer.ByRules ? transfer.Labels : null, writeMode: transfer.WriteMode,
                     with: next => next with { ByRules = transfer.ByRules, Folder = transfer.Folder, ContinuedFrom = transfer.Id }), cancellationToken).ConfigureAwait(false);
                 continued.Add(next.Id);
             }

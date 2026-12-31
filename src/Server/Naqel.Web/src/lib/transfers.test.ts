@@ -7,7 +7,7 @@ const snapshot = (transferred: number, total: number | null = 10, rate = 0): Tra
   ({ title: null, state: 'Transferring', transferred, total, rate, saved: null, checked: null, contentComplete: false, files: [], error: null, facts: [] }) as TransferSnapshot
 
 const transfer = (id: string, state: TransferStatus = 'Queued', progress = snapshot(0)): TransferInfo =>
-  ({ id, reference: `https://example.test/${id}`, destination: 'location://downloads/', engine: 'naqel', resolver: 'naqel', state, progress }) as TransferInfo
+  ({ id, source: `https://example.test/${id}`, destination: 'location://downloads/', engine: 'naqel', resolver: 'naqel', state, progress }) as TransferInfo
 
 const changed = (kind: 'Added' | 'StateChanged' | 'Completed' | 'Failed' | 'Removed', changedTransfer: TransferInfo): NaqelEvent => ({
   type: 'transfer',
@@ -72,7 +72,7 @@ describe('the transfers the UI shows', () => {
 })
 
 describe('what type a transfer is, and where from and to', () => {
-  const going = (reference: string, destination: string, resolver = 'naqel', move = false) => ({ reference, destination, resolver, move })
+  const going = (source: string, destination: string, resolver = 'naqel', move = false) => ({ source, destination, resolver, move })
 
   it('is a download from a link, an upload to one, and a copy or a move between this side\'s own places', () => {
     expect(typeOf(going('https://example.test/a.iso', 'location://downloads/'))).toBe('download')
@@ -121,7 +121,7 @@ describe('what type a transfer is, and where from and to', () => {
   })
 
   it('decides what the list shows, with its type and location together', () => {
-    const copy = { ...transfer('c', 'Completed'), reference: 'location://media/a', destination: 'location://backup/', labels: ['work', 'any'] }
+    const copy = { ...transfer('c', 'Completed'), source: 'location://media/a', destination: 'location://backup/', labels: ['work', 'any'] }
     const download = { ...transfer('d', 'Transferring'), labels: ['work', 'Films'] }
     const all = { type: null, location: null, label: null }
     const shown = (filter: Parameters<typeof matches>[0]) => [copy, download].filter((each) => matches(filter, each)).map((each) => each.id)

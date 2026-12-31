@@ -3,7 +3,7 @@ import type { TransferInfo, TransferStatus } from '../api/client'
 import { arrange, canContinue, canPause, canResume, parseLinks, search } from './actions'
 
 const transfer = (id: string, name: string, transferred: number, total: number | null): TransferInfo =>
-  ({ id, reference: `https://example.test/${name}`, state: 'Transferring', progress: { files: [], transferred, total } }) as unknown as TransferInfo
+  ({ id, source: `https://example.test/${name}`, state: 'Transferring', progress: { files: [], transferred, total } }) as unknown as TransferInfo
 
 describe('what can be done with transfers', () => {
   it('pauses and resumes in the states the desktop does', () => {

@@ -63,7 +63,7 @@ public sealed class DatabaseTests : IAsyncLifetime
     private static TransferInfo Transfer(string id, TransferStatus state = TransferStatus.Transferring) => new()
     {
         Id = id,
-        Reference = new Uri("https://example.test/files/a b.bin"),
+        Source = new Uri("https://example.test/files/a b.bin"),
         Destination = new Uri("location://downloads/"),
         Engine = "naqel",
         Resolver = "real-debrid",

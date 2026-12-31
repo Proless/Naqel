@@ -24,8 +24,8 @@ import {
 // Numbers follow the user's language: 1.5 in English, 1,5 in German
 const decimal = (value: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(value)
 
-const transfer = (reference: string, names: string[] = [], paths: string[] = names.map(() => '')) =>
-  ({ reference, progress: { files: names.map((name, i) => ({ name, path: paths[i] })) } }) as unknown as TransferInfo
+const transfer = (source: string, names: string[] = [], paths: string[] = names.map(() => '')) =>
+  ({ source, progress: { files: names.map((name, i) => ({ name, path: paths[i] })) } }) as unknown as TransferInfo
 
 describe('formats', () => {
   it('writes sizes in decimal units with one decimal at most', () => {

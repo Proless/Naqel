@@ -110,10 +110,10 @@ public sealed class BitTorrentEngine : ITransferEngine
     private ClientEngine Engine => _engine ?? throw new InvalidOperationException("The engine hasn't started");
 
     /// <inheritdoc />
-    public bool CanHandle(Uri reference) =>
-        reference is { IsAbsoluteUri: true }
-        && (string.Equals(reference.Scheme, "magnet", StringComparison.OrdinalIgnoreCase)
-            || reference.AbsolutePath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && (reference.IsFile || reference.Scheme == "location"));
+    public bool CanHandle(Uri source) =>
+        source is { IsAbsoluteUri: true }
+        && (string.Equals(source.Scheme, "magnet", StringComparison.OrdinalIgnoreCase)
+            || source.AbsolutePath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && (source.IsFile || source.Scheme == "location"));
 
     /// <inheritdoc />
     /// <remarks>A torrent's pieces come in any order.</remarks>
@@ -124,14 +124,14 @@ public sealed class BitTorrentEngine : ITransferEngine
     /// A torrent's name, size and files, to choose those to download; a magnet link's once a peer has sent what the
     /// torrent holds, kept to add it with, or else what the link says, with a notice that all of it will be transferred.
     /// </remarks>
-    public async Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    public async Task<PluginView?> InspectAsync(Uri source, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(reference);
-        if (!IsMagnet(reference))
+        ArgumentNullException.ThrowIfNull(source);
+        if (!IsMagnet(source))
         {
-            return TorrentFiles.ViewOf((await LoadAsync(reference, cancellationToken).ConfigureAwait(false)).Torrent, TransferSettings);
+            return TorrentFiles.ViewOf((await LoadAsync(source, cancellationToken).ConfigureAwait(false)).Torrent, TransferSettings);
         }
-        var magnet = MagnetOf(reference);
+        var magnet = MagnetOf(source);
         // One that's a transfer already says what it holds, but can't be added again
         if (_transfers.TryGetValue(IdOf(magnet.InfoHashes), out var transfer) && transfer.Torrent is { } torrent)
         {
@@ -228,9 +228,9 @@ public sealed class BitTorrentEngine : ITransferEngine
     public async Task<IEngineTransfer> AddAsync(TransferRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var magnet = IsMagnet(request.Reference) ? MagnetOf(request.Reference) : null;
+        var magnet = IsMagnet(request.Source) ? MagnetOf(request.Source) : null;
         // A magnet link looked at is added with what a peer sent, as a torrent file is
-        var content = magnet == null ? (await LoadAsync(request.Reference, cancellationToken).ConfigureAwait(false)).Content
+        var content = magnet == null ? (await LoadAsync(request.Source, cancellationToken).ConfigureAwait(false)).Content
             : _metadata.TryRemove(IdOf(magnet.InfoHashes), out var fetching) && fetching is { IsValueCreated: true, Value.IsCompletedSuccessfully: true } ? fetching.Value.Result
             : null;
         var torrent = content == null ? null : Torrent.Load(content);
@@ -269,7 +269,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         }
         var file = TorrentFileOf(engineTransferId);
         var torrent = File.Exists(file) ? await Torrent.LoadAsync(file).ConfigureAwait(false) : null;
-        var magnet = IsMagnet(request.Reference) && MagnetLink.TryParse(request.Reference.OriginalString, out var link) ? link : null;
+        var magnet = IsMagnet(request.Source) && MagnetLink.TryParse(request.Source.OriginalString, out var link) ? link : null;
         if (torrent == null && magnet == null)
         {
             return null;
@@ -480,36 +480,36 @@ public sealed class BitTorrentEngine : ITransferEngine
 
     private string FilesDirectoryOf(string id) => Path.Combine(_directory, "files", id);
 
-    private static bool IsMagnet(Uri reference) => string.Equals(reference.Scheme, "magnet", StringComparison.OrdinalIgnoreCase);
+    private static bool IsMagnet(Uri source) => string.Equals(source.Scheme, "magnet", StringComparison.OrdinalIgnoreCase);
 
-    private static MagnetLink MagnetOf(Uri reference) =>
-        MagnetLink.TryParse(reference.OriginalString, out var magnet)
+    private static MagnetLink MagnetOf(Uri source) =>
+        MagnetLink.TryParse(source.OriginalString, out var magnet)
             ? magnet
-            : throw new TransferException($"{reference} isn't a magnet link with an info hash", TransferErrorKind.Protocol, side: TransferSide.Source);
+            : throw new TransferException($"{source} isn't a magnet link with an info hash", TransferErrorKind.Protocol, side: TransferSide.Source);
 
-    private async Task<(Torrent Torrent, byte[] Content)> LoadAsync(Uri reference, CancellationToken cancellationToken)
+    private async Task<(Torrent Torrent, byte[] Content)> LoadAsync(Uri source, CancellationToken cancellationToken)
     {
-        var content = await ReadAsync(reference, cancellationToken).ConfigureAwait(false);
+        var content = await ReadAsync(source, cancellationToken).ConfigureAwait(false);
         try
         {
             return (Torrent.Load(content), content);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw new TransferException($"{reference} isn't a torrent file: {ex.Message}", TransferErrorKind.Protocol, side: TransferSide.Source, innerException: ex);
+            throw new TransferException($"{source} isn't a torrent file: {ex.Message}", TransferErrorKind.Protocol, side: TransferSide.Source, innerException: ex);
         }
     }
 
     // A torrent file, wherever its storage is
-    private async Task<byte[]> ReadAsync(Uri reference, CancellationToken cancellationToken)
+    private async Task<byte[]> ReadAsync(Uri source, CancellationToken cancellationToken)
     {
-        if (!Host.TryLocate(reference, out var storage, out var path))
+        if (!Host.TryLocate(source, out var storage, out var path))
         {
-            throw new TransferException($"BitTorrent can only read torrent files on this computer or in locations, not {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+            throw new TransferException($"BitTorrent can only read torrent files on this computer or in locations, not {source}", TransferErrorKind.Unsupported, side: TransferSide.Source);
         }
         if (await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is not { IsFolder: false } file)
         {
-            throw new TransferException($"Torrent file {reference} not found", TransferErrorKind.NotFound, side: TransferSide.Source);
+            throw new TransferException($"Torrent file {source} not found", TransferErrorKind.NotFound, side: TransferSide.Source);
         }
         using var read = await storage.OpenRead(file).OpenReadAsync(new ReadRequest(ByteRange.All), cancellationToken).ConfigureAwait(false);
         using var content = new MemoryStream();
@@ -518,7 +518,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         {
             if (content.Length + count > MostTorrentBytes)
             {
-                throw new TransferException($"{reference} is too large for a torrent file", TransferErrorKind.Protocol, side: TransferSide.Source);
+                throw new TransferException($"{source} is too large for a torrent file", TransferErrorKind.Protocol, side: TransferSide.Source);
             }
             content.Write(buffer, 0, count);
         }

@@ -42,7 +42,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
 
     /// <inheritdoc />
     /// <remarks>Whatever the file host, the content comes from Real-Debrid.</remarks>
-    public TransferHost? HostOf(Uri reference) =>
+    public TransferHost? HostOf(Uri source) =>
         new("real-debrid.com") { MaxActiveTransfers = RealDebridPlugin.AtOnceOf(settings.GetValue(RealDebridPlugin.AtOnceSetting)) };
 
     /// <inheritdoc />

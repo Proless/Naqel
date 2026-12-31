@@ -33,8 +33,8 @@ public interface ITransfers
 /// <summary>
 /// A transfer for a plugin to add (<see cref="ITransfers.AddAsync"/>); what it doesn't say is as the user's settings say.
 /// </summary>
-/// <param name="Reference">What to transfer, such as a link</param>
-public sealed record NewTransfer(Uri Reference)
+/// <param name="Source">What to transfer, such as a link</param>
+public sealed record NewTransfer(Uri Source)
 {
     /// <summary>Where to put it, such as <c>location://downloads/</c>, or <c>null</c> for where the user's rules
     /// say, or else the default location.</summary>

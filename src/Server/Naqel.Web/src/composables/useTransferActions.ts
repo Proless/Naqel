@@ -87,11 +87,11 @@ function makeTransferActions() {
     },
     /** Has the files of a transfer from this device chosen again, as the page that had them was closed, and goes on with it. */
     async chooseAgain(transfer: TransferInfo): Promise<void> {
-      const isFolder = transfer.reference.endsWith('/')
+      const isFolder = transfer.source.endsWith('/')
       const files = await pickFiles(isFolder, false)
       if (files.length === 0) return
       try {
-        if (!(await deviceFiles.goOn(deviceIdOf(transfer.reference)!, entriesOfFiles(files)[0]))) {
+        if (!(await deviceFiles.goOn(deviceIdOf(transfer.source)!, entriesOfFiles(files)[0]))) {
           failed(isFolder ? t('transfers.failed.otherFolder') : t('transfers.failed.otherFile'), t('transfers.failed.otherHelp', { name: transferName(transfer) }))
         }
       } catch (error) {
@@ -101,14 +101,14 @@ function makeTransferActions() {
     /** Copies a transfer's link, or, where its files come from others too, shows them all to choose from. */
     async copyLink(transfer: TransferInfo): Promise<void> {
       try {
-        links.value = linksOf(transfer.reference, await store.linksOf(transfer.id))
+        links.value = linksOf(transfer.source, await store.linksOf(transfer.id))
       } catch (error) {
         failed(t('transfers.failed.copy'), messageOf(error))
         return
       }
       if (links.value.length > 1 || links.value[0]!.links.length > 1) linksOpen.value = true
       // A browser may refuse, as asking for the links came between the click and this; the dialog's button is a click of its own
-      else await putOnClipboard([transfer.reference]).catch(() => (linksOpen.value = true))
+      else await putOnClipboard([transfer.source]).catch(() => (linksOpen.value = true))
     },
     copy,
     links,

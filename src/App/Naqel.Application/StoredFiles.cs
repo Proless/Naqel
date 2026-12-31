@@ -33,7 +33,7 @@ internal sealed class StoredFiles(string directory, Func<TransferManager> manage
     /// <summary>Deletes those older than a day that no transfer is for.</summary>
     public void Sweep()
     {
-        var used = manager().Transfers.Select(transfer => FolderOf(transfer.Reference)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var used = manager().Transfers.Select(transfer => FolderOf(transfer.Source)).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (var folder in new DirectoryInfo(directory).EnumerateDirectories())
         {
             if (!used.Contains(folder.Name) && time.GetUtcNow() - folder.CreationTimeUtc > WithoutTransfer)
@@ -87,7 +87,7 @@ internal sealed class StoredFiles(string directory, Func<TransferManager> manage
     /// <inheritdoc />
     public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken)
     {
-        if (transferEvent.Kind == TransferEventKind.Removed && FolderOf(transferEvent.Transfer.Reference) is { } folder && !manager().Transfers.Any(transfer => FolderOf(transfer.Reference) == folder))
+        if (transferEvent.Kind == TransferEventKind.Removed && FolderOf(transferEvent.Transfer.Source) is { } folder && !manager().Transfers.Any(transfer => FolderOf(transfer.Source) == folder))
         {
             Delete(folder);
         }

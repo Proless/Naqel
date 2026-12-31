@@ -178,11 +178,11 @@ public sealed class BitTorrentPluginTests : TorrentTests
     [InlineData("file:///home/sam/Downloads/film.torrent", true)]
     [InlineData("https://example.test/film.torrent", false)]
     [InlineData("https://example.test/film.iso", false)]
-    public async Task It_takes_magnet_links_and_torrent_files_here_or_in_locations(string reference, bool takes)
+    public async Task It_takes_magnet_links_and_torrent_files_here_or_in_locations(string source, bool takes)
     {
         await using var engine = new BitTorrentEngine(new BitTorrentOptions(), EngineDirectory);
 
-        Assert.Equal(takes, engine.CanHandle(new Uri(reference)));
+        Assert.Equal(takes, engine.CanHandle(new Uri(source)));
     }
 
     [Fact]
@@ -478,7 +478,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
         await UntilAsync(manager, download.Id, TransferStatus.Completed);
         await EventuallyAsync(() => manager.Transfers.Count == 2, "the torrent file continued as a torrent");
         var torrent = manager.Transfers.Single(transfer => transfer.Id != download.Id);
-        Assert.Equal((BitTorrentEngine.EngineName, new Uri($"location://downloads/{Swarm.FileName}.torrent")), (torrent.Engine, torrent.Reference));
+        Assert.Equal((BitTorrentEngine.EngineName, new Uri($"location://downloads/{Swarm.FileName}.torrent")), (torrent.Engine, torrent.Source));
         await UntilAsync(manager, torrent.Id, TransferStatus.Completed);
 
         Assert.Equal(Swarm.Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FileName), Token));

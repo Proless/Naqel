@@ -3007,11 +3007,11 @@
       },
       "AddTransferRequest": {
         "required": [
-          "reference"
+          "source"
         ],
         "type": "object",
         "properties": {
-          "reference": {
+          "source": {
             "type": "string",
             "description": "What to transfer, such as a link",
             "format": "uri"
@@ -3030,7 +3030,7 @@
           },
           "move": {
             "type": "boolean",
-            "description": "Whether to move what Uri AddTransferRequest.Reference leads to, a file or folder in a location, to Uri? AddTransferRequest.Destination, in\nthe same location or another, rather than copy it: each original is deleted once its copy is there and was compared with\nit. Removing the transfer never deletes what it moved."
+            "description": "Whether to move what Uri AddTransferRequest.Source leads to, a file or folder in a location, to Uri? AddTransferRequest.Destination, in\nthe same location or another, rather than copy it: each original is deleted once its copy is there and was compared with\nit. Removing the transfer never deletes what it moved."
           },
           "title": {
             "type": [
@@ -3399,7 +3399,7 @@
           },
           "acceptsAnyLink": {
             "type": "boolean",
-            "description": "The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri reference)), such\nas a video engine for a page of a site it doesn't list; it tries the link, and the transfer fails when it can't."
+            "description": "The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri source)), such\nas a video engine for a page of a site it doesn't list; it tries the link, and the transfer fails when it can't."
           },
           "transferViews": {
             "type": "boolean",
@@ -3591,11 +3591,11 @@
       },
       "InspectLinkRequest": {
         "required": [
-          "reference"
+          "source"
         ],
         "type": "object",
         "properties": {
-          "reference": {
+          "source": {
             "type": "string",
             "description": "The link",
             "format": "uri"
@@ -4817,7 +4817,7 @@
             "description": "The keys of what's chosen in it that change what it shows, such as a choice to take a video's whole playlist:\nthe UIs ask the plugin again, with everything chosen, when one of them changes."
           }
         },
-        "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a transfer added with it. An engine shows one for a link before a transfer is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a transfer while it runs (Task&lt;PluginView?&gt; IEngineTransfer.GetViewAsync(CancellationToken cancellationToken));\na plugin's page is one (PluginPage)."
+        "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a transfer added with it. An engine shows one for a link before a transfer is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri source, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a transfer while it runs (Task&lt;PluginView?&gt; IEngineTransfer.GetViewAsync(CancellationToken cancellationToken));\na plugin's page is one (PluginPage)."
       },
       "PromptInfo": {
         "required": [
@@ -5225,11 +5225,11 @@
       },
       "SignInFor": {
         "required": [
-          "reference"
+          "link"
         ],
         "type": "object",
         "properties": {
-          "reference": {
+          "link": {
             "type": [
               "null",
               "string"
@@ -5680,7 +5680,7 @@
       "TransferInfo": {
         "required": [
           "id",
-          "reference",
+          "source",
           "destination",
           "engine"
         ],
@@ -5690,7 +5690,7 @@
             "type": "string",
             "description": "The manager's id for the transfer."
           },
-          "reference": {
+          "source": {
             "type": "string",
             "description": "What to transfer, as it was added.",
             "format": "uri"
@@ -5798,7 +5798,7 @@
           },
           "hasLinkPasswords": {
             "type": "boolean",
-            "description": "Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of\nUri TransferInfo.Reference and Uri TransferInfo.Destination."
+            "description": "Whether its link or its destination has a user name and password in it, which only its engine gets: they're left out of\nUri TransferInfo.Source and Uri TransferInfo.Destination."
           },
           "added": {
             "type": "string",
