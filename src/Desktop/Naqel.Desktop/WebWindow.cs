@@ -8,7 +8,6 @@ using Avalonia.Threading;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Desktop.Localization;
-using Naqel.Server;
 
 namespace Naqel.Desktop;
 
@@ -137,14 +136,10 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     /// Makes the web view, with the page's messages going to the bridge for it, and its other links going to the browser.
     /// What it shows comes from <see cref="ShowPage"/>.
     /// </summary>
-    /// <param name="server">The app's own API</param>
     /// <param name="dataDirectory">Naqel's data folder, where the web view keeps what the page stores, such as its theme</param>
     /// <param name="openExternally">Opens a link in the user's browser</param>
-    public void Open(DesktopServer server, string dataDirectory, Func<Uri, Task> openExternally)
+    public void Open(string dataDirectory, Func<Uri, Task> openExternally)
     {
-        ArgumentNullException.ThrowIfNull(server);
-        _site = server.Address;
-        _bridge = LocalBridge;
         var page = new NativeWebView { IsVisible = false };
         page.EnvironmentRequested += (_, e) => Configure(e, dataDirectory);
         page.NavigationStarted += (_, e) =>
@@ -192,17 +187,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
             }
         };
         // The web view's process can end, such as after a crash; it starts again with a new sign-in
-        page.ProcessTerminated += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            if (_switcher != null)
-            {
-                _ = _switcher.ReloadAsync();
-            }
-            else
-            {
-                ShowPage(server.NewSignInAddress(), server.Address, local: true);
-            }
-        });
+        page.ProcessTerminated += (_, _) => Dispatcher.UIThread.Post(() => _ = _switcher?.ReloadAsync());
         _page = page;
         _content.Children.Insert(0, page);
         // A system without a web view, such as Linux without WebKitGTK, can't show the page: the window says what's missing

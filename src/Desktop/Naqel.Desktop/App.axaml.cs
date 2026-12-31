@@ -5,14 +5,11 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using Naqel.Application;
 using Naqel.Contracts;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Desktop.Integration;
 using Naqel.Desktop.Localization;
-using Naqel.Plugins;
-using Naqel.Server;
 
 namespace Naqel.Desktop;
 
@@ -28,8 +25,7 @@ internal sealed partial class App : Avalonia.Application
 {
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private WebWindow? _window;
-    private NaqelApp? _naqel;
-    private DesktopServer? _server;
+    private ThisComputer? _thisComputer;
     private FollowedNaqels? _followed;
     private DroppedItems? _dropped;
     private NativeMenuItem? _show;
@@ -83,23 +79,12 @@ internal sealed partial class App : Avalonia.Application
                 ShowProblem(Localizer.Format("app.alreadyRunning", ("folder", command.DataDirectory)));
                 return;
             }
-            // The user's Downloads folder is the first location. The transfers go on as
-            // Naqel starts, and those from servers once the app has their keys
+            // This computer's transfers go on as Naqel starts, and those from servers once the app has their keys
             var connectorReady = new TaskCompletionSource<ServerConnector>(TaskCreationOptions.RunContinuationsAsynchronously);
             var serverFiles = _serverFiles = new ServerFiles(connectorReady.Task);
-            var options = new NaqelAppOptions
-            {
-                DataDirectory = command.DataDirectory,
-                DefaultLocation = KnownFolders.Downloads(),
-                DefaultLocationName = "downloads",
-                IncludedPlugins = NaqelAppOptions.IncludedPluginsBesideApp,
-                BuiltIns = { new BuiltInPlugin("servers", registry => registry.AddResolver(new TransferResolver { Sources = serverFiles, Role = ResolverRole.Protocol })) }
-            };
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
-            _naqel = await Task.Run(() => NaqelApp.StartAsync(options)).ConfigureAwait(true);
-            Use(await _naqel.Settings.GetAsync().ConfigureAwait(true));
-            // Naqel's API, events and web UI on the loopback address, for the window to show
-            _server = await DesktopServer.StartAsync(_naqel, options, Path.Combine(AppContext.BaseDirectory, "wwwroot")).ConfigureAwait(true);
+            var thisComputer = _thisComputer = await Task.Run(() => ThisComputer.StartAsync(command.DataDirectory, serverFiles, Path.Combine(AppContext.BaseDirectory, "wwwroot"))).ConfigureAwait(true);
+            Use(await thisComputer.Naqel.Settings.GetAsync().ConfigureAwait(true));
             var notifier = SystemNotifier.Create(SaveIcon(command.DataDirectory));
             var integration = SystemIntegration.Create(Launch.Current(command.DataArguments));
             var services = new WindowServices(_window!);
@@ -114,18 +99,17 @@ internal sealed partial class App : Avalonia.Application
                 }
             });
             // A server's page says nothing of this computer's transfers, such as those that save its files here
-            var local = new DesktopEvents(_naqel, NotifyUnless(() => IsLookedAt() && _window.Switcher?.Current == null)) { OnSettings = settings => Dispatcher.UIThread.Post(() => Use(settings)) };
+            var local = new DesktopEvents(thisComputer.Naqel, NotifyUnless(() => IsLookedAt() && _window.Switcher?.Current == null)) { OnSettings = settings => Dispatcher.UIThread.Post(() => Use(settings)) };
             local.Start();
-            _window.Open(_server, command.DataDirectory, services.OpenUrlAsync);
+            _window.Open(command.DataDirectory, services.OpenUrlAsync);
             // This computer's Naqel or one of the servers, whichever was shown last. The app follows this
             // computer's always, as its downloads go on, and the server shown; the tray acts on the one shown
             _keys = await KeyStores.OpenAsync(command.DataDirectory).ConfigureAwait(true);
             var connections = new ConnectionStore(command.DataDirectory);
-            var server = _server;
             var connector = new ServerConnector(connections, _keys);
             connectorReady.SetResult(connector);
-            var switcher = new ConnectionSwitcher(connector, connections, (server.Address, server.NewSignInAddress), _window);
-            var transfers = _naqel.Transfers;
+            var switcher = new ConnectionSwitcher(connector, connections, thisComputer.Page, _window);
+            var transfers = thisComputer.Naqel.Transfers;
             _window.ServerBridge = shown => new ServerPageBridge(shown, services.PickFolderAsync, transfers, switcher.ShowLocalAsync, _window.RunScriptAsync);
             _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), NotifyUnless(IsLookedAt));
             switcher.Changed += (_, _) => _ = FollowShownAsync(switcher);
@@ -289,13 +273,13 @@ internal sealed partial class App : Avalonia.Application
         await Stopping.AllAsync(Stopping.Patience,
             () => _dropped?.DisposeAsync() ?? default,
             () => _followed?.DisposeAsync() ?? default,
-            () => _server?.DisposeAsync() ?? default,
+            () => _thisComputer?.StopServingAsync() ?? default,
             () =>
             {
                 (_keys as IDisposable)?.Dispose();
                 return default;
             },
-            () => _naqel?.DisposeAsync() ?? default,
+            () => _thisComputer?.DisposeAsync() ?? default,
             () => _serverFiles?.DisposeAsync() ?? default).ConfigureAwait(false);
         Dispatcher.UIThread.Post(() => _desktop?.Shutdown());
     }
