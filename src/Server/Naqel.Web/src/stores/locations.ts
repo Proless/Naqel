@@ -100,14 +100,14 @@ export const useLocations = defineStore('locations', () => {
       }
     },
     /** Adds a location, called this, with a short name for its links or null for one made from its name, and lists them again, so a choice of locations has it at once. */
-    async add(title: string, name: string | null, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
-      const added = dataOf(await api.POST('/api/v1/locations', { body: { name, title, kind, settings } }))
+    async add(title: string, name: string | null, kind: string, settings: Record<string, string>, maxActiveTransfers: number | null): Promise<LocationInfo> {
+      const added = dataOf(await api.POST('/api/v1/locations', { body: { name, title, kind, settings, maxActiveTransfers } }))
       await load().catch(() => undefined)
       return added
     },
     /** Changes what a location is called and its settings; a secret not sent is kept. */
-    async update(name: string, title: string, settings: Record<string, string>): Promise<LocationInfo> {
-      return dataOf(await api.PUT('/api/v1/locations/{name}', { params: { path: { name } }, body: { title, settings } }))
+    async update(name: string, title: string, settings: Record<string, string>, maxActiveTransfers: number | null): Promise<LocationInfo> {
+      return dataOf(await api.PUT('/api/v1/locations/{name}', { params: { path: { name } }, body: { title, settings, maxActiveTransfers } }))
     },
     /** Tries a kept location: lists its folder, and writes a file there and deletes it, where its storage can delete. */
     async test(name: string): Promise<LocationTest> {

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Naqel.Contracts;
 using Naqel.Manager;
-using Naqel.Storage;
+using Naqel.Plugins;
 
 namespace Naqel.Application;
 
@@ -44,7 +44,7 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
         new("resolverOrder", settings => Json(settings.ResolverOrder),
             (settings, text) => ReadList<string>(text) is { } order ? settings with { ResolverOrder = order } : settings),
         new("writeMode", settings => settings.WriteMode.ToString(),
-            (settings, text) => TryEnum<WriteMode>(text, out var mode) ? settings with { WriteMode = mode } : settings),
+            (settings, text) => TryEnum<TransferWriteMode>(text, out var mode) ? settings with { WriteMode = mode } : settings),
         new("workFolder", settings => settings.WorkFolder,
             (settings, text) => Path.IsPathFullyQualified(text) ? settings with { WorkFolder = text } : settings),
         new("workFolderLimit", settings => settings.WorkFolderLimit is { } limit ? Text(limit) : null,

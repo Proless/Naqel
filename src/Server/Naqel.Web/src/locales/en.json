@@ -140,6 +140,14 @@
         "label": "Replace",
         "description": "The existing file is replaced."
       },
+      "Skip": {
+        "label": "Skip",
+        "description": "Existing files are left as they are."
+      },
+      "SkipUnchanged": {
+        "label": "Skip unchanged files",
+        "description": "Files with the same size and modification time are left as they are. Others are replaced."
+      },
       "Fail": {
         "label": "Fail the transfer",
         "description": "The existing file is kept, and the transfer fails."
@@ -203,6 +211,7 @@
       "waitsForWorkFolder": "Waiting for the work folder",
       "waitsForDevice": "Waiting for your device",
       "sizeOf": "{transferred} of {total}",
+      "skipped": "Skipped",
       "pausedAt": "Paused at {size}",
       "pausedAtShare": "Paused at {share, number, ::percent}",
       "failedWithoutWhy": "Unknown error",
@@ -406,6 +415,11 @@
     "Expired": "Expired"
   },
   "locations": {
+    "limit": {
+      "label": "Simultaneous transfers",
+      "help": "Applies to transfers from and to this location. 0 allows any number. Leave empty to use the general limit.",
+      "folderHelp": "Applies to transfers from and to this location. Leave empty for no limit."
+    },
     "count": "{count, plural, one {# location} other {# locations}}",
     "new": "New location",
     "default": "Default",
@@ -752,8 +766,8 @@
     "transfers": {
       "loading": "Loading settings",
       "atOnce": "Simultaneous transfers",
-      "perSite": "Simultaneous transfers per site",
-      "perSiteDescription": "Limits simultaneous transfers from the same site. Additional transfers are queued.",
+      "perSite": "Simultaneous transfers per site or server",
+      "perSiteDescription": "Limits simultaneous transfers that read from or write to the same site or server. Locations can have their own limit. Additional transfers are queued.",
       "connections": "Connections per transfer",
       "speedLimit": "Speed limit (KB/s)",
       "none": "Unlimited",
@@ -832,6 +846,9 @@
       "save": "Save",
       "dialogDescription": "Applies to transfers that match all specified conditions. Leave a field empty to match any value.",
       "fileTypes": "File types",
+      "transferTypes": "Transfer types",
+      "locations": "Source locations",
+      "locationsHelp": "Matches transfers from any of these sites or locations.",
       "any": "Any",
       "sites": "Sites",
       "labels": "Labels",
@@ -1039,6 +1056,7 @@
       "ruleFolder": "“{folder}” isn't a valid folder",
       "ruleName": "Unknown placeholder in folder: {name}",
       "ruleSite": "“{site}” isn't a valid site. Example: example.com",
+      "ruleTransferType": "A rule can't be for this transfer type",
       "ruleType": "Unknown file type",
       "resolverOrder": "Each resolver can only appear once in the order"
     },

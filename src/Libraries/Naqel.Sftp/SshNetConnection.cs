@@ -210,6 +210,14 @@ internal sealed class SshNetConnection : ISftpConnection
         return (Stream)new MappedStream(this, stream, path);
     });
 
+    public Task SetModifiedAsync(string path, DateTimeOffset modified, CancellationToken cancellationToken) => RunAsync(path, async () =>
+    {
+        var attributes = await _client.GetAttributesAsync(path, cancellationToken).ConfigureAwait(false);
+        attributes.LastWriteTimeUtc = modified.UtcDateTime;
+        await Task.Run(() => _client.SetAttributes(path, attributes), cancellationToken).ConfigureAwait(false);
+        return true;
+    });
+
     public Task CreateFolderAsync(string path, CancellationToken cancellationToken) =>
         RunAsync(path, async () =>
         {

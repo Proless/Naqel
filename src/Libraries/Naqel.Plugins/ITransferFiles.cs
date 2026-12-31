@@ -64,7 +64,8 @@ public interface ITransferFiles
     /// <param name="tag">What the engine wants to know of the file later (<see cref="SavedFile.Tag"/>), if anything</param>
     /// <param name="progress">Hears how far it is, where it's copied</param>
     /// <param name="cancellationToken">Stops saving; the file stays in the transfer's folder</param>
-    /// <returns>The file as it's saved, with no path in a storage where it was uploaded to a link</returns>
+    /// <returns>The file as it's saved, with no path in a storage where it was uploaded to a link, or where one that was there
+    /// already was left instead (<see cref="SavedFile.Skipped"/>)</returns>
     /// <exception cref="TransferException">It couldn't be saved; it's still in the transfer's folder, to be saved again. Where
     /// another transfer writes the file it's to replace, let the transfer fail with it, and Naqel has it wait for that</exception>
     Task<SavedFile> SaveAsync(string file, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken);
@@ -189,4 +190,10 @@ public sealed record SavedFile(string Path, string? StoragePath, string? Locatio
     /// What the engine wants to know of the file later, in its own words, such as the video it's of.
     /// </summary>
     public string? Tag { get; init; }
+
+    /// <summary>
+    /// Whether it was there already and was left (<see cref="TransferWriteMode.Skip"/>), so it isn't the transfer's: it has no path in
+    /// a storage, and its <see cref="Location"/> says where it is.
+    /// </summary>
+    public bool Skipped { get; init; }
 }

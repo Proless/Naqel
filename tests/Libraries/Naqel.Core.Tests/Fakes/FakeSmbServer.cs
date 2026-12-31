@@ -406,6 +406,12 @@ public sealed class FakeSmbServer
             return true;
         }, cancellationToken);
 
+        public Task SetModifiedAsync(DateTimeOffset modified, CancellationToken cancellationToken) => connection.Ask(() =>
+        {
+            node.Modified = modified;
+            return true;
+        }, cancellationToken);
+
         public Task CloseAsync()
         {
             lock (server._lock)

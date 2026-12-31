@@ -106,10 +106,8 @@ Naqel.Plugins.PluginAction.EntryKind.init -> void
 Naqel.Plugins.PluginAction.EntryKind.get -> string?
 Naqel.Plugins.SettingDefinition.Multiline.get -> bool
 Naqel.Plugins.SettingDefinition.Multiline.init -> void
-Naqel.Plugins.TransferRequest.WriteMode.get -> Naqel.Storage.WriteMode
 Naqel.Plugins.TransferRequest.WriteMode.init -> void
 Naqel.Plugins.TransferInfo.WriteMode.init -> void
-Naqel.Plugins.TransferInfo.WriteMode.get -> Naqel.Storage.WriteMode
 Naqel.Plugins.TransferRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Plugins.TransferRequest.Settings.init -> void
 Naqel.Plugins.IEngineHost.TryLocate(System.Uri! reference, out Naqel.Storage.IStorage? storage, out string? path) -> bool
@@ -617,7 +615,6 @@ Naqel.Plugins.NewTransfer.Title.get -> string?
 Naqel.Plugins.NewTransfer.Title.init -> void
 Naqel.Plugins.NewTransfer.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Plugins.NewTransfer.Labels.init -> void
-Naqel.Plugins.NewTransfer.WriteMode.get -> Naqel.Storage.WriteMode?
 Naqel.Plugins.NewTransfer.WriteMode.init -> void
 Naqel.Plugins.NewTransfer.Resolver.get -> string?
 Naqel.Plugins.NewTransfer.Resolver.init -> void
@@ -900,3 +897,24 @@ Naqel.Plugins.PluginManifest.Uses.get -> System.Collections.Generic.IReadOnlyLis
 Naqel.Plugins.PluginManifest.Uses.init -> void
 Naqel.Plugins.TransferError.Side.get -> Naqel.TransferSide
 Naqel.Plugins.TransferError.Side.init -> void
+Naqel.Plugins.TransferWriteMode.Fail = 2 -> Naqel.Plugins.TransferWriteMode
+Naqel.Plugins.TransferWriteMode.Skip = 3 -> Naqel.Plugins.TransferWriteMode
+Naqel.Plugins.TransferWriteMode.SkipUnchanged = 4 -> Naqel.Plugins.TransferWriteMode
+Naqel.Plugins.TransferWriteMode.KeepBoth = 0 -> Naqel.Plugins.TransferWriteMode
+Naqel.Plugins.TransferWriteMode.Overwrite = 1 -> Naqel.Plugins.TransferWriteMode
+Naqel.Plugins.TransferType.Download = 0 -> Naqel.Plugins.TransferType
+Naqel.Plugins.TransferType.Move = 3 -> Naqel.Plugins.TransferType
+Naqel.Plugins.TransferType.Copy = 2 -> Naqel.Plugins.TransferType
+Naqel.Plugins.TransferType.Upload = 1 -> Naqel.Plugins.TransferType
+Naqel.Plugins.TransferType
+Naqel.Plugins.SavedFile.Skipped.get -> bool
+Naqel.Plugins.SavedFile.Skipped.init -> void
+Naqel.Plugins.TransferTypes
+static Naqel.Plugins.TransferTypes.Of(System.Uri! source, System.Uri! destination, string! resolver, bool move) -> Naqel.Plugins.TransferType
+Naqel.Plugins.NewTransfer.WriteMode.get -> Naqel.Plugins.TransferWriteMode?
+Naqel.Plugins.TransferFile.Skipped.get -> bool
+Naqel.Plugins.TransferFile.Skipped.init -> void
+Naqel.Plugins.TransferWriteMode
+Naqel.Plugins.TransferInfo.Type.get -> Naqel.Plugins.TransferType
+Naqel.Plugins.TransferRequest.WriteMode.get -> Naqel.Plugins.TransferWriteMode
+Naqel.Plugins.TransferInfo.WriteMode.get -> Naqel.Plugins.TransferWriteMode

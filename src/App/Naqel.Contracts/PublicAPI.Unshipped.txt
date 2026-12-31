@@ -134,9 +134,7 @@ Naqel.Contracts.TestLocationRequest.Name.init -> void
 Naqel.Contracts.TestLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Contracts.TestLocationRequest.Settings.init -> void
 Naqel.Contracts.ILocationOperations.TestSettingsAsync(Naqel.Contracts.TestLocationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationTest!>!
-Naqel.Contracts.AddTransferRequest.WriteMode.get -> Naqel.Storage.WriteMode?
 Naqel.Contracts.AddTransferRequest.WriteMode.init -> void
-Naqel.Contracts.NaqelSettings.WriteMode.get -> Naqel.Storage.WriteMode
 Naqel.Contracts.NaqelSettings.WriteMode.init -> void
 Naqel.Contracts.AddTransferRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
 Naqel.Contracts.AddTransferRequest.Settings.init -> void
@@ -886,3 +884,15 @@ Naqel.Contracts.ResolverInfo.Service.init -> void
 Naqel.Contracts.ResolverInfo.Service.get -> string?
 Naqel.Contracts.NaqelSettings.PluginsOffered.get -> bool
 Naqel.Contracts.NaqelSettings.PluginsOffered.init -> void
+Naqel.Contracts.DestinationRule.Locations.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.DestinationRule.TransferTypes.init -> void
+Naqel.Contracts.DestinationRule.Locations.init -> void
+Naqel.Contracts.DestinationRule.TransferTypes.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TransferType>!
+Naqel.Contracts.UpdateLocationRequest.MaxActiveTransfers.get -> int?
+Naqel.Contracts.UpdateLocationRequest.MaxActiveTransfers.init -> void
+Naqel.Contracts.LocationInfo.MaxActiveTransfers.get -> int?
+Naqel.Contracts.AddLocationRequest.MaxActiveTransfers.init -> void
+Naqel.Contracts.AddLocationRequest.MaxActiveTransfers.get -> int?
+Naqel.Contracts.LocationInfo.MaxActiveTransfers.init -> void
+Naqel.Contracts.NaqelSettings.WriteMode.get -> Naqel.Plugins.TransferWriteMode
+Naqel.Contracts.AddTransferRequest.WriteMode.get -> Naqel.Plugins.TransferWriteMode?

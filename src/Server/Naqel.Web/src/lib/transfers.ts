@@ -7,10 +7,10 @@ import { isOfDevice } from './device-files'
 import { isMoving, isRunning, percent, progressOf } from './format'
 
 /** What a transfer does when a file is there already. */
-export type WriteMode = components['schemas']['WriteMode']
+export type WriteMode = components['schemas']['TransferWriteMode']
 
 /** What a transfer does when a file is there already, in words, as the settings and New offer it, the default first. */
-export const writeModes: { value: WriteMode; readonly label: string; readonly description: string }[] = (['KeepBoth', 'Overwrite', 'Fail'] as const).map(
+export const writeModes: { value: WriteMode; readonly label: string; readonly description: string }[] = (['KeepBoth', 'Overwrite', 'Skip', 'SkipUnchanged', 'Fail'] as const).map(
   (value) => ({
     value,
     get label() {
@@ -34,11 +34,7 @@ export type NewTransfer = { source: string; destination?: string; folder?: strin
 /** Nothing for a transfer that was added; otherwise why it wasn't, and the error's code, such as UnsupportedLink when no plugin handles it. */
 export type Added = { error?: string; code?: NaqelErrorCode }
 
-/**
- * What a transfer does: a download brings what a link names to this side, an upload sends to a link, or files of the user's device anywhere, a copy goes
- * between this side's own places, its storage locations and, on the desktop, the computer's files, and a move between two locations, or folders
- * of one, deleting what it moved from where it was.
- */
+/** What a transfer does, by its two ends, as the API says of each (its TransferType), here as an address has it. */
 export type TransferType = 'download' | 'upload' | 'copy' | 'move'
 
 export const transferTypes: readonly TransferType[] = ['download', 'upload', 'copy', 'move']
@@ -62,16 +58,17 @@ export const typeLooks: Record<TransferType, { readonly label: string; icon: str
   move: { get label() { return t('types.move') }, icon: 'i-lucide-folder-input' },
 }
 
-/** What says which type a transfer is. */
-export type Way = Pick<TransferInfo, 'source' | 'destination' | 'resolver'> & { move?: boolean }
+export const typeOf = (transfer: Pick<TransferInfo, 'type'>): TransferType => transfer.type.toLowerCase() as TransferType
 
-export function typeOf(transfer: Way): TransferType {
+/** The type a transfer will have that isn't added yet, as the server says it once it is (its TransferTypes). */
+export function typeToBe(transfer: Pick<TransferInfo, 'source' | 'destination' | 'resolver' | 'move'>): TransferType {
   if (transfer.move) return 'move'
-  if (!own.has(schemeOf(transfer.destination))) return 'upload'
   if (isOfDevice(transfer.source) && transfer.resolver === 'naqel') return 'upload'
   // Another resolver than Naqel's own, such as BitTorrent, gets the content elsewhere, even for a torrent file in a location
-  if (!own.has(schemeOf(transfer.source)) || transfer.resolver !== 'naqel') return 'download'
-  return 'copy'
+  const fromHere = own.has(schemeOf(transfer.source)) && transfer.resolver === 'naqel'
+  const toHere = own.has(schemeOf(transfer.destination))
+  if (fromHere === toHere) return 'copy'
+  return toHere ? 'download' : 'upload'
 }
 
 /** The name a file from the user's own device has in place of a location's, which none can have. */
@@ -111,7 +108,7 @@ function decoded(path: string): string {
 }
 
 /** The site a transfer is with: where an upload goes, or where the others come from, a location by its name alone. */
-export function siteOf(transfer: Way): string {
+export function siteOf(transfer: Pick<TransferInfo, 'source' | 'destination' | 'type'>): string {
   return placeParts(typeOf(transfer) === 'upload' ? transfer.destination : transfer.source)[0] ?? ''
 }
 

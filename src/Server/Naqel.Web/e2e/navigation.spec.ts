@@ -12,14 +12,14 @@ test('the side bar has the transfers and the plugins\' pages, the locations, and
   await page.goto('/transfers')
   const sections = sidebar(page)
   // The plugins' pages after the transfers, and each location, leading to its files, under Locations
-  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Real-Debrid', 'Locations', /^downloads/, 'Settings', 'About'])
+  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Real-Debrid', 'Locations', /^files/, 'Settings', 'About'])
   await expect(sections.getByRole('button', { name: 'New location' })).toBeEnabled()
 
   const settings = page.getByRole('navigation', { name: 'Settings' })
   for (const [from, name, path, title, tab, shows] of [
     [sections, 'Real-Debrid', accountPage, 'Real-Debrid', 'Real-Debrid', 'plugin-page'],
     [sections, 'Locations', '/locations', 'Locations', 'Locations', 'locations'],
-    [sections, 'downloads', '/locations/downloads', 'downloads', 'downloads – Locations', 'files'],
+    [sections, 'files', '/locations/files', 'files', 'files – Locations', 'files'],
     [sections, 'Settings', '/settings/transfers', 'Transfers', 'Transfers – Settings', 'transfers'],
     [settings, 'Plugins', '/settings/plugins', 'Plugins', 'Plugins – Settings', 'plugins'],
     [settings, 'Accounts', '/settings/accounts', 'Accounts', 'Accounts – Settings', 'services'],

@@ -235,9 +235,9 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(WriteMode.KeepBoth, "A clip [abc123] (1).mp4", "earlier")]
-    [InlineData(WriteMode.Overwrite, "A clip [abc123].mp4", null)]
-    public async Task A_file_thats_there_is_kept_beside_or_replaced_as_the_transfer_says(WriteMode mode, string name, string? kept)
+    [InlineData(TransferWriteMode.KeepBoth, "A clip [abc123] (1).mp4", "earlier")]
+    [InlineData(TransferWriteMode.Overwrite, "A clip [abc123].mp4", null)]
+    public async Task A_file_thats_there_is_kept_beside_or_replaced_as_the_transfer_says(TransferWriteMode mode, string name, string? kept)
     {
         var there = Path.Combine(DownloadsFolder, "A clip [abc123].mp4");
         await File.WriteAllTextAsync(there, "earlier", Token);
@@ -499,7 +499,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(folder, "One [v0].mp4"), "earlier", Token);
         await using var manager = await ManagerAsync();
 
-        var transfer = await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), Downloads, writeMode: WriteMode.Fail, cancellationToken: Token);
+        var transfer = await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), Downloads, writeMode: TransferWriteMode.Fail, cancellationToken: Token);
         var failed = await UntilAsync(manager, transfer.Id, TransferStatus.Failed);
 
         Assert.Equal(TransferErrorKind.AlreadyExists, failed.Error!.Kind);

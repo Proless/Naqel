@@ -52,11 +52,16 @@ public sealed class NaqelAppOptions
     public IReadOnlyList<string> Plugins { get; init; } = [];
 
     /// <summary>
-    /// A folder made a storage location named <c>downloads</c> on the first start, and where downloads go unless told
-    /// otherwise, such as the system's Downloads folder. Made once: removed, it stays removed. <c>null</c>
+    /// A folder made a storage location on the first start, named <see cref="DefaultLocationName"/>, and where transfers go
+    /// unless told otherwise, such as the system's Downloads folder. Made once: removed, it stays removed. <c>null</c>
     /// for none.
     /// </summary>
     public string? DefaultLocation { get; init; }
+
+    /// <summary>
+    /// The name of the location made of <see cref="DefaultLocation"/>.
+    /// </summary>
+    public string DefaultLocationName { get; init; } = "files";
 
     /// <summary>
     /// The full path of the folder transfers work in where they need one, such as a video's while it's downloaded, until the

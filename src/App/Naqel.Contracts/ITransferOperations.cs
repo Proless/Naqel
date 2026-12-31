@@ -234,7 +234,7 @@ public sealed record AddTransferRequest(Uri Source)
     /// <summary>
     /// What the transfer's writes do when a file is there already, or <c>null</c> for <see cref="NaqelSettings.WriteMode"/>.
     /// </summary>
-    public WriteMode? WriteMode { get; init; }
+    public TransferWriteMode? WriteMode { get; init; }
 
     /// <summary>
     /// The name of the resolver for it (<see cref="ResolverInfo.Name"/>): one that takes the link, or one that can be

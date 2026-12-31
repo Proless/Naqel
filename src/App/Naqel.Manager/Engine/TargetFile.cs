@@ -35,6 +35,12 @@ internal abstract class TargetFile(string path, WriteMode mode)
     /// <summary>The path beside this file's that keeps both, as <c>report (1).pdf</c>.</summary>
     public abstract string Numbered(int number);
 
+    /// <summary>The file or folder that's there now, or <c>null</c> for nothing.</summary>
+    public abstract Task<StorageItem?> FindAsync(CancellationToken cancellationToken);
+
+    /// <summary>Whether a file there has the time of its source, rather than when it was written.</summary>
+    public abstract bool KeepsModified { get; }
+
     /// <summary>Whether something is at <paramref name="path"/>.</summary>
     public abstract Task<bool> ExistsAsync(string path, CancellationToken cancellationToken);
 
@@ -54,6 +60,13 @@ internal abstract class TargetFile(string path, WriteMode mode)
 
         public override string Numbered(int number) => StorageFileNames.WithNumber(Path, number);
 
+        public override bool KeepsModified => target.Storage.Capabilities.KeepsModified;
+
+        // By its name, or by the one it has where its storage doesn't take that
+        public override async Task<StorageItem?> FindAsync(CancellationToken cancellationToken) =>
+            await target.Storage.GetAsync(Path, cancellationToken).ConfigureAwait(false)
+            ?? (TransferFiles.SafePathOf(Path) is { } safe && safe != Path ? await target.Storage.GetAsync(safe, cancellationToken).ConfigureAwait(false) : null);
+
         public override async Task<bool> ExistsAsync(string path, CancellationToken cancellationToken) =>
             await target.Storage.GetAsync(path, cancellationToken).ConfigureAwait(false) != null;
 
@@ -66,6 +79,15 @@ internal abstract class TargetFile(string path, WriteMode mode)
 
         public override string Numbered(int number) =>
             System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Path)!, StorageFileNames.WithNumber(System.IO.Path.GetFileName(Path), number));
+
+        public override bool KeepsModified => true;
+
+        public override Task<StorageItem?> FindAsync(CancellationToken cancellationToken)
+        {
+            var file = new FileInfo(Path);
+            return Task.FromResult(file.Exists ? new StorageItem(Path, Name, IsFolder: false) { Size = file.Length, Modified = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero) }
+                : Directory.Exists(Path) ? new StorageItem(Path, Name, IsFolder: true) : null);
+        }
 
         public override Task<bool> ExistsAsync(string path, CancellationToken cancellationToken) => Task.FromResult(System.IO.Path.Exists(path));
 

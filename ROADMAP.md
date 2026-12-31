@@ -11,7 +11,7 @@ So far there are previews only, for trying Naqel out. Nothing made with one is k
 3. **A review of all the code,** for quality and security. The libraries drop .NET Framework and older versions of .NET. *Done.*
 4. **The plugin system:** a review of its contracts before others build on them. *Done.* Then plugins on their own: none comes with Naqel, each has releases of its own, and any can use the user's website accounts. *Done.*
 5. **Documentation for users:** installing, running a server, settings, plugins, what to do when something goes wrong, and writing a plugin, from a template. *Done.*
-6. **Transfers first:** Naqel is a hub for transfers from any source to any destination, not a download manager. One name for a transfer and its source in the texts, the code, the API and the plugin contracts. Then what so far fits downloads best: limits that count both ends of a transfer, its type in the API and in webhooks, rules by where something comes from, and copying again without what's unchanged.
+6. **Transfers first:** Naqel is a hub for transfers from any source to any destination, not a download manager. One name for a transfer and its source in the texts, the code, the API and the plugin contracts. What fitted only downloads fits every transfer: limits count both ends, its type is in the API and in webhooks, rules go by where something comes from, and copying again skips what's unchanged. *Done.*
 
 It also needs:
 

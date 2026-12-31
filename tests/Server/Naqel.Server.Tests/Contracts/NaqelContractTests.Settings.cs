@@ -89,7 +89,7 @@ public sealed partial class NaqelContractTests
         var defaults = await naqel.Settings.GetAsync(Token);
         Assert.Equal((ColorScheme.System, (string?)null), (defaults.Scheme, defaults.Language));
         // A file that's there is kept, the new one beside it, until the user says otherwise
-        Assert.Equal(WriteMode.KeepBoth, defaults.WriteMode);
+        Assert.Equal(TransferWriteMode.KeepBoth, defaults.WriteMode);
         var settings = new NaqelSettings
         {
             MaxActiveTransfers = 5,
@@ -100,7 +100,7 @@ public sealed partial class NaqelContractTests
             PluginsOffered = true,
             StartFollowUps = false,
             CheckSavedFiles = true,
-            WriteMode = WriteMode.Overwrite,
+            WriteMode = TransferWriteMode.Overwrite,
             UserAgent = "Mine/1.0 (Naqel)",
             Scheme = ColorScheme.Dark,
             Language = "ar",
@@ -116,7 +116,7 @@ public sealed partial class NaqelContractTests
         Assert.Equal(transfer.Id, kept.Id);
         Assert.Equal(TransferStatus.Completed, kept.State);
         Assert.Equal(["kept"], kept.Labels);
-        Assert.Equal(WriteMode.Overwrite, kept.WriteMode);
+        Assert.Equal(TransferWriteMode.Overwrite, kept.WriteMode);
         var location = Assert.Single(await again.Locations.ListAsync(Token));
         Assert.True(location.Available);
         Assert.Equal(Downloads, location.Settings["path"]);
@@ -145,42 +145,42 @@ public sealed partial class NaqelContractTests
         InstallTestPlugin();
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
-        await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveTransfers = 1, WriteMode = WriteMode.Fail }, Token);
+        await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveTransfers = 1, WriteMode = TransferWriteMode.Fail }, Token);
         var before = await naqel.Settings.GetAsync(Token);
         await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("idle:one")) { Destination = ToDownloads }, Token);
         var waiting = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("idle:two")) { Destination = ToDownloads }, Token);
         // The last of them
         await RefuseAsync("scheme");
 
-        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Settings.SetAsync(before with { MaxActiveTransfers = 5, WriteMode = WriteMode.Overwrite, Scheme = ColorScheme.Dark }, Token));
+        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Settings.SetAsync(before with { MaxActiveTransfers = 5, WriteMode = TransferWriteMode.Overwrite, Scheme = ColorScheme.Dark }, Token));
 
         var after = await naqel.Settings.GetAsync(Token);
-        Assert.Equal((1, WriteMode.Fail), (after.MaxActiveTransfers, after.WriteMode));
+        Assert.Equal((1, TransferWriteMode.Fail), (after.MaxActiveTransfers, after.WriteMode));
         // Nor does Naqel do as the new ones say
         await Task.Delay(100, Token);
         Assert.Equal(TransferStatus.Queued, (await naqel.Transfers.GetAsync(waiting.Id, Token)).State);
         // Or has any of them when it starts next
         await StopAsync(naqel);
         after = await (await StartAsync()).Settings.GetAsync(Token);
-        Assert.Equal((1, WriteMode.Fail, ColorScheme.System), (after.MaxActiveTransfers, after.WriteMode, after.Scheme));
+        Assert.Equal((1, TransferWriteMode.Fail, ColorScheme.System), (after.MaxActiveTransfers, after.WriteMode, after.Scheme));
     }
 
     [Fact]
-    public async Task The_first_start_makes_a_downloads_location_the_default_once()
+    public async Task The_first_start_makes_its_folder_the_default_location_once()
     {
-        var folder = Path.Combine(_temp, "my downloads");
+        var folder = Path.Combine(_temp, "my files");
         var naqel = await StartAsync(defaultLocation: folder);
 
         var location = Assert.Single(await naqel.Locations.ListAsync(Token));
         var settings = await naqel.Settings.GetAsync(Token);
-        await naqel.Locations.RemoveAsync("downloads", Token);
+        await naqel.Locations.RemoveAsync("files", Token);
         await StopAsync(naqel);
         naqel = await StartAsync(defaultLocation: folder);
 
-        Assert.Equal(("downloads", NaqelApp.FolderKind, true), (location.Name, location.Kind, location.Available));
+        Assert.Equal(("files", NaqelApp.FolderKind, true), (location.Name, location.Kind, location.Available));
         Assert.Equal(Path.GetFullPath(folder), location.Settings["path"]);
         Assert.True(Directory.Exists(folder));
-        Assert.Equal(ToDownloads, settings.DefaultDestination);
+        Assert.Equal(new Uri("location://files/"), settings.DefaultDestination);
         Assert.Empty(await naqel.Locations.ListAsync(Token));
     }
 

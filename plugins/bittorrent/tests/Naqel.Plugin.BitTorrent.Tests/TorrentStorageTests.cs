@@ -371,16 +371,16 @@ public sealed class TorrentStorageTests : TorrentTests
     }
 
     [Theory]
-    [InlineData(WriteMode.Fail)]
-    [InlineData(WriteMode.Overwrite)]
-    public async Task Another_file_of_the_same_name_is_dealt_with_as_the_transfer_says(WriteMode mode)
+    [InlineData(TransferWriteMode.Fail)]
+    [InlineData(TransferWriteMode.Overwrite)]
+    public async Task Another_file_of_the_same_name_is_dealt_with_as_the_transfer_says(TransferWriteMode mode)
     {
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         Put("server", "cover.jpg", [1, 2, 3]);
         await using var manager = await StartAsync();
         var id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://server/"), writeMode: mode, cancellationToken: Token)).Id;
 
-        if (mode == WriteMode.Fail)
+        if (mode == TransferWriteMode.Fail)
         {
             await UntilAsync(manager, id, TransferStatus.Failed);
             Assert.Equal(TransferErrorKind.AlreadyExists, manager.Find(id)!.Error!.Kind);

@@ -118,7 +118,7 @@ const made = new Set([
     .map((kind) => `errorKinds.${kind}`),
   ...[...pluginCategories, 'none'].map((category) => `plugins.categories.${category}`),
   ...['continuedAs', 'continues'].map((link) => `transfers.details.${link}`),
-  ...['Overwrite', 'KeepBoth', 'Fail'].flatMap((mode) => ['label', 'description'].map((part) => `transfers.writeModes.${mode}.${part}`)),
+  ...['Overwrite', 'KeepBoth', 'Skip', 'SkipUnchanged', 'Fail'].flatMap((mode) => ['label', 'description'].map((part) => `transfers.writeModes.${mode}.${part}`)),
 ])
 
 describe('the catalogs', () => {

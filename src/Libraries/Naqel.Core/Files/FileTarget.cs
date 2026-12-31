@@ -121,7 +121,7 @@ public sealed class FileTarget : ICopyingTarget
                 {
                     throw new TransferException($"There is no partial file '{token}' to continue", TransferErrorKind.NotFound, side: TransferSide.Target);
                 }
-                return Task.FromResult<ITargetSession>(new FileSession(path, token, request.Source.Length, Conflict, request.BufferSize, _storagePath));
+                return Task.FromResult<ITargetSession>(new FileSession(path, token, request.Source, Conflict, request.BufferSize, _storagePath));
             }
 
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
@@ -135,7 +135,7 @@ public sealed class FileTarget : ICopyingTarget
                 // Reserve the space up front: parallel parts write at their offsets, and a full disk fails early
                 file.SetLength(length);
             }
-            return Task.FromResult<ITargetSession>(new FileSession(path, file.Name, request.Source.Length, Conflict, request.BufferSize, _storagePath));
+            return Task.FromResult<ITargetSession>(new FileSession(path, file.Name, request.Source, Conflict, request.BufferSize, _storagePath));
         }
         catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
         {
@@ -205,6 +205,7 @@ public sealed class FileTarget : ICopyingTarget
     {
         private readonly string _partial;
         private readonly long? _length;
+        private readonly DateTimeOffset? _modified;
         private readonly FileConflict _conflict;
         private readonly int _bufferSize;
         private readonly Func<string, string>? _storagePath;
@@ -212,11 +213,12 @@ public sealed class FileTarget : ICopyingTarget
         private readonly string _wanted;
         private string _path;
 
-        public FileSession(string path, string partial, long? length, FileConflict conflict, int bufferSize, Func<string, string>? storagePath)
+        public FileSession(string path, string partial, SourceInfo source, FileConflict conflict, int bufferSize, Func<string, string>? storagePath)
         {
             _path = _wanted = path;
             _partial = partial;
-            _length = length;
+            _length = source.Length;
+            _modified = ModifiedTime.Of(source);
             _conflict = conflict;
             _bufferSize = bufferSize;
             _storagePath = storagePath;
@@ -279,6 +281,7 @@ public sealed class FileTarget : ICopyingTarget
             try
             {
                 CheckLength(_length ?? _durable.End);
+                SetModified();
                 for (var number = 1; await AtomicFile.TakeNameAsync(_partial, _path, replace: _conflict == FileConflict.Overwrite, cancellationToken).ConfigureAwait(false) != AtomicFile.Outcome.Moved; number++)
                 {
                     // Someone created the file while the transfer ran, or it was there and is to be kept
@@ -307,6 +310,22 @@ public sealed class FileTarget : ICopyingTarget
             {
                 file.SetLength(length);
                 file.Flush(flushToDisk: true);
+            }
+        }
+
+        // Last, as each write sets it too. A file system that has no such time isn't worth failing for
+        private void SetModified()
+        {
+            if (_modified is not { } modified)
+            {
+                return;
+            }
+            try
+            {
+                File.SetLastWriteTimeUtc(_partial, modified.UtcDateTime);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
             }
         }
 

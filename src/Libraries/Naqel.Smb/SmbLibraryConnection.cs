@@ -544,6 +544,12 @@ internal sealed class SmbLibraryConnection : ISmbConnection
             return true;
         }, cancellationToken);
 
+        public Task SetModifiedAsync(DateTimeOffset modified, CancellationToken cancellationToken) => connection.RunAsync(path, () =>
+        {
+            connection.Check(share.SetFileInformation(handle, new FileBasicInformation { LastWriteTime = new SetFileTime(modified.UtcDateTime) }), path);
+            return true;
+        }, cancellationToken);
+
         public async Task CloseAsync()
         {
             try

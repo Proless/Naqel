@@ -20,4 +20,10 @@ public sealed record StorageCapabilities
     /// ids tell them apart.
     /// </summary>
     public bool DuplicateNames { get; init; }
+
+    /// <summary>
+    /// A file written to it gets the time its source was last changed (<see cref="SourceInfo.LastModified"/>), where that's known, so
+    /// one with the same size and time as its source is the same file. A server can still refuse to set it.
+    /// </summary>
+    public bool KeepsModified { get; init; }
 }

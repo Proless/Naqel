@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { iconOf, type LocationInfo } from '../../lib/locations'
-import { draftOf, fileTypes, folderNames, ruleFrom, type DestinationRule, type RuleDraft } from '../../lib/rules'
+import { draftOf, fileTypes, folderNames, ruleFrom, ruleTransferTypes, type DestinationRule, type RuleDraft } from '../../lib/rules'
+import { typeLooks, typeOf } from '../../lib/transfers'
 import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
@@ -29,6 +30,12 @@ watch(open, (isOpen) => {
 watch(draft, () => (problem.value = null), { deep: true })
 
 const types = computed(() => fileTypes.map((value) => ({ value, label: t(`settings.rules.types.${value}`) })))
+const transferTypes = computed(() => ruleTransferTypes.map((type) => ({ value: type, label: typeLooks[typeOf({ type })].label })))
+// One that's gone stays chosen, by its name, until it's taken out
+const sources = computed(() => [
+  ...locations.all.map((location) => ({ label: location.title, value: location.name })),
+  ...draft.value.locations.filter((name) => !locations.all.some((location) => location.name === name)).map((name) => ({ label: name, value: name })),
+])
 const NEW = '__new__'
 const choices = computed(() => [
   ...locations.all.map((location) => ({ label: location.title, value: location.uri, icon: iconOf(location) })),
@@ -72,8 +79,14 @@ async function save(): Promise<void> {
           <UFormField class="field field--half" :label="t('settings.rules.fileTypes')">
             <USelect v-model="draft.types" :items="types" multiple :placeholder="t('settings.rules.any')" class="w-full" />
           </UFormField>
+          <UFormField class="field field--half" :label="t('settings.rules.transferTypes')">
+            <USelect v-model="draft.transferTypes" :items="transferTypes" multiple :placeholder="t('settings.rules.any')" class="w-full" />
+          </UFormField>
           <UFormField class="field field--half" :label="t('settings.rules.sites')">
             <UInputTags v-model="draft.sites" dir="auto" add-on-blur add-on-paste placeholder="example.com" class="w-full" />
+          </UFormField>
+          <UFormField class="field field--half" :label="t('settings.rules.locations')" :help="t('settings.rules.locationsHelp')">
+            <USelect v-model="draft.locations" :items="sources" multiple :placeholder="t('settings.rules.any')" class="w-full" />
           </UFormField>
           <UFormField class="field" :label="t('settings.rules.labels')" :help="t('settings.rules.labelsHelp')">
             <LabelField v-model="draft.labels" />

@@ -32,7 +32,7 @@ internal sealed class TransferRow
 
     public string Limits { get; set; } = "";
 
-    public WriteMode WriteMode { get; set; }
+    public TransferWriteMode WriteMode { get; set; }
 
     public string Settings { get; set; } = "";
 
@@ -89,6 +89,8 @@ internal sealed class LocationRow
 
     // The secret settings as JSON, encrypted
     public string? Secrets { get; set; }
+
+    public int? MaxActiveTransfers { get; set; }
 }
 
 internal sealed class PluginEntryRow

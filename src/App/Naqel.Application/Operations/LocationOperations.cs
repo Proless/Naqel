@@ -11,7 +11,6 @@ namespace Naqel.Application;
 internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
 {
     // The first location, which Naqel makes itself
-    private const string DefaultName = "downloads";
 
     // How long trying a location may take
     private static readonly TimeSpan TestTime = TimeSpan.FromSeconds(30);
@@ -38,7 +37,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
         var kind = Registry.KindOf(request.Kind)
             ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
-        var stored = await StoredAsync(name, kind, request.Settings, kept: null, cancellationToken).ConfigureAwait(false) with { Title = title };
+        var stored = await StoredAsync(name, kind, request.Settings, kept: null, cancellationToken).ConfigureAwait(false) with { Title = title, MaxActiveTransfers = CheckedLimit(request.MaxActiveTransfers) };
         var entry = await Registry.AddAsync(stored, kind, Create(kind, stored), cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new LocationsChanged { Time = app.Now });
         return ToInfo(entry);
@@ -51,11 +50,18 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var kind = Registry.KindOf(known.Stored.Kind)
             ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", known.Stored.Title), ("problem", known.Problem));
         var title = request.Title is { } given ? CheckedTitle(given, of: name) : known.Stored.Title;
-        var stored = await StoredAsync(name, kind, request.Settings, kept: new KeptSettings(known.Stored.Settings, known.Stored.Secrets), cancellationToken).ConfigureAwait(false) with { Title = title };
+        var stored = await StoredAsync(name, kind, request.Settings, kept: new KeptSettings(known.Stored.Settings, known.Stored.Secrets), cancellationToken).ConfigureAwait(false) with { Title = title, MaxActiveTransfers = CheckedLimit(request.MaxActiveTransfers) };
         var entry = await Registry.UpdateAsync(stored, kind, Create(kind, stored), cancellationToken).ConfigureAwait(false);
+        if (stored.MaxActiveTransfers != known.Stored.MaxActiveTransfers)
+        {
+            // More may start now
+            await app.Manager.CheckQueueAsync(cancellationToken).ConfigureAwait(false);
+        }
         app.Events.Publish(new LocationsChanged { Time = app.Now });
         return ToInfo(entry);
     }, cancellationToken);
+
+    private static int? CheckedLimit(int? most) => most < 0 ? throw Errors.Invalid("settings.negativeLimit") : most;
 
     private string TitleOf(string name) => Registry.Find(name)?.Stored.Title ?? name;
 
@@ -198,30 +204,30 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
     }
 
-    // The Downloads location, made once, on the first start that can make it, and the default unless one is set
-    internal async Task MakeDefaultAsync(string? folder, CancellationToken cancellationToken)
+    // The first location, made once, on the first start that can make it, and the default unless one is set
+    internal async Task MakeDefaultAsync(string? folder, string name, CancellationToken cancellationToken)
     {
         if (folder == null || await app.AppSettings.IsDefaultLocationMadeAsync(cancellationToken).ConfigureAwait(false))
         {
             return;
         }
-        if (Registry.Find(DefaultName) == null)
+        if (Registry.Find(name) == null)
         {
             try
             {
                 Directory.CreateDirectory(folder);
-                await AddAsync(new AddLocationRequest(DefaultName, NaqelApp.FolderKind) { Settings = new Dictionary<string, string> { ["path"] = Path.GetFullPath(folder) } }, cancellationToken).ConfigureAwait(false);
+                await AddAsync(new AddLocationRequest(name, NaqelApp.FolderKind) { Settings = new Dictionary<string, string> { ["path"] = Path.GetFullPath(folder) } }, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NaqelException)
             {
                 // Tried again on the next start
-                System.Diagnostics.Trace.TraceWarning($"The location {DefaultName} couldn't be made at {folder}: {ex.Message}");
+                System.Diagnostics.Trace.TraceWarning($"The location {name} couldn't be made at {folder}: {ex.Message}");
                 return;
             }
         }
         if (app.AppSettings.Current.DefaultDestination == null)
         {
-            await app.Settings.SetAsync(app.AppSettings.Current with { DefaultDestination = StorageLocations.UriOf(DefaultName) }, cancellationToken).ConfigureAwait(false);
+            await app.Settings.SetAsync(app.AppSettings.Current with { DefaultDestination = StorageLocations.UriOf(name) }, cancellationToken).ConfigureAwait(false);
         }
         await app.AppSettings.SetDefaultLocationMadeAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -603,6 +609,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         return new LocationInfo(entry.Stored.Name, entry.Stored.Kind, StorageLocations.UriOf(entry.Stored.Name))
         {
             Title = entry.Stored.Title,
+            MaxActiveTransfers = entry.Stored.MaxActiveTransfers,
             Settings = entry.Stored.Settings,
             Secrets = [.. entry.Stored.Secrets.Where(secret => secret.Value.Length > 0).Select(secret => secret.Key)],
             Available = entry.Problem == null,

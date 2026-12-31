@@ -581,8 +581,8 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         }
         var folder = Folder(("a.txt", 100));
         var manager = await StartAsync();
-        var plain = await manager.AddAsync(new Uri(folder), Output, writeMode: WriteMode.KeepBoth, cancellationToken: Token);
-        var beside = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("shared"), writeMode: WriteMode.KeepBoth, cancellationToken: Token);
+        var plain = await manager.AddAsync(new Uri(folder), Output, writeMode: TransferWriteMode.KeepBoth, cancellationToken: Token);
+        var beside = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("shared"), writeMode: TransferWriteMode.KeepBoth, cancellationToken: Token);
         await StateAsync(manager, plain.Id, TransferStatus.Completed);
         await StateAsync(manager, beside.Id, TransferStatus.Completed);
         Assert.Equal(["a (1).txt", "a.txt"], FilesIn(shared));
@@ -629,10 +629,10 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData(WriteMode.KeepBoth)]
-    [InlineData(WriteMode.Overwrite)]
-    [InlineData(WriteMode.Fail)]
-    public async Task A_transfers_write_mode_decides_what_happens_to_a_file_thats_there_in_a_location_and_a_folder(WriteMode mode)
+    [InlineData(TransferWriteMode.KeepBoth)]
+    [InlineData(TransferWriteMode.Overwrite)]
+    [InlineData(TransferWriteMode.Fail)]
+    public async Task A_transfers_write_mode_decides_what_happens_to_a_file_thats_there_in_a_location_and_a_folder(TransferWriteMode mode)
     {
         var root = Location("media");
         Directory.CreateDirectory(root);
@@ -645,19 +645,88 @@ public sealed class NaqelEngineTests : IAsyncDisposable
 
         var located = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media"), writeMode: mode, cancellationToken: Token);
         var plain = await manager.AddAsync(new Uri(folder), Output, writeMode: mode, cancellationToken: Token);
-        var states = new[] { await StateAsync(manager, located.Id, mode == WriteMode.Fail ? TransferStatus.Failed : TransferStatus.Completed),
-            await StateAsync(manager, plain.Id, mode == WriteMode.Fail ? TransferStatus.Failed : TransferStatus.Completed) };
+        var states = new[] { await StateAsync(manager, located.Id, mode == TransferWriteMode.Fail ? TransferStatus.Failed : TransferStatus.Completed),
+            await StateAsync(manager, plain.Id, mode == TransferWriteMode.Fail ? TransferStatus.Failed : TransferStatus.Completed) };
 
         Assert.All(states, state => Assert.Equal(mode, state.WriteMode));
         foreach (var where in new[] { root, output })
         {
-            Assert.Equal(mode == WriteMode.KeepBoth ? ["a (1).txt", "a.txt"] : ["a.txt"], FilesIn(where));
-            Assert.Equal(mode == WriteMode.Overwrite ? 100 : 1, new FileInfo(Path.Combine(where, "a.txt")).Length);
+            Assert.Equal(mode == TransferWriteMode.KeepBoth ? ["a (1).txt", "a.txt"] : ["a.txt"], FilesIn(where));
+            Assert.Equal(mode == TransferWriteMode.Overwrite ? 100 : 1, new FileInfo(Path.Combine(where, "a.txt")).Length);
         }
-        if (mode == WriteMode.Fail)
+        if (mode == TransferWriteMode.Fail)
         {
             Assert.All(states, state => Assert.Equal(TransferErrorKind.AlreadyExists, state.Error!.Kind));
         }
+    }
+
+    [Theory]
+    [InlineData(TransferWriteMode.Skip)]
+    [InlineData(TransferWriteMode.SkipUnchanged)]
+    public async Task Files_that_are_there_are_skipped_and_stay_when_the_transfer_goes(TransferWriteMode mode)
+    {
+        var root = Location("media");
+        var folder = Folder(("same.txt", 100), ("changed.txt", 100), ("larger.txt", 100), ("new.txt", 100));
+        var changed = new DateTime(2024, 3, 1, 12, 0, 0, DateTimeKind.Utc);
+        foreach (var file in Directory.GetFiles(folder))
+        {
+            File.SetLastWriteTimeUtc(file, changed);
+        }
+        foreach (var where in new[] { root, Path.Combine(_temp, "out") })
+        {
+            Directory.CreateDirectory(where);
+            foreach (var (name, length, time) in new[] { ("same.txt", 100, changed.AddSeconds(1)), ("changed.txt", 100, changed.AddDays(-1)), ("larger.txt", 1, changed) })
+            {
+                File.WriteAllBytes(Path.Combine(where, name), new byte[length]);
+                File.SetLastWriteTimeUtc(Path.Combine(where, name), time);
+            }
+        }
+        var manager = await StartAsync();
+
+        foreach (var (where, destination) in new[] { (root, StorageLocations.UriOf("media")), (Path.Combine(_temp, "out"), Output) })
+        {
+            var transfer = await StateAsync(manager, (await manager.AddAsync(new Uri(folder), destination, writeMode: mode, cancellationToken: Token)).Id, TransferStatus.Completed);
+
+            string[] left = mode == TransferWriteMode.Skip ? ["changed.txt", "larger.txt", "same.txt"] : ["same.txt"];
+            Assert.Equal(left, transfer.Progress.Files.Where(file => file.Skipped).Select(file => file.Name).Order(StringComparer.Ordinal));
+            Assert.All(transfer.Progress.Files, file => Assert.Equal((true, Path.Combine(where, file.Name)), (file.Done, file.Location)));
+            Assert.Equal(transfer.Progress.Total, transfer.Progress.Transferred);
+            Assert.Equal(["changed.txt", "larger.txt", "new.txt", "same.txt"], FilesIn(where));
+            foreach (var name in new[] { "same.txt", "changed.txt", "larger.txt", "new.txt" })
+            {
+                var content = File.ReadAllBytes(Path.Combine(where, name));
+                Assert.Equal(left.Contains(name) ? new byte[name == "larger.txt" ? 1 : 100] : File.ReadAllBytes(Path.Combine(folder, name)), content);
+            }
+            // What it wrote has its source's time, so the next run leaves all of it
+            Assert.Equal(changed, File.GetLastWriteTimeUtc(Path.Combine(where, "new.txt")));
+            var again = await StateAsync(manager, (await manager.AddAsync(new Uri(folder), destination, writeMode: mode, cancellationToken: Token)).Id, TransferStatus.Completed);
+            Assert.All(again.Progress.Files, file => Assert.True(file.Skipped));
+
+            // They aren't the transfer's
+            await manager.RemoveAsync(again.Id, deleteData: true, Token);
+            Assert.Equal(4, FilesIn(where).Length);
+            await manager.RemoveAsync(transfer.Id, deleteData: true, Token);
+            Assert.Equal(left, FilesIn(where));
+        }
+    }
+
+    [Fact]
+    public async Task One_that_skips_waits_for_another_that_writes_the_file_and_then_leaves_it()
+    {
+        var root = Location("media");
+        var written = Slow("one", 60_000);
+        Slow("two", 100, seed: 2, delayMs: 0);
+        var manager = await StartAsync();
+        var destination = new Uri("location://media/a.bin");
+
+        var first = await manager.AddAsync(new Uri("slow:one"), destination, writeMode: TransferWriteMode.Overwrite, cancellationToken: Token);
+        await StateAsync(manager, first.Id, TransferStatus.Transferring);
+        var second = await manager.AddAsync(new Uri("slow:two"), destination, writeMode: TransferWriteMode.Skip, cancellationToken: Token);
+        var skipped = await StateAsync(manager, second.Id, TransferStatus.Completed);
+
+        Assert.True(Assert.Single(skipped.Progress.Files).Skipped);
+        Assert.Equal(TransferStatus.Completed, manager.Find(first.Id)!.State);
+        Assert.Equal(written.Content, File.ReadAllBytes(Path.Combine(root, "a.bin")));
     }
 
     [Fact]
@@ -761,11 +830,11 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var other = Slow("other", 4_000, 3, delayMs: 0);
         var manager = await StartAsync(maxActive: 2);
 
-        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: TransferWriteMode.Overwrite, cancellationToken: Token);
         await StateAsync(manager, first.Id, TransferStatus.Transferring);
-        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: TransferWriteMode.Overwrite, cancellationToken: Token);
         var waiting = await WaitsAsync(manager, second.Id);
-        var third = await manager.AddAsync(new Uri("slow:other"), new Uri("location://media/other.bin"), writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        var third = await manager.AddAsync(new Uri("slow:other"), new Uri("location://media/other.bin"), writeMode: TransferWriteMode.Overwrite, cancellationToken: Token);
         await StateAsync(manager, third.Id, TransferStatus.Completed);
 
         Assert.Equal("Another transfer is saving film.bin. This transfer continues when the other one finishes.", waiting.Error!.Message);
@@ -788,11 +857,11 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var sources = Enumerable.Range(2, 5).Select(number => Slow($"number{number}", 3_000, number)).ToList();
         var manager = await StartAsync();
 
-        var transfers = new List<TransferInfo> { await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token) };
+        var transfers = new List<TransferInfo> { await manager.AddAsync(new Uri("slow:one"), located, writeMode: TransferWriteMode.Overwrite, cancellationToken: Token) };
         await StateAsync(manager, transfers[0].Id, TransferStatus.Transferring);
         for (var number = 2; number < 7; number++)
         {
-            transfers.Add(await manager.AddAsync(new Uri($"slow:number{number}"), number % 2 == 0 ? plain : located, writeMode: WriteMode.Overwrite, cancellationToken: Token));
+            transfers.Add(await manager.AddAsync(new Uri($"slow:number{number}"), number % 2 == 0 ? plain : located, writeMode: TransferWriteMode.Overwrite, cancellationToken: Token));
             await WaitsAsync(manager, transfers[^1].Id);
         }
         // One that's removed doesn't keep those after it waiting
@@ -817,9 +886,9 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var one = Gated("one", 1, out var gate);
         var two = Slow("two", 3_000, 2, delayMs: 0);
         var manager = await StartAsync();
-        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: TransferWriteMode.Overwrite, cancellationToken: Token);
         await StateAsync(manager, first.Id, TransferStatus.Transferring);
-        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: TransferWriteMode.Overwrite, cancellationToken: Token);
         await WaitsAsync(manager, second.Id);
 
         await manager.PauseAsync(first.Id, Token);
@@ -840,10 +909,10 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         Gated("a.bin", 1, out var writesA);
         var b = Gated("b.bin", 2, out var writesB);
         var manager = await StartAsync();
-        var first = await manager.AddAsync(new Uri("slow:folder/"), StorageLocations.UriOf("media"), writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        var first = await manager.AddAsync(new Uri("slow:folder/"), StorageLocations.UriOf("media"), writeMode: TransferWriteMode.Overwrite, cancellationToken: Token);
         await StateAsync(manager, first.Id, TransferStatus.Transferring);
         var two = Slow("two", 3_000, 3, delayMs: 0);
-        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: TransferWriteMode.Overwrite, cancellationToken: Token);
         await WaitsAsync(manager, second.Id);
 
         writesA.SetResult();
@@ -867,10 +936,10 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var one = Gated("one", 1, out var gate);
         var two = Slow("two", 3_000, 2, delayMs: 0);
         var manager = await StartAsync();
-        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: TransferWriteMode.Overwrite, cancellationToken: Token);
         await StateAsync(manager, first.Id, TransferStatus.Transferring);
 
-        var second = await manager.AddAsync(new Uri("slow:two"), asLocation ? located : plain, writeMode: WriteMode.KeepBoth, cancellationToken: Token);
+        var second = await manager.AddAsync(new Uri("slow:two"), asLocation ? located : plain, writeMode: TransferWriteMode.KeepBoth, cancellationToken: Token);
         await StateAsync(manager, second.Id, TransferStatus.Completed);
         gate.SetResult();
         await StateAsync(manager, first.Id, TransferStatus.Completed);
@@ -887,10 +956,10 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var one = Gated("one", 1, out var gate);
         var two = Slow("two", 3_000, 2, delayMs: 0);
         var manager = await StartAsync();
-        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.KeepBoth, cancellationToken: Token);
+        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: TransferWriteMode.KeepBoth, cancellationToken: Token);
         await StateAsync(manager, first.Id, TransferStatus.Transferring);
 
-        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Fail, cancellationToken: Token);
+        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: TransferWriteMode.Fail, cancellationToken: Token);
         var failed = await StateAsync(manager, second.Id, TransferStatus.Failed);
         gate.SetResult();
         await StateAsync(manager, first.Id, TransferStatus.Completed);

@@ -39,8 +39,8 @@ It runs as the service `naqel-server`, as a user of its own, `naqel`, and starts
 A folder it saves to has to be writable by that user:
 
 ```bash
-sudo mkdir -p /srv/downloads
-sudo chown naqel: /srv/downloads
+sudo mkdir -p /srv/files
+sudo chown naqel: /srv/files
 ```
 
 Then add it as a location in the web UI, under *Locations*.
@@ -58,7 +58,7 @@ Open `http://<the server's address>:8080`. Or without Compose:
 ```bash
 docker run -d --name naqel --restart unless-stopped \
   -p 8080:8080 -p 6881:6881 -p 6881:6881/udp \
-  -v naqel-data:/data -v /srv/downloads:/downloads \
+  -v naqel-data:/data -v /srv/files:/files \
   -e NAQEL_PASSWORD='a long password' \
   ghcr.io/proless/naqel:edge
 ```
@@ -66,7 +66,7 @@ docker run -d --name naqel --restart unless-stopped \
 | What | Why |
 |---|---|
 | `/data` | Everything Naqel keeps. Without a volume it's gone with the container |
-| `/downloads` | The first location, the default one. The container's user, id 1654, has to be able to write to it: `sudo chown 1654 /srv/downloads` |
+| `/files` | The first location, the default one. The container's user, id 1654, has to be able to write to it: `sudo chown 1654 /srv/files` |
 | Port 8080 | The web UI and the API |
 | Port 6881, TCP and UDP | BitTorrent's peers. Leave it out if you don't use torrents |
 

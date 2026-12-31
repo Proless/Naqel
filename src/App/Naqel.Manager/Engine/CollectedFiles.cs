@@ -91,6 +91,6 @@ internal sealed class CollectedFiles(ITransferFiles files, Func<string, ICheckpo
             return new SourceRead(read.Content, Described(read.Info));
         }
 
-        private SourceInfo Described(SourceInfo info) => info with { Name = about.Name, ContentType = about.ContentType };
+        private SourceInfo Described(SourceInfo info) => info with { Name = about.Name, ContentType = about.ContentType, LastModified = about.LastModified ?? info.LastModified };
     }
 }

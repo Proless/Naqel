@@ -24,7 +24,7 @@ services:
     volumes:
       - naqel-data:/data
       # A folder to save to, writable by the server's user (id 1654)
-      - /srv/downloads:/downloads
+      - /srv/files:/files
 
 volumes:
   naqel-data:

@@ -66,7 +66,7 @@ public sealed class TransferFilesTests : IAsyncDisposable
         }
     }
 
-    private static Task<TransferInfo> AddAsync(TransferManager manager, string destination, WriteMode mode = WriteMode.KeepBoth) =>
+    private static Task<TransferInfo> AddAsync(TransferManager manager, string destination, TransferWriteMode mode = TransferWriteMode.KeepBoth) =>
         manager.AddAsync(new Uri("fake://host/1"), new Uri(destination), writeMode: mode, cancellationToken: Token);
 
     private Task<ITransferFiles> OpenAsync(TransferInfo transfer) => _engine.Host!.OpenFilesAsync(_engine.Transfer(transfer.Id).Request, Token);
@@ -96,6 +96,29 @@ public sealed class TransferFilesTests : IAsyncDisposable
         return Directory.Exists(root)
             ? [.. Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')).Order(StringComparer.Ordinal)]
             : [];
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("cloud")]
+    public async Task A_file_thats_there_is_left_and_not_the_transfers_where_its_to_skip_it(string location)
+    {
+        var manager = await StartAsync(_engine);
+        var transfer = await AddAsync(manager, $"location://{location}/", TransferWriteMode.Skip);
+        var files = await OpenAsync(transfer);
+        Directory.CreateDirectory(Path.Combine(_temp, location));
+        File.WriteAllText(Path.Combine(_temp, location, "a.mp4"), "another's");
+
+        var left = await SaveAsync(files, "a.mp4", "tag");
+        var saved = await SaveAsync(files, "b.mp4");
+
+        Assert.Equal((true, null, "tag"), (left.Skipped, left.StoragePath, left.Tag));
+        Assert.Equal((false, "b.mp4"), (saved.Skipped, saved.StoragePath));
+        Assert.False(File.Exists(Path.Combine(files.WorkFolder, "a.mp4")));
+        Assert.Equal([left, saved], await files.GetSavedAsync(Token));
+        await manager.RemoveAsync(transfer.Id, deleteData: true, Token);
+        Assert.Equal(["a.mp4"], In(location));
+        Assert.Equal("another's", File.ReadAllText(Path.Combine(_temp, location, "a.mp4")));
     }
 
     [Theory]
@@ -216,8 +239,8 @@ public sealed class TransferFilesTests : IAsyncDisposable
     public async Task A_file_another_transfer_writes_is_waited_for_by_one_that_replaces_it()
     {
         var manager = await StartAsync(_engine);
-        var first = await AddAsync(manager, "location://server/", WriteMode.Overwrite);
-        var second = await AddAsync(manager, "location://server/", WriteMode.Overwrite);
+        var first = await AddAsync(manager, "location://server/", TransferWriteMode.Overwrite);
+        var second = await AddAsync(manager, "location://server/", TransferWriteMode.Overwrite);
         var (writes, waits) = (await OpenAsync(first), await OpenAsync(second));
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -291,8 +314,8 @@ public sealed class TransferFilesTests : IAsyncDisposable
         var manager = await StartAsync(_engine);
         Directory.CreateDirectory(Path.Combine(_temp, location));
         File.WriteAllText(Path.Combine(_temp, location, "a.mp4"), "another's");
-        var refusing = await OpenAsync(await AddAsync(manager, $"location://{location}/", WriteMode.Fail));
-        var replacing = await OpenAsync(await AddAsync(manager, $"location://{location}/", WriteMode.Overwrite));
+        var refusing = await OpenAsync(await AddAsync(manager, $"location://{location}/", TransferWriteMode.Fail));
+        var replacing = await OpenAsync(await AddAsync(manager, $"location://{location}/", TransferWriteMode.Overwrite));
 
         var why = await Assert.ThrowsAnyAsync<TransferException>(() => SaveAsync(refusing, "a.mp4"));
 
@@ -720,7 +743,7 @@ public sealed class TransferFilesTests : IAsyncDisposable
     {
         Directory.CreateDirectory(Path.Combine(_temp, "server"));
         File.WriteAllText(Path.Combine(_temp, "server", "a"), "another's");
-        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://server/", WriteMode.Fail));
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://server/", TransferWriteMode.Fail));
 
         Assert.Equal(TransferErrorKind.AlreadyExists, (await Assert.ThrowsAnyAsync<TransferException>(() => files.CreateAsync("a", null, Token))).Kind);
 

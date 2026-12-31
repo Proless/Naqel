@@ -100,7 +100,7 @@ test("what's chosen in New stays as files of the computer and links handed over 
   await page.getByTestId('new-transfer').click()
   await expect.poll(itemsIn(page)).toEqual([])
   await expect(adding.getByTestId('write-mode')).toContainText('Keep both')
-  await expect(adding.getByRole('combobox', { name: 'To', exact: true })).toContainText('downloads')
+  await expect(adding.getByRole('combobox', { name: 'To', exact: true })).toContainText('files')
 })
 
 test("New saves links to a folder picked on the computer, and a folder location's path is picked there too", async ({ page }) => {

@@ -69,10 +69,13 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     /// <summary>
     /// Adds a location.
     /// </summary>
+    /// <param name="name">Its name</param>
+    /// <param name="storage">Where its files live</param>
+    /// <param name="maxActiveTransfers">Its <see cref="StorageLocation.MaxActiveTransfers"/></param>
     /// <exception cref="ArgumentException">The name isn't lowercase letters, digits and hyphens, or a location has it already</exception>
-    public StorageLocation Add(string name, IStorage storage)
+    public StorageLocation Add(string name, IStorage storage, int? maxActiveTransfers = null)
     {
-        var entry = EntryFor(name, storage);
+        var entry = EntryFor(name, storage, maxActiveTransfers);
         lock (_lock)
         {
             if (_entries.Any(existing => existing.Location.Name == name))
@@ -86,12 +89,12 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
 
     /// <summary>
     /// Adds a location, or replaces the one with its name, at once: transfers that resolved it before go on with the storage
-    /// they have, and the next to resolve it get <paramref name="storage"/>.
+    /// they have, and the next to resolve it get <paramref name="storage"/>. The parameters are those of <see cref="Add"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The name isn't lowercase letters, digits and hyphens</exception>
-    public StorageLocation Set(string name, IStorage storage)
+    public StorageLocation Set(string name, IStorage storage, int? maxActiveTransfers = null)
     {
-        var entry = EntryFor(name, storage);
+        var entry = EntryFor(name, storage, maxActiveTransfers);
         lock (_lock)
         {
             var index = Array.FindIndex(_entries, existing => existing.Location.Name == name);
@@ -190,7 +193,7 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
         }
     }
 
-    private static Entry EntryFor(string name, IStorage storage)
+    private static Entry EntryFor(string name, IStorage storage, int? maxActiveTransfers)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(storage);
@@ -198,7 +201,7 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
         {
             throw new ArgumentException($"'{name}' isn't a location name: use lowercase letters, digits and hyphens, starting with a letter or digit", nameof(name));
         }
-        var location = new StorageLocation(name, storage);
+        var location = new StorageLocation(name, storage) { MaxActiveTransfers = maxActiveTransfers };
         return new Entry(location, new StorageSourceResolver(location.Uri, storage), new StorageTargetResolver(location.Uri, storage));
     }
 

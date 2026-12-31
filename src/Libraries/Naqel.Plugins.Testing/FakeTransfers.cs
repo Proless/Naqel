@@ -49,7 +49,7 @@ public sealed class FakeTransfers : ITransfers
             Folder = transfer.Folder,
             GivenTitle = transfer.Title,
             Labels = transfer.Labels.ToHashSet(StringComparer.Ordinal),
-            WriteMode = transfer.WriteMode ?? Naqel.Storage.WriteMode.KeepBoth
+            WriteMode = transfer.WriteMode ?? TransferWriteMode.KeepBoth
         };
         _transfers.Add(info);
         return Task.FromResult(info);

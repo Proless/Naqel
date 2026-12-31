@@ -145,6 +145,13 @@ public sealed partial class NaqelContractTests
             Settings = new Dictionary<string, string> { ["root"] = elsewhere, ["password"] = "second" }
         }, Token);
         Assert.Equal("second", passwords[^1]);
+
+        // As many transfers as it's given, for as long as it is
+        Task<LocationInfo> LimitAsync(int? most) => naqel.Locations.UpdateAsync("vault", new UpdateLocationRequest { Settings = new Dictionary<string, string> { ["root"] = elsewhere }, MaxActiveTransfers = most }, Token);
+        Assert.Equal(2, (await LimitAsync(2)).MaxActiveTransfers);
+        Assert.Equal(2, (await naqel.Locations.ListAsync(Token))[0].MaxActiveTransfers);
+        Assert.Null((await LimitAsync(null)).MaxActiveTransfers);
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => LimitAsync(-1)));
         Assert.DoesNotContain(await DatabaseColumnAsync("SELECT coalesce(Secrets, '') || Settings FROM Locations"), value => value.Contains("second", StringComparison.Ordinal));
         await StopAsync(naqel);
 

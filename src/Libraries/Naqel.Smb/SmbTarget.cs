@@ -199,6 +199,17 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
                         await open.SetLengthAsync(length, cancellationToken).ConfigureAwait(false);
                         await FlushAsync(open, cancellationToken).ConfigureAwait(false);
                     }
+                    if (ModifiedTime.Of(request.Source) is { } modified)
+                    {
+                        try
+                        {
+                            await open.SetModifiedAsync(modified, cancellationToken).ConfigureAwait(false);
+                        }
+                        catch (TransferException ex) when (!ex.IsTransient)
+                        {
+                            // A server that doesn't allow it still has the file
+                        }
+                    }
                 }
                 finally
                 {

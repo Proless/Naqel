@@ -45,7 +45,7 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
     public string Root { get; }
 
     /// <inheritdoc />
-    public StorageCapabilities Capabilities { get; } = new() { IgnoresCase = IgnoresCase };
+    public StorageCapabilities Capabilities { get; } = new() { IgnoresCase = IgnoresCase, KeepsModified = true };
 
     /// <inheritdoc />
     /// <remarks>

@@ -24,6 +24,7 @@ public sealed class WebhookPluginTests : IDisposable
           "transfer": {
             "id": "3f2a9c1e5b7d4e8a9c0b1d2e3f4a5b6c",
             "name": "Große Datei.iso",
+            "type": "Download",
             "source": "https://example.com/files/Gro%C3%9Fe%20Datei.iso",
             "destination": "location://downloads/",
             "engine": "naqel",

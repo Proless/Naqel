@@ -8,7 +8,7 @@ import { parseLinks } from '../lib/actions'
 import { isOfDevice, placeholderOf, type DeviceEntry } from '../lib/device-files'
 import { messageOf } from '../lib/errors'
 import { folderOfLink, uploadLink, type PickedItem } from '../lib/files'
-import { typeOf, type NewTransfer, type TransferType, type WriteMode } from '../lib/transfers'
+import { typeToBe, type NewTransfer, type TransferType, type WriteMode } from '../lib/transfers'
 import { nameOf, notAdded, totalSize, withItems, type NewItem } from '../lib/new-transfers'
 import { placeOf } from '../lib/destinations'
 import { choiceSize } from '../lib/inspections'
@@ -212,7 +212,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   /** Whether an item is downloaded, uploaded, copied or moved, from where it's from and where they go. */
   function typeFor(item: NewItem): TransferType {
     const destination = to.value === UPLOAD_LINK ? uploadTo.value : to.value === RULES || !to.value ? 'location:' : to.value
-    return typeOf({ source: item.source, destination, resolver: resolverOf(item), move: isMoved(item) })
+    return typeToBe({ source: item.source, destination, resolver: resolverOf(item), move: isMoved(item) })
   }
   const resolverOf = (item: NewItem): string => (item.file ? null : (stateOf(item.source)?.asked ?? resolver.value ?? automaticOf(item.source))) ?? 'naqel'
 

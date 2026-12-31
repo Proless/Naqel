@@ -47,7 +47,7 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
             {
                 throw new TransferException($"There is no partial file '{token}' to continue", TransferErrorKind.NotFound, side: TransferSide.Target);
             }
-            return new SftpSession(storage, new PartialFile(storage.Describe(), token, path, mode), request.Source.Length);
+            return new SftpSession(storage, new PartialFile(storage.Describe(), token, path, mode), request.Source);
         }
 
         if (_left is { } left && await connection.GetAsync(storage.FullPath(left), cancellationToken).ConfigureAwait(false) != null)
@@ -71,7 +71,7 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
                 {
                 }
                 _left = null;
-                return new SftpSession(storage, new PartialFile(storage.Describe(), partial, path, mode), request.Source.Length);
+                return new SftpSession(storage, new PartialFile(storage.Describe(), partial, path, mode), request.Source);
             }
         }
     }
@@ -84,7 +84,7 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
     internal static TransferException AlreadyExists(string path) =>
         new($"There's a file '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
 
-    private sealed class SftpSession(SftpStorage storage, PartialFile file, long? length) : ITargetSession, IVerifiableSession
+    private sealed class SftpSession(SftpStorage storage, PartialFile file, SourceInfo source) : ITargetSession, IVerifiableSession
     {
         private const int BufferSize = 64 * 1024;
 
@@ -139,10 +139,21 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
             async Task<bool> ExistsAsync(string path) => await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) != null;
 
             if (await connection.GetAsync(storage.FullPath(file.PartialPath), cancellationToken).ConfigureAwait(false) is { } written &&
-                file.CheckLength(written.Size, length ?? _end))
+                file.CheckLength(written.Size, source.Length ?? _end))
             {
                 using var open = await connection.OpenWriteAsync(storage.FullPath(file.PartialPath), create: false, 0, cancellationToken).ConfigureAwait(false);
-                open.SetLength(length ?? _end);
+                open.SetLength(source.Length ?? _end);
+            }
+            if (ModifiedTime.Of(source) is { } modified)
+            {
+                try
+                {
+                    await connection.SetModifiedAsync(storage.FullPath(file.PartialPath), modified, cancellationToken).ConfigureAwait(false);
+                }
+                catch (TransferException ex) when (!ex.IsTransient)
+                {
+                    // A server that doesn't allow it still has the file, and one whose partial file is gone was asked before
+                }
             }
             await file.TakeNameAsync(async (path, replace) =>
             {

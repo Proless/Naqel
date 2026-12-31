@@ -59,6 +59,33 @@ public sealed class SftpStorageTests
     private static Task<TransferResult> WriteAsync(IStorage storage, string path, byte[] content, WriteMode mode = WriteMode.Overwrite, TransferOptions? options = null) =>
         Transfer.From(new MemorySource(content)).To(storage.OpenWrite(path, mode, null)).WithOptions(options ?? new TransferOptions()).RunAsync(cancellationToken: Token);
 
+    [Fact]
+    public async Task A_file_gets_its_sources_time()
+    {
+        using var storage = Storage();
+        var modified = new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero);
+
+        await Transfer.From(new StampedSource(new MemorySource([1, 2]), modified)).To(storage.OpenWrite("a.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
+        // One that says none has the time it was written
+        await WriteAsync(storage, "b.txt", [1]);
+
+        Assert.True(storage.Capabilities.KeepsModified);
+        Assert.Equal(modified, (await storage.GetAsync("a.txt", Token))!.Modified);
+        Assert.InRange((await storage.GetAsync("b.txt", Token))!.Modified!.Value, DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(5));
+    }
+
+    [Fact]
+    public async Task A_server_that_refuses_a_time_still_has_the_file()
+    {
+        var server = new FakeSftpServer { SetsTimes = false };
+        using var storage = new SftpStorage(new SftpOptions("nas.local", "me") { Folder = "files", Password = "secret" }, server.ConnectAsync);
+        var source = new StampedSource(new MemorySource([1, 2]), DateTimeOffset.UnixEpoch.AddYears(30));
+
+        await Transfer.From(source).To(storage.OpenWrite("a.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
+
+        Assert.Equal([1, 2], server.FileAt("files/a.txt"));
+    }
+
     [Theory]
     [InlineData("", "files")]
     [InlineData("files", "")]

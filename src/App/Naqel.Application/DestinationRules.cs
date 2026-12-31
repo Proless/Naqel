@@ -6,8 +6,8 @@ using Naqel.Plugins;
 namespace Naqel.Application;
 
 /// <summary>
-/// The user's rules for where transfers go (<see cref="NaqelSettings.Rules"/>): the first that's for a transfer says, by its link and
-/// its labels as it's added, and by what it holds too once its engine knows.
+/// The user's rules for where transfers go (<see cref="NaqelSettings.Rules"/>): the first that's for a transfer says, by its source,
+/// its type and its labels as it's added, and by what it holds too once its engine knows.
 /// </summary>
 /// <param name="settings">Has the rules</param>
 /// <param name="destinations">Says where can be saved to</param>
@@ -16,13 +16,13 @@ namespace Naqel.Application;
 internal sealed class DestinationRules(AppSettingsStore settings, Destinations destinations, Func<ITransferEngine, Uri, bool> canSave, TimeProvider time) : ITransferPlacement
 {
     public Uri? Place(TransferInfo transfer, ITransferEngine engine, TransferContent content) =>
-        Find(transfer.Source, engine, transfer.Labels, content) is { } destination ? Destinations.FolderIn(destination, transfer.Folder) : null;
+        Find(transfer.Source, engine, transfer.Resolver, transfer.Labels, content) is { } destination ? Destinations.FolderIn(destination, transfer.Folder) : null;
 
     /// <summary>
     /// Where the first rule for a transfer says it goes, or <c>null</c> where there's none; a rule for a type of file isn't for a
     /// transfer whose <paramref name="content"/> isn't known yet.
     /// </summary>
-    public Uri? Find(Uri source, ITransferEngine engine, IReadOnlyCollection<string> labels, TransferContent? content)
+    public Uri? Find(Uri source, ITransferEngine engine, string resolver, IReadOnlyCollection<string> labels, TransferContent? content)
     {
         var sites = SitesOf(source, engine);
         var type = content == null ? null : FileTypes.Of(content.Files);
@@ -30,7 +30,8 @@ internal sealed class DestinationRules(AppSettingsStore settings, Destinations d
         {
             var site = rule.Sites.FirstOrDefault(site => sites.Any(host => IsIn(host, site)));
             var label = rule.Labels.FirstOrDefault(label => labels.Contains(label, StringComparer.OrdinalIgnoreCase));
-            if (rule.Sites.Count > 0 && site == null || rule.Labels.Count > 0 && label == null || rule.Types.Count > 0 && !(type is { } known && rule.Types.Contains(known)))
+            var isFrom = rule.Sites.Count == 0 && rule.Locations.Count == 0 || site != null || source.Scheme == StorageLocations.Scheme && rule.Locations.Contains(source.Host);
+            if (!isFrom || rule.TransferTypes.Count > 0 && !rule.TransferTypes.Contains(TransferTypes.Of(source, rule.Destination, resolver, move: false)) || rule.Labels.Count > 0 && label == null || rule.Types.Count > 0 && !(type is { } known && rule.Types.Contains(known)))
             {
                 continue;
             }
@@ -74,11 +75,25 @@ internal sealed class DestinationRules(AppSettingsStore settings, Destinations d
         {
             throw Errors.Invalid("settings.ruleType");
         }
+        if (rule.TransferTypes.Any(type => !Enum.IsDefined(type) || type == TransferType.Move))
+        {
+            throw Errors.Invalid("settings.ruleTransferType");
+        }
+        foreach (var location in rule.Locations)
+        {
+            if (!Uri.TryCreate($"{StorageLocations.Scheme}://{location}/", UriKind.Absolute, out var from) || from.Host != location)
+            {
+                throw Errors.Invalid("transfers.noSuchLocation", ("name", location));
+            }
+            destinations.Check(from);
+        }
         return rule with
         {
             Destination = Destinations.AsFolder(rule.Destination),
             Folder = folder,
             Sites = [.. rule.Sites.Select(SiteOf).Distinct(StringComparer.Ordinal)],
+            Locations = [.. rule.Locations.Distinct(StringComparer.Ordinal)],
+            TransferTypes = [.. rule.TransferTypes.Distinct()],
             Types = [.. rule.Types.Distinct()],
             Labels = [.. rule.Labels.Select(label => label.Trim()).Where(label => label.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)]
         };

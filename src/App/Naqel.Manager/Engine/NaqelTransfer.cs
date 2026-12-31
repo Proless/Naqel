@@ -357,7 +357,7 @@ internal sealed class NaqelTransfer : IEngineTransfer
                 items.AddRange(Enumerable.Repeat<ResolvedSource?>(null, known.Count - items.Count));
             }
             var files = known.Select(file => done.TryGetValue(file.Path, out var finished)
-                ? new TransferFile(file.SavedAs ?? file.Path, file.Name, finished.Length, finished.Length ?? 0, Done: true, finished.Location)
+                ? new TransferFile(file.SavedAs ?? file.Path, file.Name, finished.Length, finished.Length ?? 0, Done: true, finished.Location) { Skipped = finished.Skipped }
                 : new TransferFile(file.SavedAs ?? file.Path, file.Name, file.Length, 0, Done: false)).ToList();
             await State.SetAsync(Id, FilesKey, JsonSerializer.Serialize(known), token).ConfigureAwait(false);
             // Where the user's rules say for these files, if they say; the same for the transfer from then on
@@ -442,6 +442,11 @@ internal sealed class NaqelTransfer : IEngineTransfer
                 var saved = (TransferFiles)transferFiles;
                 if (done.TryGetValue(path, out var copy))
                 {
+                    if (copy.Skipped)
+                    {
+                        // What was there stayed, and so does the original
+                        return;
+                    }
                     if (await move.DeleteOriginalAsync(path, copy, token).ConfigureAwait(false))
                     {
                         return;
@@ -465,12 +470,27 @@ internal sealed class NaqelTransfer : IEngineTransfer
                 var target = await Resolve.TargetAsync(_request.Destination, path, about, targets, context, token).ConfigureAwait(false);
                 if (target is StorageTarget)
                 {
-                    var (claimed, claim) = await _engine.Files.ClaimAsync(Id, _request.Destination, target, about, token).ConfigureAwait(false);
+                    var (claimed, claim) = await _engine.Files.ClaimAsync(Id, _request.Destination, target, about, _request.WriteMode.Skips(), token).ConfigureAwait(false);
                     using (claim)
                     {
-                        if (claimed is StorageTarget stored && await move.TryRenameAsync(path, original, stored, token).ConfigureAwait(false) is { } renamed)
+                        if (await SkipAsync(item, index, claimed, about).ConfigureAwait(false) != null)
                         {
-                            await KeepMovedAsync(renamed).ConfigureAwait(false);
+                            return;
+                        }
+                        try
+                        {
+                            if (claimed is StorageTarget stored && await move.TryRenameAsync(path, original, stored, token).ConfigureAwait(false) is { } renamed)
+                            {
+                                await KeepMovedAsync(renamed).ConfigureAwait(false);
+                                return;
+                            }
+                        }
+                        catch (TransferException ex) when (CameMeanwhile(ex))
+                        {
+                            if (await SkipAsync(item, index, claimed, about).ConfigureAwait(false) == null)
+                            {
+                                throw;
+                            }
                             return;
                         }
                     }
@@ -479,6 +499,10 @@ internal sealed class NaqelTransfer : IEngineTransfer
                 {
                     await move.NoteAsync(path, await item.Source.GetInfoAsync(token).ConfigureAwait(false), token).ConfigureAwait(false);
                     copy = await TransferAsync(item, index).ConfigureAwait(false);
+                    if (copy.Skipped)
+                    {
+                        return;
+                    }
                     if (await move.DeleteOriginalAsync(path, copy, token).ConfigureAwait(false))
                     {
                         return;
@@ -526,8 +550,12 @@ internal sealed class NaqelTransfer : IEngineTransfer
                 {
                     Use(storage);
                 }
-                (target, var claim) = await _engine.Files.ClaimAsync(Id, _request.Destination, target, about, token).ConfigureAwait(false);
+                (target, var claim) = await _engine.Files.ClaimAsync(Id, _request.Destination, target, about, _request.WriteMode.Skips(), token).ConfigureAwait(false);
                 using var claimed = claim;
+                if (await SkipAsync(item, index, target, about).ConfigureAwait(false) is { } left)
+                {
+                    return left;
+                }
                 // What's left of it is found, also where Naqel was stopped before the first checkpoint
                 var ownFiles = transferFiles as TransferFiles;
                 var source = item.Source;
@@ -536,9 +564,21 @@ internal sealed class NaqelTransfer : IEngineTransfer
                 {
                     source = collected!.SourceOf(item.Path, about);
                 }
-                var result = await RunAsync(_engine.Client.From(source).To(ownFiles?.Noted(target, item.Path) ?? target)
-                    .WithCheckpointStore(new EngineStateCheckpointStore(State, Id, CheckpointKey + item.Path))
-                    .WithReadBack(moving != null || _engine.ReadBack), index, isHere).ConfigureAwait(false);
+                TransferResult result;
+                try
+                {
+                    result = await RunAsync(_engine.Client.From(source).To(ownFiles?.Noted(target, item.Path) ?? target)
+                        .WithCheckpointStore(new EngineStateCheckpointStore(State, Id, CheckpointKey + item.Path))
+                        .WithReadBack(moving != null || _engine.ReadBack), index, isHere).ConfigureAwait(false);
+                }
+                catch (TransferException ex) when (CameMeanwhile(ex))
+                {
+                    if (await SkipAsync(item, index, target, about).ConfigureAwait(false) is not { } there)
+                    {
+                        throw;
+                    }
+                    return there;
+                }
 
                 if (moving != null && !result.ReadBack)
                 {
@@ -558,6 +598,33 @@ internal sealed class NaqelTransfer : IEngineTransfer
                 }
                 Report(Summarize(files, TransferStatus.Transferring, rate: 0));
                 return saved;
+            }
+
+            // Whether a file that was to be skipped was only there once this one was written
+            bool CameMeanwhile(TransferException error) => _request.WriteMode == TransferWriteMode.Skip && error.Kind == TransferErrorKind.AlreadyExists;
+
+            // Leaves a file that's at the destination already, where that's to be, and what's at the source too; null where there's none to leave
+            async Task<SavedFile?> SkipAsync(ResolvedSource item, int index, ITransferTarget target, SourceInfo about)
+            {
+                if (!_request.WriteMode.Skips() || transferFiles is not TransferFiles own || TargetFile.Of(target, _request.Destination, about) is not { } file
+                    || await file.FindAsync(token).ConfigureAwait(false) is not { IsFolder: false } there)
+                {
+                    return null;
+                }
+                if (_request.WriteMode == TransferWriteMode.SkipUnchanged)
+                {
+                    var info = about is { Length: not null, LastModified: not null } ? about : await item.Source.GetInfoAsync(token).ConfigureAwait(false);
+                    if (!WriteModes.IsUnchanged(there, info, file.KeepsModified))
+                    {
+                        return null;
+                    }
+                }
+                var left = own.Skipped(item.Path, there);
+                await own.KeepAsync(left, partial: null, token).ConfigureAwait(false);
+                collected?.Delete(item.Path);
+                files[index] = files[index] with { Transferred = there.Size ?? 0, Length = there.Size, Done = true, Skipped = true, Location = left.Location, Parts = [] };
+                Report(Summarize(files, TransferStatus.Transferring, rate: 0));
+                return left;
             }
 
             // Has all of a file in the work folder first, where that's to be, and answers whether it's there

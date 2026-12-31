@@ -15,6 +15,7 @@
 	<ItemGroup>
 		<Compile Include="..\Shared\DurableWrites.cs" Link="Shared\DurableWrites.cs" />
 		<Compile Include="..\Shared\FileNames.cs" Link="Shared\FileNames.cs" />
+		<Compile Include="..\Shared\ModifiedTime.cs" Link="Shared\ModifiedTime.cs" />
 		<Compile Include="..\Shared\PathLock.cs" Link="Shared\PathLock.cs" />
 	</ItemGroup>
 

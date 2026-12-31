@@ -121,3 +121,5 @@ Naqel.SourceLink.<Clone>$() -> Naqel.SourceLink!
 Naqel.SourceLink.Deconstruct(out System.Uri! Link, out bool IsDirect) -> void
 Naqel.ILinkedSource.Links.get -> System.Collections.Generic.IReadOnlyList<Naqel.SourceLink!>!
 Naqel.SourceLink.SourceLink(System.Uri! Link, bool IsDirect) -> void
+Naqel.Storage.StorageCapabilities.KeepsModified.get -> bool
+Naqel.Storage.StorageCapabilities.KeepsModified.init -> void

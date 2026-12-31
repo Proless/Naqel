@@ -226,7 +226,7 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
 
     private void Register(DeviceStorage files)
     {
-        locations.Add(LocationPrefix + files.Id, files);
+        locations.Add(LocationPrefix + files.Id, files, maxActiveTransfers: 0);
         _all[files.Id] = files;
     }
 

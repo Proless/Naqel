@@ -50,6 +50,21 @@ public sealed class SmbStorageTests
     private static byte[] Content(int length) => [.. Enumerable.Range(0, length).Select(i => (byte)(i % 251))];
 
     [Fact]
+    public async Task A_file_gets_its_sources_time()
+    {
+        using var storage = Storage();
+        var modified = new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero);
+
+        await Transfer.From(new StampedSource(new MemorySource([1, 2]), modified)).To(storage.OpenWrite("a.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
+        // One that says none has the time it was written
+        await WriteAsync(storage, "b.txt", [1]);
+
+        Assert.True(storage.Capabilities.KeepsModified);
+        Assert.Equal(modified, (await storage.GetAsync("a.txt", Token))!.Modified);
+        Assert.InRange((await storage.GetAsync("b.txt", Token))!.Modified!.Value, DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(5));
+    }
+
+    [Fact]
     public async Task A_name_that_would_lead_out_of_its_folder_isnt_listed()
     {
         _server.AddFile("files/a/one.txt", [2, 2]);

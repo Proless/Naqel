@@ -11,6 +11,9 @@ public sealed record StoredLocation(string Name, string Kind)
     /// <summary>What the user calls it.</summary>
     public string Title { get; init; } = Name;
 
+    /// <summary>How many transfers may use it at once, 0 for any number, or <c>null</c> for what the settings say.</summary>
+    public int? MaxActiveTransfers { get; init; }
+
     /// <summary>The settings that aren't secret, by key.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 

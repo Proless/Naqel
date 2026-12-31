@@ -54,6 +54,9 @@ public sealed class FakeSftpServer
     /// <summary>Makes the next writes fail after this many bytes, as a connection that breaks.</summary>
     public long? BreakWritesAfter { get; set; }
 
+    /// <summary>Whether the server lets a client set when a file last changed.</summary>
+    public bool SetsTimes { get; init; } = true;
+
     /// <summary>Makes the next rename the last that comes over its connection: it's done, but its answer is lost.</summary>
     public bool LosesRenameAnswer { get; set; }
 
@@ -269,6 +272,16 @@ public sealed class FakeSftpServer
             }
             server.SpaceAsked.Add(full);
             return server.Space;
+        });
+
+        public Task SetModifiedAsync(string path, DateTimeOffset modified, CancellationToken cancellationToken) => Run(() =>
+        {
+            if (!server.SetsTimes)
+            {
+                throw new TransferException($"The server doesn't allow this on '{path}'", TransferErrorKind.AccessDenied);
+            }
+            server._nodes[server.Real(path)].Modified = modified;
+            return true;
         });
 
         public Task CreateFolderAsync(string path, CancellationToken cancellationToken) => Run(() =>
