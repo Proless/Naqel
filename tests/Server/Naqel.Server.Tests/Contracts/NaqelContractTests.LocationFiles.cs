@@ -14,7 +14,7 @@ namespace Naqel.Server.Tests;
 public sealed partial class NaqelContractTests
 {
     [Fact]
-    public async Task A_locations_folders_are_listed_folders_first_with_what_a_job_uses_to_copy_them()
+    public async Task A_locations_folders_are_listed_folders_first_with_what_a_transfer_uses_to_copy_them()
     {
         var naqel = await StartAsync(localFiles: false);
         await FolderAsync(naqel, "inbox", Path.Combine(_temp, "in"));
@@ -26,8 +26,8 @@ public sealed partial class NaqelContractTests
         var root = await naqel.Locations.BrowseAsync("inbox", cancellationToken: Token);
         var photos = await naqel.Locations.BrowseAsync("inbox", "photos/2026", Token);
         // A folder's content goes where the destination says, so a folder is copied into a folder of its name
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(root.Single(item => item.IsFolder).Uri) { Destination = new Uri("location://downloads/photos/") }, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(root.Single(item => item.IsFolder).Uri) { Destination = new Uri("location://downloads/photos/") }, Token);
+        await CompletedAsync(naqel, transfer.Id);
 
         Assert.Equal([("photos", true), ("A.txt", false), ("b.txt", false)], root.Select(item => (item.Name, item.IsFolder)));
         Assert.Equal((new Uri("location://inbox/photos/"), (long?)null), (root[0].Uri, root[0].Size));
@@ -43,7 +43,7 @@ public sealed partial class NaqelContractTests
     private static async Task<string[]> NamesAsync(INaqel naqel, string name, string path = "") => [.. (await naqel.Locations.BrowseAsync(name, path, Token)).Select(item => item.Path)];
 
     [Fact]
-    public async Task What_is_in_a_location_is_moved_and_renamed_and_the_jobs_that_saved_it_keep_up()
+    public async Task What_is_in_a_location_is_moved_and_renamed_and_the_transfers_that_saved_it_keep_up()
     {
         var naqel = await StartAsync();
         var location = await FolderAsync(naqel, "downloads", Downloads);
@@ -51,7 +51,7 @@ public sealed partial class NaqelContractTests
         WriteFile("in/a.txt", "a");
         WriteFile("in/deep/b.txt", "b");
         await FolderAsync(naqel, "inbox", Path.Combine(_temp, "in"));
-        var copy = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("location://inbox/")) { Destination = new Uri("location://downloads/copy/") }, Token);
+        var copy = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("location://inbox/")) { Destination = new Uri("location://downloads/copy/") }, Token);
         await CompletedAsync(naqel, copy.Id);
         await using var events = new EventRecorder(naqel);
 
@@ -64,39 +64,39 @@ public sealed partial class NaqelContractTests
         Assert.Equal(("2026 #1", new Uri("location://downloads/sorted/2026%20%231/")), (folder.Name, folder.Uri));
         Assert.Equal(("c.txt", (long?)1), (file.Path, file.Size));
         Assert.Equal(["sorted", "c.txt"], await NamesAsync(naqel, "downloads"));
-        var kept = await naqel.Jobs.GetAsync(copy.Id, Token);
+        var kept = await naqel.Transfers.GetAsync(copy.Id, Token);
         Assert.Equal(folder.Uri, kept.Destination);
         Assert.Equal([Path.Combine(Downloads, "sorted", "2026 #1", "a.txt"), Path.Combine(Downloads, "c.txt")], kept.Progress.Files.Select(each => each.Location));
-        await events.WaitForAsync<JobChanged>(e => e.Job.Id == copy.Id && e.Job.Destination == folder.Uri, "it said where it is now");
+        await events.WaitForAsync<TransferChanged>(e => e.Transfer.Id == copy.Id && e.Transfer.Destination == folder.Uri, "it said where it is now");
 
         // Removed with its files after a restart, both go, and nothing else
         await StopAsync(naqel);
         File.WriteAllText(Path.Combine(Downloads, "sorted", "mine.txt"), "mine");
         naqel = await StartAsync();
-        await naqel.Jobs.RemoveAsync(copy.Id, deleteData: true, Token);
+        await naqel.Transfers.RemoveAsync(copy.Id, deleteData: true, Token);
         Assert.Equal(["sorted/2026 #1", "sorted/mine.txt"], await NamesAsync(naqel, "downloads", "sorted"));
         Assert.Equal(["sorted"], await NamesAsync(naqel, "downloads"));
     }
 
     [Fact]
-    public async Task What_a_job_not_yet_completed_uses_stays_where_it_is()
+    public async Task What_a_transfer_not_yet_completed_uses_stays_where_it_is()
     {
         var slow = new SlowResolver();
         slow.Sources["big.bin"] = new SlowSource(new byte[1024 * 1024], "big.bin", TimeSpan.FromMilliseconds(20));
         var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddResolver(new TransferResolver { Sources = slow })));
         await FolderAsync(naqel, "downloads", Downloads);
         WriteFile("downloads/other/a.txt", "a");
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("slow:big.bin")) { Destination = new Uri("location://downloads/films/new/") }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("slow:big.bin")) { Destination = new Uri("location://downloads/films/new/") }, Token);
         await Eventually.Async(() => Directory.Exists(Path.Combine(Downloads, "films", "new")), "it saves there");
 
         var error = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("films", "videos"), Token));
         Assert.Equal((NaqelErrorCode.InvalidState, "locations.inUse", "1"), (error.Code, error.Key, error.Arguments!["count"]));
         Assert.Equal("locations.inUse", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", "films/new", Token)));
         // Paused, it still goes on there; what's beside it moves
-        await naqel.Jobs.PauseAsync(job.Id, Token);
+        await naqel.Transfers.PauseAsync(transfer.Id, Token);
         Assert.Equal("locations.inUse", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", "films", Token)));
         await naqel.Locations.MoveAsync("downloads", new MoveItemRequest("other", "films/other"), Token);
-        await naqel.Jobs.RemoveAsync(job.Id, deleteData: true, Token);
+        await naqel.Transfers.RemoveAsync(transfer.Id, deleteData: true, Token);
         await naqel.Locations.MoveAsync("downloads", new MoveItemRequest("films", "videos"), Token);
         Assert.True(File.Exists(Path.Combine(Downloads, "videos", "other", "a.txt")));
     }
@@ -107,8 +107,8 @@ public sealed partial class NaqelContractTests
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
         await FolderAsync(naqel, "backup", Path.Combine(_temp, "backup"));
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/film.mkv", "film"))) { Destination = new Uri("location://downloads/films/new/") }, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri(WriteFile("in/film.mkv", "film"))) { Destination = new Uri("location://downloads/films/new/") }, Token);
+        await CompletedAsync(naqel, transfer.Id);
         WriteFile("downloads/films/new/notes.txt", "notes");
         WriteFile("downloads/top.txt", "top");
         WriteFile("downloads/kept.txt", "kept");
@@ -129,7 +129,7 @@ public sealed partial class NaqelContractTests
         Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.BrowseAsync("downloads", ".naqel-trash", Token)));
         Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("films", ".Naqel-Trash/x"), Token)));
         Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", ".Naqel-Work", Token)));
-        var copy = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("location://downloads/")) { Destination = new Uri("location://backup/") }, Token);
+        var copy = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("location://downloads/")) { Destination = new Uri("location://backup/") }, Token);
         await CompletedAsync(naqel, copy.Id);
         Assert.Equal(["backup/films", "backup/kept.txt"], Directory.GetFileSystemEntries(Path.Combine(_temp, "backup"), "*", SearchOption.AllDirectories).Select(entry => Path.GetRelativePath(_temp, entry).Replace('\\', '/')).Order(StringComparer.Ordinal));
         Directory.Delete(Path.Combine(Downloads, ".naqel-work"), recursive: true);
@@ -145,9 +145,9 @@ public sealed partial class NaqelContractTests
         Assert.Equal(["films/new/film.mkv", "films/new/notes.txt"], await NamesAsync(naqel, "downloads", "films/new"));
         Assert.Equal("locations.notInTrash", await KeyOfAsync(() => naqel.Locations.RestoreAsync("downloads", film.Id, Token)));
 
-        // Removed with its files, the job deletes its own, wherever it is
+        // Removed with its files, the transfer deletes its own, wherever it is
         film = await naqel.Locations.TrashAsync("downloads", "films/new/film.mkv", Token);
-        await naqel.Jobs.RemoveAsync(job.Id, deleteData: true, Token);
+        await naqel.Transfers.RemoveAsync(transfer.Id, deleteData: true, Token);
         Assert.DoesNotContain(await naqel.Locations.ListTrashAsync("downloads", Token), item => item.Id == film.Id);
 
         var top = Assert.Single(await naqel.Locations.ListTrashAsync("downloads", Token));
@@ -188,7 +188,7 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
-    public async Task A_job_moves_a_folder_to_another_location_or_says_why_it_cant()
+    public async Task A_transfer_moves_a_folder_to_another_location_or_says_why_it_cant()
     {
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
@@ -196,24 +196,24 @@ public sealed partial class NaqelContractTests
         WriteFile("downloads/a.txt", "a");
         WriteFile("downloads/folder/b.txt", "b");
         var folder = new Uri("location://downloads/folder/");
-        Task<JobInfo> MoveAsync(Uri from, Uri? to, string within = "") => naqel.Jobs.AddAsync(new AddJobRequest(from) { Destination = to, Folder = within, Move = true }, Token);
+        Task<TransferInfo> MoveAsync(Uri from, Uri? to, string within = "") => naqel.Transfers.AddAsync(new AddTransferRequest(from) { Destination = to, Folder = within, Move = true }, Token);
 
-        Assert.Equal("jobs.moveFrom", await KeyOfAsync(() => MoveAsync(ToDownloads, new Uri("location://archive/"))));
-        Assert.Equal("jobs.moveFrom", await KeyOfAsync(() => MoveAsync(new Uri("location://downloads/.naqel-trash/x/"), new Uri("location://archive/"))));
-        Assert.Equal("jobs.moveFrom", await KeyOfAsync(() => MoveAsync(new Uri(WriteFile("in/c.txt", "c")), ToDownloads)));
+        Assert.Equal("transfers.moveFrom", await KeyOfAsync(() => MoveAsync(ToDownloads, new Uri("location://archive/"))));
+        Assert.Equal("transfers.moveFrom", await KeyOfAsync(() => MoveAsync(new Uri("location://downloads/.naqel-trash/x/"), new Uri("location://archive/"))));
+        Assert.Equal("transfers.moveFrom", await KeyOfAsync(() => MoveAsync(new Uri(WriteFile("in/c.txt", "c")), ToDownloads)));
         await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { DefaultDestination = ToDownloads }, Token);
-        Assert.Equal("jobs.moveTo", await KeyOfAsync(() => MoveAsync(folder, to: null)));
+        Assert.Equal("transfers.moveTo", await KeyOfAsync(() => MoveAsync(folder, to: null)));
         Assert.Equal("locations.intoItself", await KeyOfAsync(() => MoveAsync(folder, folder, "deeper")));
-        Assert.Equal("jobs.moveNowhere", await KeyOfAsync(() => MoveAsync(folder, ToDownloads, "folder")));
-        Assert.Equal("jobs.copyIntoItself", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(folder) { Destination = folder, Folder = "deeper" }, Token)));
-        Assert.Equal("jobs.moveNowhere", await KeyOfAsync(() => MoveAsync(new Uri("location://downloads/a.txt"), ToDownloads)));
+        Assert.Equal("transfers.moveNowhere", await KeyOfAsync(() => MoveAsync(folder, ToDownloads, "folder")));
+        Assert.Equal("transfers.copyIntoItself", await KeyOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(folder) { Destination = folder, Folder = "deeper" }, Token)));
+        Assert.Equal("transfers.moveNowhere", await KeyOfAsync(() => MoveAsync(new Uri("location://downloads/a.txt"), ToDownloads)));
 
-        var job = await MoveAsync(folder, new Uri("location://archive/"), "folder");
-        Assert.True(job.Move);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await MoveAsync(folder, new Uri("location://archive/"), "folder");
+        Assert.True(transfer.Move);
+        await CompletedAsync(naqel, transfer.Id);
         Assert.Equal("b", File.ReadAllText(Path.Combine(_temp, "archive", "folder", "b.txt")));
         Assert.Equal(["a.txt"], await NamesAsync(naqel, "downloads"));
-        await naqel.Jobs.RemoveAsync(job.Id, deleteData: true, Token);
+        await naqel.Transfers.RemoveAsync(transfer.Id, deleteData: true, Token);
         Assert.Equal(["folder/b.txt"], await NamesAsync(naqel, "archive", "folder"));
     }
 }

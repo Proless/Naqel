@@ -31,14 +31,14 @@ public sealed class AccountPageTests
     private static List<string> TextsOf(PageResponse page) => [.. page.View!.Blocks.OfType<GroupBlock>().SelectMany(group => group.Blocks.OfType<TextBlock>()).Select(text => text.Text)];
 
     // What the page hands to New becomes a transfer, as New adds it
-    private static async Task<JobInfo> AddFromPageAsync(RealDebridRun run, string name, string? files = null)
+    private static async Task<TransferInfo> AddFromPageAsync(RealDebridRun run, string name, string? files = null)
     {
         var response = await run.ShowPageAsync(AccountPage.AddAction, [RowOf(await run.ShowPageAsync(), name)]);
         Assert.Equal(("real-debrid", null), (response.Resolver, response.View));
         return await run.AddAsync(Assert.Single(response.Links).AbsoluteUri, resolver: response.Resolver, files: files);
     }
 
-    private static Task CompletedAsync(RealDebridRun run, JobInfo job) => run.AdvanceUntilAsync(() => run.Manager.Find(job.Id)!.State == JobState.Completed, "completed");
+    private static Task CompletedAsync(RealDebridRun run, TransferInfo transfer) => run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id)!.State == TransferStatus.Completed, "completed");
 
     [Fact]
     public async Task What_was_added_on_the_site_is_listed_once_and_becomes_a_transfer_that_leaves_the_account_as_it_is()
@@ -89,8 +89,8 @@ public sealed class AccountPageTests
     {
         await using var run = await StartAsync("alice");
         run.Service.Swarm[Magnet] = Album();
-        var job = await run.AddAsync(Magnet);
-        await CompletedAsync(run, job);
+        var transfer = await run.AddAsync(Magnet);
+        await CompletedAsync(run, transfer);
         await UntilAsync(() => run.Service.Torrents.IsEmpty, "its torrent is out of the account");
 
         // Its files stay in the account's downloads, with links that no transfer has
@@ -101,7 +101,7 @@ public sealed class AccountPageTests
         Assert.Equal(["No torrents"], TextsOf(all));
         Assert.Equal(3, AddedOf(all).Count(row => row.Item2 is "Added"));
 
-        await run.Manager.RemoveAsync(job.Id, cancellationToken: Token);
+        await run.Manager.RemoveAsync(transfer.Id, cancellationToken: Token);
         Assert.Equal(["cover.jpg", "track 1.flac", "track 2.flac"], NamesOf(await run.ShowPageAsync(filter: "notAdded")).Select(row => (string)row.Item1!).Order(StringComparer.Ordinal));
         // Not opened, as on Windows a file someone reads can't be replaced
         await UntilAsync(() => new FileInfo(Path.Combine(run.Data, "handed-out.txt")).Length == 0, "which files were for it is forgotten");
@@ -164,9 +164,9 @@ public sealed class AccountPageTests
         run.Service.Files[Link] = ("film.mkv", Content(4_000));
         run.Service.HandOut("alice", Link);
 
-        var job = await run.AddAsync(Link, resolver: "naqel");
+        var transfer = await run.AddAsync(Link, resolver: "naqel");
         Assert.Equal([("film.mkv", "Not added")], AddedOf(await run.ShowPageAsync(filter: "notAdded")));
-        await run.Manager.RemoveAsync(job.Id, cancellationToken: Token);
+        await run.Manager.RemoveAsync(transfer.Id, cancellationToken: Token);
         await run.AddAsync(Link, resolver: "real-debrid");
         Assert.Equal([("film.mkv", "Added")], AddedOf(await run.ShowPageAsync(filter: "added")));
     }
@@ -177,9 +177,9 @@ public sealed class AccountPageTests
         await using var run = await StartAsync("alice");
         var torrent = run.Service.AddOnSite("alice", new FakeTorrent("disc", ("/disc.iso", Content(200_000))) { Cached = true }, 1);
         run.Service.Delay = TimeSpan.FromMilliseconds(2);
-        var job = await AddFromPageAsync(run, "disc");
-        await UntilAsync(() => run.Manager.Find(job.Id)!.Progress.Transferred > 20_000, "some of it arrived");
-        await run.Manager.PauseAsync(job.Id, Token);
+        var transfer = await AddFromPageAsync(run, "disc");
+        await UntilAsync(() => run.Manager.Find(transfer.Id)!.Progress.Transferred > 20_000, "some of it arrived");
+        await run.Manager.PauseAsync(transfer.Id, Token);
 
         var deleted = await run.ShowPageAsync(AccountPage.DeleteAction, [RowOf(await run.ShowPageAsync(), "disc")]);
         Assert.Equal("Deleted from Real-Debrid", deleted.Message);
@@ -188,8 +188,8 @@ public sealed class AccountPageTests
 
         await run.RestartAsync();
         run.Service.Delay = TimeSpan.Zero;
-        await run.Manager.ResumeAsync(job.Id, Token);
-        await CompletedAsync(run, job);
+        await run.Manager.ResumeAsync(transfer.Id, Token);
+        await CompletedAsync(run, transfer);
         Assert.Equal(Content(200_000), run.Saved["disc.iso"]);
 
         // One that's added again after it was deleted there says so
@@ -208,8 +208,8 @@ public sealed class AccountPageTests
         var view = (await run.InspectAsync($"real-debrid://real-debrid.com/torrents/{torrent}/album", "real-debrid"))!;
         var files = Assert.Single(Assert.Single(view.Blocks.OfType<ItemsBlock>()).Items).Children;
         Assert.Equal(["one", "cover.jpg"], files.Select(file => file.Title));
-        var job = await AddFromPageAsync(run, "album", files: files[1].Id);
-        await CompletedAsync(run, job);
+        var transfer = await AddFromPageAsync(run, "album", files: files[1].Id);
+        await CompletedAsync(run, transfer);
 
         Assert.Equal([1], run.Service.Torrents[torrent].Selected);
         Assert.Equal([Content(100)], run.Saved.Values);
@@ -229,11 +229,11 @@ public sealed class AccountPageTests
         Assert.Equal([true, false], TablesOf(page).Select(table => table.Columns.Any(column => column.Key == "progress")));
         Assert.Equal(1, page.View!.Blocks.OfType<FactsBlock>().Single().Facts.Single(fact => fact.Key == "active").Number);
 
-        var job = await AddFromPageAsync(run, "album");
-        await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id) is { State: JobState.Queued, WaitsUntil: not null }, "waiting");
-        Assert.Equal("Downloading on Real-Debrid: 45%", run.Manager.Find(job.Id)!.Error!.Message);
+        var transfer = await AddFromPageAsync(run, "album");
+        await run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id) is { State: TransferStatus.Queued, WaitsUntil: not null }, "waiting");
+        Assert.Equal("Downloading on Real-Debrid: 45%", run.Manager.Find(transfer.Id)!.Error!.Message);
         run.Service.Finish(torrent);
-        await CompletedAsync(run, job);
+        await CompletedAsync(run, transfer);
         Assert.Equal(["album/cover.jpg", "album/one/track 1.flac"], run.Saved.Keys.Order(StringComparer.Ordinal));
         Assert.True(run.Service.Torrents.ContainsKey(torrent));
     }

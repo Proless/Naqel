@@ -9,7 +9,7 @@ namespace Naqel.Application;
 /// The storage locations as they're kept, and the storage of each that works, made by the plugin that offers its kind.
 /// </summary>
 /// <param name="database">Where they're kept</param>
-/// <param name="storages">The storages, which the jobs read from and save to</param>
+/// <param name="storages">The storages, which the transfers read from and save to</param>
 /// <param name="kinds">The kinds of storage the plugins offer now</param>
 internal sealed class LocationRegistry(NaqelDatabase database, StorageLocations storages, Func<IReadOnlyList<StorageKind>> kinds)
 {

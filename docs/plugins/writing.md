@@ -97,7 +97,7 @@ Everything is in the package `Naqel.Plugins`, whose XML docs say the details. Wh
 | A service the user chooses for a link | `AddResolver` with a name, for links, destinations or both | [Real-Debrid](../../plugins/real-debrid) |
 | A kind of storage for locations | `AddStorageKind`. Its `Prepare` can have the user confirm a value first (`SettingConfirmationException`), such as a host key | [SFTP](../../plugins/sftp) |
 | A program or library that transfers by itself | `AddEngine` with an `ITransferEngine` | [BitTorrent](../../plugins/bittorrent), [yt-dlp](../../plugins/yt-dlp) |
-| Something that follows transfers | `AddObserver` with an `IJobObserver` | [Webhook](../../plugins/webhook) |
+| Something that follows transfers | `AddObserver` with an `ITransferObserver` | [Webhook](../../plugins/webhook) |
 | Signing in to a service | `AddAccountProvider` with an `IAccountProvider` | [Real-Debrid](../../plugins/real-debrid) |
 | A page in the side bar | `AddPage` with a `PluginPage` | [Real-Debrid](../../plugins/real-debrid) |
 | Work that goes on all the time | `AddBackgroundWork`. It starts once Naqel is ready, and has to end soon after its token is canceled | |
@@ -116,7 +116,7 @@ A plugin may be unloaded while Naqel runs. If its class is `IAsyncDisposable`, i
 | `Downloads` | Files over HTTP, for a service that hands out links to them: `Downloads.SourceOf(link, options)` is a source with Naqel's parallel parts and resuming. Its options have headers to send, a name, and a way to get a new link once one expires. Where the user is signed in to the link's website, Naqel signs in, and your plugin doesn't see it |
 | `Accounts` | The accounts and tokens of the services your plugin signs in to with `AddAccountProvider`, and of no others |
 | `Websites` | The websites the user is signed in to, with their cookies or a password, for a plugin that needs the sign-in itself, such as for a program it runs. Only with `<NaqelPluginUses>website-accounts</NaqelPluginUses>` in its project |
-| `Jobs` | The transfers there are, and adding one |
+| `Transfers` | The transfers there are, and adding one |
 | `DataDirectory` | A folder of its own, which stays when the plugin is updated |
 | `Localizer`, `Environment` | Its messages in the user's language, and Naqel's version and language |
 | `Manifest` | What it says about itself |
@@ -138,10 +138,10 @@ Naqel makes a page of them. A setting with a password or a token is a `Secret`: 
 
 An engine runs whole transfers itself. What to know beyond the XML docs:
 
-- **What it's asked first:** `InspectAsync` looks at a link in *New transfer* and answers with a view of it, including fields and items to choose from. Settings of a single transfer are its `JobSettings`.
+- **What it's asked first:** `InspectAsync` looks at a link in *New transfer* and answers with a view of it, including fields and items to choose from. Settings of a single transfer are its `TransferSettings`.
 - **Where to save:** ask `IEngineHost.PlaceAsync` once you know what the transfer holds and before saving anything, as the user can have rules for it.
-- **How to save:** `IEngineHost.OpenFilesAsync` gives an `IJobFiles`. Work in its `WorkFolder` and save each whole file with `SaveAsync`, into any kind of storage, or write into the storage yourself and say so with `AddAsync`. Naqel then knows the files, to delete them with the transfer or to find them where the user moves them.
-- **While it runs:** `IEngineJob.GetViewAsync` shows more than progress, such as a torrent's peers. The details ask every two seconds, so answer from what's at hand.
+- **How to save:** `IEngineHost.OpenFilesAsync` gives an `ITransferFiles`. Work in its `WorkFolder` and save each whole file with `SaveAsync`, into any kind of storage, or write into the storage yourself and say so with `AddAsync`. Naqel then knows the files, to delete them with the transfer or to find them where the user moves them.
+- **While it runs:** `IEngineTransfer.GetViewAsync` shows more than progress, such as a torrent's peers. The details ask every two seconds, so answer from what's at hand.
 
 ## What the user sees
 
@@ -158,7 +158,7 @@ A plugin never says how something looks, only what it is, as each app draws it i
 
 **A page** answers each `PageRequest` with a `PageResponse`: the view, links for *New transfer*, and what happened. It never adds transfers itself. Refuse what's typed with an `ArgumentException`.
 
-**A prompt** asks the user something while a transfer runs or an account signs in, instead of failing: `IUserPrompt.PromptAsync`, from `IEngineHost.PromptFor`, the `JobContext` or `IAccountProvider.SignInAsync`. It answers with the button and what's typed, or `null` if the user declined.
+**A prompt** asks the user something while a transfer runs or an account signs in, instead of failing: `IUserPrompt.PromptAsync`, from `IEngineHost.PromptFor`, the `TransferContext` or `IAccountProvider.SignInAsync`. It answers with the button and what's typed, or `null` if the user declined.
 
 ## Translations
 
@@ -171,7 +171,7 @@ The English is in the code. Other languages are `locales/<language>.json`, such 
 | A group of settings | `settingGroups.<key>.title`, `.description` |
 | A kind of entry | `entryKinds.<kind>.title`, `.description`, and its `.settings.<key>.…` and `.actions.<key>.…` |
 | An action | `actions.<key>.title`, `.description` |
-| A setting of one transfer | `jobSettings.<key>.…` |
+| A setting of one transfer | `transferSettings.<key>.…` |
 | An engine | `engines.<name>.title` |
 | A fact | `facts.<key>.title`, `.values.<text>` |
 | A page | `pages.<key>.title`, `.description`, `.fields.<field>.…`, `.actions.<action>.title`, `.confirm` |
@@ -194,7 +194,7 @@ Assert.False(naqel.Resolvers[0].Sources!.CanResolve(new Uri("https://github.com/
 
 | Of `FakeNaqel` | What it's for |
 |---|---|
-| `Settings`, `Entries`, `Accounts`, `Jobs`, `Downloads`, `Environment` | What the plugin finds in Naqel, for the test to set |
+| `Settings`, `Entries`, `Accounts`, `Transfers`, `Downloads`, `Environment` | What the plugin finds in Naqel, for the test to set |
 | `Resolvers`, `Engines`, `StorageKinds`, `Observers`, `Pages`, … | What the plugin registered |
 | `CheckSettings`, `CheckEntry` | Whether values would be accepted |
 | `RunActionAsync`, `ShowPageAsync` | Pressing its buttons and opening its pages |

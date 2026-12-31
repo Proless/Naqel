@@ -1,23 +1,23 @@
 import { expect, test } from '@playwright/test'
-import { job, takeAdded } from './jobs'
+import { transfer, takeAdded } from './transfers'
 import { itemIn, itemsIn, newOf, pasteLinks, sendTo } from './new'
 import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
 
 // What the engines say as data: about each transfer, in its row and details, and about themselves, on their plugin's
-// row; the jobs and the engines' facts are answered here, as a running torrent's would be
+// row; the transfers and the engines' facts are answered here, as a running torrent's would be
 const torrentFacts = [
   { key: 'seeds', title: 'Seeds', kind: 'Count', number: 4 },
   { key: 'peers', title: 'Peers', kind: 'Count', number: 12 },
   { key: 'ratio', title: 'Ratio', kind: 'Ratio', number: 0.42 },
   { key: 'uploaded', title: 'Uploaded', kind: 'Bytes', number: 588e6 },
 ]
-const torrent = job('t1', 'Transferring', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent', resolver: 'bittorrent', settings: { files: '0,2' } })
-const video = job('v1', 'Transferring', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'Me at the zoo.webm', 2e5, 5e5, 1e5, { engine: 'ytdlp', resolver: 'ytdlp', addedBy: 'Naqel.Plugin.YtDlp', settings: { quality: '720p', subtitles: 'de,en', playlist: 'true' } })
-const jobs = [
+const torrent = transfer('t1', 'Transferring', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent', resolver: 'bittorrent', settings: { files: '0,2' } })
+const video = transfer('v1', 'Transferring', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'Me at the zoo.webm', 2e5, 5e5, 1e5, { engine: 'ytdlp', resolver: 'ytdlp', addedBy: 'Naqel.Plugin.YtDlp', settings: { quality: '720p', subtitles: 'de,en', playlist: 'true' } })
+const transfers = [
   { ...torrent, progress: { ...torrent.progress, facts: torrentFacts } },
-  job('h1', 'Transferring', 'https://example.test/file.iso', 'file.iso', 100e6, 800e6, 5e6),
+  transfer('h1', 'Transferring', 'https://example.test/file.iso', 'file.iso', 100e6, 800e6, 5e6),
   video,
 ]
 // yt-dlp's settings for a transfer: those whose choices depend on the video have none until it's looked at
@@ -76,7 +76,7 @@ const engines = [
     name: 'bittorrent',
     title: 'BitTorrent',
     pluginId: 'Naqel.Plugin.BitTorrent',
-    capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: true, jobViews: true },
+    capabilities: { pause: true, transferLimits: true, engineLimits: true, deleteData: true, seeding: true, transferViews: true },
     facts: [
       { key: 'port', title: 'Port', kind: 'Text', text: '6881' },
       { key: 'dht', title: 'DHT nodes', kind: 'Count', number: 212 },
@@ -86,22 +86,22 @@ const engines = [
     name: 'ytdlp',
     title: 'yt-dlp',
     pluginId: 'Naqel.Plugin.YtDlp',
-    capabilities: { pause: true, jobLimits: true, engineLimits: false, deleteData: true, seeding: false, acceptsAnyLink: true },
+    capabilities: { pause: true, transferLimits: true, engineLimits: false, deleteData: true, seeding: false, acceptsAnyLink: true },
     facts: [],
   },
-  { name: 'naqel', title: 'Direct', pluginId: null, capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: false }, facts: [] },
+  { name: 'naqel', title: 'Direct', pluginId: null, capabilities: { pause: true, transferLimits: true, engineLimits: true, deleteData: true, seeding: false }, facts: [] },
 ]
 // Every engine is a resolver for its own links, and Real-Debrid one that Naqel's own engine works for
 const resolvers = [
-  { name: 'bittorrent', title: 'BitTorrent', engine: 'bittorrent', pluginId: 'Naqel.Plugin.BitTorrent', acceptsAnyLink: false, needs: 'RandomAccess', jobSettings: [pace] },
-  { name: 'ytdlp', title: 'yt-dlp', engine: 'ytdlp', pluginId: 'Naqel.Plugin.YtDlp', acceptsAnyLink: true, needs: 'LocalFolder', jobSettings: [quality, videoFormat, container, audioFile, subtitles, playlist] },
-  { name: 'real-debrid', title: 'Real-Debrid', engine: 'naqel', pluginId: 'Naqel.Plugin.RealDebrid', acceptsAnyLink: false, jobSettings: [] },
-  { name: 'naqel', title: 'Direct', engine: 'naqel', pluginId: null, acceptsAnyLink: false, jobSettings: [] },
+  { name: 'bittorrent', title: 'BitTorrent', engine: 'bittorrent', pluginId: 'Naqel.Plugin.BitTorrent', acceptsAnyLink: false, needs: 'RandomAccess', transferSettings: [pace] },
+  { name: 'ytdlp', title: 'yt-dlp', engine: 'ytdlp', pluginId: 'Naqel.Plugin.YtDlp', acceptsAnyLink: true, needs: 'LocalFolder', transferSettings: [quality, videoFormat, container, audioFile, subtitles, playlist] },
+  { name: 'real-debrid', title: 'Real-Debrid', engine: 'naqel', pluginId: 'Naqel.Plugin.RealDebrid', acceptsAnyLink: false, transferSettings: [] },
+  { name: 'naqel', title: 'Direct', engine: 'naqel', pluginId: null, acceptsAnyLink: false, transferSettings: [] },
 ]
 const resolversOf = (link: string) => (link.startsWith('magnet:') ? ['bittorrent', 'real-debrid'] : link.includes('youtube') ? ['ytdlp', 'naqel'] : ['naqel'])
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
+  await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: transfers }))
   await page.route('**/api/v1/engines', (route) => route.fulfill({ json: engines }))
   await page.route('**/api/v1/resolvers', (route) => route.fulfill({ json: resolvers }))
   await page.route('**/api/v1/resolvers/find', (route) => {
@@ -112,10 +112,10 @@ test.beforeEach(async ({ page }) => {
 
 test("every engine's transfers are in one list, each with what its engine says about it", async ({ page }) => {
   await page.goto('/transfers')
-  await expect(page.locator('[data-job]')).toHaveCount(3)
+  await expect(page.locator('[data-transfer]')).toHaveCount(3)
   // No page of an engine's own: the side bar lists none, and its old address leads to every transfer
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /^BitTorrent/ })).toHaveCount(0)
-  const row = page.locator('[data-job="t1"]')
+  const row = page.locator('[data-transfer="t1"]')
   await expect(row).toContainText('Seeds 4 · Peers 12 · Ratio')
 
   await row.getByRole('button', { name: 'film.mkv', exact: true }).click()
@@ -130,7 +130,7 @@ test("every engine's transfers are in one list, each with what its engine says a
 
   await page.goto('/transfers/bittorrent')
   await expect(page).toHaveURL(/\/transfers$/)
-  await expect(page.locator('[data-job]')).toHaveCount(3)
+  await expect(page.locator('[data-transfer]')).toHaveCount(3)
 })
 
 // What BitTorrent shows of a running torrent each time it's asked: its peers, its trackers and itself
@@ -198,21 +198,21 @@ const leech = peer('[2001:db8::42]:6881', 'Transmission 4.0.5', 0.4237, 6e5, 2.2
 
 test("a running torrent's details show its peers, trackers and itself as its engine sees them, asked for again while they're open", async ({ page }) => {
   const asked: string[] = []
-  await page.route('**/api/v1/jobs/*/view', (route) => {
+  await page.route('**/api/v1/transfers/*/view', (route) => {
     asked.push(new URL(route.request().url()).pathname)
     // A peer more from the second time on, as one connected meanwhile
     return route.fulfill({ json: { view: torrentView(asked.length === 1 ? [seed] : [seed, leech]) } })
   })
   await page.setViewportSize({ width: 1920, height: 1000 })
   await page.goto('/transfers')
-  await page.locator('[data-job="t1"]').getByRole('button', { name: 'film.mkv', exact: true }).click()
+  await page.locator('[data-transfer="t1"]').getByRole('button', { name: 'film.mkv', exact: true }).click()
   const details = page.getByTestId('details')
   // A tab for each of its engine's groups, beside the transfer's own
   const tabs = details.getByTestId('details-tabs')
   await expect(tabs.getByRole('tab')).toHaveText(['Overview', 'Peers', 'Trackers', 'Torrent'])
   await expect(tabs.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
   await expect(details.locator('[data-fact="peers"]')).toHaveText('12')
-  expect(asked[0]).toBe('/api/v1/jobs/t1/view')
+  expect(asked[0]).toBe('/api/v1/transfers/t1/view')
 
   await tabs.getByRole('tab', { name: 'Peers' }).click()
   const peers = details.locator('[data-table="peers"]')
@@ -251,7 +251,7 @@ test("a running torrent's details show its peers, trackers and itself as its eng
   await page.keyboard.press('Escape')
   await expect(details).toHaveCount(0)
   const before = asked.length
-  await page.locator('[data-job="h1"]').getByRole('button', { name: 'file.iso', exact: true }).click()
+  await page.locator('[data-transfer="h1"]').getByRole('button', { name: 'file.iso', exact: true }).click()
   await expect(details).toContainText('Direct')
   await expect(details.getByTestId('details-tabs')).toHaveCount(0)
   await page.waitForTimeout(2500)
@@ -263,8 +263,8 @@ type Inspect = { reference: string; resolver?: string; settings: Record<string, 
 test("New has each link's resolver look at it, and sends it with what's chosen of what was found", async ({ page }) => {
   const posted = await takeAdded(page)
   const inspected: Inspect[] = []
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
-  await page.route('**/api/v1/jobs/inspect', (route) => {
+  await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: transfers }))
+  await page.route('**/api/v1/transfers/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
     if (asked.reference.includes('private')) return route.fulfill({ status: 500, json: { code: 'Failed', detail: 'This video is private' } })
@@ -274,7 +274,7 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
     return route.fulfill({ json: { resolver: 'naqel', view: null } })
   })
   await page.goto('/transfers')
-  await page.locator('[data-job="v1"]').getByRole('button', { name: 'Me at the zoo.webm', exact: true }).click()
+  await page.locator('[data-transfer="v1"]').getByRole('button', { name: 'Me at the zoo.webm', exact: true }).click()
   await expect(page.getByTestId('details').locator('[data-setting="quality"]')).toHaveText('720p')
   await expect(page.getByTestId('details').locator('[data-setting="subtitles"]')).toHaveText('de, en')
   await expect(page.getByTestId('details').locator('[data-setting="playlist"]')).toHaveText('On')
@@ -386,7 +386,7 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
 })
 
 test('a playlist becomes one transfer, or one for each of its videos, which go into the same folder and are called what it calls them', async ({ page }) => {
-  await page.route('**/api/v1/jobs/inspect', (route) => {
+  await page.route('**/api/v1/transfers/inspect', (route) => {
     const { settings } = route.request().postDataJSON() as { settings: Record<string, string> }
     return route.fulfill({ json: { resolver: 'ytdlp', view: inspectVideo(settings.playlist === 'true') } })
   })
@@ -418,7 +418,7 @@ test('a playlist becomes one transfer, or one for each of its videos, which go i
   await expect(adding.getByRole('button', { name: 'Add 2 transfers' })).toBeVisible()
   expect(refused).toHaveLength(2)
 
-  await page.unroute('**/api/v1/jobs/batch')
+  await page.unroute('**/api/v1/transfers/batch')
   const added = await takeAdded(page)
   await adding.getByRole('button', { name: 'Add 2 transfers' }).click()
   await expect(adding).toHaveCount(0)
@@ -429,7 +429,7 @@ test('a playlist becomes one transfer, or one for each of its videos, which go i
 test('a link alone can go to another resolver than the others, and a torrent to Real-Debrid once it is chosen', async ({ page }) => {
   const posted = await takeAdded<{ reference: string; resolver?: string; settings?: unknown }>(page)
   const inspected: Inspect[] = []
-  await page.route('**/api/v1/jobs/inspect', (route) => {
+  await page.route('**/api/v1/transfers/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
     if (!asked.reference.startsWith('magnet:')) return route.fulfill({ json: { resolver: 'naqel', view: null } })
@@ -487,15 +487,15 @@ test('a link alone can go to another resolver than the others, and a torrent to 
 
 test('a transfer says which resolver it has, and one that failed starts over with another once it is chosen', async ({ page }) => {
   const error = { kind: 'NotFound', message: "The file isn't available through Real-Debrid", isTransient: false, retryDelay: null, key: null, arguments: {} }
-  const refused = job('r1', 'Failed', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 0, null, 0, { resolver: 'real-debrid', error })
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: [refused] }))
+  const refused = transfer('r1', 'Failed', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 0, null, 0, { resolver: 'real-debrid', error })
+  await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: [refused] }))
   const chosen: unknown[] = []
-  await page.route('**/api/v1/jobs/r1/resolver', (route) => {
+  await page.route('**/api/v1/transfers/r1/resolver', (route) => {
     chosen.push(route.request().postDataJSON())
     return route.fulfill({ status: 204 })
   })
   await page.goto('/transfers')
-  await page.locator('[data-job="r1"]').getByRole('button', { name: 'film.mkv', exact: true }).click()
+  await page.locator('[data-transfer="r1"]').getByRole('button', { name: 'film.mkv', exact: true }).click()
   const details = page.getByTestId('details')
   await expect(details.getByTestId('resolver')).toHaveText('Real-Debrid')
   await expect(details.getByTestId('engine')).toHaveText('Direct')

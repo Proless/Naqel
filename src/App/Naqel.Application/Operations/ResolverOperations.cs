@@ -14,7 +14,7 @@ internal sealed class ResolverOperations(NaqelApp app) : IResolverOperations
             Service = app.ServiceOf(resolver.Name),
             AcceptsAnyLink = resolver.AcceptsAnyLink,
             Needs = resolver.Engine.Needs,
-            JobSettings = resolver.JobSettings
+            TransferSettings = resolver.TransferSettings
         })]);
 
     public Task<IReadOnlyList<LinkResolvers>> FindAsync(FindResolversRequest request, CancellationToken cancellationToken = default) => Errors.Guard(() =>

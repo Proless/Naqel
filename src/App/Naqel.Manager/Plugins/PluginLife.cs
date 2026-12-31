@@ -26,7 +26,7 @@ internal sealed class PluginLife(INaqelPlugin? instance, IReadOnlyList<Func<Canc
         }
     }
 
-    /// <summary>Has its work end, and waits for it no longer than <see cref="JobManager.UnloadsWithin"/>.</summary>
+    /// <summary>Has its work end, and waits for it no longer than <see cref="TransferManager.UnloadsWithin"/>.</summary>
     public async Task StopAsync(TimeProvider time)
     {
         (CancellationTokenSource Stopping, Task Running) running;
@@ -88,11 +88,11 @@ internal sealed class PluginLife(INaqelPlugin? instance, IReadOnlyList<Func<Canc
     {
         try
         {
-            await Task.Run(end).WaitAsync(JobManager.UnloadsWithin, time).ConfigureAwait(false);
+            await Task.Run(end).WaitAsync(TransferManager.UnloadsWithin, time).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
-            PluginGuard.Report(asked, doing, new TimeoutException($"It still hadn't ended after {JobManager.UnloadsWithin.TotalSeconds:0} seconds"));
+            PluginGuard.Report(asked, doing, new TimeoutException($"It still hadn't ended after {TransferManager.UnloadsWithin.TotalSeconds:0} seconds"));
         }
 #pragma warning disable CA1031 // It's gone either way
         catch (Exception ex)

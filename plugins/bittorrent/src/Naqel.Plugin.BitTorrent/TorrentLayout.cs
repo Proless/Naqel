@@ -4,7 +4,7 @@ using Naqel.Storage;
 namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
-/// Where a torrent's content goes: its files as the job saves them, those chosen of them, and which piece is in which of
+/// Where a torrent's content goes: its files as the transfer saves them, those chosen of them, and which piece is in which of
 /// them. A piece can hold the end of one file and the start of the next, so of a file that isn't chosen, what's in the
 /// pieces of a chosen one is kept too, one after another in a file of its own (<see cref="Parts"/>).
 /// </summary>
@@ -21,7 +21,7 @@ internal sealed class TorrentLayout
     /// <summary>The layout of a torrent.</summary>
     /// <param name="torrent">The torrent</param>
     /// <param name="chosen">The places of the files to download, or <c>null</c> for all</param>
-    /// <param name="fileName">The name the job's destination gives a file, if it does</param>
+    /// <param name="fileName">The name the transfer's destination gives a file, if it does</param>
     public TorrentLayout(Torrent torrent, IReadOnlySet<int>? chosen, string? fileName)
     {
         _torrent = torrent;
@@ -42,7 +42,7 @@ internal sealed class TorrentLayout
     /// <summary>The places of the files that are downloaded, in the torrent's order.</summary>
     public IReadOnlyList<int> Wanted { get; }
 
-    /// <summary>The path each of the torrent's files gets in the job, by its place.</summary>
+    /// <summary>The path each of the torrent's files gets in the transfer, by its place.</summary>
     public IReadOnlyList<string> Paths { get; }
 
     /// <summary>The path the file with the parts of files not chosen would get.</summary>
@@ -166,7 +166,7 @@ internal sealed class TorrentLayout
         return low;
     }
 
-    // One file goes where the job goes, under the name its destination may give it, and several into a folder of the
+    // One file goes where the transfer goes, under the name its destination may give it, and several into a folder of the
     // torrent's name; in a folder, names that only differ in their case get a number, as not every storage keeps both
     private static string[] PathsOf(Torrent torrent, string? fileName, out string folder)
     {
@@ -189,7 +189,7 @@ internal sealed class TorrentLayout
         })];
     }
 
-    // As the torrent has it, but never a way out of the job's folder
+    // As the torrent has it, but never a way out of the transfer's folder
     private static string SafePath(string path)
     {
         var segments = path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Select(segment => segment is "." or ".." ? "_" : segment).ToList();

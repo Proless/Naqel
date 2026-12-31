@@ -37,30 +37,30 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
     /// <summary>Pauses every transfer that can be; one that just ended needn't be.</summary>
     public async Task PauseAllAsync()
     {
-        var jobs = await naqel.Jobs.ListAsync(_stopping.Token).ConfigureAwait(false);
-        await naqel.Jobs.PauseManyAsync(
-            [.. jobs.Where(job => job.State is not (JobState.Paused or JobState.Completed or JobState.Seeding or JobState.Failed)).Select(job => job.Id)],
+        var transfers = await naqel.Transfers.ListAsync(_stopping.Token).ConfigureAwait(false);
+        await naqel.Transfers.PauseManyAsync(
+            [.. transfers.Where(transfer => transfer.State is not (TransferStatus.Paused or TransferStatus.Completed or TransferStatus.Seeding or TransferStatus.Failed)).Select(transfer => transfer.Id)],
             _stopping.Token).ConfigureAwait(false);
     }
 
     /// <summary>Resumes every paused transfer.</summary>
     public async Task ResumeAllAsync()
     {
-        var jobs = await naqel.Jobs.ListAsync(_stopping.Token).ConfigureAwait(false);
-        await naqel.Jobs.ResumeManyAsync([.. jobs.Where(job => job.State == JobState.Paused).Select(job => job.Id)], _stopping.Token).ConfigureAwait(false);
+        var transfers = await naqel.Transfers.ListAsync(_stopping.Token).ConfigureAwait(false);
+        await naqel.Transfers.ResumeManyAsync([.. transfers.Where(transfer => transfer.State == TransferStatus.Paused).Select(transfer => transfer.Id)], _stopping.Token).ConfigureAwait(false);
     }
 
     /// <summary>What the user is told of an event, if anything.</summary>
     public static (string Title, string Message)? NotificationOf(NaqelEvent @event) => @event switch
     {
-        JobChanged { Kind: JobEventKind.Completed } changed => (Localizer.Format("notifications.completed"), changed.Job.Title ?? NameOf(changed.Job.Reference)),
-        JobChanged { Kind: JobEventKind.Failed } changed => (Localizer.Format("notifications.failed"),
-            Localizer.Format("notifications.failedWhy", ("name", changed.Job.Title ?? NameOf(changed.Job.Reference)), ("problem", changed.Job.Error?.Message ?? ""))),
+        TransferChanged { Kind: TransferEventKind.Completed } changed => (Localizer.Format("notifications.completed"), changed.Transfer.Title ?? NameOf(changed.Transfer.Reference)),
+        TransferChanged { Kind: TransferEventKind.Failed } changed => (Localizer.Format("notifications.failed"),
+            Localizer.Format("notifications.failedWhy", ("name", changed.Transfer.Title ?? NameOf(changed.Transfer.Reference)), ("problem", changed.Transfer.Error?.Message ?? ""))),
         PromptOpened opened => (Localizer.Format("notifications.prompt"), opened.Prompt.Request.Title),
         _ => null
     };
 
-    /// <summary>A job's name: the last part of its link's path, or its host.</summary>
+    /// <summary>A transfer's name: the last part of its link's path, or its host.</summary>
     public static string NameOf(Uri reference)
     {
         if (!reference.IsAbsoluteUri)

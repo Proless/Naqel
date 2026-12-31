@@ -134,12 +134,12 @@ Naqel.Contracts.TestLocationRequest.Name.init -> void
 Naqel.Contracts.TestLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Contracts.TestLocationRequest.Settings.init -> void
 Naqel.Contracts.ILocationOperations.TestSettingsAsync(Naqel.Contracts.TestLocationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationTest!>!
-Naqel.Contracts.AddJobRequest.WriteMode.get -> Naqel.Storage.WriteMode?
-Naqel.Contracts.AddJobRequest.WriteMode.init -> void
+Naqel.Contracts.AddTransferRequest.WriteMode.get -> Naqel.Storage.WriteMode?
+Naqel.Contracts.AddTransferRequest.WriteMode.init -> void
 Naqel.Contracts.NaqelSettings.WriteMode.get -> Naqel.Storage.WriteMode
 Naqel.Contracts.NaqelSettings.WriteMode.init -> void
-Naqel.Contracts.AddJobRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
-Naqel.Contracts.AddJobRequest.Settings.init -> void
+Naqel.Contracts.AddTransferRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
+Naqel.Contracts.AddTransferRequest.Settings.init -> void
 Naqel.Contracts.InspectLinkRequest
 override Naqel.Contracts.InspectLinkRequest.ToString() -> string!
 static Naqel.Contracts.InspectLinkRequest.operator !=(Naqel.Contracts.InspectLinkRequest? left, Naqel.Contracts.InspectLinkRequest? right) -> bool
@@ -159,29 +159,29 @@ override Naqel.Contracts.InspectedLink.GetHashCode() -> int
 override Naqel.Contracts.InspectedLink.Equals(object? obj) -> bool
 Naqel.Contracts.InspectedLink.Equals(Naqel.Contracts.InspectedLink? other) -> bool
 Naqel.Contracts.InspectedLink.<Clone>$() -> Naqel.Contracts.InspectedLink!
-Naqel.Contracts.IJobOperations.InspectAsync(Naqel.Contracts.InspectLinkRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.InspectedLink!>!
+Naqel.Contracts.ITransferOperations.InspectAsync(Naqel.Contracts.InspectLinkRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.InspectedLink!>!
 Naqel.Contracts.InspectLinkRequest.InspectLinkRequest(System.Uri! Reference) -> void
 Naqel.Contracts.InspectLinkRequest.Settings.init -> void
 Naqel.Contracts.InspectLinkRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Contracts.InspectedLink.View.get -> Naqel.Plugins.PluginView?
 Naqel.Contracts.InspectedLink.View.init -> void
-Naqel.Contracts.JobView.View.get -> Naqel.Plugins.PluginView?
-Naqel.Contracts.JobView.View.init -> void
-Naqel.Contracts.JobView
-override Naqel.Contracts.JobView.ToString() -> string!
-static Naqel.Contracts.JobView.operator !=(Naqel.Contracts.JobView? left, Naqel.Contracts.JobView? right) -> bool
-static Naqel.Contracts.JobView.operator ==(Naqel.Contracts.JobView? left, Naqel.Contracts.JobView? right) -> bool
-override Naqel.Contracts.JobView.GetHashCode() -> int
-override Naqel.Contracts.JobView.Equals(object? obj) -> bool
-Naqel.Contracts.JobView.Equals(Naqel.Contracts.JobView? other) -> bool
-Naqel.Contracts.JobView.<Clone>$() -> Naqel.Contracts.JobView!
-Naqel.Contracts.JobView.Deconstruct(out Naqel.Plugins.PluginView? View) -> void
-Naqel.Contracts.IJobOperations.GetViewAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.JobView!>!
-Naqel.Contracts.JobView.JobView(Naqel.Plugins.PluginView? View) -> void
+Naqel.Contracts.TransferView.View.get -> Naqel.Plugins.PluginView?
+Naqel.Contracts.TransferView.View.init -> void
+Naqel.Contracts.TransferView
+override Naqel.Contracts.TransferView.ToString() -> string!
+static Naqel.Contracts.TransferView.operator !=(Naqel.Contracts.TransferView? left, Naqel.Contracts.TransferView? right) -> bool
+static Naqel.Contracts.TransferView.operator ==(Naqel.Contracts.TransferView? left, Naqel.Contracts.TransferView? right) -> bool
+override Naqel.Contracts.TransferView.GetHashCode() -> int
+override Naqel.Contracts.TransferView.Equals(object? obj) -> bool
+Naqel.Contracts.TransferView.Equals(Naqel.Contracts.TransferView? other) -> bool
+Naqel.Contracts.TransferView.<Clone>$() -> Naqel.Contracts.TransferView!
+Naqel.Contracts.TransferView.Deconstruct(out Naqel.Plugins.PluginView? View) -> void
+Naqel.Contracts.ITransferOperations.GetViewAsync(string! transferId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.TransferView!>!
+Naqel.Contracts.TransferView.TransferView(Naqel.Plugins.PluginView? View) -> void
 Naqel.Contracts.PluginInfo.Pages.init -> void
 Naqel.Contracts.PluginInfo.Pages.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginPage!>!
-Naqel.Contracts.NaqelSettings.MaxActiveJobsPerHost.init -> void
-Naqel.Contracts.NaqelSettings.MaxActiveJobsPerHost.get -> int
+Naqel.Contracts.NaqelSettings.MaxActiveTransfersPerHost.init -> void
+Naqel.Contracts.NaqelSettings.MaxActiveTransfersPerHost.get -> int
 Naqel.Contracts.NaqelErrorCode.Unauthorized = 9 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelErrorCode.FellBehind = 8 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelErrorCode.SignInNeeded = 7 -> Naqel.Contracts.NaqelErrorCode
@@ -288,19 +288,19 @@ Naqel.Contracts.MoveItemRequest.MoveItemRequest(string! Path, string! To) -> voi
 Naqel.Contracts.TrashedItem.TrashedItem(string! Id, string! Name, string! Path, bool IsFolder, System.DateTimeOffset Deleted) -> void
 Naqel.Contracts.TrashedItem.Size.get -> long?
 Naqel.Contracts.TrashedItem.Size.init -> void
-Naqel.Contracts.AddJobResult
-override Naqel.Contracts.AddJobResult.ToString() -> string!
-static Naqel.Contracts.AddJobResult.operator !=(Naqel.Contracts.AddJobResult? left, Naqel.Contracts.AddJobResult? right) -> bool
-static Naqel.Contracts.AddJobResult.operator ==(Naqel.Contracts.AddJobResult? left, Naqel.Contracts.AddJobResult? right) -> bool
-override Naqel.Contracts.AddJobResult.GetHashCode() -> int
-override Naqel.Contracts.AddJobResult.Equals(object? obj) -> bool
-Naqel.Contracts.AddJobResult.Equals(Naqel.Contracts.AddJobResult? other) -> bool
-Naqel.Contracts.AddJobResult.<Clone>$() -> Naqel.Contracts.AddJobResult!
-Naqel.Contracts.AddJobResult.Deconstruct(out Naqel.Plugins.JobInfo? Job, out Naqel.Contracts.NaqelError? Error) -> void
-Naqel.Contracts.AddJobResult.Job.get -> Naqel.Plugins.JobInfo?
-Naqel.Contracts.AddJobResult.Job.init -> void
-Naqel.Contracts.AddJobResult.Error.get -> Naqel.Contracts.NaqelError?
-Naqel.Contracts.AddJobResult.Error.init -> void
+Naqel.Contracts.AddTransferResult
+override Naqel.Contracts.AddTransferResult.ToString() -> string!
+static Naqel.Contracts.AddTransferResult.operator !=(Naqel.Contracts.AddTransferResult? left, Naqel.Contracts.AddTransferResult? right) -> bool
+static Naqel.Contracts.AddTransferResult.operator ==(Naqel.Contracts.AddTransferResult? left, Naqel.Contracts.AddTransferResult? right) -> bool
+override Naqel.Contracts.AddTransferResult.GetHashCode() -> int
+override Naqel.Contracts.AddTransferResult.Equals(object? obj) -> bool
+Naqel.Contracts.AddTransferResult.Equals(Naqel.Contracts.AddTransferResult? other) -> bool
+Naqel.Contracts.AddTransferResult.<Clone>$() -> Naqel.Contracts.AddTransferResult!
+Naqel.Contracts.AddTransferResult.Deconstruct(out Naqel.Plugins.TransferInfo? Transfer, out Naqel.Contracts.NaqelError? Error) -> void
+Naqel.Contracts.AddTransferResult.Transfer.get -> Naqel.Plugins.TransferInfo?
+Naqel.Contracts.AddTransferResult.Transfer.init -> void
+Naqel.Contracts.AddTransferResult.Error.get -> Naqel.Contracts.NaqelError?
+Naqel.Contracts.AddTransferResult.Error.init -> void
 Naqel.Contracts.NaqelError.Message.get -> string!
 Naqel.Contracts.NaqelError.Message.init -> void
 Naqel.Contracts.NaqelError.Code.get -> Naqel.Contracts.NaqelErrorCode
@@ -314,8 +314,8 @@ override Naqel.Contracts.NaqelError.Equals(object? obj) -> bool
 Naqel.Contracts.NaqelError.Equals(Naqel.Contracts.NaqelError? other) -> bool
 Naqel.Contracts.NaqelError.<Clone>$() -> Naqel.Contracts.NaqelError!
 Naqel.Contracts.NaqelError.Deconstruct(out Naqel.Contracts.NaqelErrorCode Code, out string! Message) -> void
-Naqel.Contracts.IJobOperations.AddManyAsync(System.Collections.Generic.IReadOnlyList<Naqel.Contracts.AddJobRequest!>! requests, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.AddJobResult!>!>!
-Naqel.Contracts.AddJobResult.AddJobResult(Naqel.Plugins.JobInfo? Job, Naqel.Contracts.NaqelError? Error) -> void
+Naqel.Contracts.ITransferOperations.AddManyAsync(System.Collections.Generic.IReadOnlyList<Naqel.Contracts.AddTransferRequest!>! requests, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.AddTransferResult!>!>!
+Naqel.Contracts.AddTransferResult.AddTransferResult(Naqel.Plugins.TransferInfo? Transfer, Naqel.Contracts.NaqelError? Error) -> void
 Naqel.Contracts.NaqelError.Key.get -> string?
 Naqel.Contracts.NaqelError.NaqelError(Naqel.Contracts.NaqelErrorCode Code, string! Message) -> void
 Naqel.Contracts.NaqelError.Key.init -> void
@@ -380,13 +380,13 @@ override Naqel.Contracts.FindResolversRequest.Equals(object? obj) -> bool
 Naqel.Contracts.FindResolversRequest.Equals(Naqel.Contracts.FindResolversRequest? other) -> bool
 Naqel.Contracts.FindResolversRequest.<Clone>$() -> Naqel.Contracts.FindResolversRequest!
 Naqel.Contracts.FindResolversRequest.Deconstruct(out System.Collections.Generic.IReadOnlyList<System.Uri!>! Links) -> void
-Naqel.Contracts.IJobOperations.SetResolverAsync(string! jobId, string! resolver, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.ITransferOperations.SetResolverAsync(string! transferId, string! resolver, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Naqel.Contracts.SetResolverRequest.SetResolverRequest(string! Resolver) -> void
 Naqel.Contracts.InspectedLink.InspectedLink(string! Resolver, Naqel.Plugins.PluginView? View) -> void
 Naqel.Contracts.InspectLinkRequest.Resolver.get -> string?
 Naqel.Contracts.InspectLinkRequest.Resolver.init -> void
-Naqel.Contracts.AddJobRequest.Resolver.get -> string?
-Naqel.Contracts.AddJobRequest.Resolver.init -> void
+Naqel.Contracts.AddTransferRequest.Resolver.get -> string?
+Naqel.Contracts.AddTransferRequest.Resolver.init -> void
 Naqel.Contracts.INaqel.Resolvers.get -> Naqel.Contracts.IResolverOperations!
 Naqel.Contracts.IResolverOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.ResolverInfo!>!>!
 Naqel.Contracts.FindResolversRequest.FindResolversRequest(System.Collections.Generic.IReadOnlyList<System.Uri!>! Links) -> void
@@ -397,14 +397,14 @@ Naqel.Contracts.FindResolversRequest.Destination.get -> System.Uri?
 Naqel.Contracts.FindResolversRequest.Destination.init -> void
 Naqel.Contracts.ResolverInfo.PluginId.get -> string?
 Naqel.Contracts.ResolverInfo.PluginId.init -> void
-Naqel.Contracts.ResolverInfo.JobSettings.init -> void
-Naqel.Contracts.ResolverInfo.JobSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Contracts.ResolverInfo.TransferSettings.init -> void
+Naqel.Contracts.ResolverInfo.TransferSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
 Naqel.Contracts.NaqelSettings.ResolverOrder.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Contracts.NaqelSettings.ResolverOrder.init -> void
-Naqel.Contracts.AddJobRequest.Title.get -> string?
-Naqel.Contracts.AddJobRequest.Title.init -> void
-Naqel.Contracts.AddJobRequest.Folder.init -> void
-Naqel.Contracts.AddJobRequest.Folder.get -> string!
+Naqel.Contracts.AddTransferRequest.Title.get -> string?
+Naqel.Contracts.AddTransferRequest.Title.init -> void
+Naqel.Contracts.AddTransferRequest.Folder.init -> void
+Naqel.Contracts.AddTransferRequest.Folder.get -> string!
 Naqel.Contracts.PromptClosed
 override Naqel.Contracts.PromptClosed.ToString() -> string!
 static Naqel.Contracts.PromptClosed.operator !=(Naqel.Contracts.PromptClosed? left, Naqel.Contracts.PromptClosed? right) -> bool
@@ -467,7 +467,7 @@ override Naqel.Contracts.StoredFile.Equals(object? obj) -> bool
 Naqel.Contracts.StoredFile.Equals(Naqel.Contracts.StoredFile? other) -> bool
 Naqel.Contracts.StoredFile.<Clone>$() -> Naqel.Contracts.StoredFile!
 Naqel.Contracts.StoredFile.Deconstruct(out System.Uri! Link) -> void
-Naqel.Contracts.IJobOperations.StoreFileAsync(string! name, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.StoredFile!>!
+Naqel.Contracts.ITransferOperations.StoreFileAsync(string! name, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.StoredFile!>!
 Naqel.Contracts.StoredFile.StoredFile(System.Uri! Link) -> void
 Naqel.Contracts.ResolverInfo.AcceptsAnyLink.get -> bool
 Naqel.Contracts.ResolverInfo.AcceptsAnyLink.init -> void
@@ -486,25 +486,25 @@ override Naqel.Contracts.SpeedSample.Equals(object? obj) -> bool
 Naqel.Contracts.SpeedSample.Equals(Naqel.Contracts.SpeedSample? other) -> bool
 Naqel.Contracts.SpeedSample.<Clone>$() -> Naqel.Contracts.SpeedSample!
 Naqel.Contracts.SpeedSample.Deconstruct(out System.DateTimeOffset Time, out double BytesPerSecond) -> void
-Naqel.Contracts.IJobOperations.GetSpeedHistoryAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.SpeedSample!>!>!
+Naqel.Contracts.ITransferOperations.GetSpeedHistoryAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.SpeedSample!>!>!
 Naqel.Contracts.SpeedSample.SpeedSample(System.DateTimeOffset Time, double BytesPerSecond) -> void
-Naqel.Contracts.JobFailure.Error.get -> Naqel.Contracts.NaqelError!
-Naqel.Contracts.JobFailure.Error.init -> void
-Naqel.Contracts.JobFailure.JobId.get -> string!
-Naqel.Contracts.JobFailure.JobId.init -> void
-Naqel.Contracts.JobFailure
-override Naqel.Contracts.JobFailure.ToString() -> string!
-static Naqel.Contracts.JobFailure.operator !=(Naqel.Contracts.JobFailure? left, Naqel.Contracts.JobFailure? right) -> bool
-static Naqel.Contracts.JobFailure.operator ==(Naqel.Contracts.JobFailure? left, Naqel.Contracts.JobFailure? right) -> bool
-override Naqel.Contracts.JobFailure.GetHashCode() -> int
-override Naqel.Contracts.JobFailure.Equals(object? obj) -> bool
-Naqel.Contracts.JobFailure.Equals(Naqel.Contracts.JobFailure? other) -> bool
-Naqel.Contracts.JobFailure.<Clone>$() -> Naqel.Contracts.JobFailure!
-Naqel.Contracts.JobFailure.Deconstruct(out string! JobId, out Naqel.Contracts.NaqelError! Error) -> void
-Naqel.Contracts.IJobOperations.PauseManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! jobIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.JobFailure!>!>!
-Naqel.Contracts.IJobOperations.ResumeManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! jobIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.JobFailure!>!>!
-Naqel.Contracts.IJobOperations.RemoveManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! jobIds, bool deleteData = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.JobFailure!>!>!
-Naqel.Contracts.JobFailure.JobFailure(string! JobId, Naqel.Contracts.NaqelError! Error) -> void
+Naqel.Contracts.TransferFailure.Error.get -> Naqel.Contracts.NaqelError!
+Naqel.Contracts.TransferFailure.Error.init -> void
+Naqel.Contracts.TransferFailure.TransferId.get -> string!
+Naqel.Contracts.TransferFailure.TransferId.init -> void
+Naqel.Contracts.TransferFailure
+override Naqel.Contracts.TransferFailure.ToString() -> string!
+static Naqel.Contracts.TransferFailure.operator !=(Naqel.Contracts.TransferFailure? left, Naqel.Contracts.TransferFailure? right) -> bool
+static Naqel.Contracts.TransferFailure.operator ==(Naqel.Contracts.TransferFailure? left, Naqel.Contracts.TransferFailure? right) -> bool
+override Naqel.Contracts.TransferFailure.GetHashCode() -> int
+override Naqel.Contracts.TransferFailure.Equals(object? obj) -> bool
+Naqel.Contracts.TransferFailure.Equals(Naqel.Contracts.TransferFailure? other) -> bool
+Naqel.Contracts.TransferFailure.<Clone>$() -> Naqel.Contracts.TransferFailure!
+Naqel.Contracts.TransferFailure.Deconstruct(out string! TransferId, out Naqel.Contracts.NaqelError! Error) -> void
+Naqel.Contracts.ITransferOperations.PauseManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! transferIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.TransferFailure!>!>!
+Naqel.Contracts.ITransferOperations.ResumeManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! transferIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.TransferFailure!>!>!
+Naqel.Contracts.ITransferOperations.RemoveManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! transferIds, bool deleteData = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.TransferFailure!>!>!
+Naqel.Contracts.TransferFailure.TransferFailure(string! TransferId, Naqel.Contracts.NaqelError! Error) -> void
 Naqel.Contracts.LocationDetails
 override Naqel.Contracts.LocationDetails.ToString() -> string!
 static Naqel.Contracts.LocationDetails.operator !=(Naqel.Contracts.LocationDetails? left, Naqel.Contracts.LocationDetails? right) -> bool
@@ -577,7 +577,7 @@ Naqel.Contracts.WorkFolderInfo.Total.get -> long?
 Naqel.Contracts.WorkFolderInfo.StartedWith.get -> string!
 Naqel.Contracts.WorkFolderInfo.Problem.init -> void
 Naqel.Contracts.WorkFolderInfo.StartedWith.init -> void
-Naqel.Contracts.WorkFolderInfo.Problem.get -> Naqel.Plugins.JobError?
+Naqel.Contracts.WorkFolderInfo.Problem.get -> Naqel.Plugins.TransferError?
 Naqel.Contracts.WorkFolderInfo.LimitStartedWith.get -> long?
 Naqel.Contracts.WorkFolderInfo.LimitStartedWith.init -> void
 Naqel.Contracts.WorkFolderInfo.Available.init -> void
@@ -703,8 +703,8 @@ Naqel.Contracts.NextDeviceRangeRequest.IsLeaving.get -> bool
 Naqel.Contracts.NextDeviceRangeRequest.IsLeaving.init -> void
 Naqel.Contracts.NextDeviceRangeRequest.SenderId.init -> void
 Naqel.Contracts.NextDeviceRangeRequest.SenderId.get -> string?
-Naqel.Contracts.AddJobRequest.Move.init -> void
-Naqel.Contracts.AddJobRequest.Move.get -> bool
+Naqel.Contracts.AddTransferRequest.Move.init -> void
+Naqel.Contracts.AddTransferRequest.Move.get -> bool
 Naqel.Contracts.WorkFolderUse.WhenThereIsRoom = 1 -> Naqel.Contracts.WorkFolderUse
 Naqel.Contracts.WorkFolderUse.WhenNeeded = 0 -> Naqel.Contracts.WorkFolderUse
 Naqel.Contracts.WorkFolderUse
@@ -714,7 +714,7 @@ Naqel.Contracts.WorkFolderInfo.UseStartedWith.init -> void
 Naqel.Contracts.WorkFolderInfo.Use.init -> void
 Naqel.Contracts.NaqelSettings.WorkFolderUse.get -> Naqel.Contracts.WorkFolderUse?
 Naqel.Contracts.NaqelSettings.WorkFolderUse.init -> void
-Naqel.Contracts.IJobOperations.GetLinksAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.JobFileLinks!>!>!
+Naqel.Contracts.ITransferOperations.GetLinksAsync(string! transferId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TransferFileLinks!>!>!
 Naqel.Contracts.ContentRange
 override Naqel.Contracts.ContentRange.ToString() -> string!
 static Naqel.Contracts.ContentRange.operator !=(Naqel.Contracts.ContentRange? left, Naqel.Contracts.ContentRange? right) -> bool

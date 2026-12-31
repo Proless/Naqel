@@ -24,7 +24,7 @@ Open `http://localhost:5080`. Its data is in `server-data` in the repository (`P
 | `/api/info` | Which Naqel this is and the contract versions it supports; open to anyone |
 | `/api/openapi/v1.json` | The OpenAPI description; open to anyone |
 | `/api/v1/auth` | Access: whether there's a password, signing in and out, the password, API keys |
-| `/api/v1/jobs`, `locations`, `storage-kinds`, `prompts`, `accounts`, `plugins`, `engines`, `resolvers`, `settings` | The contracts' operations |
+| `/api/v1/transfers`, `locations`, `storage-kinds`, `prompts`, `accounts`, `plugins`, `engines`, `resolvers`, `settings` | The contracts' operations |
 | `/api/v1/events` | The events, as a SignalR stream (`Subscribe`) |
 
 Errors are problem details with the contract's error code as `code`. With a password, everything but `/api/info`, the description and signing in needs a sign-in cookie or an API key (`Authorization: Bearer naqel_…`).

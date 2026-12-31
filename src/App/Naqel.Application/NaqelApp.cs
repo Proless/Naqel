@@ -8,7 +8,7 @@ using Naqel.Storage;
 namespace Naqel.Application;
 
 /// <summary>
-/// Naqel running in-process: <see cref="INaqel"/> on the job manager, the plugins and the database, all in one data
+/// Naqel running in-process: <see cref="INaqel"/> on the transfer manager, the plugins and the database, all in one data
 /// folder. The desktop app runs it as its own core, and the server runs it behind its API.
 /// </summary>
 public sealed class NaqelApp : INaqel, IAsyncDisposable
@@ -24,7 +24,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private readonly CancellationTokenSource _stopping = new();
     private readonly SemaphoreSlim _changes = new(1, 1);
     private readonly Lock _lock = new();
-    private JobManager? _manager;
+    private TransferManager? _manager;
     private string? _engineNames;
     private PluginHost? _host;
     private PluginRuntime? _runtime;
@@ -34,7 +34,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private Task _sweeping = Task.CompletedTask;
     private bool _disposed;
     // As the contracts have them, and as Naqel itself uses them
-    private readonly JobOperations _jobs;
+    private readonly TransferOperations _transfers;
     private readonly LocationOperations _locations;
     private readonly PromptOperations _prompts;
     private readonly FailedStarts _starts;
@@ -64,7 +64,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         StorageLocations.Missing = async (location, fresh, cancellationToken) => location.Storage is DeviceStorage device
             ? device.IsPresent ? null : DeviceErrors.Absent()
             : (await MissingAsync(location, fresh, cancellationToken).ConfigureAwait(false))?.ErrorFor(LocationRegistry.Find(location.Name)?.Stored.Title ?? location.Name);
-        Jobs = _jobs = new JobOperations(this);
+        Transfers = _transfers = new TransferOperations(this);
         Locations = _locations = new LocationOperations(this);
         Prompts = _prompts = new PromptOperations(this);
         Accounts = new AccountOperations(this);
@@ -82,7 +82,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public IJobOperations Jobs { get; }
+    public ITransferOperations Transfers { get; }
 
     /// <inheritdoc />
     public ILocationOperations Locations { get; }
@@ -138,7 +138,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal LocationReader Reader { get; }
 
-    internal JobManager Manager => _manager ?? throw new InvalidOperationException("Naqel didn't start");
+    internal TransferManager Manager => _manager ?? throw new InvalidOperationException("Naqel didn't start");
 
     internal PluginHost Host => _host ?? throw new InvalidOperationException("Naqel didn't start");
 
@@ -164,7 +164,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     /// <summary>
     /// Starts Naqel on its data folder: opens the database, loads the plugins, brings back the storage locations and
-    /// the jobs, and starts the queue.
+    /// the transfers, and starts the queue.
     /// </summary>
     public static async Task<NaqelApp> StartAsync(NaqelAppOptions options, CancellationToken cancellationToken = default)
     {
@@ -195,7 +195,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     public IAsyncEnumerable<NaqelEvent> SubscribeAsync(CancellationToken cancellationToken = default) => Events.Subscribe(cancellationToken);
 
     /// <summary>
-    /// Stops Naqel: the jobs stop where they are and continue on the next start.
+    /// Stops Naqel: the transfers stop where they are and continue on the next start.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
@@ -217,7 +217,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await Uploads.ReleaseAsync().ConfigureAwait(false);
         if (_runtime != null)
         {
-            // While the jobs and accounts it uses are still there
+            // While the transfers and accounts it uses are still there
             await _runtime.StopWorkAsync().ConfigureAwait(false);
         }
         if (_manager != null)
@@ -315,14 +315,14 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
         var engineOptions = new NaqelEngineOptions();
         set.ApplyTo(engineOptions);
-        var managerOptions = new JobManagerOptions
+        var managerOptions = new TransferManagerOptions
         {
-            Store = Database.Jobs,
+            Store = Database.Transfers,
             Secrets = Database.Secrets,
             Locations = StorageLocations,
             LocalFiles = _options.LocalFiles,
-            MaxActiveJobs = settings.MaxActiveJobs,
-            MaxActiveJobsPerHost = settings.MaxActiveJobsPerHost,
+            MaxActiveTransfers = settings.MaxActiveTransfers,
+            MaxActiveTransfersPerHost = settings.MaxActiveTransfersPerHost,
             StartFollowUps = settings.StartFollowUps,
             CheckSavedFiles = settings.CheckSavedFiles,
             ResolverOrder = settings.ResolverOrder,
@@ -342,14 +342,14 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         managerOptions.Observers.Add(Device);
         set.ApplyTo(managerOptions);
 
-        _manager = new JobManager(managerOptions);
+        _manager = new TransferManager(managerOptions);
         _manager.Prompts.Opened += prompt => Events.Publish(new PromptOpened { Time = Now, Prompt = _prompts.ToInfo(prompt) });
         _manager.Prompts.Closed += prompt => Events.Publish(new PromptClosed { Time = Now, PromptId = prompt.Id });
         _manager.Faulted += exception => System.Diagnostics.Trace.TraceWarning($"Naqel couldn't take in what an engine or a prompt said, or an engine that files moved: {exception.Message}");
-        // Before the jobs that go on start, as a plugin may need an account for them, such as to take their links at all
+        // Before the transfers that go on start, as a plugin may need an account for them, such as to take their links at all
         _websites.Bind(_manager.Accounts);
         _host.Bind(_manager.Accounts);
-        _host.Bind(() => _manager.Jobs, _jobs.AddForPluginAsync);
+        _host.Bind(() => _manager.Transfers, _transfers.AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         await WorkFolder.ForgetFormersAsync(cancellationToken).ConfigureAwait(false);
         // Not waited for, as a share may take long to answer
@@ -430,13 +430,13 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     }
 
     /// <summary>
-    /// Turns the manager's job events into the contracts' events.
+    /// Turns the manager's transfer events into the contracts' events.
     /// </summary>
-    private sealed class EventRelay(EventHub events) : IJobObserver
+    private sealed class EventRelay(EventHub events) : ITransferObserver
     {
-        public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
+        public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken)
         {
-            events.Publish(new JobChanged { Time = jobEvent.Time, Kind = jobEvent.Kind, Job = jobEvent.Job, PreviousState = jobEvent.PreviousState });
+            events.Publish(new TransferChanged { Time = transferEvent.Time, Kind = transferEvent.Kind, Transfer = transferEvent.Transfer, PreviousState = transferEvent.PreviousState });
             return Task.CompletedTask;
         }
     }

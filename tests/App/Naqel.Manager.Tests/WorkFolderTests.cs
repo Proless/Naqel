@@ -6,7 +6,7 @@ using Naqel.Storage;
 namespace Naqel.Manager.Tests;
 
 /// <summary>
-/// The folders jobs' engines work in: the room they share, waiting for it, and the folder they're in changed, gone, or
+/// The folders transfers' engines work in: the room they share, waiting for it, and the folder they're in changed, gone, or
 /// another after a restart.
 /// </summary>
 public sealed class WorkFolderTests : IAsyncDisposable
@@ -14,10 +14,10 @@ public sealed class WorkFolderTests : IAsyncDisposable
     private const long Gigabyte = 1_000_000_000;
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "naqel-work-folder-" + Guid.NewGuid().ToString("N"));
-    private readonly MemoryJobStore _store = new();
+    private readonly MemoryTransferStore _store = new();
     private readonly FakeEngine _engine = new() { Needs = StorageNeeds.LocalFolder };
     private readonly StorageLocations _locations = new();
-    private readonly List<JobManager> _managers = [];
+    private readonly List<TransferManager> _managers = [];
     private (long Available, long Total) _disk = (500 * Gigabyte, 1000 * Gigabyte);
     private string? _gone;
 
@@ -43,7 +43,7 @@ public sealed class WorkFolderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Jobs_share_its_room_and_one_that_finds_none_waits_until_theres_enough()
+    public async Task Transfers_share_its_room_and_one_that_finds_none_waits_until_theres_enough()
     {
         var manager = await StartAsync(limit: 1000);
         var (first, second) = (await AddAsync(manager), await AddAsync(manager));
@@ -54,7 +54,7 @@ public sealed class WorkFolderTests : IAsyncDisposable
         Assert.Equal((WorkFolderErrors.FullKey, TransferErrorKind.InsufficientStorage, true), (full.Key, full.Kind, full.IsTransient));
         Assert.Equal(("500", "400"), (full.Arguments["needed"], full.Arguments["available"]));
         Assert.Equal("Waiting for space in the work folder: 500 B needed, 400 B available", full.Message);
-        await UntilAsync(manager, second, JobState.Queued);
+        await UntilAsync(manager, second, TransferStatus.Queued);
         Assert.Equal((full, null), (manager.Find(second)!.Error, manager.Find(second)!.WaitsUntil));
         // It says how much there is now, also while that isn't enough
         using (await (await OpenAsync(first)).ReserveAsync(100, Token))
@@ -62,17 +62,17 @@ public sealed class WorkFolderTests : IAsyncDisposable
             await manager.CheckQueueAsync(Token);
             await EventuallyAsync(() => manager.Find(second)!.Error?.Arguments["available"] == "300");
         }
-        Assert.Equal(0, _engine.Job(second).Resumes);
+        Assert.Equal(0, _engine.Transfer(second).Resumes);
 
         taken.Dispose();
 
-        await UntilAsync(manager, second, JobState.Transferring);
-        Assert.Equal((null, 1), (manager.Find(second)!.Error, _engine.Job(second).Resumes));
+        await UntilAsync(manager, second, TransferStatus.Transferring);
+        Assert.Equal((null, 1), (manager.Find(second)!.Error, _engine.Transfer(second).Resumes));
         (await (await OpenAsync(second)).ReserveAsync(500, Token)).Dispose();
     }
 
     [Fact]
-    public async Task What_a_job_wrote_counts_once_with_what_it_has_room_for_and_until_its_deleted()
+    public async Task What_a_transfer_wrote_counts_once_with_what_it_has_room_for_and_until_its_deleted()
     {
         var manager = await StartAsync(limit: 1000);
         var (first, second) = (await AddAsync(manager), await AddAsync(manager));
@@ -101,43 +101,43 @@ public sealed class WorkFolderTests : IAsyncDisposable
     {
         var manager = await StartAsync(limit: 1000);
         var (first, second) = (await AddAsync(manager), await AddAsync(manager));
-        foreach (var job in new[] { first, second })
+        foreach (var transfer in new[] { first, second })
         {
-            var files = await OpenAsync(job);
+            var files = await OpenAsync(transfer);
             (await files.ReserveAsync(400, Token)).Dispose();
             Write(files, 400);
         }
         // Each lacks what the other has, which it still has to save
-        foreach (var job in new[] { first, second })
+        foreach (var transfer in new[] { first, second })
         {
-            await FailToReserveAsync(job, 700, fail: false);
-            _engine.Job(job).Report(new JobSnapshot { State = JobState.Failed, Error = new JobError(TransferErrorKind.Network, "The server is gone", IsTransient: true) });
-            await UntilAsync(manager, job, JobState.Failed);
+            await FailToReserveAsync(transfer, 700, fail: false);
+            _engine.Transfer(transfer).Report(new TransferSnapshot { State = TransferStatus.Failed, Error = new TransferError(TransferErrorKind.Network, "The server is gone", IsTransient: true) });
+            await UntilAsync(manager, transfer, TransferStatus.Failed);
         }
 
         await manager.ResumeAsync(first, Token);
 
-        await UntilAsync(manager, first, JobState.Transferring);
+        await UntilAsync(manager, first, TransferStatus.Transferring);
     }
 
     [Fact]
-    public async Task What_a_job_wrote_already_is_there_however_large()
+    public async Task What_a_transfer_wrote_already_is_there_however_large()
     {
         var manager = await StartAsync(limit: 1000);
-        var job = await AddAsync(manager);
-        var files = await OpenAsync(job);
+        var transfer = await AddAsync(manager);
+        var files = await OpenAsync(transfer);
         (await files.ReserveAsync(0, Token)).Dispose();
         Write(files, 1500);
 
         (await files.ReserveAsync(1500, Token)).Dispose();
-        Assert.Equal(WorkFolderErrors.TooLargeKey, (await FailToReserveAsync(job, 1501, fail: false)).Key);
+        Assert.Equal(WorkFolderErrors.TooLargeKey, (await FailToReserveAsync(transfer, 1501, fail: false)).Key);
     }
 
     [Fact]
-    public async Task Jobs_that_ask_at_once_never_get_more_than_there_is()
+    public async Task Transfers_that_ask_at_once_never_get_more_than_there_is()
     {
         var manager = await StartAsync(limit: 1000);
-        var files = new List<IJobFiles>();
+        var files = new List<ITransferFiles>();
         for (var i = 0; i < 20; i++)
         {
             files.Add(await OpenAsync(await AddAsync(manager)));
@@ -150,7 +150,7 @@ public sealed class WorkFolderTests : IAsyncDisposable
                 await each.ReserveAsync(100, Token);
                 return true;
             }
-            catch (JobErrorException)
+            catch (TransferErrorException)
             {
                 return false;
             }
@@ -169,10 +169,10 @@ public sealed class WorkFolderTests : IAsyncDisposable
     {
         _disk = (available * Gigabyte, total * Gigabyte);
         var manager = await StartAsync(limit * Gigabyte);
-        var job = await AddAsync(manager);
+        var transfer = await AddAsync(manager);
 
-        (await (await OpenAsync(job)).ReserveAsync(room * Gigabyte, Token)).Dispose();
-        var error = await FailToReserveAsync(job, room * Gigabyte + 1, fail: false);
+        (await (await OpenAsync(transfer)).ReserveAsync(room * Gigabyte, Token)).Dispose();
+        var error = await FailToReserveAsync(transfer, room * Gigabyte + 1, fail: false);
 
         Assert.Equal(limit == room ? WorkFolderErrors.TooLargeKey : WorkFolderErrors.FullKey, error.Key);
     }
@@ -181,18 +181,18 @@ public sealed class WorkFolderTests : IAsyncDisposable
     public async Task One_that_needs_more_than_there_can_ever_be_fails_saying_so()
     {
         var manager = await StartAsync(limit: 1_500_000);
-        var job = await AddAsync(manager);
+        var transfer = await AddAsync(manager);
 
-        var error = await FailToReserveAsync(job, 2 * Gigabyte);
+        var error = await FailToReserveAsync(transfer, 2 * Gigabyte);
 
         Assert.Equal((WorkFolderErrors.TooLargeKey, false), (error.Key, error.IsTransient));
         Assert.Equal("Not enough space in the work folder: 2 GB needed, 1.5 MB at most", error.Message);
-        await UntilAsync(manager, job, JobState.Failed);
-        Assert.Equal(error, manager.Find(job)!.Error);
+        await UntilAsync(manager, transfer, TransferStatus.Failed);
+        Assert.Equal(error, manager.Find(transfer)!.Error);
     }
 
     [Fact]
-    public async Task Changed_while_jobs_run_those_with_content_finish_where_it_is_and_others_use_the_new_one()
+    public async Task Changed_while_transfers_run_those_with_content_finish_where_it_is_and_others_use_the_new_one()
     {
         var manager = await StartAsync();
         var (running, empty) = (await AddAsync(manager), await AddAsync(manager));
@@ -209,17 +209,17 @@ public sealed class WorkFolderTests : IAsyncDisposable
         await FailToReserveAsync(empty, 101, fail: false);
         Assert.Equal(0, manager.MeasureWorkFolder());
 
-        _engine.Job(running).Complete();
-        await UntilAsync(manager, running, JobState.Completed);
+        _engine.Transfer(running).Complete();
+        await UntilAsync(manager, running, TransferStatus.Completed);
         await EventuallyAsync(() => !Directory.Exists(Work));
     }
 
     [Fact]
-    public async Task After_a_restart_jobs_go_on_with_what_they_have_in_the_ones_before_and_what_others_left_is_deleted()
+    public async Task After_a_restart_transfers_go_on_with_what_they_have_in_the_ones_before_and_what_others_left_is_deleted()
     {
         var before = await StartAsync();
-        var job = await AddAsync(before);
-        var files = await OpenAsync(job);
+        var transfer = await AddAsync(before);
+        var files = await OpenAsync(transfer);
         using (await files.ReserveAsync(0, Token))
         {
             Write(files, 10);
@@ -231,19 +231,19 @@ public sealed class WorkFolderTests : IAsyncDisposable
 
         var after = await StartAsync(work: Other, formers: [Work]);
 
-        Assert.Equal(files.WorkFolder, (await OpenAsync(job)).WorkFolder);
+        Assert.Equal(files.WorkFolder, (await OpenAsync(transfer)).WorkFolder);
         Assert.Equal((true, false, true), (Directory.Exists(files.WorkFolder), Directory.Exists(stranger), Directory.Exists(users)));
-        await after.RemoveAsync(job, deleteData: true, Token);
+        await after.RemoveAsync(transfer, deleteData: true, Token);
         // The user's folder isn't Naqel's to delete
         Assert.Equal((false, true), (Directory.Exists(files.WorkFolder), Directory.Exists(users)));
     }
 
     [Fact]
-    public async Task What_jobs_have_in_the_same_folder_by_another_path_isnt_taken_for_what_they_left_before()
+    public async Task What_transfers_have_in_the_same_folder_by_another_path_isnt_taken_for_what_they_left_before()
     {
         var before = await StartAsync();
-        var job = await AddAsync(before);
-        var files = await OpenAsync(job);
+        var transfer = await AddAsync(before);
+        var files = await OpenAsync(transfer);
         using (await files.ReserveAsync(0, Token))
         {
             Write(files, 10);
@@ -261,40 +261,40 @@ public sealed class WorkFolderTests : IAsyncDisposable
 
         var after = await StartAsync(work: link, formers: [Work]);
 
-        Assert.Equal(Path.Combine(link, job), (await OpenAsync(job)).WorkFolder);
-        Assert.Equal(["video.part"], Directory.EnumerateFiles(Path.Combine(Work, job)).Select(Path.GetFileName));
-        Assert.Equal([job], Directory.EnumerateFileSystemEntries(Work).Select(Path.GetFileName));
+        Assert.Equal(Path.Combine(link, transfer), (await OpenAsync(transfer)).WorkFolder);
+        Assert.Equal(["video.part"], Directory.EnumerateFiles(Path.Combine(Work, transfer)).Select(Path.GetFileName));
+        Assert.Equal([transfer], Directory.EnumerateFileSystemEntries(Work).Select(Path.GetFileName));
         Assert.Equal(10, after.MeasureWorkFolder());
     }
 
     [Fact]
-    public async Task With_what_its_on_gone_nothing_is_written_below_it_and_jobs_wait_until_its_back()
+    public async Task With_what_its_on_gone_nothing_is_written_below_it_and_transfers_wait_until_its_back()
     {
         _gone = Work;
         var manager = await StartAsync();
-        var job = await AddAsync(manager, start: false);
+        var transfer = await AddAsync(manager, start: false);
 
-        await EventuallyAsync(() => manager.Find(job)!.Error?.Message == "It's gone");
-        Assert.Equal(JobState.Queued, manager.Find(job)!.State);
-        Assert.Empty(_engine.Jobs);
+        await EventuallyAsync(() => manager.Find(transfer)!.Error?.Message == "It's gone");
+        Assert.Equal(TransferStatus.Queued, manager.Find(transfer)!.State);
+        Assert.Empty(_engine.Transfers);
 
-        // It went while the job ran, which had asked for room before
+        // It went while the transfer ran, which had asked for room before
         _gone = null;
         await manager.CheckQueueAsync(Token);
-        await EventuallyAsync(() => _engine.Jobs.Count == 1);
+        await EventuallyAsync(() => _engine.Transfers.Count == 1);
         _gone = Work;
-        var error = await FailToReserveAsync(job, 0);
+        var error = await FailToReserveAsync(transfer, 0);
         Assert.Equal("It's gone", error.Message);
-        await UntilAsync(manager, job, JobState.Queued);
+        await UntilAsync(manager, transfer, TransferStatus.Queued);
         Assert.False(Directory.Exists(Work));
 
         _gone = null;
         await manager.CheckQueueAsync(Token);
-        await UntilAsync(manager, job, JobState.Transferring);
+        await UntilAsync(manager, transfer, TransferStatus.Transferring);
     }
 
     [Fact]
-    public async Task Jobs_that_dont_work_in_it_run_without_it()
+    public async Task Transfers_that_dont_work_in_it_run_without_it()
     {
         _gone = Work;
         var direct = new FakeEngine("direct", "direct") { Needs = StorageNeeds.RandomAccess };
@@ -302,61 +302,61 @@ public sealed class WorkFolderTests : IAsyncDisposable
 
         await manager.AddAsync(new Uri("direct://host/1"), new Uri("location://folder/"), cancellationToken: Token);
 
-        await EventuallyAsync(() => direct.Jobs.Count == 1);
+        await EventuallyAsync(() => direct.Transfers.Count == 1);
     }
 
-    private async Task<JobManager> StartAsync(long? limit = null, string? work = null, string[]? formers = null, FakeEngine[]? engines = null)
+    private async Task<TransferManager> StartAsync(long? limit = null, string? work = null, string[]? formers = null, FakeEngine[]? engines = null)
     {
-        var options = new JobManagerOptions
+        var options = new TransferManagerOptions
         {
             Store = _store,
             Locations = _locations,
             WorkFolder = work ?? Work,
             WorkFolderLimit = limit,
             FormerWorkFolders = formers ?? [],
-            WorkFolderMissing = (root, _, _) => Task.FromResult(root == _gone ? new JobError(TransferErrorKind.Network, "It's gone", IsTransient: true) : null),
+            WorkFolderMissing = (root, _, _) => Task.FromResult(root == _gone ? new TransferError(TransferErrorKind.Network, "It's gone", IsTransient: true) : null),
             DiskOf = _ => _disk,
-            MaxActiveJobs = 100,
+            MaxActiveTransfers = 100,
             Engines = { _engine }
         };
         foreach (var engine in engines ?? [])
         {
             options.Engines.Add(engine);
         }
-        var manager = new JobManager(options);
+        var manager = new TransferManager(options);
         _managers.Add(manager);
         await manager.StartAsync(Token);
         return manager;
     }
 
-    // A job that's running, unless it can't
-    private async Task<string> AddAsync(JobManager manager, bool start = true)
+    // A transfer that's running, unless it can't
+    private async Task<string> AddAsync(TransferManager manager, bool start = true)
     {
         var id = (await manager.AddAsync(new Uri("fake://host/1"), new Uri("location://folder/"), cancellationToken: Token)).Id;
         if (start)
         {
-            await EventuallyAsync(() => _engine.Jobs.Any(job => job.Request.JobId == id));
+            await EventuallyAsync(() => _engine.Transfers.Any(transfer => transfer.Request.TransferId == id));
         }
         return id;
     }
 
-    private Task<IJobFiles> OpenAsync(string job) => _engine.Host!.OpenFilesAsync(_engine.Job(job).Request, Token);
+    private Task<ITransferFiles> OpenAsync(string transfer) => _engine.Host!.OpenFilesAsync(_engine.Transfer(transfer).Request, Token);
 
-    // The error an engine's job fails with that finds no room, as engines do
-    private async Task<JobError> FailToReserveAsync(string job, long length, bool fail = true)
+    // The error an engine's transfer fails with that finds no room, as engines do
+    private async Task<TransferError> FailToReserveAsync(string transfer, long length, bool fail = true)
     {
-        var files = await OpenAsync(job);
-        var error = JobError.From(await Assert.ThrowsAsync<JobErrorException>(() => files.ReserveAsync(length, Token)));
+        var files = await OpenAsync(transfer);
+        var error = TransferError.From(await Assert.ThrowsAsync<TransferErrorException>(() => files.ReserveAsync(length, Token)));
         if (fail)
         {
-            _engine.Job(job).Report(new JobSnapshot { State = JobState.Failed, Error = error });
+            _engine.Transfer(transfer).Report(new TransferSnapshot { State = TransferStatus.Failed, Error = error });
         }
         return error;
     }
 
-    private static void Write(IJobFiles files, int length) => File.WriteAllBytes(Path.Combine(files.WorkFolder, "video.part"), new byte[length]);
+    private static void Write(ITransferFiles files, int length) => File.WriteAllBytes(Path.Combine(files.WorkFolder, "video.part"), new byte[length]);
 
-    private static Task UntilAsync(JobManager manager, string job, JobState state) => EventuallyAsync(() => manager.Find(job)!.State == state);
+    private static Task UntilAsync(TransferManager manager, string transfer, TransferStatus state) => EventuallyAsync(() => manager.Find(transfer)!.State == state);
 
     private static async Task EventuallyAsync(Func<bool> condition)
     {

@@ -18,7 +18,7 @@ namespace Naqel.Desktop;
 
 /// <summary>
 /// The app: starts Naqel on its data folder and serves it to the window, which shows the web UI, this computer's or a
-/// server's, and keeps a tray icon, so closing the window hides it while the jobs go on. Links another start of Naqel
+/// server's, and keeps a tray icon, so closing the window hides it while the transfers go on. Links another start of Naqel
 /// hands over open in the window.
 /// </summary>
 // Avalonia never disposes the application; QuitAsync stops what it holds before the app ends
@@ -54,7 +54,7 @@ internal sealed partial class App : Avalonia.Application
             _window = new WebWindow();
             _window.Closing += (_, e) =>
             {
-                // Closing the window hides it; the jobs go on, and the tray brings it back
+                // Closing the window hides it; the transfers go on, and the tray brings it back
                 if (!_quitting)
                 {
                     e.Cancel = true;
@@ -123,8 +123,8 @@ internal sealed partial class App : Avalonia.Application
             var connector = new ServerConnector(connections, _keys);
             connectorReady.SetResult(connector);
             var switcher = new ConnectionSwitcher(connector, connections, (server.Address, server.NewSignInAddress), _window);
-            var jobs = _naqel.Jobs;
-            _window.ServerBridge = shown => new ServerPageBridge(shown, services.PickFolderAsync, jobs, switcher.ShowLocalAsync, _window.RunScriptAsync);
+            var transfers = _naqel.Transfers;
+            _window.ServerBridge = shown => new ServerPageBridge(shown, services.PickFolderAsync, transfers, switcher.ShowLocalAsync, _window.RunScriptAsync);
             _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), NotifyUnless(IsLookedAt));
             switcher.Changed += (_, _) => _ = FollowShownAsync(switcher);
             _window.Switcher = switcher;
@@ -275,7 +275,7 @@ internal sealed partial class App : Avalonia.Application
         _window.Activate();
     }
 
-    // Stops Naqel before the app ends, so the jobs keep where they are for the next start; it ends also when that fails
+    // Stops Naqel before the app ends, so the transfers keep where they are for the next start; it ends also when that fails
     private async Task QuitAsync()
     {
         if (_quitting)

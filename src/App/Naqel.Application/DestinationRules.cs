@@ -6,23 +6,23 @@ using Naqel.Plugins;
 namespace Naqel.Application;
 
 /// <summary>
-/// The user's rules for where jobs go (<see cref="NaqelSettings.Rules"/>): the first that's for a job says, by its link and
+/// The user's rules for where transfers go (<see cref="NaqelSettings.Rules"/>): the first that's for a transfer says, by its link and
 /// its labels as it's added, and by what it holds too once its engine knows.
 /// </summary>
 /// <param name="settings">Has the rules</param>
 /// <param name="destinations">Says where can be saved to</param>
-/// <param name="canSave">Says whether an engine's jobs can save to a destination</param>
+/// <param name="canSave">Says whether an engine's transfers can save to a destination</param>
 /// <param name="time">Says the day, for a folder named by it</param>
-internal sealed class DestinationRules(AppSettingsStore settings, Destinations destinations, Func<ITransferEngine, Uri, bool> canSave, TimeProvider time) : IJobPlacement
+internal sealed class DestinationRules(AppSettingsStore settings, Destinations destinations, Func<ITransferEngine, Uri, bool> canSave, TimeProvider time) : ITransferPlacement
 {
-    public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content) =>
-        Find(job.Reference, engine, job.Labels, content) is { } destination ? Destinations.FolderIn(destination, job.Folder) : null;
+    public Uri? Place(TransferInfo transfer, ITransferEngine engine, TransferContent content) =>
+        Find(transfer.Reference, engine, transfer.Labels, content) is { } destination ? Destinations.FolderIn(destination, transfer.Folder) : null;
 
     /// <summary>
-    /// Where the first rule for a job says it goes, or <c>null</c> where there's none; a rule for a type of file isn't for a
-    /// job whose <paramref name="content"/> isn't known yet.
+    /// Where the first rule for a transfer says it goes, or <c>null</c> where there's none; a rule for a type of file isn't for a
+    /// transfer whose <paramref name="content"/> isn't known yet.
     /// </summary>
-    public Uri? Find(Uri reference, ITransferEngine engine, IReadOnlyCollection<string> labels, JobContent? content)
+    public Uri? Find(Uri reference, ITransferEngine engine, IReadOnlyCollection<string> labels, TransferContent? content)
     {
         var sites = SitesOf(reference, engine);
         var type = content == null ? null : FileTypes.Of(content.Files);

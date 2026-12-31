@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { NaqelError, type JobInfo } from '../api/client'
+import { NaqelError, type TransferInfo } from '../api/client'
 import { entriesOf, type DeviceRange } from '../lib/device-files'
 import { useDeviceFiles } from './device-files'
 import { useTransfers } from './transfers'
@@ -51,11 +51,11 @@ describe('the files this page sends', () => {
     expect(await files.announce(entry())).toEqual(['location://device-000000000000/a.txt'])
     await vi.waitFor(() => expect(sent()).toEqual([[0, 4], [4, 6]]))
 
-    const job = { id: '1', reference: 'location://device-000000000000/a.txt', state: 'Transferring' } as unknown as JobInfo
-    useTransfers().reset([job])
+    const transfer = { id: '1', reference: 'location://device-000000000000/a.txt', state: 'Transferring' } as unknown as TransferInfo
+    useTransfers().reset([transfer])
     const closing = () => !dispatchEvent(new Event('beforeunload', { cancelable: true }))
     expect(closing()).toBe(true)
-    useTransfers().reset([{ ...job, state: 'Completed' }])
+    useTransfers().reset([{ ...transfer, state: 'Completed' }])
     expect(closing()).toBe(false)
     dispatchEvent(new Event('pageshow'))
     await vi.waitFor(() => expect(files.has('000000000000')).toBe(false))

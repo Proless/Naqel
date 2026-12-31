@@ -6,7 +6,7 @@ namespace Naqel.Plugins;
 /// its API.
 /// </summary>
 /// <remarks>
-/// A prompt may stay open for a long time, and the response may never come before the job is removed or Naqel stops,
+/// A prompt may stay open for a long time, and the response may never come before the transfer is removed or Naqel stops,
 /// which cancels the wait. Plugins never solve captchas themselves; they prompt the user.
 /// </remarks>
 public interface IUserPrompt

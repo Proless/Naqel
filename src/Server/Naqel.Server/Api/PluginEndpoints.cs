@@ -28,15 +28,15 @@ internal static class PluginEndpoints
 
         plugins.MapPost("/{pluginId}/install", (string pluginId, INaqel naqel, CancellationToken cancellationToken, string? version = null, string? source = null) =>
             Endpoints.Done(naqel.Plugins.InstallAsync(pluginId, version, source, cancellationToken)))
-            .WithName("InstallPlugin").WithSummary("Installs or updates a plugin from the catalog and loads it, the newest version from the first source that has it unless they're given; refused while running jobs use it.");
+            .WithName("InstallPlugin").WithSummary("Installs or updates a plugin from the catalog and loads it, the newest version from the first source that has it unless they're given; refused while running transfers use it.");
 
         plugins.MapPost("/install", (Stream content, INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.InstallFileAsync(content, cancellationToken))
             .Accepts<Stream>("application/octet-stream", "*/*").WithMetadata(new DisableRequestSizeLimitAttribute())
-            .WithName("InstallPluginFile").WithSummary("Installs a plugin from its NuGet package or a ZIP file of its folder and loads it, in place of one with the same id; refused while running jobs use that.");
+            .WithName("InstallPluginFile").WithSummary("Installs a plugin from its NuGet package or a ZIP file of its folder and loads it, in place of one with the same id; refused while running transfers use that.");
 
         plugins.MapDelete("/{pluginId}", (string pluginId, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Plugins.RemoveAsync(pluginId, cancellationToken)))
-            .WithName("RemovePlugin").WithSummary("Unloads and removes a plugin; refused while running jobs use it.");
+            .WithName("RemovePlugin").WithSummary("Unloads and removes a plugin; refused while running transfers use it.");
 
         plugins.MapPost("/{pluginId}/enable", (string pluginId, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Plugins.EnableAsync(pluginId, cancellationToken)))
@@ -44,7 +44,7 @@ internal static class PluginEndpoints
 
         plugins.MapPost("/{pluginId}/disable", (string pluginId, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Plugins.DisableAsync(pluginId, cancellationToken)))
-            .WithName("DisablePlugin").WithSummary("Turns a plugin off: unloaded, but kept installed with its settings; refused while running jobs use it.");
+            .WithName("DisablePlugin").WithSummary("Turns a plugin off: unloaded, but kept installed with its settings; refused while running transfers use it.");
 
         plugins.MapGet("/{pluginId}/settings", (string pluginId, INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.GetSettingsAsync(pluginId, cancellationToken))
             .WithName("GetPluginSettings").WithSummary("A plugin's settings with their values; secret values aren't returned.");

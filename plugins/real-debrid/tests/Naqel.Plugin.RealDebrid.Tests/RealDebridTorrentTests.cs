@@ -58,10 +58,10 @@ public sealed class RealDebridTorrentTests
         run.Service.Swarm[Magnet] = Album();
         var items = await LookAsync(run, Magnet);
 
-        var job = await run.AddAsync(Magnet, files: $"{items[1].Id},{items[0].Children[1].Id}");
-        await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id)!.State == JobState.Completed, "completed");
+        var transfer = await run.AddAsync(Magnet, files: $"{items[1].Id},{items[0].Children[1].Id}");
+        await run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id)!.State == TransferStatus.Completed, "completed");
 
-        Assert.Equal("real-debrid", run.Manager.Find(job.Id)!.Resolver);
+        Assert.Equal("real-debrid", run.Manager.Find(transfer.Id)!.Resolver);
         Assert.Equal(["album/cover.jpg", "album/one/track 2.flac"], run.Saved.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(Content(2_000, 3), run.Saved["album/one/track 2.flac"]);
         Assert.Equal("1,3", Assert.Single(run.Service.Asked, asked => asked.Path.StartsWith("torrents/selectFiles", StringComparison.Ordinal)).Form["files"]);
@@ -74,13 +74,13 @@ public sealed class RealDebridTorrentTests
     {
         await using var run = await StartAsync("alice");
         run.Service.Swarm[Magnet] = Album(cached: false);
-        var job = await run.AddAsync(Magnet);
+        var transfer = await run.AddAsync(Magnet);
         await UntilAsync(() => run.Service.Torrents.Count == 1, "added");
         await run.AdvanceUntilAsync(() => Only(run).Torrent.State == "downloading", "selected");
         Only(run).Torrent.Progress = 45;
 
-        await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id) is { State: JobState.Queued, WaitsUntil: not null }, "waiting");
-        var waiting = run.Manager.Find(job.Id)!;
+        await run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id) is { State: TransferStatus.Queued, WaitsUntil: not null }, "waiting");
+        var waiting = run.Manager.Find(transfer.Id)!;
         Assert.Equal("Downloading on Real-Debrid: 45%", waiting.Error!.Message);
         // What's in it shows already
         Assert.Equal((3, 5_100L), (waiting.Progress.Files.Count, waiting.Progress.Total));
@@ -88,7 +88,7 @@ public sealed class RealDebridTorrentTests
         await run.RestartAsync();
         var (id, _) = Only(run);
         run.Service.Finish(id);
-        await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id)!.State == JobState.Completed, "completed");
+        await run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id)!.State == TransferStatus.Completed, "completed");
 
         Assert.Equal(3, run.Saved.Count);
         Assert.Equal(1, run.Service.CountOf("torrents/addMagnet"));
@@ -103,22 +103,22 @@ public sealed class RealDebridTorrentTests
         await File.WriteAllTextAsync(file, "d4:infod4:name3:isoee", Token);
 
         Assert.Equal("some.iso", (await run.InspectAsync(file, "real-debrid"))!.Title);
-        var job = await run.AddAsync(file, resolver: "real-debrid");
-        await run.StateAsync(job.Id, JobState.Completed);
+        var transfer = await run.AddAsync(file, resolver: "real-debrid");
+        await run.StateAsync(transfer.Id, TransferStatus.Completed);
         Assert.Equal(Content(5_000), run.Saved["some.iso"]);
 
         // Its magnet link, Real-Debrid's own and the one it was downloaded from can be copied
-        var links = Assert.Single(await run.Manager.GetLinksAsync(job.Id, Token));
+        var links = Assert.Single(await run.Manager.GetLinksAsync(transfer.Id, Token));
         Assert.Equal("some.iso", links.Name);
         Assert.Equal([("magnet", false), ("https://real-debrid.com", false), ("https://s1.download.test", true)],
             links.Links.Select(link => (link.Link.Scheme == "magnet" ? "magnet" : link.Link.GetLeftPart(UriPartial.Authority), link.IsDirect)));
 
-        // They stay with the job after a restart, and go with it
+        // They stay with the transfer after a restart, and go with it
         await run.RestartAsync();
-        Assert.Equal(links.Links, Assert.Single(await run.Manager.GetLinksAsync(job.Id, Token)).Links);
-        Assert.True(run.KeepsLinksOf(job.Id));
-        await run.Manager.RemoveAsync(job.Id, cancellationToken: Token);
-        Assert.False(run.KeepsLinksOf(job.Id));
+        Assert.Equal(links.Links, Assert.Single(await run.Manager.GetLinksAsync(transfer.Id, Token)).Links);
+        Assert.True(run.KeepsLinksOf(transfer.Id));
+        await run.Manager.RemoveAsync(transfer.Id, cancellationToken: Token);
+        Assert.False(run.KeepsLinksOf(transfer.Id));
 
         await File.WriteAllTextAsync(file, "<html>Sign in first</html>", Token);
         var refused = await Assert.ThrowsAsync<TransferException>(() => run.InspectAsync(file, "real-debrid"));
@@ -134,34 +134,34 @@ public sealed class RealDebridTorrentTests
     {
         await using var run = await StartAsync("alice");
         run.Service.Swarm[Magnet] = Album(cached: false);
-        var job = await run.AddAsync(Magnet);
+        var transfer = await run.AddAsync(Magnet);
         await UntilAsync(() => run.Service.Torrents.Count == 1, "added");
         await run.AdvanceUntilAsync(() => Only(run).Torrent.State == "downloading", "selected");
         Only(run).Torrent.State = state;
 
-        await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id)!.State == JobState.Failed, "failed");
-        Assert.Equal(why, run.Manager.Find(job.Id)!.Error!.Message);
+        await run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id)!.State == TransferStatus.Failed, "failed");
+        Assert.Equal(why, run.Manager.Find(transfer.Id)!.Error!.Message);
         Assert.Empty(run.Service.Torrents);
 
         run.Service.Swarm[Magnet] = Album();
-        await run.Manager.ResumeAsync(job.Id, Token);
-        await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id)!.State == JobState.Completed, "completed");
+        await run.Manager.ResumeAsync(transfer.Id, Token);
+        await run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id)!.State == TransferStatus.Completed, "completed");
         Assert.Equal(3, run.Saved.Count);
     }
 
     [Fact]
-    public async Task One_the_user_took_out_of_the_account_is_added_anew_and_a_job_removed_takes_its_own_out()
+    public async Task One_the_user_took_out_of_the_account_is_added_anew_and_a_transfer_removed_takes_its_own_out()
     {
         await using var run = await StartAsync("alice");
         run.Service.Swarm[Magnet] = Album(cached: false);
-        var job = await run.AddAsync(Magnet);
-        await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id)!.WaitsUntil != null, "waiting");
+        var transfer = await run.AddAsync(Magnet);
+        await run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id)!.WaitsUntil != null, "waiting");
         run.Service.Torrents.Clear();
         run.Service.Torrents["MINE"] = Album();
 
-        await run.Manager.ResumeAsync(job.Id, Token);
-        await run.AdvanceUntilAsync(() => run.Service.CountOf("torrents/addMagnet") == 2 && run.Manager.Find(job.Id)!.WaitsUntil != null, "waiting again");
-        await run.Manager.RemoveAsync(job.Id, cancellationToken: Token);
+        await run.Manager.ResumeAsync(transfer.Id, Token);
+        await run.AdvanceUntilAsync(() => run.Service.CountOf("torrents/addMagnet") == 2 && run.Manager.Find(transfer.Id)!.WaitsUntil != null, "waiting again");
+        await run.Manager.RemoveAsync(transfer.Id, cancellationToken: Token);
 
         await UntilAsync(() => run.Service.Torrents.Count == 1, "its torrent is out of the account");
         Assert.True(run.Service.Torrents.ContainsKey("MINE"));
@@ -179,13 +179,13 @@ public sealed class RealDebridTorrentTests
         await LookAsync(run, Magnet);
         Assert.True(run.Service.Torrents.ContainsKey("MINE"));
 
-        var job = await run.AddAsync(Magnet);
-        await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id)!.State == JobState.Completed, "completed");
-        // Its observer hears of the next job after this one's end
-        await run.Manager.RemoveAsync(job.Id, cancellationToken: Token);
+        var transfer = await run.AddAsync(Magnet);
+        await run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id)!.State == TransferStatus.Completed, "completed");
+        // Its observer hears of the next transfer after this one's end
+        await run.Manager.RemoveAsync(transfer.Id, cancellationToken: Token);
         run.Service.Swarm[Magnet + "&next"] = Album() with { Hash = "next" };
         var next = await run.AddAsync(Magnet + "&next");
-        await run.AdvanceUntilAsync(() => run.Manager.Find(next.Id)!.State == JobState.Completed && run.Service.Torrents.Count == 1, "the next one's is out");
+        await run.AdvanceUntilAsync(() => run.Manager.Find(next.Id)!.State == TransferStatus.Completed && run.Service.Torrents.Count == 1, "the next one's is out");
         Assert.True(run.Service.Torrents.ContainsKey("MINE"));
     }
 
@@ -195,8 +195,8 @@ public sealed class RealDebridTorrentTests
         await using var run = await StartAsync("alice");
         run.Service.Swarm[Magnet] = Album() with { Packed = true };
 
-        var job = await run.AddAsync(Magnet);
-        await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id)!.State == JobState.Completed, "completed");
+        var transfer = await run.AddAsync(Magnet);
+        await run.AdvanceUntilAsync(() => run.Manager.Find(transfer.Id)!.State == TransferStatus.Completed, "completed");
 
         Assert.Equal(["album/album.rar"], run.Saved.Keys);
         Assert.Equal(5_100, run.Saved["album/album.rar"].Length);

@@ -5,7 +5,7 @@ namespace Naqel.Contracts;
 /// <summary>
 /// Plugins: those loaded, the catalog that installs more, and their settings. Installing, updating, removing and turning
 /// plugins off and on take effect at once; only a plugin whose files stay in use, such as a native library, changes
-/// when Naqel starts next. A plugin a running job uses can't be taken away until the job stops running.
+/// when Naqel starts next. A plugin a running transfer uses can't be taken away until the transfer stops running.
 /// </summary>
 public interface IPluginOperations
 {
@@ -34,7 +34,7 @@ public interface IPluginOperations
     /// <param name="source">The source to take it from (<see cref="PluginPackage.Source"/>), or <c>null</c> for the first that has
     /// it, where a plugin installed from the catalog is only updated from who it's from</param>
     /// <param name="cancellationToken">Stops installing</param>
-    /// <exception cref="NaqelException">Running jobs use the plugin, which the message names
+    /// <exception cref="NaqelException">Running transfers use the plugin, which the message names
     /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
     Task InstallAsync(string pluginId, string? version = null, string? source = null, CancellationToken cancellationToken = default);
 
@@ -47,13 +47,13 @@ public interface IPluginOperations
     /// <param name="cancellationToken">Stops installing</param>
     /// <returns>The plugin as it is then, which may have failed to load, or wait for the next start</returns>
     /// <exception cref="NaqelException">It isn't a plugin this Naqel can load (<see cref="NaqelErrorCode.InvalidArgument"/>);
-    /// running jobs use the plugin (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
+    /// running transfers use the plugin (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
     Task<PluginInfo> InstallFileAsync(Stream content, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Unloads a plugin and removes it. Its data folder, settings and accounts stay, for when it's installed again.
     /// </summary>
-    /// <exception cref="NaqelException">Running jobs use the plugin, which the message names
+    /// <exception cref="NaqelException">Running transfers use the plugin, which the message names
     /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
     Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default);
 
@@ -65,7 +65,7 @@ public interface IPluginOperations
     /// <summary>
     /// Turns a plugin off: it's unloaded and stays installed, with its settings and accounts, until turned on.
     /// </summary>
-    /// <exception cref="NaqelException">Running jobs use the plugin, which the message names
+    /// <exception cref="NaqelException">Running transfers use the plugin, which the message names
     /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
     Task DisableAsync(string pluginId, CancellationToken cancellationToken = default);
 

@@ -19,7 +19,7 @@ internal abstract class TargetFile(string path, WriteMode mode)
     public string Name => path[(path.LastIndexOfAny(['/', System.IO.Path.DirectorySeparatorChar]) + 1)..];
 
     /// <summary>The file <paramref name="target"/> writes, or <c>null</c> for a target that's no file, such as a link to upload to.</summary>
-    /// <param name="target">What a job's destination resolved to</param>
+    /// <param name="target">What a transfer's destination resolved to</param>
     /// <param name="destination">That destination</param>
     /// <param name="about">What's known of the content</param>
     public static TargetFile? Of(ITransferTarget target, Uri destination, SourceInfo about) => target switch

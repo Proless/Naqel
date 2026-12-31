@@ -19,7 +19,7 @@ public sealed class PresetTests
         {
             Assert.NotEmpty(DownloadChoices.Of(preset.Quality, new Dictionary<string, string>(), preset).Arguments);
             preset.Check();
-            // As the engine keeps it with a job
+            // As the engine keeps it with a transfer
             var kept = JsonSerializer.Deserialize<Preset>(JsonSerializer.Serialize(preset))!;
             Assert.Equal(DownloadChoices.Of(preset.Quality, new Dictionary<string, string>(), preset).Arguments, DownloadChoices.Of(kept.Quality, new Dictionary<string, string>(), kept).Arguments);
             Assert.Equal((preset.Id, preset.Title, preset.Name), (kept.Id, kept.Title, kept.Name));

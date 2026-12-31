@@ -27,11 +27,11 @@ public sealed partial class NaqelContractTests
         Assert.Single(await DatabaseColumnAsync($"UPDATE Settings SET Value = '{was}' WHERE Scope = 'naqel.mounts' AND Key = 'nas' RETURNING Key"));
 
         naqel = await StartAsync();
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("location://in/a.txt")) { Destination = new Uri("location://nas/") }, Token);
-        await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.Error != null, "the job says what it waits for");
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("location://in/a.txt")) { Destination = new Uri("location://nas/") }, Token);
+        await Eventually.Async(() => naqel.Transfers.GetAsync(transfer.Id, Token).Result.Error != null, "the transfer says what it waits for");
 
-        var waiting = await naqel.Jobs.GetAsync(job.Id, Token);
-        Assert.Equal((JobState.Queued, null, "naqel.locations.missing"), (waiting.State, waiting.WaitsUntil, waiting.Error!.Key));
+        var waiting = await naqel.Transfers.GetAsync(transfer.Id, Token);
+        Assert.Equal((TransferStatus.Queued, null, "naqel.locations.missing"), (waiting.State, waiting.WaitsUntil, waiting.Error!.Key));
         Assert.Equal("Location Films is unavailable: nas:/films isn't mounted", waiting.Error.Message);
         Assert.Equal(new Dictionary<string, string> { ["backend"] = "nas:/films", ["name"] = "Films" }, waiting.Error.Arguments);
         var details = await naqel.Locations.GetDetailsAsync("nas", Token);
@@ -45,11 +45,11 @@ public sealed partial class NaqelContractTests
 
         Assert.Null(details.Missing);
         Assert.NotNull(details.Available);
-        await CompletedAsync(naqel, job.Id);
+        await CompletedAsync(naqel, transfer.Id);
         Assert.Equal("content", await File.ReadAllTextAsync(Path.Combine(Downloads, "a.txt"), Token));
     }
 
-    // An engine that works in a folder, as yt-dlp does, whose jobs go on after a restart
+    // An engine that works in a folder, as yt-dlp does, whose transfers go on after a restart
     private readonly FakeEngine _videos = new("videos", "video") { Needs = StorageNeeds.LocalFolder };
 
     private BuiltInPlugin Videos => new("test.videos", registry => registry.AddEngine(_videos));
@@ -60,13 +60,13 @@ public sealed partial class NaqelContractTests
     private const string NaqelsOwn = ".naqel-work";
 
     private static async Task<string> VideoAsync(INaqel naqel) =>
-        (await naqel.Jobs.AddAsync(new AddJobRequest(new Uri($"video:{Guid.NewGuid():N}")) { Destination = ToDownloads }, Token)).Id;
+        (await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri($"video:{Guid.NewGuid():N}")) { Destination = ToDownloads }, Token)).Id;
 
-    // Where a video's job works, with what it has written there
-    private async Task<string> DownloadAsync(string job)
+    // Where a video's transfer works, with what it has written there
+    private async Task<string> DownloadAsync(string transfer)
     {
-        await Eventually.Async(() => _videos.Jobs.Any(each => each.Request.JobId == job), "the engine has the job");
-        var files = await _videos.Host!.OpenFilesAsync(_videos.Job(job).Request, Token);
+        await Eventually.Async(() => _videos.Transfers.Any(each => each.Request.TransferId == transfer), "the engine has the transfer");
+        var files = await _videos.Host!.OpenFilesAsync(_videos.Transfer(transfer).Request, Token);
         using (await files.ReserveAsync(4, Token))
         {
             await File.WriteAllTextAsync(Path.Combine(files.WorkFolder, "part"), "part", Token);
@@ -111,14 +111,14 @@ public sealed partial class NaqelContractTests
         naqel = await StartAsync(builtIns: Videos);
         Assert.Equal(Path.Combine(Work, first), await DownloadAsync(first));
         Assert.Equal(there, await DownloadAsync(second));
-        await naqel.Jobs.RemoveAsync(first, cancellationToken: Token);
+        await naqel.Transfers.RemoveAsync(first, cancellationToken: Token);
         await Eventually.Async(() => !Directory.Exists(Work), "the one before is deleted with the last that used it");
 
         // Back to the one it had
         await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { WorkFolder = null, WorkFolderLimit = null }, Token);
         info = await naqel.Settings.GetWorkFolderAsync(Token);
         Assert.Equal((Work, WorkFolderSource.Default, 10_000_000_000), (info.Path, info.Source, info.Limit));
-        await naqel.Jobs.RemoveAsync(second, cancellationToken: Token);
+        await naqel.Transfers.RemoveAsync(second, cancellationToken: Token);
         await Eventually.Async(() => !Directory.Exists(Path.GetDirectoryName(there)), "what's this Naqel's there is gone");
         Assert.True(others.Exists);
         await naqel.Locations.RemoveAsync("downloads", Token);
@@ -135,7 +135,7 @@ public sealed partial class NaqelContractTests
         await FolderAsync(naqel, "downloads", Downloads);
         var video = await VideoAsync(naqel);
         await DownloadAsync(video);
-        var files = await _videos.Host!.OpenFilesAsync(_videos.Job(video).Request, Token);
+        var files = await _videos.Host!.OpenFilesAsync(_videos.Transfer(video).Request, Token);
         var before = await naqel.Settings.GetAsync(Token);
         var info = await naqel.Settings.GetWorkFolderAsync(Token);
         Assert.Equal((null, WorkFolderUse.WhenNeeded, WorkFolderUse.WhenNeeded, false), (before.WorkFolderUse, info.Use, info.UseStartedWith, files.PrefersWorkFolder));
@@ -151,7 +151,7 @@ public sealed partial class NaqelContractTests
         naqel = await StartAsync(builtIns: Videos);
         Assert.Equal(WorkFolderUse.WhenThereIsRoom, (await naqel.Settings.GetWorkFolderAsync(Token)).Use);
         await DownloadAsync(video);
-        Assert.True((await _videos.Host!.OpenFilesAsync(_videos.Job(video).Request, Token)).PrefersWorkFolder);
+        Assert.True((await _videos.Host!.OpenFilesAsync(_videos.Transfer(video).Request, Token)).PrefersWorkFolder);
         await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { WorkFolderUse = null }, Token);
         Assert.Equal(WorkFolderUse.WhenNeeded, (await naqel.Settings.GetWorkFolderAsync(Token)).Use);
     }
@@ -171,7 +171,7 @@ public sealed partial class NaqelContractTests
 
         Assert.Equal((Path.Combine(Downloads, NaqelsOwn), second), (Path.GetDirectoryName(Path.GetDirectoryName(there)), Path.GetFileName(there)));
         Assert.Empty(await naqel.Locations.BrowseAsync("downloads", cancellationToken: Token));
-        var files = await _videos.Host!.OpenFilesAsync(_videos.Job(second).Request, Token);
+        var files = await _videos.Host!.OpenFilesAsync(_videos.Transfer(second).Request, Token);
         (await files.ReserveAsync(1000, Token)).Dispose();
         Assert.Equal(4, (await naqel.Settings.GetWorkFolderAsync(Token)).Used);
 
@@ -184,8 +184,8 @@ public sealed partial class NaqelContractTests
         await naqel.Locations.UseWithoutMountAsync("downloads", Token);
         Assert.Equal(Path.Combine(Work, first), await DownloadAsync(first));
         Assert.Equal(there, await DownloadAsync(second));
-        await naqel.Jobs.RemoveAsync(first, cancellationToken: Token);
-        await naqel.Jobs.RemoveAsync(second, cancellationToken: Token);
+        await naqel.Transfers.RemoveAsync(first, cancellationToken: Token);
+        await naqel.Transfers.RemoveAsync(second, cancellationToken: Token);
         await Eventually.Async(() => !Directory.Exists(Path.Combine(Downloads, NaqelsOwn)), "nothing is left there");
         await StopAsync(naqel);
         await StartAsync(builtIns: Videos);
@@ -252,7 +252,7 @@ public sealed partial class NaqelContractTests
         Assert.Equal(waiting.Error, (await naqel.Settings.GetWorkFolderAsync(Token)).Problem);
         Assert.False(Directory.Exists(disk));
         // Other settings can still be changed
-        await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { MaxActiveJobs = 7 }, Token);
+        await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { MaxActiveTransfers = 7 }, Token);
         Directory.CreateDirectory(disk);
         await AppOf(naqel).Manager.CheckQueueAsync(Token);
         Assert.StartsWith(disk, await DownloadAsync(waiting.Id), StringComparison.Ordinal);
@@ -292,12 +292,12 @@ public sealed partial class NaqelContractTests
         Assert.Null((await naqel.Settings.GetWorkFolderAsync(Token)).Problem);
     }
 
-    private static async Task<JobInfo> WaitingAsync(INaqel naqel, string job)
+    private static async Task<TransferInfo> WaitingAsync(INaqel naqel, string transfer)
     {
         // The engine tries again by itself first, for about ten seconds in all
-        await Eventually.Async(() => naqel.Jobs.GetAsync(job, Token).Result.Error != null, () => "the job says what it waits for", TimeSpan.FromSeconds(60));
-        var waiting = await naqel.Jobs.GetAsync(job, Token);
-        Assert.Equal((JobState.Queued, null), (waiting.State, waiting.WaitsUntil));
+        await Eventually.Async(() => naqel.Transfers.GetAsync(transfer, Token).Result.Error != null, () => "the transfer says what it waits for", TimeSpan.FromSeconds(60));
+        var waiting = await naqel.Transfers.GetAsync(transfer, Token);
+        Assert.Equal((TransferStatus.Queued, null), (waiting.State, waiting.WaitsUntil));
         return waiting;
     }
 }

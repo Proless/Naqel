@@ -1,4 +1,4 @@
-import type { JobInfo } from '../api/client'
+import type { TransferInfo } from '../api/client'
 
 /** A stretch of a transfer's progress: how big it is, and how much of it is there. */
 export interface Segment {
@@ -14,8 +14,8 @@ export const MOST_SEGMENTS = 24
  * where there are too many to tell apart. Empty for a transfer without parts, whose progress is one line: one of several
  * files, one moved in one piece, or one whose size isn't known.
  */
-export function segmentsOf(job: Pick<JobInfo, 'progress'>): Segment[] {
-  const { files } = job.progress
+export function segmentsOf(transfer: Pick<TransferInfo, 'progress'>): Segment[] {
+  const { files } = transfer.progress
   const parts = files.length === 1 ? [...files[0]!.parts].sort((a, b) => a.start - b.start) : []
   if (parts.length < 2 || parts.some((part) => part.length === null)) return []
   const segments = parts.map((part) => ({ size: part.length!, transferred: Math.min(part.transferred, part.length!) }))

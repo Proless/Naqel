@@ -56,7 +56,7 @@ test('a site is signed in to with its cookies or a password on the accounts page
 
 test('a link that needs an account is signed in to from its row in New, and then looked at again', async ({ page }) => {
   let signedIn = false
-  await page.route('**/api/v1/jobs/inspect', (route) =>
+  await page.route('**/api/v1/transfers/inspect', (route) =>
     signedIn
       ? route.fulfill({ json: { resolver: 'ytdlp', view: { title: 'Me at the zoo', facts: [], blocks: [], refreshOn: [] } } })
       : route.fulfill({ status: 422, contentType: 'application/problem+json', json: { code: 'SignInNeeded', detail: `${why} Sign in to the site under Accounts, then retry.`, service: 'websites' } }),

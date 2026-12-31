@@ -258,7 +258,7 @@
       }
     }
   },
-  "jobSettings": {
+  "transferSettings": {
     "preset": {
       "title": "Vorlage",
       "choices": {

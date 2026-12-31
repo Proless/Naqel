@@ -18,8 +18,8 @@ public sealed record PromptRequest(string Key, string Title, PluginView View)
     /// <summary>The arguments of its title, by name, as its English has them.</summary>
     public IReadOnlyDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>The job it's about, if any; that job awaits the response (<see cref="JobState.AwaitingResponse"/>).</summary>
-    public string? JobId { get; init; }
+    /// <summary>The transfer it's about, if any; that transfer awaits the response (<see cref="TransferStatus.AwaitingResponse"/>).</summary>
+    public string? TransferId { get; init; }
 
     /// <summary>
     /// Its buttons to respond with: those of its view's <see cref="ActionsBlock"/>s, but those that open a page.

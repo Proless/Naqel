@@ -9,7 +9,7 @@ import ViewActions from '../views/ViewActions.vue'
 import { NaqelError } from '../../api/client'
 import { factsLine } from '../../lib/facts'
 import { wideFields } from '../../lib/field-layout'
-import { jobName } from '../../lib/format'
+import { transferName } from '../../lib/format'
 import { itemsChoices } from '../../lib/inspections'
 import { settingError, shownDrafts, type SettingDraft } from '../../lib/settings'
 import { blocksOf, defaultAction, fieldsOf, knownBlocks, viewDrafts, viewValues, type ViewAction } from '../../lib/views'
@@ -25,7 +25,7 @@ import { pluginMessages, translatePluginMessage } from '../../i18n/plugins'
 // first primary button. It opens by itself for the oldest one waiting, on any page; Later puts that one aside until
 // it's opened again, through the prompts store's show.
 const prompts = usePrompts()
-const transfers = useTransfers()
+const store = useTransfers()
 const toast = useToast()
 const { t } = useI18n()
 
@@ -57,7 +57,7 @@ const pluginId = computed(() => prompt.value?.pluginId ?? null)
 const prefix = computed(() => request.value?.key ?? '')
 const view = computed(() => request.value?.view ?? null)
 const title = computed(() => (prompt.value ? prompts.titleOf(prompt.value) : ''))
-const job = computed(() => (request.value?.jobId ? transfers.get(request.value.jobId) : undefined))
+const transfer = computed(() => (request.value?.transferId ? store.get(request.value.transferId) : undefined))
 const image = computed(() => (view.value?.image && view.value.imageType ? `data:${view.value.imageType};base64,${String(view.value.image)}` : null))
 const facts = computed(() => factsLine(view.value?.facts, pluginId.value))
 // Its blocks but its buttons, which are the dialog's, drawn without buttons, as a table's rows have none in a prompt
@@ -124,7 +124,7 @@ function enter(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <AppDialog size="md" v-model:open="open" :title="title" :description="job ? t('prompts.for', { name: jobName(job) }) : undefined">
+  <AppDialog size="md" v-model:open="open" :title="title" :description="transfer ? t('prompts.for', { name: transferName(transfer) }) : undefined">
     <template #body>
       <form v-if="request" class="prompt" novalidate @submit.prevent @keydown.enter="enter">
         <div v-if="view?.title || image || facts" class="prompt__about">

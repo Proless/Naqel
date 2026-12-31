@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { jobSorts, type JobSort } from '../../lib/actions'
-import { labelsOf, transferTypes, typeLooks, type TransferFilter, type TransferType } from '../../lib/jobs'
+import { transferSorts, type TransferSort } from '../../lib/actions'
+import { labelsOf, transferTypes, typeLooks, type TransferFilter, type TransferType } from '../../lib/transfers'
 import { useLocations } from '../../stores/locations'
 import { useTransfers } from '../../stores/transfers'
 
@@ -12,16 +12,16 @@ import { useTransfers } from '../../stores/transfers'
 const props = defineProps<{ narrow: boolean }>()
 const filter = defineModel<TransferFilter>('filter', { required: true })
 const search = defineModel<string>('search', { required: true })
-const sort = defineModel<JobSort>('sort', { required: true })
+const sort = defineModel<TransferSort>('sort', { required: true })
 const locations = useLocations()
-const transfers = useTransfers()
+const store = useTransfers()
 const { t } = useI18n()
 
 const types = computed(() => [{ label: t('transfers.filter.allTypes'), value: 'any' }, ...transferTypes.map((type) => ({ label: typeLooks[type].label, value: type, icon: typeLooks[type].icon }))])
 const places = computed(() => [{ label: t('transfers.filter.everyLocation'), value: 'any' }, ...locations.all.map(({ name, title }) => ({ label: title, value: name }))])
 // Progress changes the transfers many times a second, but seldom their labels; the one chosen stays, also once none has it
 const labels = computed<string[]>((before) => {
-  const now = labelsOf(transfers.all)
+  const now = labelsOf(store.all)
   if (filter.value.label !== null && !now.includes(filter.value.label)) now.push(filter.value.label)
   return before && before.join('\n') === now.join('\n') ? before : now
 })
@@ -33,7 +33,7 @@ const chosen = computed(() => [
   ...(labels.value.length > 0
     ? [{ name: 'label', label: t('transfers.filter.label'), items: tags.value, value: filter.value.label === null ? 'any' : `label:${filter.value.label}`, set: (value: string) => (filter.value = { ...filter.value, label: value === 'any' ? null : value.slice('label:'.length) }) }]
     : []),
-  { name: 'sort', label: t('transfers.filter.sort'), items: jobSorts, value: sort.value, set: (value: string) => (sort.value = value as JobSort) },
+  { name: 'sort', label: t('transfers.filter.sort'), items: transferSorts, value: sort.value, set: (value: string) => (sort.value = value as TransferSort) },
 ])
 const narrowed = computed(() => filter.value.type !== null || filter.value.location !== null || filter.value.label !== null)
 

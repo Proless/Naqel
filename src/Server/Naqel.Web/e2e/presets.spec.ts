@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { takeAdded } from './jobs'
+import { takeAdded } from './transfers'
 import { itemIn, newOf, pasteLinks } from './new'
 import { screenshots, servers, settled } from './servers'
 
@@ -57,7 +57,7 @@ test('New starts from a preset, and sends it with what was changed after', async
   const asked: Record<string, string>[] = []
   const choice = (key: string, title: string, choices: string[], value: string | null, more: object = {}) => ({ key, title, kind: 'Choice', choices, default: value, choiceTitles: {}, choiceFacts: {}, multiple: false, ...more })
   // As the plugin answers each: the form starts from what the preset says
-  await page.route('**/api/v1/jobs/inspect', (route) => {
+  await page.route('**/api/v1/transfers/inspect', (route) => {
     const settings = (route.request().postDataJSON() as { settings: Record<string, string> }).settings
     asked.push(settings)
     const preset = settings.preset ?? 'none'

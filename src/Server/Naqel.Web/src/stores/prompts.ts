@@ -6,7 +6,7 @@ import { translatePluginMessage } from '../i18n/plugins'
 
 /**
  * The open prompts of plugins, such as for a protected link's password, oldest first: listed with the transfers, then
- * kept up to date by the events. A job with one awaits the response until the user responds or declines.
+ * kept up to date by the events. A transfer with one awaits the response until the user responds or declines.
  */
 export const usePrompts = defineStore('prompts', () => {
   const waiting = ref<PromptInfo[]>([])
@@ -24,7 +24,7 @@ export const usePrompts = defineStore('prompts', () => {
     },
     /** What a prompt is about, in the words of the plugin it's from, where it has them. */
     titleOf: ({ pluginId, request }: PromptInfo): string => translatePluginMessage(pluginId, `${request.key}.title`, request.title, request.arguments),
-    forJob: (jobId: string) => waiting.value.find((prompt) => prompt.request.jobId === jobId) ?? null,
+    forTransfer: (transferId: string) => waiting.value.find((prompt) => prompt.request.transferId === transferId) ?? null,
     reset(prompts: PromptInfo[]): void {
       waiting.value = prompts
     },

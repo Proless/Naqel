@@ -97,7 +97,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
 
         var serverApi = new ServerApi(_http, WaitForSubscriptionsAsync);
         _info = serverApi;
-        Jobs = new JobOperations(serverApi);
+        Transfers = new TransferOperations(serverApi);
         Locations = new LocationOperations(serverApi);
         Prompts = new PromptOperations(serverApi);
         Accounts = new AccountOperations(serverApi);
@@ -114,7 +114,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
     public Uri Server { get; }
 
     /// <inheritdoc/>
-    public IJobOperations Jobs { get; }
+    public ITransferOperations Transfers { get; }
 
     /// <inheritdoc/>
     public ILocationOperations Locations { get; }

@@ -3,7 +3,7 @@ using Naqel.Contracts;
 namespace Naqel.Application;
 
 /// <summary>
-/// The parts of the device's files that jobs want now, until whoever has the files sends them.
+/// The parts of the device's files that transfers want now, until whoever has the files sends them.
 /// </summary>
 internal sealed class DeviceRanges(TimeProvider time)
 {
@@ -16,7 +16,7 @@ internal sealed class DeviceRanges(TimeProvider time)
     // How long one asked for may take to begin, unless whoever sends it says so, before it's asked for again
     private static readonly TimeSpan ToBegin = TimeSpan.FromSeconds(15);
 
-    // How often a job that waits looks whether the device is still there
+    // How often a transfer that waits looks whether the device is still there
     private static readonly TimeSpan BetweenLooks = TimeSpan.FromSeconds(1);
 
     private readonly Lock _lock = new();
@@ -133,7 +133,7 @@ internal sealed class DeviceRanges(TimeProvider time)
         }
     }
 
-    /// <summary>Has the jobs that want parts of a file fail, as it can't be sent.</summary>
+    /// <summary>Has the transfers that want parts of a file fail, as it can't be sent.</summary>
     public void Refuse(string id, int file, Exception reason)
     {
         List<WantedRange> refused;
@@ -164,14 +164,14 @@ internal sealed class DeviceRanges(TimeProvider time)
     }
 
     /// <summary>Waits until <paramref name="arrival"/>, for as long as the device is there.</summary>
-    /// <exception cref="Plugins.JobErrorException">The device isn't there</exception>
+    /// <exception cref="Plugins.TransferErrorException">The device isn't there</exception>
     public async Task<Stream> WaitAsync(WantedRange range, Task<Stream> arrival, CancellationToken cancellationToken)
     {
         while (true)
         {
             if (!range.Files.IsPresent && !arrival.IsCompleted)
             {
-                throw new Plugins.JobErrorException(DeviceErrors.Absent(), TransferSide.Source);
+                throw new Plugins.TransferErrorException(DeviceErrors.Absent(), TransferSide.Source);
             }
             try
             {
@@ -196,7 +196,7 @@ internal sealed class DeviceRanges(TimeProvider time)
 }
 
 /// <summary>
-/// Part of a file a job wants. The job reads it straight from what's sent, so nothing of it is kept, and it's sent no faster than
+/// Part of a file a transfer wants. The transfer reads it straight from what's sent, so nothing of it is kept, and it's sent no faster than
 /// it's read.
 /// </summary>
 internal sealed class WantedRange(DeviceRanges ranges, DeviceStorage files, int file, long offset, long length) : IDisposable
@@ -235,11 +235,11 @@ internal sealed class WantedRange(DeviceRanges ranges, DeviceStorage files, int 
     /// <summary>Which sender was asked for it last, where it said who it is.</summary>
     public string? AskedOf { get; set; }
 
-    /// <summary>How much of it the job has.</summary>
+    /// <summary>How much of it the transfer has.</summary>
     public long Received { get; private set; }
 
     /// <summary>
-    /// Has the job read it from <paramref name="content"/>, and ends once it doesn't use that anymore.
+    /// Has the transfer read it from <paramref name="content"/>, and ends once it doesn't use that anymore.
     /// </summary>
     public async Task SendAsync(Stream content, CancellationToken cancellationToken)
     {
@@ -257,11 +257,11 @@ internal sealed class WantedRange(DeviceRanges ranges, DeviceStorage files, int 
         }
     }
 
-    /// <summary>Has the job fail, as this can't be sent.</summary>
+    /// <summary>Has the transfer fail, as this can't be sent.</summary>
     public void Refuse(Exception reason)
     {
         _arrival.TrySetException(reason);
-        // Seen, whether or not the job still reads
+        // Seen, whether or not the transfer still reads
         _ = _arrival.Task.Exception;
     }
 
@@ -310,7 +310,7 @@ internal sealed class WantedRange(DeviceRanges ranges, DeviceStorage files, int 
         return read;
     }
 
-    /// <summary>The job doesn't read it anymore.</summary>
+    /// <summary>The transfer doesn't read it anymore.</summary>
     public void Dispose()
     {
         ranges.Remove(this);

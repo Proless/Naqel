@@ -65,11 +65,11 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<PageBridge, string, T
         }
     }
 
-    /// <summary>A file as a job reads it: a <c>file:</c> link.</summary>
+    /// <summary>A file as a transfer reads it: a <c>file:</c> link.</summary>
     public static string FileUri(string path) =>
         Path.IsPathFullyQualified(path) ? new Uri(path).AbsoluteUri : throw new ArgumentException($"'{path}' isn't a full path to a file", nameof(path));
 
-    /// <summary>A folder as jobs save to it: a <c>file:</c> link ending with a slash.</summary>
+    /// <summary>A folder as transfers save to it: a <c>file:</c> link ending with a slash.</summary>
     public static string FolderUri(string path) => new Uri(Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar).AbsoluteUri;
 
     // The page is loaded and listens: the links handed over meanwhile go to it

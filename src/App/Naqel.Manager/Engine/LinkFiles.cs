@@ -5,19 +5,19 @@ using Naqel.Plugins;
 namespace Naqel.Manager;
 
 /// <summary>
-/// The files a link resolves to, to choose from before its job is added: what it holds as a view, and the files a job
+/// The files a link resolves to, to choose from before its transfer is added: what it holds as a view, and the files a transfer
 /// chose. A file is chosen as a hash of its path, not its place, as a site can list a folder in another order the next
 /// time, and a path may have a comma.
 /// </summary>
 internal static class LinkFiles
 {
-    /// <summary>The setting a job's chosen files are kept as, separated by commas.</summary>
+    /// <summary>The setting a transfer's chosen files are kept as, separated by commas.</summary>
     public const string Setting = "files";
 
     /// <summary>The most files listed to choose from; a link to more is downloaded whole.</summary>
     public const int MostListed = 2_000;
 
-    /// <summary>The setting, among those of a job of Naqel's own engine.</summary>
+    /// <summary>The setting, among those of a transfer of Naqel's own engine.</summary>
     public static SettingDefinition Definition { get; } = new(Setting, "Files", SettingKind.Choice) { Multiple = true };
 
     /// <summary>
@@ -59,7 +59,7 @@ internal static class LinkFiles
     }
 
     /// <summary>
-    /// What the files a job chose are chosen as, or <c>null</c> for all of them.
+    /// What the files a transfer chose are chosen as, or <c>null</c> for all of them.
     /// </summary>
     public static IReadOnlySet<string>? ChosenOf(IReadOnlyDictionary<string, string> settings) =>
         settings.GetValueOrDefault(Setting) is { } value && !string.IsNullOrWhiteSpace(value)

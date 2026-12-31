@@ -45,11 +45,11 @@ internal static class LocationEndpoints
 
         locations.MapPost("/{name}/use-without-mount", (string name, INaqel naqel, CancellationToken cancellationToken) =>
             naqel.Locations.UseWithoutMountAsync(name, cancellationToken))
-            .WithName("UseLocationWithoutMount").WithSummary("Goes on with a location's folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on.");
+            .WithName("UseLocationWithoutMount").WithSummary("Goes on with a location's folder as it is, though the share or the disk it was on isn't there; the transfers that waited for that go on.");
 
         locations.MapDelete("/{name}", (string name, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Locations.RemoveAsync(name, cancellationToken)))
-            .WithName("RemoveLocation").WithSummary("Removes a storage location; jobs that save to it fail when they next need it.");
+            .WithName("RemoveLocation").WithSummary("Removes a storage location; transfers that save to it fail when they next need it.");
 
         locations.MapGet("/{name}/items", (string name, INaqel naqel, CancellationToken cancellationToken, string path = "") =>
             naqel.Locations.BrowseAsync(name, path, cancellationToken))

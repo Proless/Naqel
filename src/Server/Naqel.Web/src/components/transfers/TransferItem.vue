@@ -1,22 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { JobInfo } from '../../api/client'
-import { typeOf } from '../../lib/jobs'
+import type { TransferInfo } from '../../api/client'
+import { typeOf } from '../../lib/transfers'
 import { useTransferActions } from '../../composables/useTransferActions'
 
 // A transfer's row in a list, whatever it shows of it: a click on it opens its details, except on its own controls, and
 // it's marked while they're open
-const props = defineProps<{ job: JobInfo }>()
+const props = defineProps<{ transfer: TransferInfo }>()
 const actions = useTransferActions()
-const shown = computed(() => actions.shown.value?.id === props.job.id)
+const shown = computed(() => actions.shown.value?.id === props.transfer.id)
 
 function onClick(event: MouseEvent): void {
-  if (!(event.target as HTMLElement).closest('button, a, input, [role="menuitem"]')) actions.open(props.job.id)
+  if (!(event.target as HTMLElement).closest('button, a, input, [role="menuitem"]')) actions.open(props.transfer.id)
 }
 </script>
 
 <template>
-  <li class="item" :class="{ 'item--shown': shown }" :aria-current="shown || undefined" :data-job="job.id" :data-state="job.state" :data-type="typeOf(job)" @click="onClick">
+  <li class="item" :class="{ 'item--shown': shown }" :aria-current="shown || undefined" :data-transfer="transfer.id" :data-state="transfer.state" :data-type="typeOf(transfer)" @click="onClick">
     <slot />
   </li>
 </template>

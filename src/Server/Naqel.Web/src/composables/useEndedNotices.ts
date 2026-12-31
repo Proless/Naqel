@@ -1,10 +1,10 @@
 import { useToast } from '@nuxt/ui/composables'
 import { watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { JobInfo } from '../api/client'
+import type { TransferInfo } from '../api/client'
 import { t } from '../i18n'
 import { translatePluginMessage } from '../i18n/plugins'
-import { jobName } from '../lib/format'
+import { transferName } from '../lib/format'
 import { useEnded, type Ending } from '../stores/ended'
 import { useEngines } from '../stores/engines'
 import { dialogOpen } from './useOpenDialogs'
@@ -23,9 +23,9 @@ export function useEndedNotices(): void {
   const router = useRouter()
 
   /** Why they failed, where it's the same for all of them. */
-  function reasonOf(jobs: JobInfo[]): string | undefined {
+  function reasonOf(transfers: TransferInfo[]): string | undefined {
     const reasons = new Set(
-      jobs.map(({ engine, error }) => (error ? translatePluginMessage(engines.pluginOf(engine), error.key, error.message, error.arguments) : undefined)),
+      transfers.map(({ engine, error }) => (error ? translatePluginMessage(engines.pluginOf(engine), error.key, error.message, error.arguments) : undefined)),
     )
     return reasons.size === 1 ? [...reasons][0] : undefined
   }
@@ -37,23 +37,23 @@ export function useEndedNotices(): void {
 
     watch(
       [() => ended[ending], dialogOpen],
-      ([jobs, waits]) => {
-        if (shown && (waits || jobs.length === 0)) {
+      ([transfers, waits]) => {
+        if (shown && (waits || transfers.length === 0)) {
           toast.remove(shown.id)
           shown = null
           // Completed ones were heard about by now; failed ones come back once the dialog is closed
           if (ending === 'completed') ended.heard('completed')
           return
         }
-        if (waits || jobs.length === 0) return
-        const more = !shown || jobs.length > shown.count
-        shown = { id: shown?.id ?? `${ending}-${++made}`, count: jobs.length }
+        if (waits || transfers.length === 0) return
+        const more = !shown || transfers.length > shown.count
+        shown = { id: shown?.id ?? `${ending}-${++made}`, count: transfers.length }
         const { id } = shown
         const notice = {
-          title: t(`transfers.toast.${ending}`, { count: jobs.length, name: jobName(jobs[0]!) }),
-          description: ending === 'failed' ? reasonOf(jobs) : undefined,
+          title: t(`transfers.toast.${ending}`, { count: transfers.length, name: transferName(transfers[0]!) }),
+          description: ending === 'failed' ? reasonOf(transfers) : undefined,
           // A millisecond more or less starts the time anew when another completed
-          duration: ending === 'failed' ? Infinity : COMPLETED_MS + (jobs.length % 2),
+          duration: ending === 'failed' ? Infinity : COMPLETED_MS + (transfers.length % 2),
         }
         if (!more) return toast.update(id, notice)
         toast.add({

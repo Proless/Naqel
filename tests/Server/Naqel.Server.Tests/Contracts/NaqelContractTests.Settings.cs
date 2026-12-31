@@ -30,14 +30,14 @@ public sealed partial class NaqelContractTests
         var naqel = await StartAsync();
 
         var missing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.RemoveAsync("nowhere", Token));
-        var invalid = await Assert.ThrowsAsync<NaqelException>(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 0 }, Token));
+        var invalid = await Assert.ThrowsAsync<NaqelException>(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveTransfers = 0 }, Token));
 
-        Assert.Equal("settings.negativeLimit", await KeyOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobsPerHost = -1 }, Token)));
+        Assert.Equal("settings.negativeLimit", await KeyOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveTransfersPerHost = -1 }, Token)));
 
         // The same in-process and through the server's API, with the English for anyone without the catalog
         Assert.Equal((NaqelErrorCode.NotFound, "locations.notFound", "nowhere"), (missing.Code, missing.Key, missing.Arguments["name"]));
         Assert.Equal("Location nowhere doesn't exist", missing.Message);
-        Assert.Equal(("settings.maxActiveJobs", 0), (invalid.Key, invalid.Arguments.Count));
+        Assert.Equal(("settings.maxActiveTransfers", 0), (invalid.Key, invalid.Arguments.Count));
     }
 
     [Theory]
@@ -62,8 +62,8 @@ public sealed partial class NaqelContractTests
         await FolderAsync(naqel, "downloads", Downloads);
         async Task<string?> SentWithAsync(string name)
         {
-            var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri($"https://files.test/{name}")) { Destination = ToDownloads }, Token);
-            await CompletedAsync(naqel, job.Id);
+            var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri($"https://files.test/{name}")) { Destination = ToDownloads }, Token);
+            await CompletedAsync(naqel, transfer.Id);
             Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(Downloads, name), Token));
             return Assert.Single(_web.Requests.Where(request => request.Link.EndsWith(name, StringComparison.Ordinal)).Select(request => request.UserAgent).Distinct());
         }
@@ -77,7 +77,7 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
-    public async Task Jobs_locations_and_settings_survive_a_restart()
+    public async Task Transfers_locations_and_settings_survive_a_restart()
     {
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
@@ -92,8 +92,8 @@ public sealed partial class NaqelContractTests
         Assert.Equal(WriteMode.KeepBoth, defaults.WriteMode);
         var settings = new NaqelSettings
         {
-            MaxActiveJobs = 5,
-            MaxActiveJobsPerHost = 2,
+            MaxActiveTransfers = 5,
+            MaxActiveTransfersPerHost = 2,
             MaxBytesPerSecond = 1_000_000,
             DefaultDestination = ToDownloads,
             PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],
@@ -106,15 +106,15 @@ public sealed partial class NaqelContractTests
             Language = "ar",
         };
         await naqel.Settings.SetAsync(settings, Token);
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "hello"))) { Labels = ["kept"] }, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri(WriteFile("in/a.txt", "hello"))) { Labels = ["kept"] }, Token);
+        await CompletedAsync(naqel, transfer.Id);
         await StopAsync(naqel);
 
         var again = await StartAsync();
 
-        var kept = Assert.Single(await again.Jobs.ListAsync(Token));
-        Assert.Equal(job.Id, kept.Id);
-        Assert.Equal(JobState.Completed, kept.State);
+        var kept = Assert.Single(await again.Transfers.ListAsync(Token));
+        Assert.Equal(transfer.Id, kept.Id);
+        Assert.Equal(TransferStatus.Completed, kept.State);
         Assert.Equal(["kept"], kept.Labels);
         Assert.Equal(WriteMode.Overwrite, kept.WriteMode);
         var location = Assert.Single(await again.Locations.ListAsync(Token));
@@ -145,24 +145,24 @@ public sealed partial class NaqelContractTests
         InstallTestPlugin();
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
-        await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1, WriteMode = WriteMode.Fail }, Token);
+        await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveTransfers = 1, WriteMode = WriteMode.Fail }, Token);
         var before = await naqel.Settings.GetAsync(Token);
-        await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:one")) { Destination = ToDownloads }, Token);
-        var waiting = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:two")) { Destination = ToDownloads }, Token);
+        await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("idle:one")) { Destination = ToDownloads }, Token);
+        var waiting = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("idle:two")) { Destination = ToDownloads }, Token);
         // The last of them
         await RefuseAsync("scheme");
 
-        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Settings.SetAsync(before with { MaxActiveJobs = 5, WriteMode = WriteMode.Overwrite, Scheme = ColorScheme.Dark }, Token));
+        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Settings.SetAsync(before with { MaxActiveTransfers = 5, WriteMode = WriteMode.Overwrite, Scheme = ColorScheme.Dark }, Token));
 
         var after = await naqel.Settings.GetAsync(Token);
-        Assert.Equal((1, WriteMode.Fail), (after.MaxActiveJobs, after.WriteMode));
+        Assert.Equal((1, WriteMode.Fail), (after.MaxActiveTransfers, after.WriteMode));
         // Nor does Naqel do as the new ones say
         await Task.Delay(100, Token);
-        Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(waiting.Id, Token)).State);
+        Assert.Equal(TransferStatus.Queued, (await naqel.Transfers.GetAsync(waiting.Id, Token)).State);
         // Or has any of them when it starts next
         await StopAsync(naqel);
         after = await (await StartAsync()).Settings.GetAsync(Token);
-        Assert.Equal((1, WriteMode.Fail, ColorScheme.System), (after.MaxActiveJobs, after.WriteMode, after.Scheme));
+        Assert.Equal((1, WriteMode.Fail, ColorScheme.System), (after.MaxActiveTransfers, after.WriteMode, after.Scheme));
     }
 
     [Fact]
@@ -190,18 +190,18 @@ public sealed partial class NaqelContractTests
         var naqel = await StartAsync();
         await using var events = new EventRecorder(naqel);
 
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 0 }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveTransfers = 0 }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxBytesPerSecond = -1 }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Empty", " ")] }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource(" ", "/srv/feed")] }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("One", "/srv/feed"), new PluginSource("Two", "/srv/feed ")] }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = new Uri("location://nowhere/") }, Token)));
 
-        var set = await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1, CheckSavedFiles = true }, Token);
+        var set = await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveTransfers = 1, CheckSavedFiles = true }, Token);
 
-        Assert.Equal((1, true), (set.MaxActiveJobs, set.CheckSavedFiles));
-        Assert.Equal((1, true), (AppOf(naqel).Manager.MaxActiveJobs, AppOf(naqel).Manager.CheckSavedFiles));
-        Assert.Equal(1, (await events.WaitForAsync<SettingsChanged>(_ => true, "the settings changed")).Settings.MaxActiveJobs);
+        Assert.Equal((1, true), (set.MaxActiveTransfers, set.CheckSavedFiles));
+        Assert.Equal((1, true), (AppOf(naqel).Manager.MaxActiveTransfers, AppOf(naqel).Manager.CheckSavedFiles));
+        Assert.Equal(1, (await events.WaitForAsync<SettingsChanged>(_ => true, "the settings changed")).Settings.MaxActiveTransfers);
         var info = await naqel.GetInfoAsync(Token);
         Assert.Equal(("1.2.3-test", true), (info.Version, info.LocalFiles));
         Assert.Equal([NaqelContract.Version], info.ContractVersions);

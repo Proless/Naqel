@@ -8,8 +8,8 @@ import { translatePlugin } from '../i18n/plugins'
 export type EngineInfo = Complete<components['schemas']['EngineInfo']>
 
 /**
- * The engines that run jobs: listed once connected, for their titles and plugins, again when the events say
- * they changed, and what they say about themselves kept up to date from the events next to the jobs' progress.
+ * The engines that run transfers: listed once connected, for their titles and plugins, again when the events say
+ * they changed, and what they say about themselves kept up to date from the events next to the transfers' progress.
  */
 export const useEngines = defineStore('engines', () => {
   const all = ref<EngineInfo[]>([])
@@ -26,7 +26,7 @@ export const useEngines = defineStore('engines', () => {
       const engine = all.value.find((each) => each.name === name)
       return engine ? translatePlugin(engine.pluginId, `engines.${engine.name}.title`, engine.title) : name
     },
-    /** The plugin an engine comes from, whose words its jobs' facts and errors are in */
+    /** The plugin an engine comes from, whose words its transfers' facts and errors are in */
     pluginOf: (name: string) => all.value.find((engine) => engine.name === name)?.pluginId ?? null,
     /** What a plugin's engines say about themselves, such as BitTorrent's port */
     factsOf: (pluginId: string) => all.value.filter((engine) => engine.pluginId === pluginId).flatMap((engine) => engine.facts),

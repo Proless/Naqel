@@ -3,7 +3,7 @@ import { useActiveElement, useElementSize, useLocalStorage, useMagicKeys, useMed
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import type { JobInfo } from '../api/client'
+import type { TransferInfo } from '../api/client'
 import PageHeader from '../components/layout/PageHeader.vue'
 import GroupTabs from '../components/transfers/GroupTabs.vue'
 import LinksDialog from '../components/transfers/LinksDialog.vue'
@@ -17,9 +17,9 @@ import TransferTable from '../components/transfers/TransferTable.vue'
 import PageSheet from '../components/common/PageSheet.vue'
 import { provideTransferActions } from '../composables/useTransferActions'
 import { useWide } from '../composables/useWide'
-import { arrange, search as found, type JobSort } from '../lib/actions'
+import { arrange, search as found, type TransferSort } from '../lib/actions'
 import { byGroup, groups, type Group } from '../lib/groups'
-import { matches, transferTypes, type TransferFilter, type TransferType } from '../lib/jobs'
+import { matches, transferTypes, type TransferFilter, type TransferType } from '../lib/transfers'
 import { useDesktop } from '../stores/desktop'
 import { useNewTransfer } from '../stores/new-transfer'
 import { useSpeeds } from '../stores/speeds'
@@ -30,7 +30,7 @@ import { useTransfers } from '../stores/transfers'
 // filtered, so it can be linked to.
 const route = useRoute()
 const router = useRouter()
-const transfers = useTransfers()
+const store = useTransfers()
 const actions = provideTransferActions()
 const { t } = useI18n()
 const wide = useWide()
@@ -52,11 +52,11 @@ const filter = computed<TransferFilter>({
   },
 })
 const search = ref('')
-const sort = useLocalStorage<JobSort>('naqel-transfers-sort', 'default')
-const matching = computed(() => byGroup(found(transfers.all.filter((job) => matches(filter.value, job)), search.value)))
-const grouped = computed(() => Object.fromEntries(groups.map((each) => [each, arrange(matching.value[each], each, sort.value)])) as Record<Group, JobInfo[]>)
+const sort = useLocalStorage<TransferSort>('naqel-transfers-sort', 'default')
+const matching = computed(() => byGroup(found(store.all.filter((transfer) => matches(filter.value, transfer)), search.value)))
+const grouped = computed(() => Object.fromEntries(groups.map((each) => [each, arrange(matching.value[each], each, sort.value)])) as Record<Group, TransferInfo[]>)
 const counts = computed(() => Object.fromEntries(groups.map((each) => [each, grouped.value[each].length])) as Record<Group, number>)
-const none = computed(() => transfers.loaded && transfers.all.length === 0)
+const none = computed(() => store.loaded && store.all.length === 0)
 const some = computed(() => groups.some((each) => counts.value[each] > 0))
 const narrowed = computed(() => search.value.trim() !== '' || filter.value.type !== null || filter.value.location !== null || filter.value.label !== null)
 // How many of each group the page shows before all of them
@@ -115,22 +115,22 @@ watch(
     <!-- The first run's sheet has a title of its own -->
     <h1 v-if="wide && none" class="sr-only">{{ t('nav.transfers') }}</h1>
     <PageHeader v-else :title="t('nav.transfers')">
-      <TransferFilters v-if="transfers.all.length > 0" v-model:filter="filter" v-model:search="search" v-model:sort="sort" :narrow="tight" />
+      <TransferFilters v-if="store.all.length > 0" v-model:filter="filter" v-model:search="search" v-model:sort="sort" :narrow="tight" />
     </PageHeader>
     <NewTransfer v-if="!wide" :bar="!narrow" :first="none" />
     <GroupTabs v-if="group && !none" :current="group" :counts="counts" />
 
-    <PageSheet v-if="!transfers.loaded" :label="t('transfers.loading')" aria-busy="true">
+    <PageSheet v-if="!store.loaded" :label="t('transfers.loading')" aria-busy="true">
       <div v-for="row in 4" :key="row" class="loading">
         <USkeleton class="h-4 w-2/5" />
         <USkeleton class="h-3 w-3/5" />
       </div>
     </PageSheet>
-    <div v-else-if="!none" class="groups" data-testid="jobs">
-      <TransferTable v-if="group && counts[group] > 0" :key="group" :group="group" :jobs="grouped[group]" :queued="grouped.queue" />
+    <div v-else-if="!none" class="groups" data-testid="transfers">
+      <TransferTable v-if="group && counts[group] > 0" :key="group" :group="group" :transfers="grouped[group]" :queued="grouped.queue" />
       <template v-if="!group">
         <template v-for="each in groups" :key="each">
-          <TransferGroup v-if="counts[each] > 0" :group="each" :jobs="grouped[each]" :queued="grouped.queue" :limit="limits[each]" />
+          <TransferGroup v-if="counts[each] > 0" :group="each" :transfers="grouped[each]" :queued="grouped.queue" :limit="limits[each]" />
         </template>
       </template>
       <PageSheet v-if="group ? counts[group] === 0 : !some" :label="t('nav.transfers')">
@@ -147,7 +147,7 @@ watch(
     </div>
 
     <NewTransferButton v-if="narrow && !draft.open" />
-    <RemoveDialog v-model:open="actions.removeOpen.value" :jobs="actions.removing.value.jobs" :delete-data="actions.removing.value.deleteData" @remove="actions.remove" />
+    <RemoveDialog v-model:open="actions.removeOpen.value" :transfers="actions.removing.value.transfers" :delete-data="actions.removing.value.deleteData" @remove="actions.remove" />
     <LinksDialog v-model:open="actions.linksOpen.value" :groups="actions.links.value" @copy="actions.copy" />
     <TransferDetails />
   </div>

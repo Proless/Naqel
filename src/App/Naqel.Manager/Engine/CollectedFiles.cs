@@ -6,18 +6,18 @@ using Naqel.Plugins;
 namespace Naqel.Manager;
 
 /// <summary>
-/// The files of a job of Naqel's own engine that it has whole in its work folder before it sends them where it goes, as that
+/// The files of a transfer of Naqel's own engine that it has whole in its work folder before it sends them where it goes, as that
 /// takes a file only in one go: one whose upload breaks off is sent again from here, without its source. Only where the user
-/// wants the work folder used whenever there's room (<see cref="IJobFiles.PrefersWorkFolder"/>).
+/// wants the work folder used whenever there's room (<see cref="ITransferFiles.PrefersWorkFolder"/>).
 /// </summary>
-/// <param name="files">The job's files</param>
-/// <param name="checkpoints">Keeps how far one is, by its path in the job</param>
-internal sealed class CollectedFiles(IJobFiles files, Func<string, ICheckpointStore> checkpoints)
+/// <param name="files">The transfer's files</param>
+/// <param name="checkpoints">Keeps how far one is, by its path in the transfer</param>
+internal sealed class CollectedFiles(ITransferFiles files, Func<string, ICheckpointStore> checkpoints)
 {
-    /// <summary>Whether a job has all it transfers in its work folder, so nothing it's from is needed anymore.</summary>
+    /// <summary>Whether a transfer has all it moves in its work folder, so nothing it's from is needed anymore.</summary>
     public static bool HasAll(string workFolder) => File.Exists(PathIn(workFolder, ""));
 
-    /// <summary>Whether a file is there whole, by its path in the job.</summary>
+    /// <summary>Whether a file is there whole, by its path in the transfer.</summary>
     public bool Has(string path) => File.Exists(PathIn(files.WorkFolder, path));
 
     /// <summary>A file that's there, described as its source did.</summary>
@@ -33,7 +33,7 @@ internal sealed class CollectedFiles(IJobFiles files, Func<string, ICheckpointSt
     /// <summary>
     /// Collects a file, or goes on with that.
     /// </summary>
-    /// <param name="path">The file's path in the job</param>
+    /// <param name="path">The file's path in the transfer</param>
     /// <param name="length">Its length</param>
     /// <param name="transfer">Transfers it into a file of this computer, with what keeps how far it is</param>
     /// <param name="cancellationToken">Stops asking for room</param>
@@ -70,7 +70,7 @@ internal sealed class CollectedFiles(IJobFiles files, Func<string, ICheckpointSt
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // It isn't there, or goes with the job's folder
+            // It isn't there, or goes with the transfer's folder
         }
     }
 

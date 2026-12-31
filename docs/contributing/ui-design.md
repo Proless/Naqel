@@ -124,11 +124,11 @@ Icons are Lucide's (`i-lucide-*`). One icon means one thing everywhere. The logo
 
 ### One word for each thing
 
-The same thing has the same word everywhere, in the UI, its errors and the documentation. The code has its own names for some. `src/locales/catalog.test.ts` has the words that are never used, and fails on them.
+The same thing has the same word everywhere, in the UI, its errors and the documentation. The code uses the same words, and has its own names for a few. `src/locales/catalog.test.ts` has the words that are never used, and fails on them.
 
 | Word | Means | Not | In code | Arabic | German |
 |---|---|---|---|---|---|
-| transfer | moving data from a source to a destination, one file or many | job, task | `JobInfo` | نقل | Übertragung |
+| transfer | moving data from a source to a destination, one file or many | job, task | `TransferInfo` | نقل | Übertragung |
 | source | what a transfer reads: a link, something in a location, or files of the user's device | origin | `Reference` | مصدر | Quelle |
 | destination | where a transfer goes: a location, a folder in it, or a link | target | `Destination` | وجهة | Ziel |
 | download | a transfer from a link to a location | fetch | `'download'` | تنزيل | Download |

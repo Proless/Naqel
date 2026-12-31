@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { JobInfo } from '../api/client'
+import type { TransferInfo } from '../api/client'
 import { folderOfLink, folderOf, iconOf, pathIn, seedingAmong, transfersInto, uploadLink, usingAmong, whyNotInto } from './files'
 
 describe('paths in a location', () => {
@@ -44,9 +44,9 @@ describe('what is copied or moved out of a folder', () => {
   })
 
   it('may have a file of a transfer that seeds', () => {
-    const job = (id: string, state: string, destination: string, ...paths: string[]) => ({ id, state, destination, progress: { files: paths.map((path) => ({ path, name: 'one.iso' })) } }) as unknown as JobInfo
-    const jobs = [job('a', 'Completed', 'location://nas/films/', 'album/1.mkv'), job('b', 'Seeding', 'location://backup/films/', 'album/1.mkv'), job('c', 'Seeding', 'location://nas/films/', 'album/1.mkv'), job('d', 'Seeding', 'location://nas/', '')]
-    const among = (...them: ReturnType<typeof item>[]) => seedingAmong(jobs, 'nas', them)?.id
+    const transfer = (id: string, state: string, destination: string, ...paths: string[]) => ({ id, state, destination, progress: { files: paths.map((path) => ({ path, name: 'one.iso' })) } }) as unknown as TransferInfo
+    const transfers = [transfer('a', 'Completed', 'location://nas/films/', 'album/1.mkv'), transfer('b', 'Seeding', 'location://backup/films/', 'album/1.mkv'), transfer('c', 'Seeding', 'location://nas/films/', 'album/1.mkv'), transfer('d', 'Seeding', 'location://nas/', '')]
+    const among = (...them: ReturnType<typeof item>[]) => seedingAmong(transfers, 'nas', them)?.id
     expect(among(films)).toBe('c')
     expect(among(item('films/album/1.mkv'))).toBe('c')
     expect(among(item('one.iso'))).toBe('d')
@@ -54,10 +54,10 @@ describe('what is copied or moved out of a folder', () => {
   })
 
   it('may be used by a transfer that is not completed', () => {
-    const using = (them: ReturnType<typeof item>, job: { state?: string; reference?: string; destination?: string; completed?: string; contentComplete?: boolean; file?: object }) => {
-      const { file, contentComplete, ...rest } = job
+    const using = (them: ReturnType<typeof item>, transfer: { state?: string; reference?: string; destination?: string; completed?: string; contentComplete?: boolean; file?: object }) => {
+      const { file, contentComplete, ...rest } = transfer
       const all = [{ state: 'Transferring', reference: 'https://example.test/', destination: 'location://nas/', ...rest, progress: { contentComplete, files: file ? [file] : [] } }]
-      return usingAmong(all as unknown as JobInfo[], 'nas', [them]) !== null
+      return usingAmong(all as unknown as TransferInfo[], 'nas', [them]) !== null
     }
     const saving = { destination: 'location://nas/films/2026/' }
     for (const state of ['Transferring', 'Queued', 'Paused', 'Failed']) expect(using(films, { ...saving, state })).toBe(true)

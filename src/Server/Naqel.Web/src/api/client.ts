@@ -14,9 +14,9 @@ export type Complete<T> = T extends readonly (infer Item)[]
     ? { [K in keyof T]-?: Complete<T[K]> }
     : T
 
-export type JobInfo = Complete<Schemas['JobInfo']>
-export type JobSnapshot = Complete<Schemas['JobSnapshot']>
-export type JobState = Schemas['JobState']
+export type TransferInfo = Complete<Schemas['TransferInfo']>
+export type TransferSnapshot = Complete<Schemas['TransferSnapshot']>
+export type TransferStatus = Schemas['TransferStatus']
 export type PromptInfo = Complete<Schemas['PromptInfo']>
 export type NaqelInfo = Complete<Schemas['NaqelInfo']>
 export type AccessInfo = Complete<Schemas['AccessInfo']>

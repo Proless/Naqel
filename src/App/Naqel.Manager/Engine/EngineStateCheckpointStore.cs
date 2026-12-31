@@ -3,13 +3,13 @@ using Naqel.Plugins;
 namespace Naqel.Manager;
 
 /// <summary>
-/// Keeps one transfer's checkpoint in the engine state the manager provides, so it survives a restart with the job.
+/// Keeps the checkpoint of one file's transfer in the engine state the manager provides, so it survives a restart with the transfer.
 /// </summary>
-internal sealed class EngineStateCheckpointStore(IEngineState state, string jobId, string key) : ICheckpointStore
+internal sealed class EngineStateCheckpointStore(IEngineState state, string transferId, string key) : ICheckpointStore
 {
     public async Task<TransferCheckpoint?> LoadAsync(CancellationToken cancellationToken)
     {
-        var text = await state.GetAsync(jobId, key, cancellationToken).ConfigureAwait(false);
+        var text = await state.GetAsync(transferId, key, cancellationToken).ConfigureAwait(false);
         if (text == null)
         {
             return null;
@@ -28,8 +28,8 @@ internal sealed class EngineStateCheckpointStore(IEngineState state, string jobI
     public Task SaveAsync(TransferCheckpoint checkpoint, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
-        return state.SetAsync(jobId, key, checkpoint.Serialize(), cancellationToken);
+        return state.SetAsync(transferId, key, checkpoint.Serialize(), cancellationToken);
     }
 
-    public Task DeleteAsync(CancellationToken cancellationToken) => state.SetAsync(jobId, key, null, cancellationToken);
+    public Task DeleteAsync(CancellationToken cancellationToken) => state.SetAsync(transferId, key, null, cancellationToken);
 }

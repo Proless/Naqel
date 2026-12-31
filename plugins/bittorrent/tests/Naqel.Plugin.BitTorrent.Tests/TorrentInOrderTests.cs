@@ -71,7 +71,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         await using var manager = await StartAsync(ratio: 1);
 
         var id = await AddAsync(manager, magnet: magnet);
-        await UntilAsync(manager, id, JobState.Seeding);
+        await UntilAsync(manager, id, TransferStatus.Seeding);
 
         AssertSaved();
         AssertNothingHere();
@@ -81,7 +81,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         Assert.InRange(Swarm.Sent, Total, (Torrent.Load(Swarm.TorrentFile).PieceCount + 2) * PieceLength + (Swarm.Connections - 1) * BufferSize);
         await Swarm.StopSeedAsync();
         await AssertSharedAsync();
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
         AssertSaved();
     }
 
@@ -96,7 +96,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         await EventuallyAsync(() =>
         {
             most = Math.Max(most, Swarm.Sent - _server.Written);
-            return manager.Find(id)!.State == JobState.Completed;
+            return manager.Find(id)!.State == TransferStatus.Completed;
         }, "it completes");
 
         AssertSaved();
@@ -114,11 +114,11 @@ public sealed class TorrentInOrderTests : TorrentTests
         var id = await AddAsync(manager);
         await EventuallyAsync(() => File.Exists(Path.Combine(ServerFolder, Swarm.FolderName, "disc", "one.bin")), "the first file is saved");
 
-        // Then only the job has any of it
+        // Then only the transfer has any of it
         await Swarm.StopSeedAsync();
         await Swarm.FetchPiecesAsync([0, 1], Token);
 
-        Assert.Equal(JobState.Transferring, manager.Find(id)!.State);
+        Assert.Equal(TransferStatus.Transferring, manager.Find(id)!.State);
         Assert.InRange(_server.Read, 2 * PieceLength, long.MaxValue);
     }
 
@@ -130,7 +130,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         _server.BreaksOff = (path, at) => path.Contains("one.bin", StringComparison.Ordinal) && at > 50_000 && Interlocked.Decrement(ref left) >= 0;
         await using var manager = await StartAsync();
         var small = await AddAsync(manager);
-        await UntilAsync(manager, small, JobState.Completed);
+        await UntilAsync(manager, small, TransferStatus.Completed);
         AssertSaved();
         Assert.True(left < 0);
         Assert.InRange(Swarm.Sent, Total, Total + 2 * PieceLength);
@@ -141,7 +141,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         left = 1;
         _server.BreaksOff = (path, at) => path.Contains("large.bin", StringComparison.Ordinal) && at > 1_000_000 && Interlocked.Decrement(ref left) >= 0;
         var large = await AddAsync(manager);
-        await UntilAsync(manager, large, JobState.Completed);
+        await UntilAsync(manager, large, TransferStatus.Completed);
 
         AssertSaved();
         Assert.InRange(_mostUsed, 1, BufferSize);
@@ -156,7 +156,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         _server.BreaksOff = (path, at) => path.Contains("large.bin", StringComparison.Ordinal) && at > 1_000_000;
         await using var manager = await StartAsync();
         var id = await AddAsync(manager);
-        await UntilAsync(manager, id, JobState.Failed);
+        await UntilAsync(manager, id, TransferStatus.Failed);
 
         var error = manager.Find(id)!.Error!;
         Assert.Equal((TransferErrorKind.Network, false), (error.Kind, error.IsTransient));
@@ -168,7 +168,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         // Resumed once that's over, it goes on
         _server.BreaksOff = null;
         await manager.ResumeAsync(id, Token);
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
         AssertSaved();
     }
 
@@ -185,7 +185,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         _server.Gone = true;
         if (forLong)
         {
-            await UntilAsync(manager, id, JobState.Queued);
+            await UntilAsync(manager, id, TransferStatus.Queued);
             var waiting = manager.Find(id)!;
             Assert.Equal(("The server doesn't answer", TransferErrorKind.Network, true), (waiting.Error!.Message, waiting.Error.Kind, waiting.WaitsUntil > DateTimeOffset.UtcNow));
         }
@@ -193,14 +193,14 @@ public sealed class TorrentInOrderTests : TorrentTests
         {
             var uploads = _server.Uploads;
             await Task.Delay(500, Token);
-            Assert.Equal((JobState.Transferring, uploads), (manager.Find(id)!.State, _server.Uploads));
+            Assert.Equal((TransferStatus.Transferring, uploads), (manager.Find(id)!.State, _server.Uploads));
         }
         _server.Gone = false;
         if (forLong)
         {
             await manager.ResumeAsync(id, Token);
         }
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
 
         AssertSaved();
         // Only the file it was at starts over
@@ -226,7 +226,7 @@ public sealed class TorrentInOrderTests : TorrentTests
             if (paused)
             {
                 await manager.PauseAsync(id, Token);
-                Assert.Equal(JobState.Paused, manager.Find(id)!.State);
+                Assert.Equal(TransferStatus.Paused, manager.Find(id)!.State);
                 Assert.All(FilesThere(), path => Assert.False(StorageFileNames.IsPartial(path)));
             }
         }
@@ -241,7 +241,7 @@ public sealed class TorrentInOrderTests : TorrentTests
             {
                 await manager.ResumeAsync(id, Token);
             }
-            await UntilAsync(manager, id, JobState.Completed);
+            await UntilAsync(manager, id, TransferStatus.Completed);
         }
 
         AssertSaved();
@@ -255,7 +255,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         await using var manager = await StartAsync(ratio: 1);
         var id = await AddAsync(manager, files: PlacesOf("disc/two.bin", "three.bin"));
-        await UntilAsync(manager, id, JobState.Seeding);
+        await UntilAsync(manager, id, TransferStatus.Seeding);
 
         AssertSaved("disc/two.bin", "three.bin");
         AssertNothingHere();
@@ -264,11 +264,11 @@ public sealed class TorrentInOrderTests : TorrentTests
         var sent = Swarm.Sent;
         await manager.PauseAsync(id, Token);
         await manager.ResumeAsync(id, Token);
-        await UntilAsync(manager, id, JobState.Seeding);
+        await UntilAsync(manager, id, TransferStatus.Seeding);
         await EventuallyAsync(async () => (await ViewAsync(manager, id)).Peers > 0, "it's connected to the seed");
         Assert.Equal(sent, Swarm.Sent);
         await ((BitTorrentEngine)manager.Engines.Single()).ApplyAsync(((BitTorrentEngine)manager.Engines.Single()).Options with { SeedRatio = 0 });
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
         AssertSaved("disc/two.bin", "three.bin");
     }
 
@@ -279,7 +279,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         var links = new UploadLinks();
         await using var manager = await StartAsync(ratio: 1, configure: options => options.Engines.Add(new NaqelEngine(new NaqelEngineOptions { TargetResolvers = { links } })));
         var id = await AddAsync(manager, "https://example.test/in/");
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
 
         Assert.Equal(Swarm.Files.Select(file => $"https://example.test/in/album/{file.Path}").Order(StringComparer.Ordinal), links.Uploads.Keys.Select(link => link.AbsoluteUri).Order(StringComparer.Ordinal));
         Assert.All(Swarm.Files, file => Assert.Equal(file.Content, links.Uploads[new Uri($"https://example.test/in/album/{file.Path}")].Session.Data));
@@ -296,14 +296,14 @@ public sealed class TorrentInOrderTests : TorrentTests
         _locations.Add("server", _server);
         await using var manager = await StartAsync(ratio: 1);
         var id = await AddAsync(manager);
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
 
         AssertSaved();
         Assert.Equal((null, 0), (manager.Find(id)!.Error, _server.Read));
     }
 
     [Fact]
-    public async Task Files_there_already_that_are_the_torrents_are_the_jobs_without_downloading_them()
+    public async Task Files_there_already_that_are_the_torrents_are_the_transfers_without_downloading_them()
     {
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         foreach (var (path, content) in Swarm.Files.Where(file => file.Path != "cover.jpg"))
@@ -312,7 +312,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         }
         await using var manager = await StartAsync(ratio: 1);
         var id = await AddAsync(manager);
-        await UntilAsync(manager, id, JobState.Seeding);
+        await UntilAsync(manager, id, TransferStatus.Seeding);
 
         AssertSaved();
         // The last file, and the end of the one before it that shares its piece
@@ -336,7 +336,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         Put(path, damaged);
         await using var manager = await StartAsync();
         var id = await AddAsync(manager);
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
 
         Assert.Equal(damaged, File.ReadAllBytes(Path.Combine(ServerFolder, "album", path)));
         var saved = Assert.Single(manager.Find(id)!.Progress.Files, file => file.Path == path).Location!;
@@ -357,7 +357,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         File.Delete(Path.Combine(ServerFolder, "album", "0.bin"));
         _server.BytesPerSecond = 0;
         await manager.ResumeAsync(id, Token);
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
 
         AssertSaved();
     }
@@ -376,7 +376,7 @@ public sealed class TorrentInOrderTests : TorrentTests
             RandomAccess.Write(file, new byte[BufferSize], 0);
         }
         _server.BytesPerSecond = 0;
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
 
         AssertSaved();
         Assert.InRange(Swarm.Sent, Total + PieceLength, 2 * Total);
@@ -394,12 +394,12 @@ public sealed class TorrentInOrderTests : TorrentTests
         }
         File.WriteAllText(WorkDirectory, "");
         var id = await AddAsync(manager);
-        await UntilAsync(manager, id, JobState.Failed);
+        await UntilAsync(manager, id, TransferStatus.Failed);
 
         Assert.StartsWith("The work folder ", manager.Find(id)!.Error!.Message, StringComparison.Ordinal);
         File.Delete(WorkDirectory);
         await manager.ResumeAsync(id, Token);
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
         AssertSaved();
     }
 
@@ -419,7 +419,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         Assert.InRange(progress.Rate, 1, long.MaxValue);
         // What's in the buffer came too
         Assert.InRange(view.Downloaded, (double)progress.Transferred / Total, 1);
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
         Assert.Equal(Total, manager.Find(id)!.Progress.Transferred);
     }
 
@@ -432,7 +432,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         _server.BytesPerSecond = 50_000;
         await using var manager = await StartAsync(ratio: 1, configure: Preferring);
         var id = await AddAsync(manager);
-        await UntilAsync(manager, id, JobState.Saving);
+        await UntilAsync(manager, id, TransferStatus.Saving);
 
         // Far more than goes through the buffer otherwise
         var progress = manager.Find(id)!.Progress;
@@ -443,7 +443,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         await Swarm.StopSeedAsync();
         await AssertSharedAsync();
         _server.BytesPerSecond = 0;
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
 
         AssertSaved();
         AssertNothingHere();
@@ -459,7 +459,7 @@ public sealed class TorrentInOrderTests : TorrentTests
             options.WorkFolderLimit = Total;
         });
         var id = await AddAsync(manager);
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
 
         AssertSaved();
         Assert.InRange(_mostUsed, 1, BufferSize);
@@ -474,7 +474,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         _server = new SequentialStorage(ServerFolder) { SupportsRanges = false };
         _locations.Remove("server");
         _locations.Add("server", _server);
-        void Configure(JobManagerOptions options)
+        void Configure(TransferManagerOptions options)
         {
             Preferring(options);
             options.Engines.Add(new NaqelEngine(new NaqelEngineOptions { TargetResolvers = { new UploadLinks() } }));
@@ -483,14 +483,14 @@ public sealed class TorrentInOrderTests : TorrentTests
         await using (var manager = await StartAsync(ratio: 1, configure: Configure))
         {
             id = await AddAsync(manager, link ? "https://example.test/in/" : "location://server/");
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
         }
         await Swarm.StopSeedAsync();
         await using (var manager = await StartAsync(ratio: 1, configure: Configure))
         {
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
             await AssertSharedAsync();
-            await UntilAsync(manager, id, JobState.Completed);
+            await UntilAsync(manager, id, TransferStatus.Completed);
             await EventuallyAsync(() => UsedBy(WorkDirectory) == 0, "nothing's left of it here");
         }
         Assert.Equal(0, _server.Read);
@@ -515,7 +515,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         _server.BytesPerSecond = 0;
         await using (var manager = await StartAsync())
         {
-            await UntilAsync(manager, id, JobState.Completed);
+            await UntilAsync(manager, id, TransferStatus.Completed);
         }
 
         AssertSaved();
@@ -530,7 +530,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         await using var manager = await StartAsync(ratio: 1, configure: Preferring);
         var id = await AddAsync(manager, files: PlacesOf("large.bin", "cover.jpg"));
-        await UntilAsync(manager, id, JobState.Seeding);
+        await UntilAsync(manager, id, TransferStatus.Seeding);
 
         AssertSaved("large.bin", "cover.jpg");
         AssertNothingHere();
@@ -546,34 +546,34 @@ public sealed class TorrentInOrderTests : TorrentTests
         _server.BytesPerSecond = 50_000;
         await using var manager = await StartAsync(configure: Preferring);
         var id = await AddAsync(manager);
-        await UntilAsync(manager, id, JobState.Saving);
+        await UntilAsync(manager, id, TransferStatus.Saving);
         var there = Assert.Single(Directory.GetFiles(WorkDirectory, "*", SearchOption.AllDirectories));
         using (var file = File.OpenHandle(there, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
         {
             RandomAccess.Write(file, new byte[4 * PieceLength], 8 * PieceLength);
         }
         _server.BytesPerSecond = 0;
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
 
         AssertSaved();
         Assert.InRange(Swarm.Sent, Total + PieceLength, Total + 6 * PieceLength);
     }
 
-    private static void Preferring(JobManagerOptions options) => options.PrefersWorkFolder = true;
+    private static void Preferring(TransferManagerOptions options) => options.PrefersWorkFolder = true;
 
-    private async Task<JobManager> StartAsync(TorrentRunOptions? run = null, double ratio = 0, long bufferSize = BufferSize, Action<JobManagerOptions>? configure = null)
+    private async Task<TransferManager> StartAsync(TorrentRunOptions? run = null, double ratio = 0, long bufferSize = BufferSize, Action<TransferManagerOptions>? configure = null)
     {
         var manager = Manager(new BitTorrentOptions { SeedRatio = ratio, BufferSize = bufferSize }, _locations, run: run ?? Quick, configure: configure);
         await manager.StartAsync(Token);
         return manager;
     }
 
-    private async Task<string> AddAsync(JobManager manager, string destination = "location://server/", bool magnet = false, long limit = 0, string? files = null) =>
-        (await manager.AddAsync(magnet ? Swarm.MagnetLink : new Uri(Swarm.TorrentFile), new Uri(destination), limits: new JobLimits { MaxBytesPerSecond = limit },
+    private async Task<string> AddAsync(TransferManager manager, string destination = "location://server/", bool magnet = false, long limit = 0, string? files = null) =>
+        (await manager.AddAsync(magnet ? Swarm.MagnetLink : new Uri(Swarm.TorrentFile), new Uri(destination), limits: new TransferLimits { MaxBytesPerSecond = limit },
             resolverSettings: files == null ? null : Files(files), cancellationToken: Token)).Id;
 
     // What its page says of it
-    private static async Task<(double Downloaded, int Peers, bool Unavailable)> ViewAsync(JobManager manager, string id)
+    private static async Task<(double Downloaded, int Peers, bool Unavailable)> ViewAsync(TransferManager manager, string id)
     {
         var blocks = (await manager.GetViewAsync(id, Token))!.Blocks;
         var groups = blocks.OfType<GroupBlock>().ToList();
@@ -614,7 +614,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         Assert.All(files, file => Assert.True(file.Content.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(ServerFolder, "album", file.Path))), file.Path));
     }
 
-    // Neither the engine's folder nor the jobs' own has any of the content
+    // Neither the engine's folder nor the transfers' own has any of the content
     private void AssertNothingHere()
     {
         Assert.Equal(0, UsedBy(WorkDirectory));

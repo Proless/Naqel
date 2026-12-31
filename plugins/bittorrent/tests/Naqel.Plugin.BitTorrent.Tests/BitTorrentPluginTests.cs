@@ -15,7 +15,7 @@ namespace Naqel.Plugin.BitTorrent.Tests;
 /// </summary>
 public sealed class BitTorrentPluginTests : TorrentTests
 {
-    // Every fact the engine and its jobs give, with a text fact's values, which its catalogs word
+    // Every fact the engine and its transfers give, with a text fact's values, which its catalogs word
     private static readonly (string Key, string[] Values)[] Facts =
         [("port", []), ("dht", ["Off"]), ("seeds", []), ("peers", []), ("ratio", []), ("uploaded", []), ("uploading", []), ("size", []), ("files", []),
         ("infoHash", []), ("pieces", []), ("pieceSize", []), ("has", []), ("createdBy", []), ("comment", [])];
@@ -96,7 +96,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
         InstalledPlugin.Install(Temp);
         var host = InstalledPlugin.Host(Temp);
         var engine = Assert.Single((await host.LoadAsync(Token)).Engines);
-        await using var manager = new JobManager(new JobManagerOptions { Store = Store, Engines = { engine } });
+        await using var manager = new TransferManager(new TransferManagerOptions { Store = Store, Engines = { engine } });
         await manager.StartAsync(Token);
         Assert.Equal(("6881", (double?)0), (engine.Facts[0].Text, engine.Facts[1].Number));
 
@@ -118,12 +118,12 @@ public sealed class BitTorrentPluginTests : TorrentTests
         });
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Downloads));
-        await using var manager = new JobManager(new JobManagerOptions { Locations = locations, Store = Store, Engines = { engine } });
+        await using var manager = new TransferManager(new TransferManagerOptions { Locations = locations, Store = Store, Engines = { engine } });
         await manager.StartAsync(Token);
         // Without a torrent there's no DHT, only the setting for it
         Assert.Empty(made);
         var id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token)).Id;
-        await UntilAsync(manager, id, JobState.Seeding);
+        await UntilAsync(manager, id, TransferStatus.Seeding);
         Assert.False(Assert.Single(made).Disposed);
         Assert.True(await ListensAsync(options.Port));
 
@@ -139,11 +139,11 @@ public sealed class BitTorrentPluginTests : TorrentTests
         await manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = 1_000_000 }, Token);
         Assert.True(await ListensAsync(changed.Port));
         Assert.Equal((2, false), (made.Count, made[^1].Disposed));
-        Assert.Equal((JobState.Seeding, null), (manager.Find(id)!.State, manager.Find(id)!.Error));
+        Assert.Equal((TransferStatus.Seeding, null), (manager.Find(id)!.State, manager.Find(id)!.Error));
 
         // What it has shared is enough now
         await engine.ApplyAsync(changed with { SeedRatio = 0 });
-        await UntilAsync(manager, id, JobState.Completed);
+        await UntilAsync(manager, id, TransferStatus.Completed);
     }
 
     private static async Task<bool> ListensAsync(int port)
@@ -200,13 +200,13 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Assert.Contains("BitTorrent can't save to https://example.test/in/", link.Message, StringComparison.Ordinal);
         // A server's own files are out of reach but through its locations
         await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(magnet, new Uri(Downloads + "/"), cancellationToken: Token));
-        Assert.Empty(manager.Jobs);
+        Assert.Empty(manager.Transfers);
 
         foreach (var location in new[] { "downloads", "cloud" })
         {
-            var job = await manager.AddAsync(magnet, new Uri($"location://{location}/"), cancellationToken: Token);
-            Assert.Equal(BitTorrentEngine.EngineName, job.Engine);
-            await manager.RemoveAsync(job.Id, cancellationToken: Token);
+            var transfer = await manager.AddAsync(magnet, new Uri($"location://{location}/"), cancellationToken: Token);
+            Assert.Equal(BitTorrentEngine.EngineName, transfer.Engine);
+            await manager.RemoveAsync(transfer.Id, cancellationToken: Token);
         }
     }
 
@@ -217,10 +217,10 @@ public sealed class BitTorrentPluginTests : TorrentTests
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
 
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
-        await UntilAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Completed);
 
-        var done = manager.Find(job.Id)!;
+        var done = manager.Find(transfer.Id)!;
         // The engine says how it runs: its port, and that the DHT is off here
         var engine = manager.Engines.Single().Facts.ToDictionary(fact => fact.Key);
         Assert.Equal(["port", "dht"], engine.Keys);
@@ -244,13 +244,13 @@ public sealed class BitTorrentPluginTests : TorrentTests
         var (stopping, answer) = Swarm.HoldStops();
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
+        var transfer = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
 
         await stopping.WaitAsync(TimeSpan.FromSeconds(60), Token);
-        Assert.Equal((JobState.Seeding, true), (manager.Find(job.Id)!.State, manager.Find(job.Id)!.Progress.ContentComplete));
+        Assert.Equal((TransferStatus.Seeding, true), (manager.Find(transfer.Id)!.State, manager.Find(transfer.Id)!.Progress.ContentComplete));
 
         answer();
-        await UntilAsync(manager, job.Id, JobState.Completed);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Completed);
     }
 
     [Fact]
@@ -259,17 +259,17 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Swarm = await Swarm.StartAsync(Temp);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 1 });
         await manager.StartAsync(Token);
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
-        await UntilAsync(manager, job.Id, JobState.Seeding);
+        var transfer = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Seeding);
 
         // With the first seed gone, another peer can download only from this one, which then has uploaded its size
         await Swarm.StopSeedAsync();
         Assert.Equal(Swarm.Content, await Swarm.FetchAsync());
-        await UntilAsync(manager, job.Id, JobState.Completed);
-        Assert.NotNull(manager.Find(job.Id)!.Completed);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Completed);
+        Assert.NotNull(manager.Find(transfer.Id)!.Completed);
 
         // Its facts say how much it shared
-        var facts = manager.Find(job.Id)!.Progress.Facts.ToDictionary(fact => fact.Key);
+        var facts = manager.Find(transfer.Id)!.Progress.Facts.ToDictionary(fact => fact.Key);
         Assert.True(facts["uploaded"].Number >= Swarm.Content.Length, $"It uploaded {facts["uploaded"].Number}");
         Assert.True(facts["ratio"].Number >= 1, $"Its ratio is {facts["ratio"].Number}");
         Assert.Equal((FactKind.Bytes, FactKind.Ratio, FactKind.Count, FactKind.Count), (facts["uploaded"].Kind, facts["ratio"].Kind, facts["seeds"].Kind, facts["peers"].Kind));
@@ -285,7 +285,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
             await manager.StartAsync(Token);
             id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token)).Id;
             // Nobody downloads from it, so it seeds on
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
         }
 
         // The engine kept the torrent's content, so it needs the file no more
@@ -293,13 +293,13 @@ public sealed class BitTorrentPluginTests : TorrentTests
         await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 1 }))
         {
             await manager.StartAsync(Token);
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
             Assert.Null(manager.Find(id)!.Error);
         }
     }
 
     // Moves something in the downloads as the file manager does
-    private static async Task MoveAsync(JobManager manager, string from, string to, bool deleting = false)
+    private static async Task MoveAsync(TransferManager manager, string from, string to, bool deleting = false)
     {
         var storage = (FileStorage)manager.Locations.Find("downloads")!.Storage;
         await manager.MoveFilesAsync(new ItemMove("downloads", from, to), deleting, async () =>
@@ -318,18 +318,18 @@ public sealed class BitTorrentPluginTests : TorrentTests
         {
             await manager.StartAsync(Token);
             id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/new/"), cancellationToken: Token)).Id;
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
 
             // The folder it's saved in, the torrent's own, and one of its files, each renamed
             await MoveAsync(manager, "new", "music/2026");
             Assert.Equal(new Uri("location://downloads/music/2026/"), manager.Find(id)!.Destination);
             await MoveAsync(manager, "music/2026/album", "music/2026/An album");
             await MoveAsync(manager, "music/2026/An album/cover.jpg", "covers/front.jpg");
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
 
             // Shared, it can't be deleted under it
             var shared = await Assert.ThrowsAsync<FilesInUseException>(() => MoveAsync(manager, "covers", "trash/covers", deleting: true));
-            Assert.Equal((true, id), (shared.Sharing, Assert.Single(shared.Jobs).Id));
+            Assert.Equal((true, id), (shared.Sharing, Assert.Single(shared.Transfers).Id));
             Assert.True(File.Exists(Path.Combine(Downloads, "covers", "front.jpg")));
             // It has all of it still, without downloading any again: the seed it came from is gone
             await Swarm.StopSeedAsync();
@@ -339,7 +339,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
         await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 100 }))
         {
             await manager.StartAsync(Token);
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
             Assert.True(manager.Find(id)!.Progress.ContentComplete);
             Assert.Equal(["2026", "An album", "covers", "disc", "music"], Directory.GetDirectories(Downloads, "*", SearchOption.AllDirectories).Select(folder => Path.GetFileName(folder)!).Order(StringComparer.Ordinal));
             await manager.RemoveAsync(id, deleteData: true, Token);
@@ -366,19 +366,19 @@ public sealed class BitTorrentPluginTests : TorrentTests
         {
             await manager.StartAsync(Token);
             id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/new/"), cancellationToken: Token)).Id;
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
 
-            var move = await manager.AddAsync(new Uri(moved), new Uri("location://archive/music/"), with: job => job with { Move = true }, cancellationToken: Token);
-            await UntilAsync(manager, move.Id, JobState.Completed);
+            var move = await manager.AddAsync(new Uri(moved), new Uri("location://archive/music/"), with: transfer => transfer with { Move = true }, cancellationToken: Token);
+            await UntilAsync(manager, move.Id, TransferStatus.Completed);
             Assert.Equal(all, !Directory.Exists(Path.Combine(Downloads, "new")));
             await EventuallyAsync(() => manager.Find(id)!.Destination == new Uri(all ? "location://archive/music/" : "location://downloads/new/"), "it says where it saves");
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
         }
 
         await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 100 }, locations))
         {
             await manager.StartAsync(Token);
-            await UntilAsync(manager, id, JobState.Seeding);
+            await UntilAsync(manager, id, TransferStatus.Seeding);
             // It has all of it still, without downloading any again: the seed it came from is gone
             await Swarm.StopSeedAsync();
             Assert.Equal(Swarm.Files.Select(file => file.Content), await Swarm.FetchFilesAsync(Token));
@@ -402,9 +402,9 @@ public sealed class BitTorrentPluginTests : TorrentTests
             // Also with a file left out
             foreach (var into in new[] { "", "kept/" })
             {
-                var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/" + into), resolverSettings: Files("0,2"), cancellationToken: Token);
-                await UntilAsync(manager, job.Id, JobState.Completed);
-                await RemoveAsync(job.Id, into);
+                var transfer = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/" + into), resolverSettings: Files("0,2"), cancellationToken: Token);
+                await UntilAsync(manager, transfer.Id, TransferStatus.Completed);
+                await RemoveAsync(transfer.Id, into);
             }
 
             async Task RemoveAsync(string id, string into)
@@ -441,25 +441,25 @@ public sealed class BitTorrentPluginTests : TorrentTests
         await manager.StartAsync(Token);
 
         // Slow enough to pause halfway: a megabyte at 64 KB a second
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), limits: new JobLimits { MaxBytesPerSecond = 64_000 }, cancellationToken: Token);
-        await EventuallyAsync(() => manager.Find(job.Id)?.Progress.Transferred > 0, "it transfers");
-        await manager.PauseAsync(job.Id, Token);
-        await UntilAsync(manager, job.Id, JobState.Paused);
-        Assert.False(manager.Find(job.Id)!.Progress.ContentComplete);
+        var transfer = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), limits: new TransferLimits { MaxBytesPerSecond = 64_000 }, cancellationToken: Token);
+        await EventuallyAsync(() => manager.Find(transfer.Id)?.Progress.Transferred > 0, "it transfers");
+        await manager.PauseAsync(transfer.Id, Token);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Paused);
+        Assert.False(manager.Find(transfer.Id)!.Progress.ContentComplete);
 
-        await manager.SetJobLimitsAsync(job.Id, JobLimits.None, Token);
-        await manager.ResumeAsync(job.Id, Token);
-        await UntilAsync(manager, job.Id, JobState.Completed);
+        await manager.SetTransferLimitsAsync(transfer.Id, TransferLimits.None, Token);
+        await manager.ResumeAsync(transfer.Id, Token);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Completed);
         var saved = Path.Combine(Downloads, Swarm.FileName);
         Assert.Equal(Swarm.Content, await File.ReadAllBytesAsync(saved, Token));
 
-        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        await manager.RemoveAsync(transfer.Id, deleteData: true, Token);
         Assert.False(File.Exists(saved));
         Assert.Empty(Directory.GetFiles(Path.Combine(EngineDirectory, "torrents")));
     }
 
     [Fact]
-    public async Task A_torrent_file_downloaded_over_http_continues_as_a_torrent_and_both_jobs_stay()
+    public async Task A_torrent_file_downloaded_over_http_continues_as_a_torrent_and_both_transfers_stay()
     {
         Swarm = await Swarm.StartAsync(Temp);
         var locations = new StorageLocations();
@@ -470,19 +470,19 @@ public sealed class BitTorrentPluginTests : TorrentTests
         naqelOptions.SourceResolvers.Add(new HttpSourceResolver(HttpTransport.Default, describe: false));
         naqelOptions.TargetResolvers.Add(locations);
         var torrents = new BitTorrentEngine(new BitTorrentOptions { SeedRatio = 0, Port = 0, Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory);
-        await using var manager = new JobManager(new JobManagerOptions { Locations = locations, Store = Store, Engines = { torrents, new NaqelEngine(naqelOptions) } });
+        await using var manager = new TransferManager(new TransferManagerOptions { Locations = locations, Store = Store, Engines = { torrents, new NaqelEngine(naqelOptions) } });
         await manager.StartAsync(Token);
 
         var download = await manager.AddAsync(Swarm.TorrentLink, new Uri("location://downloads/"), cancellationToken: Token);
         Assert.Equal(NaqelEngine.EngineName, download.Engine);
-        await UntilAsync(manager, download.Id, JobState.Completed);
-        await EventuallyAsync(() => manager.Jobs.Count == 2, "the torrent file continued as a torrent");
-        var torrent = manager.Jobs.Single(job => job.Id != download.Id);
+        await UntilAsync(manager, download.Id, TransferStatus.Completed);
+        await EventuallyAsync(() => manager.Transfers.Count == 2, "the torrent file continued as a torrent");
+        var torrent = manager.Transfers.Single(transfer => transfer.Id != download.Id);
         Assert.Equal((BitTorrentEngine.EngineName, new Uri($"location://downloads/{Swarm.FileName}.torrent")), (torrent.Engine, torrent.Reference));
-        await UntilAsync(manager, torrent.Id, JobState.Completed);
+        await UntilAsync(manager, torrent.Id, TransferStatus.Completed);
 
         Assert.Equal(Swarm.Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FileName), Token));
-        // Nothing is taken away: the torrent file stays, and both jobs say how they're linked
+        // Nothing is taken away: the torrent file stays, and both transfers say how they're linked
         Assert.True(File.Exists(Path.Combine(Downloads, Swarm.FileName + ".torrent")));
         await EventuallyAsync(() => manager.Find(download.Id)!.ContinuedAs.Count > 0, "the download says what it continued as");
         Assert.Equal([torrent.Id], manager.Find(download.Id)!.ContinuedAs);
@@ -503,7 +503,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Assert.Equal([Fact.NumberOf("size", "Size", FactKind.Bytes, 112 * 1024), Fact.NumberOf("files", "Files", FactKind.Count, 3)], view.Facts);
         var files = Assert.IsType<ItemsBlock>(Assert.Single(view.Blocks));
         Assert.Equal(("files", "Files"), (files.Key, files.Title));
-        Assert.Contains(engine.JobSettings, setting => setting.Key == files.Key && setting is { Kind: SettingKind.Choice, Multiple: true, Choices.Count: 0 });
+        Assert.Contains(engine.TransferSettings, setting => setting.Key == files.Key && setting is { Kind: SettingKind.Choice, Multiple: true, Choices.Count: 0 });
         // Folders first, then files, each by name; a file is chosen as its place in the torrent
         Assert.Equal([("disc", 96 * 1024L), ("cover.jpg", 16 * 1024L)], files.Items.Select(item => (item.Title, (long)item.Facts.Single().Number!.Value)));
         var disc = files.Items[0];
@@ -529,8 +529,8 @@ public sealed class BitTorrentPluginTests : TorrentTests
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }, locations, localFiles: false);
         await manager.StartAsync(Token);
 
-        var job = await manager.AddAsync(new Uri("location://cloud/torrents/film.torrent"), new Uri("location://downloads/"), cancellationToken: Token);
-        await UntilAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri("location://cloud/torrents/film.torrent"), new Uri("location://downloads/"), cancellationToken: Token);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Completed);
 
         Assert.True(File.Exists(Path.Combine(Downloads, Swarm.FileName)));
         var refused = await Assert.ThrowsAsync<TransferException>(() =>
@@ -544,10 +544,10 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Swarm = await Swarm.StartAsync(Temp, Album);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files("1,2"), cancellationToken: Token);
-        await UntilAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files("1,2"), cancellationToken: Token);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Completed);
 
-        var done = manager.Find(job.Id)!;
+        var done = manager.Find(transfer.Id)!;
         Assert.Equal(["disc/two.bin", "cover.jpg"], done.Progress.Files.Select(file => file.Path));
         Assert.Equal((48 * 1024L, (long?)(48 * 1024)), (done.Progress.Transferred, done.Progress.Total));
         Assert.True(done.Progress.ContentComplete);
@@ -565,10 +565,10 @@ public sealed class BitTorrentPluginTests : TorrentTests
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
 
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files(files), cancellationToken: Token);
-        await UntilAsync(manager, job.Id, JobState.Failed);
+        var transfer = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files(files), cancellationToken: Token);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Failed);
 
-        Assert.Equal(message, manager.Find(job.Id)!.Error!.Message);
+        Assert.Equal(message, manager.Find(transfer.Id)!.Error!.Message);
         Assert.Empty(Directory.GetFiles(Path.Combine(EngineDirectory, "torrents")));
     }
 
@@ -583,10 +583,10 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Assert.Equal(Swarm.FolderName, view.Title);
         Assert.Equal(["disc", "cover.jpg"], Assert.IsType<ItemsBlock>(Assert.Single(view.Blocks)).Items.Select(item => item.Title));
 
-        var job = await manager.AddAsync(Swarm.MagnetLink, new Uri("location://downloads/"), resolverSettings: Files("0"), cancellationToken: Token);
-        await UntilAsync(manager, job.Id, JobState.Completed);
-        Assert.Equal(["disc/one.bin"], manager.Find(job.Id)!.Progress.Files.Select(file => file.Path));
-        Assert.Equal(Swarm.FolderName, manager.Find(job.Id)!.Title);
+        var transfer = await manager.AddAsync(Swarm.MagnetLink, new Uri("location://downloads/"), resolverSettings: Files("0"), cancellationToken: Token);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Completed);
+        Assert.Equal(["disc/one.bin"], manager.Find(transfer.Id)!.Progress.Files.Select(file => file.Path));
+        Assert.Equal(Swarm.FolderName, manager.Find(transfer.Id)!.Title);
         Assert.Equal(Swarm.Files[0].Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FolderName, "disc", "one.bin"), Token));
         // What the peer sent is kept as a torrent file, to continue with after a restart
         Assert.Single(Directory.GetFiles(Path.Combine(EngineDirectory, "torrents")));
@@ -603,11 +603,11 @@ public sealed class BitTorrentPluginTests : TorrentTests
         await using (var manager = Manager(options, placement: rules))
         {
             await manager.StartAsync(Token);
-            var job = await manager.AddAsync(magnet ? Swarm.MagnetLink : new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files("0,2"),
-                with: job => job with { ByRules = true }, cancellationToken: Token);
-            await UntilAsync(manager, job.Id, JobState.Completed);
+            var transfer = await manager.AddAsync(magnet ? Swarm.MagnetLink : new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files("0,2"),
+                with: transfer => transfer with { ByRules = true }, cancellationToken: Token);
+            await UntilAsync(manager, transfer.Id, TransferStatus.Completed);
 
-            Assert.Equal(new Uri("location://downloads/of/album/"), manager.Find(job.Id)!.Destination);
+            Assert.Equal(new Uri("location://downloads/of/album/"), manager.Find(transfer.Id)!.Destination);
             Assert.Equal(["one.bin", "cover.jpg"], Assert.Single(rules.Asked).Files.Select(file => file.Name));
         }
         var folder = Path.Combine(Downloads, "of", Swarm.FolderName);
@@ -617,20 +617,20 @@ public sealed class BitTorrentPluginTests : TorrentTests
         // After a restart it's still there, and is deleted there
         await using var again = Manager(options, placement: rules);
         await again.StartAsync(Token);
-        await again.RemoveAsync(Assert.Single(again.Jobs).Id, deleteData: true, Token);
+        await again.RemoveAsync(Assert.Single(again.Transfers).Id, deleteData: true, Token);
         Assert.False(File.Exists(Path.Combine(folder, Swarm.FolderName, "disc", "one.bin")));
         Assert.Single(rules.Asked);
     }
 
     // The rules, with one that says a torrent goes into a folder of its name
-    private sealed class ByTitle : IJobPlacement
+    private sealed class ByTitle : ITransferPlacement
     {
-        public List<JobContent> Asked { get; } = [];
+        public List<TransferContent> Asked { get; } = [];
 
-        public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content)
+        public Uri? Place(TransferInfo transfer, ITransferEngine engine, TransferContent content)
         {
             Asked.Add(content);
-            return new Uri(job.Destination, $"of/{content.Values["title"]}/");
+            return new Uri(transfer.Destination, $"of/{content.Values["title"]}/");
         }
     }
 
@@ -648,8 +648,8 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Assert.Equal((NoticeTone.Warning, "notices.noMetadata"), (notice.Tone, notice.Key));
 
         // A transfer of it is called so too, until the torrent is known
-        var job = await manager.AddAsync(magnet, new Uri("location://downloads/"), cancellationToken: Token);
-        await EventuallyAsync(() => manager.Find(job.Id)?.Title == "film", "it's called what its link says");
+        var transfer = await manager.AddAsync(magnet, new Uri("location://downloads/"), cancellationToken: Token);
+        await EventuallyAsync(() => manager.Find(transfer.Id)?.Title == "film", "it's called what its link says");
     }
 
     [Fact]
@@ -658,13 +658,13 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Swarm = await Swarm.StartAsync(Temp);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 1 });
         await manager.StartAsync(Token);
-        Assert.True(manager.Engines.Single().Capabilities.JobViews);
+        Assert.True(manager.Engines.Single().Capabilities.TransferViews);
         // Slow, so the seed is still connected while it downloads: two seeds part, having nothing to trade
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), limits: new JobLimits { MaxBytesPerSecond = 64_000 }, cancellationToken: Token);
-        await EventuallyAsync(() => manager.Find(job.Id)?.Progress.Transferred > 0, "it transfers");
+        var transfer = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), limits: new TransferLimits { MaxBytesPerSecond = 64_000 }, cancellationToken: Token);
+        await EventuallyAsync(() => manager.Find(transfer.Id)?.Progress.Transferred > 0, "it transfers");
 
         // Added with a torrent file, it has a magnet link to give, with its trackers
-        var link = Assert.Single(Assert.Single(await manager.GetLinksAsync(job.Id, Token)).Links);
+        var link = Assert.Single(Assert.Single(await manager.GetLinksAsync(transfer.Id, Token)).Links);
         Assert.False(link.IsDirect);
         Assert.True(MonoTorrent.MagnetLink.TryParse(link.Link.OriginalString, out var magnet));
         Assert.Equal(Swarm.FileName, magnet.Name);
@@ -672,7 +672,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
 
         // The seed it downloads from, whose address the tracker gave, once it has said what it has, and the tracker,
         // which works
-        var view = (await manager.GetViewAsync(job.Id, Token))!;
+        var view = (await manager.GetViewAsync(transfer.Id, Token))!;
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(60));
@@ -680,7 +680,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
                 || Table(view, "trackers").Rows.Single().Cells[1].Text != "Working")
             {
                 await Task.Delay(100, timeout.Token);
-                view = (await manager.GetViewAsync(job.Id, Token))!;
+                view = (await manager.GetViewAsync(transfer.Id, Token))!;
             }
         }
         Assert.Equal(["peers", "trackers", "torrent"], view.Blocks.Cast<GroupBlock>().Select(group => group.Key));
@@ -697,17 +697,17 @@ public sealed class BitTorrentPluginTests : TorrentTests
         Assert.Equal(Swarm.Announce.ToString(), tracker.Cells[0].Text);
 
         // The torrent's own facts once it's all here, one of each kind its catalogs word
-        await manager.SetJobLimitsAsync(job.Id, JobLimits.None, Token);
-        await UntilAsync(manager, job.Id, JobState.Seeding);
-        view = (await manager.GetViewAsync(job.Id, Token))!;
+        await manager.SetTransferLimitsAsync(transfer.Id, TransferLimits.None, Token);
+        await UntilAsync(manager, transfer.Id, TransferStatus.Seeding);
+        view = (await manager.GetViewAsync(transfer.Id, Token))!;
         var facts = Assert.IsType<FactsBlock>(Assert.Single(((GroupBlock)view.Blocks[2]).Blocks)).Facts.ToDictionary(fact => fact.Key);
         Assert.Equal(Swarm.InfoHash, facts["infoHash"].Text);
         Assert.Equal((64.0, 16.0 * 1024, 1.0), (facts["pieces"].Number, facts["pieceSize"].Number, facts["has"].Number));
         Assert.All(facts.Keys, key => Assert.Contains(key, Facts.Select(known => known.Key)));
 
         // Removed, it has none
-        await manager.RemoveAsync(job.Id, cancellationToken: Token);
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => manager.GetViewAsync(job.Id, Token));
+        await manager.RemoveAsync(transfer.Id, cancellationToken: Token);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => manager.GetViewAsync(transfer.Id, Token));
     }
 
     private static TableBlock Table(PluginView view, string key) =>

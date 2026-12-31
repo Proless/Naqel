@@ -1,8 +1,8 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref } from 'vue'
-import { wasCutOff, type JobInfo } from '../api/client'
+import { wasCutOff, type TransferInfo } from '../api/client'
 import { t } from '../i18n'
-import { signInLink } from '../lib/jobs'
+import { signInLink } from '../lib/transfers'
 import { messageOf } from '../lib/errors'
 import { useAccounts, websites, type AccountInfo } from '../stores/accounts'
 import { usePrompts } from '../stores/prompts'
@@ -20,7 +20,7 @@ export function useSignIn() {
   const running = ref(new Set<string>())
 
   /** The prompt a sign-in to a service waits for a response to: its plugin's that's for no transfer */
-  const promptOf = (service: string) => prompts.waiting.find((prompt) => prompt.request.jobId === null && prompt.pluginId === accounts.pluginOf(service))
+  const promptOf = (service: string) => prompts.waiting.find((prompt) => prompt.request.transferId === null && prompt.pluginId === accounts.pluginOf(service))
 
   /** What to say of an account signed in to: of one of a website, the site */
   const signedInTo = (service: string, account: AccountInfo) =>
@@ -63,10 +63,10 @@ export function useSignIn() {
     signingIn: computed<ReadonlySet<string>>(() => new Set([...running.value].filter((service) => !promptOf(service)))),
     signIn,
     /** The service to sign in to for a transfer that failed for want of an account: its resolver's, a website only for a link to one */
-    serviceFor(job: JobInfo | null): string | null {
-      const link = job && signInLink(job)
+    serviceFor(transfer: TransferInfo | null): string | null {
+      const link = transfer && signInLink(transfer)
       if (!link) return null
-      const service = job.error?.side === 'Target' ? websites : resolvers.serviceOf(job.resolver)
+      const service = transfer.error?.side === 'Target' ? websites : resolvers.serviceOf(transfer.resolver)
       return service === websites && !/^https?:/i.test(link) ? null : service
     },
   }

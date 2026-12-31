@@ -25,7 +25,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ choose: [folder: string, location: string] }>()
 const locations = useLocations()
-const transfers = useTransfers()
+const store = useTransfers()
 const { t } = useI18n()
 
 const place = ref(props.location)
@@ -40,7 +40,7 @@ watch(open, (isOpen) => {
 
 const places = computed(() => locations.all.filter((location) => location.available).map((location) => ({ label: location.title, value: location.name, icon: iconOf(location) })))
 const refused = (folder: string) => props.refuse?.(folder, place.value) ?? null
-const recent = computed(() => (open.value ? recentFolders(transfers.all, place.value).filter((folder) => refused(folder) === null) : []))
+const recent = computed(() => (open.value ? recentFolders(store.all, place.value).filter((folder) => refused(folder) === null) : []))
 const added = computed(() => cleanFolder(name.value))
 const withAdded = () => [path.value, added.value].filter(Boolean).join('/')
 function add(): void {

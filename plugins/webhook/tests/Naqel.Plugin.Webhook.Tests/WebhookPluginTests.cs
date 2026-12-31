@@ -156,7 +156,7 @@ public sealed class WebhookPluginTests : IDisposable
     {
         _naqel.Add("Home Assistant", ("url", "http://hooks.example.com/naqel?secret=1"));
 
-        await Notifier().OnEventAsync(Failed() with { Job = Failed().Job with { Id = "3f2a9c1e5b7d4e8a9c0b1d2e3f4a5b6c", Engine = "naqel" } }, Token);
+        await Notifier().OnEventAsync(Failed() with { Transfer = Failed().Transfer with { Id = "3f2a9c1e5b7d4e8a9c0b1d2e3f4a5b6c", Engine = "naqel" } }, Token);
 
         var request = Assert.Single(_services.Requests);
         Assert.Equal((HttpMethod.Post, "http://hooks.example.com/naqel?secret=1"), (request.Method, request.Uri.AbsoluteUri));
@@ -200,10 +200,10 @@ public sealed class WebhookPluginTests : IDisposable
         var notifier = Notifier();
 
         await notifier.OnEventAsync(Completed(), Token);
-        await notifier.OnEventAsync(Completed() with { Job = Job() with { Progress = new JobSnapshot { Files = [new JobFile("a/one.txt", "one.txt", 1, 1, true)] } } }, Token);
-        await notifier.OnEventAsync(Completed() with { Job = Job() with { Reference = new Uri("https://example.com/") } }, Token);
-        await notifier.OnEventAsync(Completed() with { Job = Job() with { Reference = new Uri("location://downloads/folder/") } }, Token);
-        await notifier.OnEventAsync(Completed() with { Job = Job() with { GivenTitle = "A song" } }, Token);
+        await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { Progress = new TransferSnapshot { Files = [new TransferFile("a/one.txt", "one.txt", 1, 1, true)] } } }, Token);
+        await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { Reference = new Uri("https://example.com/") } }, Token);
+        await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { Reference = new Uri("location://downloads/folder/") } }, Token);
+        await notifier.OnEventAsync(Completed() with { Transfer = Transfer() with { GivenTitle = "A song" } }, Token);
 
         Assert.Equal(["Große Datei.iso", "one.txt", "example.com", "folder", "A song"], _services.Requests.Select(request => request.Body.GetProperty("transfer").GetProperty("name").GetString()));
         Assert.All(_services.Requests, request => Assert.Equal(JsonValueKind.Null, request.Body.GetProperty("transfer").GetProperty("error").ValueKind));

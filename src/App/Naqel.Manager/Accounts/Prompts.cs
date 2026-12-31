@@ -7,7 +7,7 @@ namespace Naqel.Manager;
 /// dialog as soon as <see cref="Opened"/> is raised, the server lists <see cref="Pending"/> until the user comes.
 /// </summary>
 /// <remarks>
-/// A job with an open prompt awaits the response until the user gives it. Prompts live in memory: after a restart, a job
+/// A transfer with an open prompt awaits the response until the user gives it. Prompts live in memory: after a restart, a transfer
 /// prompts again when it gets to that point again.
 /// </remarks>
 public sealed class Prompts
@@ -15,13 +15,13 @@ public sealed class Prompts
     private readonly Lock _lock = new();
     private readonly List<OpenPrompt> _open = [];
     private readonly TimeProvider _time;
-    private readonly Action<string>? _jobChanged;
+    private readonly Action<string>? _transferChanged;
 
-    internal Prompts(TimeProvider time, Action<string>? jobChanged)
+    internal Prompts(TimeProvider time, Action<string>? transferChanged)
     {
         _time = time;
-        _jobChanged = jobChanged;
-        General = new UserPrompt(this, jobId: null, service: null);
+        _transferChanged = transferChanged;
+        General = new UserPrompt(this, transferId: null, service: null);
     }
 
     /// <summary>
@@ -54,12 +54,12 @@ public sealed class Prompts
     }
 
     /// <summary>
-    /// Prompts the user about the job <paramref name="jobId"/>, which awaits the response until the user gives it.
+    /// Prompts the user about the transfer <paramref name="transferId"/>, which awaits the response until the user gives it.
     /// </summary>
-    public IUserPrompt For(string jobId)
+    public IUserPrompt For(string transferId)
     {
-        ArgumentNullException.ThrowIfNull(jobId);
-        return new UserPrompt(this, jobId, service: null);
+        ArgumentNullException.ThrowIfNull(transferId);
+        return new UserPrompt(this, transferId, service: null);
     }
 
     /// <summary>
@@ -68,7 +68,7 @@ public sealed class Prompts
     public IUserPrompt About(string service)
     {
         ArgumentNullException.ThrowIfNull(service);
-        return new UserPrompt(this, jobId: null, service);
+        return new UserPrompt(this, transferId: null, service);
     }
 
     /// <summary>
@@ -81,20 +81,20 @@ public sealed class Prompts
         return Close(id, open => open.Response.TrySetResult(response));
     }
 
-    internal int CountFor(string jobId)
+    internal int CountFor(string transferId)
     {
         lock (_lock)
         {
-            return _open.Count(open => open.Pending.Request.JobId == jobId);
+            return _open.Count(open => open.Pending.Request.TransferId == transferId);
         }
     }
 
     /// <summary>
-    /// Closes the prompts about a job, such as when it's removed.
+    /// Closes the prompts about a transfer, such as when it's removed.
     /// </summary>
-    internal void CancelFor(string jobId)
+    internal void CancelFor(string transferId)
     {
-        foreach (var prompt in Pending.Where(pending => pending.Request.JobId == jobId))
+        foreach (var prompt in Pending.Where(pending => pending.Request.TransferId == transferId))
         {
             Close(prompt.Id, open => open.Response.TrySetCanceled());
         }
@@ -114,9 +114,9 @@ public sealed class Prompts
             _open.Add(open);
         }
         Opened?.Invoke(open.Pending);
-        if (request.JobId != null)
+        if (request.TransferId != null)
         {
-            _jobChanged?.Invoke(request.JobId);
+            _transferChanged?.Invoke(request.TransferId);
         }
 
         using (cancellationToken.Register(() => Close(open.Pending.Id, closed => closed.Response.TrySetCanceled(cancellationToken))))
@@ -139,9 +139,9 @@ public sealed class Prompts
         }
         complete(open);
         Closed?.Invoke(open.Pending);
-        if (open.Pending.Request.JobId is { } jobId)
+        if (open.Pending.Request.TransferId is { } transferId)
         {
-            _jobChanged?.Invoke(jobId);
+            _transferChanged?.Invoke(transferId);
         }
         return true;
     }
@@ -153,10 +153,10 @@ public sealed class Prompts
         public TaskCompletionSource<PromptResponse> Response { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    // Prompts on behalf of one job, or of none
-    private sealed class UserPrompt(Prompts prompts, string? jobId, string? service) : IUserPrompt
+    // Prompts on behalf of one transfer, or of none
+    private sealed class UserPrompt(Prompts prompts, string? transferId, string? service) : IUserPrompt
     {
         public Task<PromptResponse> PromptAsync(PromptRequest request, CancellationToken cancellationToken) =>
-            prompts.PromptAsync(jobId == null ? request : request with { JobId = jobId }, service, cancellationToken);
+            prompts.PromptAsync(transferId == null ? request : request with { TransferId = transferId }, service, cancellationToken);
     }
 }

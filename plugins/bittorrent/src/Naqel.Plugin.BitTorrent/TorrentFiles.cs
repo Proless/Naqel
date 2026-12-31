@@ -5,21 +5,21 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
-/// A torrent's files, to choose from before it's added: what it holds as a view, and the files a job chose, by their
+/// A torrent's files, to choose from before it's added: what it holds as a view, and the files a transfer chose, by their
 /// places in the torrent, from 0.
 /// </summary>
 internal static class TorrentFiles
 {
-    /// <summary>The setting a job's chosen files are kept as: their places in the torrent, separated by commas.</summary>
+    /// <summary>The setting a transfer's chosen files are kept as: their places in the torrent, separated by commas.</summary>
     public const string Setting = "files";
 
     /// <summary>What a torrent holds: its name, size and how many files, and its files to choose from where it has several.</summary>
-    public static PluginView ViewOf(Torrent torrent, IReadOnlyList<SettingDefinition> jobSettings)
+    public static PluginView ViewOf(Torrent torrent, IReadOnlyList<SettingDefinition> transferSettings)
     {
         List<ViewBlock> blocks = [];
         if (torrent.Files.Count > 1)
         {
-            var files = jobSettings.Single(setting => setting.Key == Setting);
+            var files = transferSettings.Single(setting => setting.Key == Setting);
             blocks.Add(new ItemsBlock(Setting, files.Title, TreeOf(torrent.Files)));
         }
         return new PluginView
@@ -35,7 +35,7 @@ internal static class TorrentFiles
     }
 
     /// <summary>What a torrent holds, of the files chosen where some are, for the user's rules for where it goes.</summary>
-    public static JobContent ContentOf(Torrent torrent, IReadOnlySet<int>? chosen) => new()
+    public static TransferContent ContentOf(Torrent torrent, IReadOnlySet<int>? chosen) => new()
     {
         Files = [.. torrent.Files.Where((_, place) => chosen?.Contains(place) != false).Select(file => new ContentFile(Path.GetFileName(file.Path.ToString().Replace('\\', '/')), file.Length))],
         Values = new Dictionary<string, string> { ["title"] = torrent.Name }
@@ -64,7 +64,7 @@ internal static class TorrentFiles
         return chosen.Count > 0 ? chosen : throw new ArgumentException("No files selected");
     }
 
-    /// <summary>The places of the files a job chose, or <c>null</c> for all, as where none of those it chose is there.</summary>
+    /// <summary>The places of the files a transfer chose, or <c>null</c> for all, as where none of those it chose is there.</summary>
     public static IReadOnlySet<int>? ChosenOrAll(IReadOnlyDictionary<string, string> settings, int count)
     {
         try

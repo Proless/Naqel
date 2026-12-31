@@ -178,7 +178,7 @@ describe('the catalogs', () => {
   it("name nothing to fill in where a plugin's settings are worded, which are never given any: a {name} to show is quoted", () => {
     const found = pluginCatalogs.flatMap((path) =>
       [...flatten(JSON.parse(readFileSync(path, 'utf8')) as Catalog)]
-        .filter(([key, message]) => /^(settings|jobSettings|entryKinds|storageKinds)\./.test(key) && argumentsOf(message).length > 0)
+        .filter(([key, message]) => /^(settings|transferSettings|entryKinds|storageKinds)\./.test(key) && argumentsOf(message).length > 0)
         .map(([key]) => `${relative(repository, path)}: ${key}`),
     )
     expect(found).toEqual([])

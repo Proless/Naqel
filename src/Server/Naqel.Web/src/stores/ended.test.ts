@@ -1,12 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { JobInfo, JobState } from '../api/client'
-import type { JobEventKind, NaqelEvent } from '../api/events'
+import type { TransferInfo, TransferStatus } from '../api/client'
+import type { TransferEventKind, NaqelEvent } from '../api/events'
 import { useEnded } from './ended'
 
-const job = (id: string, state: JobState) => ({ id, state }) as JobInfo
-const event = (kind: JobEventKind, id: string, state: JobState): NaqelEvent => ({ type: 'job', time: '', kind, job: job(id, state) })
-const ids = (jobs: JobInfo[]) => jobs.map(({ id }) => id)
+const transfer = (id: string, state: TransferStatus) => ({ id, state }) as TransferInfo
+const event = (kind: TransferEventKind, id: string, state: TransferStatus): NaqelEvent => ({ type: 'transfer', time: '', kind, transfer: transfer(id, state) })
+const ids = (transfers: TransferInfo[]) => transfers.map(({ id }) => id)
 
 describe('the transfers that ended, for the notices', () => {
   beforeEach(() => setActivePinia(createPinia()))
@@ -39,7 +39,7 @@ describe('the transfers that ended, for the notices', () => {
     const ended = useEnded()
     for (const id of ['a', 'b', 'c']) ended.take(event('Failed', id, 'Failed'))
 
-    ended.reset([job('a', 'Transferring'), job('b', 'Failed')])
+    ended.reset([transfer('a', 'Transferring'), transfer('b', 'Failed')])
 
     expect(ids(ended.failed)).toEqual(['b'])
   })

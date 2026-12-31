@@ -35,15 +35,15 @@ public sealed class PluginGuardTests
     [Fact]
     public async Task A_link_goes_to_the_engine_that_takes_it_though_another_throws_when_asked()
     {
-        var broken = new FakeEngine("broken", "good") { Handles = _ => Broken<bool>(), Hosts = _ => Broken<JobHost?>() };
-        var good = new FakeEngine("good", "good") { Hosts = _ => Broken<JobHost?>() };
-        await using var manager = new JobManager(new JobManagerOptions { Engines = { broken, good } });
+        var broken = new FakeEngine("broken", "good") { Handles = _ => Broken<bool>(), Hosts = _ => Broken<TransferHost?>() };
+        var good = new FakeEngine("good", "good") { Hosts = _ => Broken<TransferHost?>() };
+        await using var manager = new TransferManager(new TransferManagerOptions { Engines = { broken, good } });
         await manager.StartAsync(Token);
 
-        var job = await manager.AddAsync(new Uri("good://host/a"), Downloads, cancellationToken: Token);
+        var transfer = await manager.AddAsync(new Uri("good://host/a"), Downloads, cancellationToken: Token);
 
-        Assert.Equal("good", job.Engine);
-        await EventuallyAsync(() => good.Jobs.Count == 1, () => $"the job started, but it's {manager.Find(job.Id)?.State}");
+        Assert.Equal("good", transfer.Engine);
+        await EventuallyAsync(() => good.Transfers.Count == 1, () => $"the transfer started, but it's {manager.Find(transfer.Id)?.State}");
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class PluginGuardTests
     [Fact]
     public void A_resolver_that_throws_whether_it_takes_links_by_itself_takes_none_by_itself()
     {
-        var resolver = new JobResolver(new FakeEngine(), new TransferResolver("broken", "Broken") { Sources = new OneFile(), HandlesAutomatically = _ => Broken<bool>() });
+        var resolver = new CatalogResolver(new FakeEngine(), new TransferResolver("broken", "Broken") { Sources = new OneFile(), HandlesAutomatically = _ => Broken<bool>() });
 
         Assert.True(resolver.CanHandle(new Uri("one:file")));
         Assert.False(resolver.HandlesAutomatically(new Uri("one:file")));
@@ -91,7 +91,7 @@ public sealed class PluginGuardTests
         var stuck = new StuckObserver();
         var hanging = new HangingEngine();
         var good = new FakeEngine();
-        await using var manager = new JobManager(new JobManagerOptions { Engines = { hanging, good }, TimeProvider = time });
+        await using var manager = new TransferManager(new TransferManagerOptions { Engines = { hanging, good }, TimeProvider = time });
         await manager.StartAsync(Token);
         await manager.AddObserverAsync(stuck, Token);
         await manager.AddAsync(new Uri("fake://host/a"), Downloads, cancellationToken: Token);
@@ -107,31 +107,31 @@ public sealed class PluginGuardTests
         Assert.False(engineGone.IsCompleted);
         await EventuallyAsync(() =>
         {
-            time.Advance(JobManager.UnloadsWithin);
+            time.Advance(TransferManager.UnloadsWithin);
             return observerGone.IsCompletedSuccessfully && engineGone.IsCompletedSuccessfully;
         }, () => $"both were left behind, but the observer is {observerGone.Status} and the engine {engineGone.Status}");
         await EventuallyAsync(() => stuck.WasTold, () => "the observer was told to stop");
     }
 
     [Fact]
-    public async Task An_engine_that_never_takes_back_its_jobs_is_waited_for_once_as_naqel_starts()
+    public async Task An_engine_that_never_takes_back_its_transfers_is_waited_for_once_as_naqel_starts()
     {
-        var store = new MemoryJobStore();
-        await using (var before = new JobManager(new JobManagerOptions { Store = store, Engines = { new FakeEngine("slow", "slow"), new FakeEngine() } }))
+        var store = new MemoryTransferStore();
+        await using (var before = new TransferManager(new TransferManagerOptions { Store = store, Engines = { new FakeEngine("slow", "slow"), new FakeEngine() } }))
         {
             await before.StartAsync(Token);
             foreach (var link in new[] { "slow://host/a", "slow://host/b", "fake://host/c" })
             {
-                var job = await before.AddAsync(new Uri(link), Downloads, cancellationToken: Token);
-                await EventuallyAsync(() => before.Find(job.Id)?.State == JobState.Preparing, () => $"{link} started");
+                var transfer = await before.AddAsync(new Uri(link), Downloads, cancellationToken: Token);
+                await EventuallyAsync(() => before.Find(transfer.Id)?.State == TransferStatus.Preparing, () => $"{link} started");
             }
         }
         var time = new ManualTime();
-        var hanging = new FakeEngine("slow", "slow") { Attaching = new TaskCompletionSource<IEngineJob?>().Task };
-        await using var manager = new JobManager(new JobManagerOptions { Store = store, Engines = { hanging, new FakeEngine() }, TimeProvider = time });
+        var hanging = new FakeEngine("slow", "slow") { Attaching = new TaskCompletionSource<IEngineTransfer?>().Task };
+        await using var manager = new TransferManager(new TransferManagerOptions { Store = store, Engines = { hanging, new FakeEngine() }, TimeProvider = time });
 
         var starting = manager.StartAsync(Token);
-        await EventuallyAsync(() => hanging.Attaches == 1, () => "it was asked for a job");
+        await EventuallyAsync(() => hanging.Attaches == 1, () => "it was asked for a transfer");
         await EventuallyAsync(() =>
         {
             time.Advance(TimeSpan.FromMinutes(1));
@@ -140,8 +140,8 @@ public sealed class PluginGuardTests
         await starting;
 
         Assert.Equal(1, hanging.Attaches);
-        Assert.Equal([JobState.Failed, JobState.Failed], manager.Jobs.Where(job => job.Engine == "slow").Select(job => job.State));
-        Assert.NotEqual(JobState.Failed, manager.Jobs.Single(job => job.Engine != "slow").State);
+        Assert.Equal([TransferStatus.Failed, TransferStatus.Failed], manager.Transfers.Where(transfer => transfer.Engine == "slow").Select(transfer => transfer.State));
+        Assert.NotEqual(TransferStatus.Failed, manager.Transfers.Single(transfer => transfer.Engine != "slow").State);
     }
 
     private sealed class BrokenResolver : ISourceResolver
@@ -155,7 +155,7 @@ public sealed class PluginGuardTests
     {
         public bool CanResolve(Uri reference) => reference.Scheme == "one";
 
-        public JobHost? HostOf(Uri reference) => Broken<JobHost?>();
+        public TransferHost? HostOf(Uri reference) => Broken<TransferHost?>();
 
         public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
         {
@@ -164,7 +164,7 @@ public sealed class PluginGuardTests
         }
     }
 
-    private sealed class StuckObserver : IJobObserver
+    private sealed class StuckObserver : ITransferObserver
     {
         private readonly TaskCompletionSource _began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private CancellationToken _told;
@@ -173,7 +173,7 @@ public sealed class PluginGuardTests
 
         public bool WasTold => _told.IsCancellationRequested;
 
-        public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
+        public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken)
         {
             _told = cancellationToken;
             _began.TrySetResult();
@@ -195,9 +195,9 @@ public sealed class PluginGuardTests
 
         public Task StartAsync(IEngineHost host, CancellationToken cancellationToken) => Task.CompletedTask;
 
-        public Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken) => Broken<Task<IEngineJob>>();
+        public Task<IEngineTransfer> AddAsync(TransferRequest request, CancellationToken cancellationToken) => Broken<Task<IEngineTransfer>>();
 
-        public Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) => Task.FromResult<IEngineJob?>(null);
+        public Task<IEngineTransfer?> AttachAsync(TransferRequest request, string engineTransferId, CancellationToken cancellationToken) => Task.FromResult<IEngineTransfer?>(null);
 
         public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
 

@@ -8,13 +8,13 @@ namespace Naqel.Plugin.Ntfy;
 /// Publishes a notification to each topic that wants it, as JSON to the topic's server, so its title and message may
 /// be in any language, which ntfy's headers can't carry: the topic is the URL's last part.
 /// </summary>
-public sealed class NtfyNotifier(HttpClient client, IPluginEntries topics, IPluginLocalizer localizer) : IJobObserver
+public sealed class NtfyNotifier(HttpClient client, IPluginEntries topics, IPluginLocalizer localizer) : ITransferObserver
 {
     /// <inheritdoc />
     /// <exception cref="HttpRequestException">One or more topics couldn't be reached or didn't take it; the others got
     /// it</exception>
-    public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken) =>
-        TransferNotification.SendToEachAsync(jobEvent, topics.OfKind(NtfyPlugin.Kind), localizer, Service,
+    public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken) =>
+        TransferNotification.SendToEachAsync(transferEvent, topics.OfKind(NtfyPlugin.Kind), localizer, Service,
             (topic, notification, cancellation) => PublishAsync(topic.GetValue, Service(topic), notification.Title, notification.Message, notification.Completed, cancellation),
             cancellationToken);
 

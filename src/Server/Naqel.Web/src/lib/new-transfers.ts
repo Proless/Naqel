@@ -1,9 +1,9 @@
 import type { NaqelErrorCode } from '../api/client'
 import type { DeviceEntry } from './device-files'
 import { iconOf, type PickedItem } from './files'
-import { isMagnet, jobName } from './format'
+import { isMagnet, transferName } from './format'
 import { mayBePage } from './inspections'
-import type { Added, NewTransfer } from './jobs'
+import type { Added, NewTransfer } from './transfers'
 
 /** Something in New to transfer: a link, or a file or folder picked in a location or on the computer. */
 export interface NewItem {
@@ -46,7 +46,7 @@ export function notAdded(planned: readonly { item: NewItem; transfers: readonly 
 /** What an item is called: a file's name, or what a link ends in, or names itself, as a magnet link does. */
 export function nameOf(item: NewItem): string {
   if (item.file) return item.file.name
-  return jobName({ reference: item.reference, progress: { files: [] } as never })
+  return transferName({ reference: item.reference, progress: { files: [] } as never })
 }
 
 /** An item's icon: for what a file is, by its name, or a link's where it isn't one to a file. */

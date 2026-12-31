@@ -30,7 +30,7 @@ Choose the first that can show the fault: the further down the table, the slower
 
 - **It has been seen failing.** Put the fault in, watch the test fail, and take the fault out again. A test that has never failed proves nothing.
 - **It checks what the user or the caller gets,** not how the code gets there, so it survives a refactoring.
-- **Its name says what's true:** `A_queued_job_can_be_paused_and_never_starts_until_resumed`.
+- **Its name says what's true:** `A_queued_transfer_can_be_paused_and_never_starts_until_resumed`.
 - **It needs nothing from outside:** no internet, no accounts, nothing left from another test. Services are fakes in the test's own process.
 - **It never waits for a fixed time.** It waits for a condition, with a limit, and says what it found when the limit is reached.
 - **It lets the system choose its ports,** and keeps its files in a temporary folder of its own.

@@ -42,8 +42,8 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
 
     /// <inheritdoc />
     /// <remarks>Whatever the file host, the content comes from Real-Debrid.</remarks>
-    public JobHost? HostOf(Uri reference) =>
-        new("real-debrid.com") { MaxActiveJobs = RealDebridPlugin.AtOnceOf(settings.GetValue(RealDebridPlugin.AtOnceSetting)) };
+    public TransferHost? HostOf(Uri reference) =>
+        new("real-debrid.com") { MaxActiveTransfers = RealDebridPlugin.AtOnceOf(settings.GetValue(RealDebridPlugin.AtOnceSetting)) };
 
     /// <inheritdoc />
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -62,7 +62,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
             }
             yield break;
         }
-        var jobId = context.Get<JobContext>()?.JobId;
+        var transferId = context.Get<TransferContext>()?.TransferId;
         var kind = hosters.KindOf(reference);
         var links = kind switch
         {
@@ -78,7 +78,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
                 throw new TransferException(texts.Of("empty"), TransferErrorKind.NotFound, side: TransferSide.Source);
             }
             var file = await CheckAsync(reference, cancellationToken).ConfigureAwait(false);
-            yield return new ResolvedSource(SourceOf(reference, file, jobId), "", InfoOf(file));
+            yield return new ResolvedSource(SourceOf(reference, file, transferId), "", InfoOf(file));
             yield break;
         }
 
@@ -92,7 +92,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
                 // One that couldn't be checked goes by its link, until it's fetched and says its name, or why it can't be
                 var known = SafeName(file?.Name);
                 var name = Unique(known ?? NameOf(link), taken);
-                yield return new ResolvedSource(SourceOf(link, file, jobId), RelativePath.Combine(folder, name), known == null ? null : InfoOf(file)! with { Name = name })
+                yield return new ResolvedSource(SourceOf(link, file, transferId), RelativePath.Combine(folder, name), known == null ? null : InfoOf(file)! with { Name = name })
                 {
                     NameIsPlaceholder = known == null,
                     Link = hosters.KindOf(link) == LinkKind.None ? null : link
@@ -101,11 +101,11 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
         }
     }
 
-    // A torrent's files, by their places in it; for a job, only those chosen are fetched, by Real-Debrid too
+    // A torrent's files, by their places in it; for a transfer, only those chosen are fetched, by Real-Debrid too
     private async Task<IEnumerable<ResolvedSource>> TorrentAsync(Uri reference, ResolveContext context, CancellationToken cancellationToken)
     {
         var reader = context.Get<ILinkReader>();
-        if (context.Get<JobContext>()?.JobId is not { } jobId)
+        if (context.Get<TransferContext>()?.TransferId is not { } transferId)
         {
             var found = await torrents.LookAsync(reference, reader, cancellationToken).ConfigureAwait(false);
             var places = PlacesOf(found);
@@ -117,10 +117,10 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
             return places.Select((file, i) => new ResolvedSource(new TorrentSource(found, file.File, () => torrents.NotYet(found)), file.Path, file.Info) { Link = separate ? found.Links[i] : null });
         }
 
-        // The files chosen are those the job keeps when they come out of here
+        // The files chosen are those the transfer keeps when they come out of here
         bool IsChosen((TorrentFile File, string Path, SourceInfo Info) file) =>
             context.Filter?.Invoke(new ResolvedSource(NoSource.Instance, file.Path, file.Info)) != false;
-        var torrent = await torrents.OfJobAsync(jobId, reference, reader, info =>
+        var torrent = await torrents.OfTransferAsync(transferId, reference, reader, info =>
         {
             var chosen = PlacesOf(info).Where(IsChosen).Select(file => file.File.Id).ToList();
             return chosen.Count == info.Files.Count || chosen.Count == 0 ? null : chosen;
@@ -128,21 +128,21 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
         var files = PlacesOf(torrent).Where(file => file.File.IsSelected).ToList();
         if (!Torrents.IsReady(torrent))
         {
-            // Shown already, with their sizes; reading the first says how far Real-Debrid is, and the job waits
+            // Shown already, with their sizes; reading the first says how far Real-Debrid is, and the transfer waits
             return files.Select(file => new ResolvedSource(new TorrentSource(torrent, file.File, () => torrents.NotYet(torrent)), file.Path, file.Info));
         }
         if (torrent.Links.Count == files.Count)
         {
-            return files.Select((file, i) => new ResolvedSource(SourceOf(torrent, file.File, torrent.Links[i], jobId), file.Path, file.Info));
+            return files.Select((file, i) => new ResolvedSource(SourceOf(torrent, file.File, torrent.Links[i], transferId), file.Path, file.Info));
         }
         // Many small files can come packed in fewer: each of those is where one of its files would be, under its own name
         return torrent.Links.Count > 0 && torrent.Links.Count < files.Count
-            ? torrent.Links.Select((link, i) => new ResolvedSource(SourceOf(link, null, jobId), files[i].Path) { NameIsPlaceholder = true })
+            ? torrent.Links.Select((link, i) => new ResolvedSource(SourceOf(link, null, transferId), files[i].Path) { NameIsPlaceholder = true })
             : throw new TransferException(texts.Of("torrentFailed"), TransferErrorKind.Protocol, side: TransferSide.Source);
     }
 
-    private TorrentSource SourceOf(TorrentInfo torrent, TorrentFile file, Uri link, string jobId) =>
-        new(torrent, file, SourceOf(link, null, jobId), () => torrents.ForgetAsync(jobId, CancellationToken.None));
+    private TorrentSource SourceOf(TorrentInfo torrent, TorrentFile file, Uri link, string transferId) =>
+        new(torrent, file, SourceOf(link, null, transferId), () => torrents.ForgetAsync(transferId, CancellationToken.None));
 
     // Each file of a torrent with where it goes: one alone by its name, and several in a folder of the torrent's name
     private static List<(TorrentFile File, string Path, SourceInfo Info)> PlacesOf(TorrentInfo torrent)
@@ -186,7 +186,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
         }
     }
 
-    // One file that's gone doesn't keep the others from being listed; the job says so when it's its turn
+    // One file that's gone doesn't keep the others from being listed; the transfer says so when it's its turn
     private async Task<CheckedFile?> CheckInFolderAsync(Uri link, CancellationToken cancellationToken)
     {
         try
@@ -201,8 +201,8 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
 
     private bool Remote => settings.GetBoolean(RealDebridPlugin.RemoteSetting) ?? false;
 
-    private HosterSource SourceOf(Uri link, CheckedFile? file, string? jobId) =>
-        new(link, file, api, downloads, () => Remote, jobId == null ? null : ready => handedOut.Add(jobId, ready));
+    private HosterSource SourceOf(Uri link, CheckedFile? file, string? transferId) =>
+        new(link, file, api, downloads, () => Remote, transferId == null ? null : ready => handedOut.Add(transferId, ready));
 
     private static SourceInfo? InfoOf(CheckedFile? file) => file == null ? null : new SourceInfo { Name = file.Name, Length = file.Length };
 

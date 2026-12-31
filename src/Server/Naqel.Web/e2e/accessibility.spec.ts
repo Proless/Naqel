@@ -1,7 +1,7 @@
 import axe from 'axe-core'
 import { expect, test, type Page } from '@playwright/test'
 import { accountPage, answerAccountPage } from './account-page'
-import { galleryJobs, speeds } from './jobs'
+import { galleryTransfers, speeds } from './transfers'
 import { servers, settled } from './servers'
 
 // Every page and each kind of dialog keeps to what axe can check of WCAG 2.2, levels A and AA, and to its best
@@ -30,7 +30,7 @@ const prompt = {
     key: 'prompts.quality',
     title: 'Which quality?',
     arguments: {},
-    jobId: null,
+    transferId: null,
     view: { ...video.view, blocks: [...video.view.blocks, { type: 'fields', fields: [field('code', 'Code', { required: true })] }, { type: 'actions', actions: [{ key: 'download', title: 'Download', kind: 'Primary', url: null }] }] },
   },
 }
@@ -42,7 +42,7 @@ const files = [
 const trash = [{ id: 't', name: 'old.txt', path: 'notes/old.txt', isFolder: false, deleted: new Date().toISOString(), size: 900 }]
 
 // What a page is opened with and does first; within is the part to look at, where the rest of the page is hidden for now
-type Screen = { url: string; jobs?: unknown[]; prompts?: unknown[]; signedOut?: boolean; noPlugins?: boolean; accountPage?: boolean; open?: (page: Page) => Promise<void>; within?: string; phoneOnly?: boolean; everyLook?: boolean }
+type Screen = { url: string; transfers?: unknown[]; prompts?: unknown[]; signedOut?: boolean; noPlugins?: boolean; accountPage?: boolean; open?: (page: Page) => Promise<void>; within?: string; phoneOnly?: boolean; everyLook?: boolean }
 const button = (name: string) => (page: Page) => page.getByRole('main').getByRole('button', { name, exact: true }).first().click()
 const screens: Record<string, Screen> = {
   'the transfers': { url: '/transfers', everyLook: true },
@@ -73,9 +73,9 @@ async function problems(page: Page, within?: string): Promise<string[]> {
 
 for (const [name, screen] of Object.entries(screens)) {
   test(`${name}: nothing axe finds, in light and dark, wide and on a phone`, async ({ page }) => {
-    await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: screen.jobs ?? galleryJobs() }))
-    await page.route('**/api/v1/jobs/speed', (route) => route.fulfill({ json: speeds() }))
-    await page.route('**/api/v1/jobs/inspect', (route) => route.fulfill({ json: (route.request().postDataJSON() as { reference: string }).reference.includes('video') ? video : { resolver: 'naqel', view: null } }))
+    await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: screen.transfers ?? galleryTransfers() }))
+    await page.route('**/api/v1/transfers/speed', (route) => route.fulfill({ json: speeds() }))
+    await page.route('**/api/v1/transfers/inspect', (route) => route.fulfill({ json: (route.request().postDataJSON() as { reference: string }).reference.includes('video') ? video : { resolver: 'naqel', view: null } }))
     await page.route('**/api/v1/locations/downloads/items*', (route) => route.fulfill({ json: files }))
     await page.route('**/api/v1/locations/downloads/trash', (route) => route.fulfill({ json: trash }))
     await page.route('**/api/v1/prompts', (route) => route.fulfill({ json: screen.prompts ?? [] }))

@@ -67,8 +67,8 @@ public sealed class PluginSet
     /// <summary>The engines plugins brought, which go before Naqel's own.</summary>
     public IReadOnlyList<ITransferEngine> Engines { get; }
 
-    /// <summary>The observers of the jobs' events.</summary>
-    public IReadOnlyList<IJobObserver> Observers { get; }
+    /// <summary>The observers of the transfers' events.</summary>
+    public IReadOnlyList<ITransferObserver> Observers { get; }
 
     /// <summary>The ways to sign in to services.</summary>
     public IReadOnlyList<IAccountProvider> AccountProviders { get; }
@@ -102,9 +102,9 @@ public sealed class PluginSet
 
     /// <summary>
     /// Gives the manager the plugins' engines, observers and account providers. The engines go before
-    /// the ones the options have, such as Naqel's own, so they're offered new jobs first.
+    /// the ones the options have, such as Naqel's own, so they're offered new transfers first.
     /// </summary>
-    public void ApplyTo(JobManagerOptions options)
+    public void ApplyTo(TransferManagerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         for (var i = Engines.Count - 1; i >= 0; i--)
@@ -170,7 +170,7 @@ public sealed class PluginSet
             Registrations.EngineList.Add(engine);
         }
 
-        public void AddObserver(IJobObserver observer)
+        public void AddObserver(ITransferObserver observer)
         {
             ArgumentNullException.ThrowIfNull(observer);
             Registrations.ObserverList.Add(observer);
@@ -260,7 +260,7 @@ public sealed class PluginRegistrations
 
     internal List<ITransferEngine> EngineList { get; } = [];
 
-    internal List<IJobObserver> ObserverList { get; } = [];
+    internal List<ITransferObserver> ObserverList { get; } = [];
 
     internal List<IAccountProvider> ProviderList { get; } = [];
 
@@ -286,7 +286,7 @@ public sealed class PluginRegistrations
     public IReadOnlyList<ITransferEngine> Engines => EngineList;
 
     /// <summary>Its observers.</summary>
-    public IReadOnlyList<IJobObserver> Observers => ObserverList;
+    public IReadOnlyList<ITransferObserver> Observers => ObserverList;
 
     /// <summary>Its account providers.</summary>
     public IReadOnlyList<IAccountProvider> AccountProviders => ProviderList;

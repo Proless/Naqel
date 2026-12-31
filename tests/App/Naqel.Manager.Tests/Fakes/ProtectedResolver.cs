@@ -3,7 +3,7 @@ using Naqel.Plugins;
 namespace Naqel.Manager.Tests.Fakes;
 
 /// <summary>
-/// Resolves <c>protected:name</c> links, which need a password: it asks the user for it through the job's context, like
+/// Resolves <c>protected:name</c> links, which need a password: it asks the user for it through the transfer's context, like
 /// a file host's plugin for a protected link.
 /// </summary>
 public sealed class ProtectedResolver(string password) : ISourceResolver
@@ -21,9 +21,9 @@ public sealed class ProtectedResolver(string password) : ISourceResolver
 
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var job = context.Get<JobContext>() ?? throw new InvalidOperationException("Resolved outside a job");
+        var transfer = context.Get<TransferContext>() ?? throw new InvalidOperationException("Resolved outside a transfer");
         Interlocked.Increment(ref _asked);
-        var response = await job.Prompt.PromptAsync(new PromptRequest("prompts.password", "This link needs a password", new PluginView
+        var response = await transfer.Prompt.PromptAsync(new PromptRequest("prompts.password", "This link needs a password", new PluginView
         {
             Title = reference.AbsolutePath,
             Blocks =

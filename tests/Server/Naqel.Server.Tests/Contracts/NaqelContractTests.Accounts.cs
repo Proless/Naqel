@@ -24,15 +24,15 @@ public sealed partial class NaqelContractTests
         await using var events = new EventRecorder(naqel);
         await FolderAsync(naqel, "downloads", Downloads);
 
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("protected:secret.bin")) { Destination = ToDownloads }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("protected:secret.bin")) { Destination = ToDownloads }, Token);
 
-        var opened = await events.WaitForAsync<PromptOpened>(e => e.Prompt.Request.JobId == job.Id, "the prompt opened");
+        var opened = await events.WaitForAsync<PromptOpened>(e => e.Prompt.Request.TransferId == transfer.Id, "the prompt opened");
         // Its view, with a field for the password and a button to respond with
         var view = opened.Prompt.Request.View;
         Assert.Equal(("prompts.password", "secret.bin"), (opened.Prompt.Request.Key, view.Title));
         Assert.Equal(SettingKind.Secret, Assert.Single(Assert.IsType<FieldsBlock>(view.Blocks[0]).Fields).Kind);
         Assert.Equal([opened.Prompt.Id], (await naqel.Prompts.ListAsync(Token)).Select(prompt => prompt.Id));
-        await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.State == JobState.AwaitingResponse, "the job awaits the response");
+        await Eventually.Async(() => naqel.Transfers.GetAsync(transfer.Id, Token).Result.State == TransferStatus.AwaitingResponse, "the transfer awaits the response");
 
         // Only a button it has is a response
         var wrong = await Assert.ThrowsAsync<NaqelException>(() => naqel.Prompts.RespondAsync(opened.Prompt.Id, new PromptResponse("close"), Token));
@@ -41,7 +41,7 @@ public sealed partial class NaqelContractTests
         await naqel.Prompts.RespondAsync(opened.Prompt.Id, ProtectedResolver.Response("open sesame"), Token);
 
         await events.WaitForAsync<PromptClosed>(e => e.PromptId == opened.Prompt.Id, "the prompt closed");
-        await CompletedAsync(naqel, job.Id);
+        await CompletedAsync(naqel, transfer.Id);
         Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(Downloads, "secret.bin")));
         Assert.Empty(await naqel.Prompts.ListAsync(Token));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Prompts.RespondAsync(opened.Prompt.Id, ProtectedResolver.Response("again"), Token)));
@@ -54,8 +54,8 @@ public sealed partial class NaqelContractTests
         var naqel = await StartAsync();
         await using var events = new EventRecorder(naqel);
         await FolderAsync(naqel, "downloads", Downloads);
-        var running = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:whoami")) { Destination = ToDownloads }, Token);
-        await Eventually.Async(() => naqel.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "nobody.txt" }], "the job runs without an account");
+        var running = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("greeting:whoami")) { Destination = ToDownloads }, Token);
+        await Eventually.Async(() => naqel.Transfers.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "nobody.txt" }], "the transfer runs without an account");
         Assert.Equal([new ServiceInfo("websites", "Websites"), new ServiceInfo("cloud", "Cloud") { PluginId = "Naqel.TestPlugin" }], await naqel.Accounts.ListServicesAsync(Token));
 
         var signingIn = naqel.Accounts.SignInAsync("cloud", cancellationToken: Token);
@@ -73,9 +73,9 @@ public sealed partial class NaqelContractTests
 
         var again = await StartAsync();
         Assert.Equal([account], await again.Accounts.ListAsync(Token));
-        // A job that goes on as Naqel starts has the accounts its plugin needs
-        await Eventually.Async(() => again.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "alice.txt" }], "the job runs with the account");
-        await again.Jobs.PauseAsync(running.Id, Token);
+        // A transfer that goes on as Naqel starts has the accounts its plugin needs
+        await Eventually.Async(() => again.Transfers.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "alice.txt" }], "the transfer runs with the account");
+        await again.Transfers.PauseAsync(running.Id, Token);
         await again.Accounts.SignOutAsync("cloud", "alice", Token);
         Assert.Empty(await again.Accounts.ListAsync(Token));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => again.Accounts.SignOutAsync("cloud", "alice", Token)));
@@ -88,11 +88,11 @@ public sealed partial class NaqelContractTests
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
         var link = new Uri("https://files.site.test/a.txt");
-        async Task<JobInfo> FailsAsync(INaqel on, string name)
+        async Task<TransferInfo> FailsAsync(INaqel on, string name)
         {
-            var job = await on.Jobs.AddAsync(new AddJobRequest(new Uri(link, name)) { Destination = ToDownloads }, Token);
-            await Eventually.Async(() => on.Jobs.GetAsync(job.Id, Token).Result.State == JobState.Failed, "it failed");
-            return await on.Jobs.GetAsync(job.Id, Token);
+            var transfer = await on.Transfers.AddAsync(new AddTransferRequest(new Uri(link, name)) { Destination = ToDownloads }, Token);
+            await Eventually.Async(() => on.Transfers.GetAsync(transfer.Id, Token).Result.State == TransferStatus.Failed, "it failed");
+            return await on.Transfers.GetAsync(transfer.Id, Token);
         }
 
         var failed = await FailsAsync(naqel, "a.txt");
@@ -105,14 +105,14 @@ public sealed partial class NaqelContractTests
         Assert.Equal((null, "files.site.test"), (asked.PluginId, asked.Request.View.Blocks.OfType<FieldsBlock>().Single().Fields[0].Default));
         await naqel.Prompts.RespondAsync(asked.Id, new PromptResponse("signIn") { Values = new Dictionary<string, string> { ["site"] = "site.test", ["method"] = "cookies", ["cookies"] = "SID=secret-1" } }, Token);
         Assert.Equal(new AccountInfo("websites", "site.test", "site.test"), await signingIn);
-        await naqel.Jobs.ResumeAsync(failed.Id, Token);
+        await naqel.Transfers.ResumeAsync(failed.Id, Token);
         await CompletedAsync(naqel, failed.Id);
         Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(Downloads, "a.txt"), Token));
         Assert.DoesNotContain(await DatabaseColumnAsync("SELECT Value FROM Secrets"), value => value.Contains("secret-1", StringComparison.Ordinal));
         await StopAsync(naqel);
 
         var again = await StartAsync();
-        await CompletedAsync(again, (await again.Jobs.AddAsync(new AddJobRequest(new Uri(link, "b.txt")) { Destination = ToDownloads }, Token)).Id);
+        await CompletedAsync(again, (await again.Transfers.AddAsync(new AddTransferRequest(new Uri(link, "b.txt")) { Destination = ToDownloads }, Token)).Id);
         await again.Accounts.SignOutAsync("websites", "site.test", Token);
         Assert.Equal(TransferErrorKind.Unauthorized, (await FailsAsync(again, "c.txt")).Error!.Kind);
     }
@@ -133,10 +133,10 @@ public sealed partial class NaqelContractTests
         await using var events = new EventRecorder(naqel);
         var link = new Uri("members:clip?token=a b");
 
-        var needed = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(link), Token));
+        var needed = await Assert.ThrowsAsync<NaqelException>(() => naqel.Transfers.InspectAsync(new InspectLinkRequest(link), Token));
         Assert.Equal((NaqelErrorCode.SignInNeeded, "For members only", "cloud"), (needed.Code, needed.Message, needed.Service));
         // One whose plugin signs in to nothing has nowhere to send the user
-        var nowhere = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("nobody:clip")), Token));
+        var nowhere = await Assert.ThrowsAsync<NaqelException>(() => naqel.Transfers.InspectAsync(new InspectLinkRequest(new Uri("nobody:clip")), Token));
         Assert.Equal((NaqelErrorCode.Failed, null), (nowhere.Code, nowhere.Service));
 
         foreach (var reference in new[] { link, null })

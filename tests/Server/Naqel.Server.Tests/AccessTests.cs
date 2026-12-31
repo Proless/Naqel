@@ -57,7 +57,7 @@ public sealed class AccessTests : IAsyncLifetime
         return response.StatusCode;
     }
 
-    private static Task<HttpStatusCode> JobsAsync(HttpClient api) => StatusAsync(api.GetAsync(new Uri("jobs", UriKind.Relative), Token));
+    private static Task<HttpStatusCode> TransfersAsync(HttpClient api) => StatusAsync(api.GetAsync(new Uri("transfers", UriKind.Relative), Token));
 
     private static Task<HttpStatusCode> SignInAsync(HttpClient api, string password) => StatusAsync(api.PostAsync("auth/sign-in", new { password }));
 
@@ -74,7 +74,7 @@ public sealed class AccessTests : IAsyncLifetime
         Assert.False(access.GetProperty("passwordSet").GetBoolean());
         Assert.False(access.TryGetProperty("passwordFromConfiguration", out _));
         Assert.True(access.GetProperty("allowed").GetBoolean());
-        Assert.Equal(HttpStatusCode.OK, await JobsAsync(api));
+        Assert.Equal(HttpStatusCode.OK, await TransfersAsync(api));
     }
 
     [Fact]
@@ -89,8 +89,8 @@ public sealed class AccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, null, "first password"));
 
         // The one who set it stays signed in; anyone else is turned away, but can still learn how to sign in
-        Assert.Equal(HttpStatusCode.OK, await JobsAsync(owner));
-        using (var refused = await other.GetAsync(new Uri("jobs", UriKind.Relative), Token))
+        Assert.Equal(HttpStatusCode.OK, await TransfersAsync(owner));
+        using (var refused = await other.GetAsync(new Uri("transfers", UriKind.Relative), Token))
         {
             Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
             Assert.Equal("Bearer", refused.Headers.WwwAuthenticate.ToString());
@@ -103,22 +103,22 @@ public sealed class AccessTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(other, "wrong password"));
         Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(other, "first password"));
-        Assert.Equal(HttpStatusCode.OK, await JobsAsync(other));
+        Assert.Equal(HttpStatusCode.OK, await TransfersAsync(other));
 
         // Changing it needs the current one, and ends every other sign-in; a weak one is taken as any other
         Assert.Equal(HttpStatusCode.BadRequest, await SetPasswordAsync(owner, "not it", "2"));
         Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, "first password", "2"));
-        Assert.Equal(HttpStatusCode.OK, await JobsAsync(owner));
-        Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(other));
+        Assert.Equal(HttpStatusCode.OK, await TransfersAsync(owner));
+        Assert.Equal(HttpStatusCode.Unauthorized, await TransfersAsync(other));
         Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(other, "first password"));
 
         Assert.Equal(HttpStatusCode.NoContent, await StatusAsync(owner.PostAsync(new Uri("auth/sign-out", UriKind.Relative), null, Token)));
-        Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(owner));
+        Assert.Equal(HttpStatusCode.Unauthorized, await TransfersAsync(owner));
 
         // Removing it opens the server again
         Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(owner, "2"));
         Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, "2", null));
-        Assert.Equal(HttpStatusCode.OK, await JobsAsync(other));
+        Assert.Equal(HttpStatusCode.OK, await TransfersAsync(other));
     }
 
     [Fact]
@@ -158,9 +158,9 @@ public sealed class AccessTests : IAsyncLifetime
         {
             await using var events = client.SubscribeAsync(Token).GetAsyncEnumerator(Token);
             var moving = events.MoveNextAsync();
-            await client.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 2 }, Token);
+            await client.Settings.SetAsync(new NaqelSettings { MaxActiveTransfers = 2 }, Token);
             Assert.True(await moving.AsTask().WaitAsync(TimeSpan.FromSeconds(10), Token));
-            Assert.Equal(2, Assert.IsType<SettingsChanged>(events.Current).Settings.MaxActiveJobs);
+            Assert.Equal(2, Assert.IsType<SettingsChanged>(events.Current).Settings.MaxActiveTransfers);
         }
 
         // A browser can't send a header to the events, so they also take the key as access_token
@@ -171,7 +171,7 @@ public sealed class AccessTests : IAsyncLifetime
         foreach (var wrong in new string?[] { null, ServerAccess.KeyPrefix + "nope" })
         {
             await using var refused = Client(server, wrong);
-            Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => refused.Jobs.ListAsync(Token))).Code);
+            Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => refused.Transfers.ListAsync(Token))).Code);
             var error = await Assert.ThrowsAsync<NaqelException>(async () =>
             {
                 await foreach (var _ in refused.SubscribeAsync(Token))
@@ -184,7 +184,7 @@ public sealed class AccessTests : IAsyncLifetime
         var id = (await owner.GetAsync<List<JsonElement>>("auth/keys")).Single().GetProperty("id").GetString();
         Assert.Equal(HttpStatusCode.NoContent, await StatusAsync(owner.DeleteAsync(new Uri($"auth/keys/{id}", UriKind.Relative), Token)));
         await using var removed = Client(server, key);
-        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => removed.Jobs.ListAsync(Token))).Code);
+        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => removed.Transfers.ListAsync(Token))).Code);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class AccessTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.Redirect, opened.StatusCode);
             Assert.Equal("/", opened.Headers.Location?.OriginalString);
         }
-        Assert.Equal(HttpStatusCode.OK, await StatusAsync(window.GetAsync(new Uri("api/v1/jobs", UriKind.Relative), Token)));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(window.GetAsync(new Uri("api/v1/transfers", UriKind.Relative), Token)));
         using var stranger = server.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(stranger.GetAsync(link, Token)));
 
@@ -222,7 +222,7 @@ public sealed class AccessTests : IAsyncLifetime
 
         // Forgetting the server removes its key there too
         await app.RemoveApiKeyAsync(key.Id, Token);
-        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => app.Jobs.ListAsync(Token))).Code);
+        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => app.Transfers.ListAsync(Token))).Code);
     }
 
     [Fact]
@@ -296,14 +296,14 @@ public sealed class AccessTests : IAsyncLifetime
         Assert.DoesNotContain(key, stored, StringComparison.Ordinal);
 
         var again = Start();
-        Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(again.Api()));
+        Assert.Equal(HttpStatusCode.Unauthorized, await TransfersAsync(again.Api()));
         await using (var client = Client(again, key))
         {
-            Assert.NotNull(await client.Jobs.ListAsync(Token));
+            Assert.NotNull(await client.Transfers.ListAsync(Token));
         }
         var withCookie = again.Api();
         withCookie.DefaultRequestHeaders.Add("Cookie", cookie);
-        Assert.Equal(HttpStatusCode.OK, await JobsAsync(withCookie));
+        Assert.Equal(HttpStatusCode.OK, await TransfersAsync(withCookie));
     }
 
     [Fact]
@@ -317,7 +317,7 @@ public sealed class AccessTests : IAsyncLifetime
         }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, await SignInAsync(api, ConfiguredPassword));
-        Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(api));
+        Assert.Equal(HttpStatusCode.Unauthorized, await TransfersAsync(api));
     }
 
     [Theory]

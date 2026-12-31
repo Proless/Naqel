@@ -7,14 +7,14 @@ using Naqel.Storage;
 namespace Naqel.Manager;
 
 /// <summary>
-/// The storage locations jobs can save to and read from, named by references such as
+/// The storage locations transfers can save to and read from, named by references such as
 /// <c>location://media/movies/</c>. It resolves sources and targets in them, so Naqel's own engine, and anything else
 /// that takes resolvers, can use every location without knowing what storage it is.
 /// </summary>
 /// <remarks>
 /// A location's name is the host of its references, and hosts ignore case, so names are lowercase letters, digits and
-/// hyphens. Locations can be added and removed while jobs run. Every <c>location:</c> reference is this resolver's, so a
-/// job whose location is gone fails with <see cref="TransferErrorKind.NotFound"/>, naming the location, when it next
+/// hyphens. Locations can be added and removed while transfers run. Every <c>location:</c> reference is this resolver's, so a
+/// transfer whose location is gone fails with <see cref="TransferErrorKind.NotFound"/>, naming the location, when it next
 /// resolves it.
 /// </remarks>
 public sealed partial class StorageLocations : ISourceResolver, ITargetResolver, IStorageLocator
@@ -25,14 +25,14 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     public const string Scheme = "location";
 
     /// <summary>
-    /// The folder at a location's top that things the user deleted wait in, to be restored or deleted for good; a job that
+    /// The folder at a location's top that things the user deleted wait in, to be restored or deleted for good; a transfer that
     /// reads the whole location leaves it out.
     /// </summary>
     public const string TrashFolder = ".naqel-trash";
 
     /// <summary>
     /// The folder in one the user gives Naqel to work in, which may be in a location, that everything Naqel works on is in; a
-    /// job that reads the whole location leaves it out too.
+    /// transfer that reads the whole location leaves it out too.
     /// </summary>
     public const string WorkFolder = ".naqel-work";
 
@@ -46,10 +46,10 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
 
     /// <summary>
     /// Says why what holds a location isn't there now, such as a share that isn't mounted, or <c>null</c> where it is;
-    /// asked before a job reads or saves there, anew where <c>fresh</c>, or as it was a moment ago. <c>null</c> to never
+    /// asked before a transfer reads or saves there, anew where <c>fresh</c>, or as it was a moment ago. <c>null</c> to never
     /// ask. It answers soon, whatever the storage does.
     /// </summary>
-    public Func<StorageLocation, bool, CancellationToken, Task<JobError?>>? Missing { get; set; }
+    public Func<StorageLocation, bool, CancellationToken, Task<TransferError?>>? Missing { get; set; }
 
     /// <summary>
     /// The reference for <paramref name="path"/> in the location <paramref name="name"/>, such as
@@ -85,7 +85,7 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     }
 
     /// <summary>
-    /// Adds a location, or replaces the one with its name, at once: jobs that resolved it before go on with the storage
+    /// Adds a location, or replaces the one with its name, at once: transfers that resolved it before go on with the storage
     /// they have, and the next to resolve it get <paramref name="storage"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The name isn't lowercase letters, digits and hyphens</exception>
@@ -165,11 +165,11 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     /// Why what holds the location <paramref name="reference"/> is in isn't there now (<see cref="Missing"/>), or
     /// <c>null</c>, as for anything that isn't in a location.
     /// </summary>
-    internal async Task<JobError?> MissingAsync(Uri reference, bool fresh, CancellationToken cancellationToken) =>
+    internal async Task<TransferError?> MissingAsync(Uri reference, bool fresh, CancellationToken cancellationToken) =>
         Missing is { } missing && EntryOf(reference) is { } entry ? await missing(entry.Location, fresh, cancellationToken).ConfigureAwait(false) : null;
 
     /// <summary>What a transfer fails with where its location's storage is missing.</summary>
-    internal static TransferException Gone(JobError missing, TransferSide side) => new(missing.Message, missing.Kind, isTransient: missing.IsTransient, side: side);
+    internal static TransferException Gone(TransferError missing, TransferSide side) => new(missing.Message, missing.Kind, isTransient: missing.IsTransient, side: side);
 
     /// <summary>
     /// Whether what's at a path in a location is Naqel's own, the trash and what it works on, which isn't shown among the

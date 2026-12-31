@@ -23,7 +23,7 @@ public sealed partial class NaqelContractTests
 
         await StopAsync(naqel);
 
-        Assert.Equal(["started with 0 jobs", "stopped", "disposed"], await File.ReadAllLinesAsync(life, Token));
+        Assert.Equal(["started with 0 transfers", "stopped", "disposed"], await File.ReadAllLinesAsync(life, Token));
     }
 
     [Theory]
@@ -49,9 +49,9 @@ public sealed partial class NaqelContractTests
         await FolderAsync(naqel, "downloads", Downloads);
         Assert.Null((await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Naqel.TestPlugin").LastFault);
 
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("faulty:file")) { Destination = ToDownloads }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("faulty:file")) { Destination = ToDownloads }, Token);
 
-        Assert.Equal("naqel", job.Engine);
+        Assert.Equal("naqel", transfer.Engine);
         var fault = (await naqel.Plugins.ListAsync(Token)).Single(plugin => plugin.Id == "Naqel.TestPlugin").LastFault;
         Assert.Equal(("CanHandle", "It can't say"), (fault?.Doing, fault?.Reason));
     }
@@ -68,8 +68,8 @@ public sealed partial class NaqelContractTests
 
         async Task<string> GreetingAsync(INaqel running, string folder)
         {
-            var job = await running.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:localized")) { Destination = new Uri($"location://downloads/{folder}/") }, Token);
-            await CompletedAsync(running, job.Id);
+            var transfer = await running.Transfers.AddAsync(new AddTransferRequest(new Uri("greeting:localized")) { Destination = new Uri($"location://downloads/{folder}/") }, Token);
+            await CompletedAsync(running, transfer.Id);
             return File.ReadAllText(Path.Combine(Downloads, folder, "localized.txt"));
         }
 
@@ -90,18 +90,18 @@ public sealed partial class NaqelContractTests
         var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.failing", registry => registry.AddObserver(new FailingObserver())));
         await FolderAsync(naqel, "downloads", Downloads);
 
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = ToDownloads }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = ToDownloads }, Token);
 
-        await CompletedAsync(naqel, job.Id);
+        await CompletedAsync(naqel, transfer.Id);
         await Eventually.Async(
-            () => warnings.Messages.Contains($"{typeof(FailingObserver).FullName} failed (OnEventAsync, Completed of transfer {job.Id}), which Naqel goes on without: The service couldn't be reached"),
+            () => warnings.Messages.Contains($"{typeof(FailingObserver).FullName} failed (OnEventAsync, Completed of transfer {transfer.Id}), which Naqel goes on without: The service couldn't be reached"),
             "the observer's failure was a warning");
     }
 
-    private sealed class FailingObserver : IJobObserver
+    private sealed class FailingObserver : ITransferObserver
     {
-        public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken) =>
-            jobEvent.Kind == JobEventKind.Completed ? throw new HttpRequestException("The service couldn't be reached") : Task.CompletedTask;
+        public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken) =>
+            transferEvent.Kind == TransferEventKind.Completed ? throw new HttpRequestException("The service couldn't be reached") : Task.CompletedTask;
     }
 
     // The warnings traced while it lives, from anywhere in the process
@@ -372,12 +372,12 @@ public sealed partial class NaqelContractTests
 
         await naqel.Plugins.InstallAsync("Naqel.TestPlugin", cancellationToken: Token);
         await events.WaitForAsync<EnginesChanged>(_ => true, "the engines changed as the plugin came");
-        // A plugin's engine is offered new jobs before Naqel's own
+        // A plugin's engine is offered new transfers before Naqel's own
         var engines = await naqel.Engines.ListAsync(Token);
         Assert.Equal(
             [("idle-naqel.testplugin", "Idle", "Naqel.TestPlugin"), ("naqel", "Direct", null)],
             engines.Select(engine => (engine.Name, engine.Title, engine.PluginId)));
-        // Its facts come with it, and as they change, next to the jobs' progress
+        // Its facts come with it, and as they change, next to the transfers' progress
         Assert.Equal(["Idle", null], engines[0].Facts.Select(fact => fact.Text));
         var facts = await events.WaitForAsync<EnginesProgressed>(e => e.Engines.Any(engine => engine.Name == "idle-naqel.testplugin"), "the engine's facts were told");
         Assert.Equal(engines[0].Facts, Assert.Single(facts.Engines).Facts);
@@ -396,18 +396,18 @@ public sealed partial class NaqelContractTests
         var naqel = await StartAsync();
         await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
         await FolderAsync(naqel, "downloads", Downloads);
-        var greeting = new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads };
+        var greeting = new AddTransferRequest(new Uri("greeting:world")) { Destination = ToDownloads };
 
         await naqel.Plugins.InstallAsync("Naqel.TestPlugin", cancellationToken: Token);
-        var job = await naqel.Jobs.AddAsync(greeting, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(greeting, Token);
+        await CompletedAsync(naqel, transfer.Id);
         await naqel.Plugins.DisableAsync("Naqel.TestPlugin", Token);
-        var whileOff = await CodeOfAsync(() => naqel.Jobs.AddAsync(greeting, Token));
+        var whileOff = await CodeOfAsync(() => naqel.Transfers.AddAsync(greeting, Token));
         await StopAsync(naqel);
         naqel = await StartAsync();
         var afterRestart = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
         await naqel.Plugins.EnableAsync("Naqel.TestPlugin", Token);
-        var again = await naqel.Jobs.AddAsync(greeting, Token);
+        var again = await naqel.Transfers.AddAsync(greeting, Token);
         await CompletedAsync(naqel, again.Id);
 
         Assert.Equal("hello", File.ReadAllText(Path.Combine(Downloads, "world.txt")));
@@ -417,7 +417,7 @@ public sealed partial class NaqelContractTests
     }
 
     [Fact]
-    public async Task A_plugin_a_running_job_uses_cant_be_removed_updated_or_turned_off_until_the_job_stops_running()
+    public async Task A_plugin_a_running_transfer_uses_cant_be_removed_updated_or_turned_off_until_the_transfer_stops_running()
     {
         InstallTestPlugin();
         var feed = Path.Combine(_temp, "feed");
@@ -425,14 +425,14 @@ public sealed partial class NaqelContractTests
         var naqel = await StartAsync();
         await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
         await FolderAsync(naqel, "downloads", Downloads);
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:forever")) { Destination = ToDownloads }, Token);
-        await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.State == JobState.Transferring, "the job transfers");
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("greeting:forever")) { Destination = ToDownloads }, Token);
+        await Eventually.Async(() => naqel.Transfers.GetAsync(transfer.Id, Token).Result.State == TransferStatus.Transferring, "the transfer transfers");
 
         var removing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token));
         var updating = await CodeOfAsync(() => naqel.Plugins.InstallAsync("Naqel.TestPlugin", cancellationToken: Token));
         var disabling = await CodeOfAsync(() => naqel.Plugins.DisableAsync("Naqel.TestPlugin", Token));
         var meanwhile = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
-        await naqel.Jobs.PauseAsync(job.Id, Token);
+        await naqel.Transfers.PauseAsync(transfer.Id, Token);
         await naqel.Plugins.InstallAsync("Naqel.TestPlugin", cancellationToken: Token);
         var updated = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
         await naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token);
@@ -456,8 +456,8 @@ public sealed partial class NaqelContractTests
         await FolderAsync(naqel, "downloads", Downloads);
 
         var first = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => !plugin.BuiltIn);
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
+        await CompletedAsync(naqel, transfer.Id);
         var offered = (await naqel.Plugins.SearchAsync("", Token)).Packages;
         await naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token);
         await StopAsync(naqel);
@@ -488,8 +488,8 @@ public sealed partial class NaqelContractTests
 
         await naqel.Plugins.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["greeting"] = "hi", ["token"] = "t0ken-value" }, Token);
         await events.WaitForAsync<PluginsChanged>(_ => true, "the plugins changed");
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
+        await CompletedAsync(naqel, transfer.Id);
 
         Assert.Equal("hi", File.ReadAllText(Path.Combine(Downloads, "world.txt")));
         var token = Assert.Single(await naqel.Plugins.GetSettingsAsync("Naqel.TestPlugin", Token), setting => setting.Definition.Key == "token");
@@ -571,9 +571,9 @@ public sealed partial class NaqelContractTests
         Assert.Equal(["echo", "deliveries"], await PagesAsync());
 
         // Whoever added them
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
         var shown = await naqel.Plugins.ShowPageAsync(Plugin, "deliveries", new PageRequest(), Token);
-        Assert.Equal([(job.Id, "greeting:world")], Assert.IsType<TableBlock>(Assert.Single(shown.View!.Blocks)).Rows.Select(row => (row.Id, row.Cells[0].Text!)));
+        Assert.Equal([(transfer.Id, "greeting:world")], Assert.IsType<TableBlock>(Assert.Single(shown.View!.Blocks)).Rows.Select(row => (row.Id, row.Cells[0].Text!)));
 
         await naqel.Accounts.SignOutAsync(account.Service, account.Id, Token);
         Assert.Equal(["echo"], await PagesAsync());
@@ -664,8 +664,8 @@ public sealed partial class NaqelContractTests
 
         async Task<string> GreetAsync(INaqel running, string name, string folder)
         {
-            var job = await running.Jobs.AddAsync(new AddJobRequest(new Uri($"greeting:{name}")) { Destination = new Uri($"location://downloads/{folder}/") }, Token);
-            await CompletedAsync(running, job.Id);
+            var transfer = await running.Transfers.AddAsync(new AddTransferRequest(new Uri($"greeting:{name}")) { Destination = new Uri($"location://downloads/{folder}/") }, Token);
+            await CompletedAsync(running, transfer.Id);
             return File.ReadAllText(Path.Combine(Downloads, folder, $"{name}.txt"));
         }
 

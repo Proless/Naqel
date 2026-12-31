@@ -4,41 +4,41 @@ using Naqel.Manager;
 namespace Naqel.Application;
 
 /// <summary>
-/// Where jobs may save to, for a destination the user gives: a job's, the default, or a rule's.
+/// Where transfers may save to, for a destination the user gives: a transfer's, the default, or a rule's.
 /// </summary>
 /// <param name="locations">The storage locations</param>
 /// <param name="plugins">What the plugins bring now, such as where they upload to</param>
-/// <param name="localFiles">Whether jobs save to paths of this computer</param>
+/// <param name="localFiles">Whether transfers save to paths of this computer</param>
 internal sealed class Destinations(StorageLocations locations, Func<PluginSet> plugins, bool localFiles)
 {
     /// <summary>
     /// Refuses a destination nothing can be saved to: a location that isn't there, a local path where Naqel doesn't save to
-    /// local paths, or a link no plugin uploads to; now rather than when a job starts. A server uploads to links as the
+    /// local paths, or a link no plugin uploads to; now rather than when a transfer starts. A server uploads to links as the
     /// desktop app does; only its own files are out of reach, except through its locations.
     /// </summary>
     /// <param name="destination">The destination</param>
-    /// <param name="resolver">The resolver of the job that's to save there, which may upload there itself</param>
+    /// <param name="resolver">The resolver of the transfer that's to save there, which may upload there itself</param>
     /// <exception cref="NaqelException">Nothing can be saved there, saying why</exception>
-    public void Check(Uri destination, JobResolver? resolver = null)
+    public void Check(Uri destination, CatalogResolver? resolver = null)
     {
         if (!destination.IsAbsoluteUri)
         {
-            throw Errors.Invalid("jobs.destinationNotAbsolute", ("destination", destination));
+            throw Errors.Invalid("transfers.destinationNotAbsolute", ("destination", destination));
         }
         if (destination.Scheme == StorageLocations.Scheme)
         {
             if (destination.Host == StoredFiles.Location || !locations.TryLocate(destination, out var storage, out _) || storage is DeviceStorage)
             {
-                throw Errors.Invalid("jobs.noSuchLocation", ("name", destination.Host));
+                throw Errors.Invalid("transfers.noSuchLocation", ("name", destination.Host));
             }
         }
         else if (destination.IsFile && !localFiles)
         {
-            throw Errors.Invalid("jobs.locationsOnly", ("destination", destination));
+            throw Errors.Invalid("transfers.locationsOnly", ("destination", destination));
         }
         else if (resolver?.Added?.Targets?.Takes(destination) != true && !plugins().TargetResolvers.Any(known => known.Takes(destination)))
         {
-            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.nothingUploads", ("destination", destination), ("scheme", destination.Scheme));
+            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "transfers.nothingUploads", ("destination", destination), ("scheme", destination.Scheme));
         }
     }
 

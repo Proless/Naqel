@@ -3,7 +3,7 @@ using Naqel.Plugins;
 namespace Naqel.Contracts;
 
 /// <summary>
-/// The engines that run jobs: Naqel's own, and those plugins bring, in the order they were added.
+/// The engines that run transfers: Naqel's own, and those plugins bring, in the order they were added.
 /// </summary>
 public interface IEngineOperations
 {
@@ -16,11 +16,11 @@ public interface IEngineOperations
 /// <summary>
 /// An engine, as a UI shows it.
 /// </summary>
-/// <param name="Name">Its stable name, which each of its jobs has as <see cref="JobInfo.Engine"/>, such as <c>bittorrent</c></param>
+/// <param name="Name">Its stable name, which each of its transfers has as <see cref="TransferInfo.Engine"/>, such as <c>bittorrent</c></param>
 /// <param name="Title">Its name, to show, such as <c>BitTorrent</c></param>
 public sealed record EngineInfo(string Name, string Title)
 {
-    /// <summary>What it can do with its jobs, such as pausing them or seeding.</summary>
+    /// <summary>What it can do with its transfers, such as pausing them or seeding.</summary>
     public EngineCapabilities Capabilities { get; init; } = new();
 
     /// <summary>The id of the plugin it comes from, or <c>null</c> for Naqel's own.</summary>

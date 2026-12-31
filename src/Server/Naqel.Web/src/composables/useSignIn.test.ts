@@ -8,7 +8,7 @@ import { useSignIn } from './useSignIn'
 const told = vi.hoisted(() => [] as string[])
 vi.mock('@nuxt/ui/composables', () => ({ useToast: () => ({ add: ({ title }: { title: string }) => told.push(title) }) }))
 
-const prompt = (id: string, pluginId: string, jobId: string | null = null) => ({ id, pluginId, request: { jobId } }) as unknown as PromptInfo
+const prompt = (id: string, pluginId: string, transferId: string | null = null) => ({ id, pluginId, request: { transferId } }) as unknown as PromptInfo
 
 describe('signing in to a service', () => {
   // Signing in as the server does it: it ends when the test says so

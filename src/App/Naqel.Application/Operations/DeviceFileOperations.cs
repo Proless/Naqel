@@ -9,20 +9,20 @@ namespace Naqel.Application;
 
 /// <summary>
 /// The files of the user's device: each announced file or folder is a storage location of its own, which is in no list, so
-/// jobs read it, wait for it and go on with it as with any other. Naqel keeps only their names, sizes and dates.
+/// transfers read it, wait for it and go on with it as with any other. Naqel keeps only their names, sizes and dates.
 /// </summary>
 /// <param name="directory">Where those are kept</param>
 /// <param name="locations">Gets their locations</param>
-/// <param name="manager">Has the jobs, once Naqel started</param>
+/// <param name="manager">Has the transfers, once Naqel started</param>
 /// <param name="time">The clock</param>
 /// <param name="stopping">Cancelled when Naqel stops</param>
-internal sealed class DeviceFileOperations(string directory, StorageLocations locations, Func<JobManager> manager, TimeProvider time, CancellationToken stopping)
-    : IDeviceFileOperations, IJobObserver
+internal sealed class DeviceFileOperations(string directory, StorageLocations locations, Func<TransferManager> manager, TimeProvider time, CancellationToken stopping)
+    : IDeviceFileOperations, ITransferObserver
 {
     private const string LocationPrefix = "device-";
     private const int MostFiles = 100_000;
 
-    private static readonly TimeSpan WithoutJob = TimeSpan.FromDays(1);
+    private static readonly TimeSpan WithoutTransfer = TimeSpan.FromDays(1);
     private static readonly TimeSpan LongestAsking = TimeSpan.FromSeconds(25);
 
     private readonly ConcurrentDictionary<string, DeviceStorage> _all = new(StringComparer.Ordinal);
@@ -52,13 +52,13 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
         }
     }
 
-    /// <summary>Forgets those older than a day that no job is for.</summary>
+    /// <summary>Forgets those older than a day that no transfer is for.</summary>
     public void Sweep()
     {
-        var old = _all.Values.Where(files => time.GetUtcNow() - files.AddedAt > WithoutJob).ToList();
+        var old = _all.Values.Where(files => time.GetUtcNow() - files.AddedAt > WithoutTransfer).ToList();
         if (old.Count > 0)
         {
-            var used = manager().Jobs.Select(job => FilesOf(job.Reference)).OfType<DeviceStorage>().ToHashSet();
+            var used = manager().Transfers.Select(transfer => FilesOf(transfer.Reference)).OfType<DeviceStorage>().ToHashSet();
             old.Where(files => !used.Contains(files)).ToList().ForEach(Forget);
         }
     }
@@ -106,7 +106,7 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
         device.BeginAsking();
         files.ForEach(files => files.Device = device);
         _ranges.Ask(request.Sending, device, request.SenderId);
-        // The jobs that waited for them
+        // The transfers that waited for them
         var starting = isBack ? manager().CheckQueueAsync(stopping) : Task.CompletedTask;
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stopping);
         try
@@ -158,13 +158,13 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
         {
             throw Errors.NotFound("deviceFiles.notFound", ("id", id));
         }
-        _ranges.Refuse(id, file, new JobErrorException(DeviceErrors.Changed(files.Files[file].Path), TransferSide.Source));
+        _ranges.Refuse(id, file, new TransferErrorException(DeviceErrors.Changed(files.Files[file].Path), TransferSide.Source));
     }
 
     /// <inheritdoc />
-    public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
+    public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken)
     {
-        if (jobEvent.Kind == JobEventKind.Removed && FilesOf(jobEvent.Job.Reference) is { } files && !manager().Jobs.Any(job => FilesOf(job.Reference) == files))
+        if (transferEvent.Kind == TransferEventKind.Removed && FilesOf(transferEvent.Transfer.Reference) is { } files && !manager().Transfers.Any(transfer => FilesOf(transfer.Reference) == files))
         {
             Forget(files);
         }

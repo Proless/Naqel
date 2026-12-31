@@ -491,7 +491,7 @@ internal sealed class PieceBuffer : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // It goes with the job's folder
+            // It goes with the transfer's folder
         }
     }
 

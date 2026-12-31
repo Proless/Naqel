@@ -1,7 +1,7 @@
 import type { components } from '../api/schema'
 import { isMagnet } from './format'
 
-export type JobFileLinks = components['schemas']['JobFileLinks']
+export type TransferFileLinks = components['schemas']['TransferFileLinks']
 
 /** A link of a transfer: the one it was added with, the content's own, or one that leads there, such as a torrent's magnet link. */
 export interface TransferLink {
@@ -19,7 +19,7 @@ export interface LinkGroup {
  * The links of a transfer to copy, each once: the one it was added with, with those that lead to all of it, and then each file's,
  * or all together where it's one file. A torrent added by its magnet link isn't given another, whatever that one's trackers are.
  */
-export function linksOf(reference: string, files: readonly JobFileLinks[]): LinkGroup[] {
+export function linksOf(reference: string, files: readonly TransferFileLinks[]): LinkGroup[] {
   const seen = new Set([reference])
   const whole: LinkGroup = { name: '', links: [{ link: reference, kind: 'original' }] }
   const groups = [whole]

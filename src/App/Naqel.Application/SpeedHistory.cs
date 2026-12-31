@@ -3,7 +3,7 @@ using Naqel.Contracts;
 namespace Naqel.Application;
 
 /// <summary>
-/// How fast all jobs together went over the last minutes, kept in memory only. It's written with the progress reports, so
+/// How fast all transfers together went over the last minutes, kept in memory only. It's written with the progress reports, so
 /// while nothing moves there's nothing to do.
 /// </summary>
 /// <param name="time">The clock</param>
@@ -31,7 +31,7 @@ internal sealed class SpeedHistory(TimeProvider time)
         }
     }
 
-    /// <summary>Takes in how fast the jobs go now.</summary>
+    /// <summary>Takes in how fast the transfers go now.</summary>
     public void Add(double bytesPerSecond)
     {
         lock (_lock)

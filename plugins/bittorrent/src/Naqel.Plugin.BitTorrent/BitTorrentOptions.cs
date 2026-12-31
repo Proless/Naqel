@@ -27,7 +27,7 @@ public sealed record BitTorrentOptions
     public bool LocalPeerDiscovery { get; init; } = true;
 
     /// <summary>
-    /// The size of the buffer in the job's work folder that a torrent's pieces go through where files are only written from
+    /// The size of the buffer in the transfer's work folder that a torrent's pieces go through where files are only written from
     /// their start to their end, as on a WebDAV server and to a link that's uploaded to, in bytes; each such torrent has one.
     /// </summary>
     public long BufferSize { get; init; } = BitTorrentPlugin.DefaultBufferSize * Megabyte;

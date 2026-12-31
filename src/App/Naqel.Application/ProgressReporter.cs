@@ -5,17 +5,17 @@ using Naqel.Plugins;
 namespace Naqel.Application;
 
 /// <summary>
-/// Publishes, a few times a second, the progress of the jobs that moved since the last time, and the facts of the engines
-/// that changed, such as a speed; and keeps how fast the jobs go together.
+/// Publishes, a few times a second, the progress of the transfers that moved since the last time, and the facts of the engines
+/// that changed, such as a speed; and keeps how fast the transfers go together.
 /// </summary>
-/// <param name="manager">Runs the jobs</param>
+/// <param name="manager">Runs the transfers</param>
 /// <param name="events">Where they're published</param>
 /// <param name="speeds">Where their speed is kept</param>
 /// <param name="time">The clock</param>
 /// <param name="interval">How often</param>
-internal sealed class ProgressReporter(JobManager manager, EventHub events, SpeedHistory speeds, TimeProvider time, TimeSpan interval)
+internal sealed class ProgressReporter(TransferManager manager, EventHub events, SpeedHistory speeds, TimeProvider time, TimeSpan interval)
 {
-    private readonly Dictionary<string, JobSnapshot> _progress = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TransferSnapshot> _progress = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<Fact>> _facts = new(StringComparer.Ordinal);
     private double _speed;
 
@@ -29,7 +29,7 @@ internal sealed class ProgressReporter(JobManager manager, EventHub events, Spee
             {
                 if (TakeProgress() is { Count: > 0 } moved)
                 {
-                    events.Publish(new JobsProgressed { Time = time.GetUtcNow(), Jobs = moved });
+                    events.Publish(new TransfersProgressed { Time = time.GetUtcNow(), Transfers = moved });
                 }
                 if (TakeFacts() is { Count: > 0 } changed)
                 {
@@ -43,30 +43,30 @@ internal sealed class ProgressReporter(JobManager manager, EventHub events, Spee
         }
     }
 
-    // The progress of the jobs that moved since this was last asked
-    private List<JobProgress> TakeProgress()
+    // The progress of the transfers that moved since this was last asked
+    private List<TransferReport> TakeProgress()
     {
-        var jobs = manager.Jobs;
-        var moved = new List<JobProgress>();
+        var transfers = manager.Transfers;
+        var moved = new List<TransferReport>();
         var speed = 0.0;
-        foreach (var job in jobs)
+        foreach (var transfer in transfers)
         {
-            speed += job.State is JobState.Transferring or JobState.Saving ? job.Progress.Rate : 0;
-            if (_progress.TryGetValue(job.Id, out var before) && ReferenceEquals(before, job.Progress))
+            speed += transfer.State is TransferStatus.Transferring or TransferStatus.Saving ? transfer.Progress.Rate : 0;
+            if (_progress.TryGetValue(transfer.Id, out var before) && ReferenceEquals(before, transfer.Progress))
             {
                 continue;
             }
-            _progress[job.Id] = job.Progress;
-            // A job just added has no progress yet; its JobChanged said so
-            if (before != null || !ReferenceEquals(job.Progress, JobSnapshot.Empty))
+            _progress[transfer.Id] = transfer.Progress;
+            // A transfer just added has no progress yet; its TransferChanged said so
+            if (before != null || !ReferenceEquals(transfer.Progress, TransferSnapshot.Empty))
             {
-                moved.Add(new JobProgress(job.Id, job.Progress));
+                moved.Add(new TransferReport(transfer.Id, transfer.Progress));
             }
         }
-        // Every job is in it now, so there are more only where some are gone
-        if (_progress.Count > jobs.Count)
+        // Every transfer is in it now, so there are more only where some are gone
+        if (_progress.Count > transfers.Count)
         {
-            var there = jobs.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+            var there = transfers.Select(transfer => transfer.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var gone in _progress.Keys.Where(id => !there.Contains(id)).ToList())
             {
                 _progress.Remove(gone);

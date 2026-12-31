@@ -8,13 +8,13 @@ import type { components } from './schema'
  * the server on the computer (saveToDevice) and to show them (showTransfers). In a browser, there's no host, and none of this is offered.
  */
 
-/** A folder of the computer the desktop app runs on, as the user picked it, and as jobs save to it. */
+/** A folder of the computer the desktop app runs on, as the user picked it, and as transfers save to it. */
 export interface PickedFolder {
   path: string
   uri: string
 }
 
-/** A file of the computer the desktop app runs on, as the user picked it, and as jobs read it. */
+/** A file of the computer the desktop app runs on, as the user picked it, and as transfers read it. */
 export interface PickedFile {
   path: string
   name: string

@@ -17,7 +17,7 @@ const LEAST = 256_000
  * sends that, for as long as it's open. A page that was closed or loaded again has none of them, until they're chosen again.
  */
 export const useDeviceFiles = defineStore('device-files', () => {
-  const transfers = useTransfers()
+  const store = useTransfers()
   const server = useServer()
 
   // By the id they were announced with, each in the order the server knows them by
@@ -63,9 +63,9 @@ export const useDeviceFiles = defineStore('device-files', () => {
 
   // What's transferred isn't asked for anymore
   function forgetDone(): void {
-    for (const job of transfers.all) {
-      const id = deviceIdOf(job.reference)
-      if (id && isDone(job.state)) all.delete(id)
+    for (const transfer of store.all) {
+      const id = deviceIdOf(transfer.reference)
+      if (id && isDone(transfer.state)) all.delete(id)
     }
   }
 
@@ -109,7 +109,7 @@ export const useDeviceFiles = defineStore('device-files', () => {
   }
 
   /** Whether one of this page's files isn't transferred yet, which closing it would interrupt. */
-  const isNeeded = () => all.size > 0 && transfers.all.some((job) => !isDone(job.state) && job.state !== 'Failed' && all.has(deviceIdOf(job.reference) ?? ''))
+  const isNeeded = () => all.size > 0 && store.all.some((transfer) => !isDone(transfer.state) && transfer.state !== 'Failed' && all.has(deviceIdOf(transfer.reference) ?? ''))
 
   addEventListener('beforeunload', (event) => {
     if (isNeeded()) event.preventDefault()

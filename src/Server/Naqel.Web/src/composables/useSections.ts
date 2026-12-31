@@ -37,7 +37,7 @@ export interface Section {
  * settings' menu. Whatever has things with pages of their own is a section with `items`.
  */
 export function useSections() {
-  const transfers = useTransfers()
+  const store = useTransfers()
   const plugins = usePlugins()
   const locations = useLocations()
   const router = useRouter()
@@ -46,7 +46,7 @@ export function useSections() {
   const addingLocation = ref(false)
 
   const sections = computed<Section[]>(() => [
-    { label: t('nav.transfers'), icon: 'i-lucide-arrow-down-up', to: '/transfers', count: transfers.all.filter((job) => !isDone(job.state)).length || undefined },
+    { label: t('nav.transfers'), icon: 'i-lucide-arrow-down-up', to: '/transfers', count: store.all.filter((transfer) => !isDone(transfer.state)).length || undefined },
     ...plugins.pages.map((page) => ({ label: page.title, icon: page.icon, to: page.to, givesWay: true })),
     {
       label: t('nav.locations'),

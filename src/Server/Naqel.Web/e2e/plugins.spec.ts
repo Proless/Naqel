@@ -184,8 +184,8 @@ test.describe.serial('on a server with the BitTorrent plugin', () => {
     await adding.getByRole('button', { name: 'Add transfer' }).click()
     await expect(toast(page, 'Added a transfer')).toBeVisible()
     await expect(adding).toHaveCount(0)
-    for (const job of (await (await request.get('/api/v1/jobs')).json()) as { id: string }[]) {
-      await request.delete(`/api/v1/jobs/${job.id}`)
+    for (const transfer of (await (await request.get('/api/v1/transfers')).json()) as { id: string }[]) {
+      await request.delete(`/api/v1/transfers/${transfer.id}`)
     }
   })
 })

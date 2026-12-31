@@ -12,7 +12,7 @@ import { useTransfers } from '../stores/transfers'
  */
 export function usePageTitle() {
   const route = useRoute()
-  const transfers = useTransfers()
+  const store = useTransfers()
   const plugins = usePlugins()
   const { t } = useI18n()
   // What isn't named by the catalog: a plugin's page, a plugin's settings and a location's files
@@ -30,7 +30,7 @@ export function usePageTitle() {
     }
   })
   const title = computed(() => {
-    const now = transfers.activity
+    const now = store.activity
     if (now.running > 0) {
       return now.percent === null
         ? t('title.running', { running: now.running })

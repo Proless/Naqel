@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<!-- What the app keeps: jobs, engine state, settings, secrets and storage locations, in SQLite through EF Core -->
+	<!-- What the app keeps: transfers, engine state, settings, secrets and storage locations, in SQLite through EF Core -->
 	<PropertyGroup>
 		<TargetFrameworks>net10.0</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>

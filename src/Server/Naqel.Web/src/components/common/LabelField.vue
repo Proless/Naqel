@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { labelsOf } from '../../lib/jobs'
+import { labelsOf } from '../../lib/transfers'
 import { useSettings } from '../../stores/settings'
 import { useTransfers } from '../../stores/transfers'
 
@@ -9,7 +9,7 @@ import { useTransfers } from '../../stores/transfers'
 // with what's typed in them once something is
 defineOptions({ inheritAttrs: false })
 const labels = defineModel<string[]>({ required: true })
-const transfers = useTransfers()
+const store = useTransfers()
 const settings = useSettings()
 const { t } = useI18n()
 const MOST = 8
@@ -18,7 +18,7 @@ const typed = ref('')
 const root = ref<HTMLElement>()
 // Progress changes the transfers many times a second, but seldom their labels
 const known = computed<string[]>((before) => {
-  const now = [...new Set([...labelsOf(transfers.all), ...(settings.current?.rules ?? []).flatMap((rule) => rule.labels)])]
+  const now = [...new Set([...labelsOf(store.all), ...(settings.current?.rules ?? []).flatMap((rule) => rule.labels)])]
   return before && before.join('\n') === now.join('\n') ? before : now
 })
 const offered = computed(() => {

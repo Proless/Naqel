@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { takeAdded } from './jobs'
+import { takeAdded } from './transfers'
 import { itemsIn, newOf, pasteLinks, sendTo } from './new'
 import { servers } from './servers'
 

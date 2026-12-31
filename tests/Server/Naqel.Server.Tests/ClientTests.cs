@@ -47,7 +47,7 @@ public sealed class ClientTests : IAsyncLifetime
         // As behind a proxy that serves something else at that path
         await using var client = Connect("elsewhere/");
 
-        var error = await Assert.ThrowsAsync<NaqelException>(() => client.Jobs.GetAsync("any", Token));
+        var error = await Assert.ThrowsAsync<NaqelException>(() => client.Transfers.GetAsync("any", Token));
 
         Assert.Equal(NaqelErrorCode.Failed, error.Code);
         Assert.Contains("404", error.Message, StringComparison.Ordinal);

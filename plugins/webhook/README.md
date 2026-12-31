@@ -43,7 +43,7 @@ The body, for a transfer that failed:
 | `title`, `message` | What a notification says, in Naqel's language: the transfer's name, and for a failure why, in English |
 | `time` | When it happened, ISO 8601 |
 | `webhook` | The webhook's name |
-| `transfer.id` | The transfer's id in Naqel's API (`/api/v1/jobs/<id>`) |
+| `transfer.id` | The transfer's id in Naqel's API (`/api/v1/transfers/<id>`) |
 | `transfer.name` | Its name as the web UI shows it: its one file's, or the last part of its link |
 | `transfer.reference` | What it transfers: a link, or a file in a location |
 | `transfer.destination` | Where it saves, such as a location's folder |

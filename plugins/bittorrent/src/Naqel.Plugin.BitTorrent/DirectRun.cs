@@ -11,7 +11,7 @@ namespace Naqel.Plugin.BitTorrent;
 /// A torrent whose files are written anywhere in them, straight where they go: it compares what's there already, has
 /// MonoTorrent download the rest, and gives each file its name once all of it is there and right.
 /// </summary>
-internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFiles files, IReadOnlyList<Uri> peers) : TorrentRun(engine, job, files, peers)
+internal sealed class DirectRun(BitTorrentEngine engine, TorrentTransfer transfer, ITransferFiles files, IReadOnlyList<Uri> peers) : TorrentRun(engine, transfer, files, peers)
 {
     private const int FilesFinishedAtOnce = 4;
     private const int MostDoubts = 3;
@@ -92,7 +92,7 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
     private async Task PrepareAsync(TorrentStore store, CancellationToken cancellationToken)
     {
         _prepared = false;
-        Job.Enter(JobState.Preparing);
+        Transfer.Enter(TransferStatus.Preparing);
         await store.InsistAsync(Files.ForgetMissingAsync, cancellationToken).ConfigureAwait(false);
         await TakeFilesAsync(store, cancellationToken).ConfigureAwait(false);
         await FindFilesAsync(store, cancellationToken).ConfigureAwait(false);
@@ -114,7 +114,7 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
         _prepared = true;
     }
 
-    // Files that were there before the job and may be the torrent's, as they have the same names and lengths
+    // Files that were there before the transfer and may be the torrent's, as they have the same names and lengths
     private async Task FindFilesAsync(TorrentStore store, CancellationToken cancellationToken)
     {
         _found.Clear();
@@ -150,8 +150,8 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
         {
             return;
         }
-        Job.SetChecked(Layout.Total - unsure.Sum(BytesOf));
-        Job.Enter(JobState.Checking);
+        Transfer.SetChecked(Layout.Total - unsure.Sum(BytesOf));
+        Transfer.Enter(TransferStatus.Checking);
         await Parallel.ForEachAsync(unsure, Together(cancellationToken), async (piece, token) =>
         {
             var right = await Checker.IsRightAsync(piece, store.ReadStoredAsync, token).ConfigureAwait(false) == true;
@@ -159,12 +159,12 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
             {
                 Progress.Set(piece, right, sure: false);
             }
-            Job.AddChecked(BytesOf(piece));
+            Transfer.AddChecked(BytesOf(piece));
         }).ConfigureAwait(false);
         store.DoubtUnfinished();
         foreach (var piece in unsure.Where(piece => !Progress.Has(piece)))
         {
-            // It's not the job's to change a file it saved, so the user has to delete it, and until then this finds it again
+            // It's not the transfer's to change a file it saved, so the user has to delete it, and until then this finds it again
             var places = PlacesOf(piece).ToList();
             if (places.TrueForAll(place => store.FileAt(place) is { Whole: true }))
             {
@@ -174,7 +174,7 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
     }
 
     // Whether the files that were there are the torrent's, now they're compared: one is where all pieces it alone has are
-    // right, and otherwise what's right of it is copied into one of the job's own, as it isn't the job's to change
+    // right, and otherwise what's right of it is copied into one of the transfer's own, as it isn't the transfer's to change
     private async Task TakeFoundAsync(TorrentStore store, CancellationToken cancellationToken)
     {
         foreach (var place in _found.Where(place => Progress.IsTorrents(place) == null).ToList())
@@ -226,7 +226,7 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
     private async Task WatchAsync(TorrentStore store, TorrentManager manager, CancellationToken cancellationToken)
     {
         var left = Layout.Wanted.Where(place => store.FileAt(place) is not { Whole: true }).ToHashSet();
-        Job.SetChecked(Layout.Wanted.Where(place => !left.Contains(place)).Sum(Layout.LengthOf));
+        Transfer.SetChecked(Layout.Wanted.Where(place => !left.Contains(place)).Sum(Layout.LengthOf));
         var finishing = new Dictionary<int, Task<bool>>();
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
@@ -243,7 +243,7 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
                         return;
                     }
                     left.Remove(place);
-                    Job.AddSaved(place, store.FileAt(place)!.Value.File);
+                    Transfer.AddSaved(place, store.FileAt(place)!.Value.File);
                 }
                 if (left.Count == 0)
                 {
@@ -254,12 +254,12 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
                 {
                     finishing[place] = Task.Run(() => FinishAsync(store, place, stopping.Token), CancellationToken.None);
                 }
-                Job.Enter(manager.State switch
+                Transfer.Enter(manager.State switch
                 {
-                    TorrentState.Downloading => JobState.Transferring,
+                    TorrentState.Downloading => TransferStatus.Transferring,
                     // All of it is there, and is compared, file by file
-                    TorrentState.Seeding => Files.ReadsBack ? JobState.Checking : JobState.Transferring,
-                    _ => JobState.Preparing
+                    TorrentState.Seeding => Files.ReadsBack ? TransferStatus.Checking : TransferStatus.Transferring,
+                    _ => TransferStatus.Preparing
                 });
                 if (store.IsDirty && Stopwatch.GetElapsedTime(flushed) >= Options.FlushInterval)
                 {
@@ -300,7 +300,7 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
         Progress.Take(new BitField(manager.Bitfield)!, flushed: true);
         Progress.Complete = true;
         await KeepAsync(cancellationToken).ConfigureAwait(false);
-        Job.Report();
+        Transfer.Report();
     }
 
     // Gives a file its name once the storage has all of it, compared where it's to be; false where it hasn't
@@ -322,7 +322,7 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
             }
             else
             {
-                Job.AddChecked(Layout.LengthOf(place));
+                Transfer.AddChecked(Layout.LengthOf(place));
             }
             return await store.CompleteAsync(place, cancellationToken).ConfigureAwait(false);
         }
@@ -350,7 +350,7 @@ internal sealed class DirectRun(BitTorrentEngine engine, TorrentJob job, IJobFil
                         right = false;
                     }
                 }
-                Job.AddChecked(Layout.SegmentsOf(piece).Where(segment => segment.Place == place).Sum(segment => segment.Length));
+                Transfer.AddChecked(Layout.SegmentsOf(piece).Where(segment => segment.Place == place).Sum(segment => segment.Length));
             }).ConfigureAwait(false);
         }
         return right;

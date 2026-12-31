@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { JobInfo } from '../../api/client'
+import type { TransferInfo } from '../../api/client'
 import { useRowsInView } from '../../composables/useRowsInView'
 import { useSelection } from '../../composables/useSelection'
 import { useTransferActions } from '../../composables/useTransferActions'
@@ -13,7 +13,7 @@ import TransferTableRow from './TransferTableRow.vue'
 
 // All transfers of one group in a table, thousands too, as it draws only the rows in view; with some selected, what can be
 // done with them takes the place of the group's heading, and stays in sight while the page scrolls
-const props = defineProps<{ group: Group; jobs: JobInfo[]; queued: JobInfo[] }>()
+const props = defineProps<{ group: Group; transfers: TransferInfo[]; queued: TransferInfo[] }>()
 const actions = useTransferActions()
 const { t } = useI18n()
 
@@ -21,15 +21,15 @@ const looks = computed(() => groupLooks[props.group])
 const title = computed(() => t(`transfers.groups.${props.group}`))
 
 const body = useTemplateRef<HTMLElement>('body')
-const rows = useRowsInView(body, () => props.jobs.length)
-const drawn = computed(() => props.jobs.slice(rows.value.start, rows.value.end))
+const rows = useRowsInView(body, () => props.transfers.length)
+const drawn = computed(() => props.transfers.slice(rows.value.start, rows.value.end))
 
-const { selected, all, toggle, selectAll, clear } = useSelection(() => props.jobs.map((job) => job.id))
-const chosen = computed(() => props.jobs.filter((job) => selected.value.has(job.id)))
-const pausable = computed(() => chosen.value.filter((job) => canPause(job.state)))
+const { selected, all, toggle, selectAll, clear } = useSelection(() => props.transfers.map((transfer) => transfer.id))
+const chosen = computed(() => props.transfers.filter((transfer) => selected.value.has(transfer.id)))
+const pausable = computed(() => chosen.value.filter((transfer) => canPause(transfer.state)))
 const continuable = computed(() => chosen.value.filter(canContinue))
 // What fails or waits is tried again, what's paused goes on
-const again = computed(() => (continuable.value.every((job) => job.state !== 'Paused') ? 'retry' : 'resume'))
+const again = computed(() => (continuable.value.every((transfer) => transfer.state !== 'Paused') ? 'retry' : 'resume'))
 
 // Until the answer, as thousands take a moment
 const busy = ref(false)
@@ -45,12 +45,12 @@ async function run(task: () => Promise<void>): Promise<void> {
     :id="`group-${group}`"
     :title="chosen.length === 0 ? title : undefined"
     :label="title"
-    :count="jobs.length"
+    :count="transfers.length"
     :icon="looks.icon"
     :tone="looks.tone"
     :class="{ 'sheet--selecting': chosen.length > 0 }"
   >
-    <template v-if="group !== 'attention'" #actions><GroupTools :group="group" :jobs="jobs" :queued="queued" /></template>
+    <template v-if="group !== 'attention'" #actions><GroupTools :group="group" :transfers="transfers" :queued="queued" /></template>
     <div v-if="chosen.length > 0" class="selection" role="group" :aria-label="t('transfers.table.selected', { count: chosen.length })" data-testid="selection">
       <span class="selection__count" aria-live="polite">{{ t('transfers.table.selected', { count: chosen.length }) }}</span>
       <AppButton v-if="pausable.length > 0" kind="secondary" icon="i-lucide-pause" :disabled="busy" @click="run(() => actions.pause(pausable))">{{ t('transfers.row.pause') }}</AppButton>
@@ -59,14 +59,14 @@ async function run(task: () => Promise<void>): Promise<void> {
       </AppButton>
       <AppButton kind="secondary" icon="i-lucide-trash-2" :disabled="busy" @click="actions.askRemove(chosen)">{{ t('transfers.remove.remove') }}</AppButton>
       <span class="selection__rest">
-        <AppButton v-if="all !== true" kind="accent-link" @click="selectAll">{{ t('transfers.table.selectAll', { count: jobs.length }) }}</AppButton>
+        <AppButton v-if="all !== true" kind="accent-link" @click="selectAll">{{ t('transfers.table.selectAll', { count: transfers.length }) }}</AppButton>
         <AppButton kind="link" @click="clear">{{ t('transfers.table.clear') }}</AppButton>
       </span>
     </div>
-    <table class="table" :class="`table--${group}`" :aria-label="title" :aria-rowcount="jobs.length + 1">
+    <table class="table" :class="`table--${group}`" :aria-label="title" :aria-rowcount="transfers.length + 1">
       <thead class="head">
         <tr aria-rowindex="1">
-          <th class="cell cell--select"><UCheckbox :model-value="all" :aria-label="t('transfers.table.selectAll', { count: jobs.length })" @update:model-value="all === true ? clear() : selectAll()" /></th>
+          <th class="cell cell--select"><UCheckbox :model-value="all" :aria-label="t('transfers.table.selectAll', { count: transfers.length })" @update:model-value="all === true ? clear() : selectAll()" /></th>
           <th scope="col" class="cell cell--name">{{ t('transfers.table.name') }}</th>
           <th scope="col" class="cell cell--type">{{ t('transfers.table.type') }}</th>
           <th scope="col" class="cell cell--from">{{ t('transfers.table.from') }}</th>
@@ -80,12 +80,12 @@ async function run(task: () => Promise<void>): Promise<void> {
         <!-- In one column, as spanning those a narrow table hides would add them back -->
         <tr v-if="rows.before > 0" aria-hidden="true"><td class="space" :style="{ height: `${rows.before}px` }" /></tr>
         <TransferTableRow
-          v-for="(job, index) in drawn"
-          :key="job.id"
-          :job="job"
-          :selected="selected.has(job.id)"
+          v-for="(transfer, index) in drawn"
+          :key="transfer.id"
+          :transfer="transfer"
+          :selected="selected.has(transfer.id)"
           :aria-rowindex="rows.start + index + 2"
-          @select="(range) => toggle(job.id, range)"
+          @select="(range) => toggle(transfer.id, range)"
         />
         <tr v-if="rows.after > 0" aria-hidden="true"><td class="space" :style="{ height: `${rows.after}px` }" /></tr>
       </tbody>

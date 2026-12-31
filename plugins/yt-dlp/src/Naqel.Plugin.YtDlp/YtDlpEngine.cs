@@ -8,50 +8,50 @@ namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
 /// Videos with yt-dlp: links to the sites it knows (<see cref="YtDlpSites"/>), but for the domains the user leaves out,
-/// to those the user adds, and any page the user chooses the engine for. A job is one video, or a whole playlist where its transfer says so, downloaded into a
+/// to those the user adds, and any page the user chooses the engine for. A transfer is one video, or a whole playlist where it says so, downloaded into a
 /// folder of the engine's own in the quality its transfer or the plugin's setting says, or asked; then moved into a folder
 /// location, or copied into any other location through its storage.
 /// </summary>
 /// <remarks>
-/// A paused job keeps what it downloaded, and yt-dlp continues it. The programs come on first use
-/// (<see cref="YtDlpTools"/>), so a job prepares until they're there.
+/// A paused transfer keeps what it downloaded, and yt-dlp continues it. The programs come on first use
+/// (<see cref="YtDlpTools"/>), so a transfer prepares until they're there.
 /// </remarks>
 public sealed class YtDlpEngine : ITransferEngine
 {
-    /// <summary>The engine's name, kept with each of its jobs.</summary>
+    /// <summary>The engine's name, kept with each of its transfers.</summary>
     public const string EngineName = "ytdlp";
 
-    /// <summary>The key of a job's preset, among its settings: one's id, or <see cref="Preset.None"/>.</summary>
+    /// <summary>The key of a transfer's preset, among its settings: one's id, or <see cref="Preset.None"/>.</summary>
     public const string PresetSetting = "preset";
 
-    /// <summary>The key of where in the video a job starts.</summary>
+    /// <summary>The key of where in the video a transfer starts.</summary>
     public const string FromSetting = "from";
 
-    /// <summary>The key of where in the video a job ends.</summary>
+    /// <summary>The key of where in the video a transfer ends.</summary>
     public const string ToSetting = "to";
 
-    /// <summary>The key of a job's own quality, among its settings.</summary>
+    /// <summary>The key of a transfer's own quality, among its settings.</summary>
     public const string QualitySetting = "quality";
 
-    /// <summary>The key of a job's choice to download a link's whole playlist, among its settings.</summary>
+    /// <summary>The key of a transfer's choice to download a link's whole playlist, among its settings.</summary>
     public const string PlaylistSetting = "playlist";
 
-    /// <summary>The key of the format a job takes the picture from, where its quality is picked by hand.</summary>
+    /// <summary>The key of the format a transfer takes the picture from, where its quality is picked by hand.</summary>
     public const string VideoFormatSetting = "videoFormat";
 
-    /// <summary>The key of the format a job takes the sound from.</summary>
+    /// <summary>The key of the format a transfer takes the sound from.</summary>
     public const string AudioFormatSetting = "audioFormat";
 
-    /// <summary>The key of the kind of file a job saves a video as.</summary>
+    /// <summary>The key of the kind of file a transfer saves a video as.</summary>
     public const string ContainerSetting = "container";
 
-    /// <summary>The key of the kind of file a job saves the sound alone as.</summary>
+    /// <summary>The key of the kind of file a transfer saves the sound alone as.</summary>
     public const string AudioFileSetting = "audioFile";
 
-    /// <summary>The key of the languages of the subtitles a job puts into the video's file.</summary>
+    /// <summary>The key of the languages of the subtitles a transfer puts into the video's file.</summary>
     public const string SubtitlesSetting = "subtitles";
 
-    /// <summary>The key of the job setting for which of a playlist's videos to download, by their places in it, from 1, separated by commas.</summary>
+    /// <summary>The key of the transfer setting for which of a playlist's videos to download, by their places in it, from 1, separated by commas.</summary>
     public const string VideosSetting = "videos";
 
     /// <summary>The most videos of a playlist listed to choose from, as each page of them is a request to its site.</summary>
@@ -80,8 +80,8 @@ public sealed class YtDlpEngine : ITransferEngine
     private readonly IPluginEntries _entries;
     private readonly TimeProvider _time;
     private readonly ConcurrentDictionary<(string Link, bool Whole, string Connection), Look> _looks = new();
-    private readonly ConcurrentDictionary<string, YtDlpJob> _jobs = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<YtDlpJob, bool> _downloading = new();
+    private readonly ConcurrentDictionary<string, YtDlpTransfer> _transfers = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<YtDlpTransfer, bool> _downloading = new();
     private readonly Func<string, string?> _setting;
     private readonly IWebsites _websites;
     private readonly string _signIns;
@@ -102,7 +102,7 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <param name="http">Gets a video's thumbnail</param>
     /// <param name="websites">The websites the user signed in to, which yt-dlp is signed in to too</param>
     /// <param name="entries">The plugin's lists, for the user's presets (<see cref="Presets"/>)</param>
-    /// <param name="localizer">Words what it says of a link before there's a job</param>
+    /// <param name="localizer">Words what it says of a link before there's a transfer</param>
     /// <param name="time">The clock; the system's unless given</param>
     public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory, HttpClient http, IWebsites websites, IPluginEntries entries, IPluginLocalizer localizer, TimeProvider? time = null)
     {
@@ -133,14 +133,14 @@ public sealed class YtDlpEngine : ITransferEngine
     public string Title => "yt-dlp";
 
     /// <inheritdoc />
-    public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AcceptsAnyLink = true };
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true, TransferLimits = true, EngineLimits = true, DeleteData = true, AcceptsAnyLink = true };
 
     /// <inheritdoc />
     /// <remarks>
     /// Which qualities, formats and subtitles there are to choose from depends on the video (<see cref="InspectAsync"/>);
     /// the presets are those there are now.
     /// </remarks>
-    public IReadOnlyList<SettingDefinition> JobSettings
+    public IReadOnlyList<SettingDefinition> TransferSettings
     {
         get
         {
@@ -158,7 +158,7 @@ public sealed class YtDlpEngine : ITransferEngine
         }
     }
 
-    // Those a job has besides its preset
+    // Those a transfer has besides its preset
     private static IReadOnlyList<SettingDefinition> OwnSettings { get; } =
     [
         new(QualitySetting, "Quality", SettingKind.Choice) { ChoiceTitles = VideoQuality.OwnChoiceTitles },
@@ -199,7 +199,7 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <remarks>yt-dlp's version, once it's there.</remarks>
     public IReadOnlyList<Fact> Facts => Tools.Version is { } version ? [Fact.TextOf("version", "yt-dlp", version)] : [];
 
-    /// <summary>How long after the jobs that download changed their shares of the engine's limit do.</summary>
+    /// <summary>How long after the transfers that download changed their shares of the engine's limit do.</summary>
     public TimeSpan SharingDelay { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>The sites yt-dlp knows.</summary>
@@ -209,7 +209,7 @@ public sealed class YtDlpEngine : ITransferEngine
     public IReadOnlyList<Preset> Presets => [.. Preset.BuiltIn, .. _entries.OfKind(Preset.KindName).Select(Preset.Of)];
 
     /// <summary>
-    /// The preset a job's settings choose, or the user's for every transfer where they choose none, or else what the plugin's
+    /// The preset a transfer's settings choose, or the user's for every transfer where they choose none, or else what the plugin's
     /// settings say, which also say what a preset leaves open: the language of the sound, and yt-dlp's own options.
     /// </summary>
     /// <exception cref="RefusedChoiceException">The preset chosen was removed</exception>
@@ -233,7 +233,7 @@ public sealed class YtDlpEngine : ITransferEngine
 
     internal IEngineHost Host => _host ?? throw new InvalidOperationException("The engine hasn't started");
 
-    /// <summary>The quality the plugin's setting says, for a job that doesn't say its own.</summary>
+    /// <summary>The quality the plugin's setting says, for a transfer that doesn't say its own.</summary>
     internal string Quality => _setting(YtDlpPlugin.QualitySetting) is { } quality && VideoQuality.Choices.Contains(quality) ? quality : VideoQuality.Best;
 
     /// <summary>Whether to pause between a playlist's videos on YouTube, so it isn't asked too much.</summary>
@@ -272,10 +272,10 @@ public sealed class YtDlpEngine : ITransferEngine
 
     /// <inheritdoc />
     /// <remarks>YouTube's links have several hosts, which are one site to ask only so much of.</remarks>
-    public JobHost? HostOf(Uri reference)
+    public TransferHost? HostOf(Uri reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        return YouTube.Is(reference) ? new JobHost("youtube.com") : null;
+        return YouTube.Is(reference) ? new TransferHost("youtube.com") : null;
     }
 
     private static bool IsIn(Uri reference, string? domains) => YtDlpPlugin.SitesOf(domains).Any(domain =>
@@ -353,7 +353,7 @@ public sealed class YtDlpEngine : ITransferEngine
             _looks[link] = look;
         }
         var description = look.Description;
-        List<ViewBlock> blocks = [new FieldsBlock(description.SettingsFrom(JobSettings, Quality, preset, channel))];
+        List<ViewBlock> blocks = [new FieldsBlock(description.SettingsFrom(TransferSettings, Quality, preset, channel))];
         if (extra.Explain(_localizer) is { Length: > 0 } why)
         {
             blocks.Add(new NoticeBlock(NoticeTone.Warning, "Some options are ignored")
@@ -407,26 +407,26 @@ public sealed class YtDlpEngine : ITransferEngine
     }
 
     /// <inheritdoc />
-    public Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken)
+    public Task<IEngineTransfer> AddAsync(TransferRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var job = _jobs.GetOrAdd(request.JobId, _ => new YtDlpJob(this, request));
-        job.Start();
-        return Task.FromResult<IEngineJob>(job);
+        var transfer = _transfers.GetOrAdd(request.TransferId, _ => new YtDlpTransfer(this, request));
+        transfer.Start();
+        return Task.FromResult<IEngineTransfer>(transfer);
     }
 
     /// <inheritdoc />
-    public Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
+    public Task<IEngineTransfer?> AttachAsync(TransferRequest request, string engineTransferId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentException.ThrowIfNullOrEmpty(engineJobId);
+        ArgumentException.ThrowIfNullOrEmpty(engineTransferId);
         // What it downloaded is in its folder, and what it chose and saved in the engine state
-        return Task.FromResult<IEngineJob?>(_jobs.GetOrAdd(engineJobId, _ => new YtDlpJob(this, request)));
+        return Task.FromResult<IEngineTransfer?>(_transfers.GetOrAdd(engineTransferId, _ => new YtDlpTransfer(this, request)));
     }
 
     /// <inheritdoc />
     /// <remarks>
-    /// Each yt-dlp limits only itself, so the jobs that download share the limit evenly (<see cref="Share"/>), and a share
+    /// Each yt-dlp limits only itself, so the transfers that download share the limit evenly (<see cref="Share"/>), and a share
     /// that changes has their yt-dlps run anew with it.
     /// </remarks>
     public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken)
@@ -437,18 +437,18 @@ public sealed class YtDlpEngine : ITransferEngine
         return Task.CompletedTask;
     }
 
-    /// <summary>What one of the jobs that download now may use of the engine's limit, in bytes per second, or 0 for no limit.</summary>
+    /// <summary>What one of the transfers that download now may use of the engine's limit, in bytes per second, or 0 for no limit.</summary>
     internal long Share => Volatile.Read(ref _limit) is > 0 and var limit ? Math.Max(1, limit / Math.Max(1, _downloading.Count)) : 0;
 
-    /// <summary>Counts a job among those that download, which share the engine's limit, until it's disposed of.</summary>
-    internal IDisposable Downloading(YtDlpJob job)
+    /// <summary>Counts a transfer among those that download, which share the engine's limit, until it's disposed of.</summary>
+    internal IDisposable Downloading(YtDlpTransfer transfer)
     {
-        _downloading[job] = true;
+        _downloading[transfer] = true;
         ShareAnew();
-        return new Download(this, job);
+        return new Download(this, transfer);
     }
 
-    // A little later, as one job ending has the next one start, which leaves the shares as they were
+    // A little later, as one transfer ending has the next one start, which leaves the shares as they were
     private void ShareAnew()
     {
         if (Volatile.Read(ref _limit) == 0 && Volatile.Read(ref _sharedLimit) == 0 || Interlocked.Exchange(ref _sharing, 1) == 1)
@@ -467,18 +467,18 @@ public sealed class YtDlpEngine : ITransferEngine
             }
             Volatile.Write(ref _sharing, 0);
             Volatile.Write(ref _sharedLimit, Volatile.Read(ref _limit));
-            foreach (var job in _downloading.Keys)
+            foreach (var transfer in _downloading.Keys)
             {
-                job.ApplyLimits();
+                transfer.ApplyLimits();
             }
         });
     }
 
-    private sealed class Download(YtDlpEngine engine, YtDlpJob job) : IDisposable
+    private sealed class Download(YtDlpEngine engine, YtDlpTransfer transfer) : IDisposable
     {
         public void Dispose()
         {
-            if (engine._downloading.TryRemove(job, out _))
+            if (engine._downloading.TryRemove(transfer, out _))
             {
                 engine.ShareAnew();
             }
@@ -488,18 +488,18 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        foreach (var job in _jobs.Values)
+        foreach (var transfer in _transfers.Values)
         {
-            await job.StopAsync().ConfigureAwait(false);
-            job.Dispose();
+            await transfer.StopAsync().ConfigureAwait(false);
+            transfer.Dispose();
         }
-        _jobs.Clear();
-        // After the jobs, which stop on their own terms: getting the programs, and looks at links
+        _transfers.Clear();
+        // After the transfers, which stop on their own terms: getting the programs, and looks at links
         await _stopping.CancelAsync().ConfigureAwait(false);
         Tools.Dispose();
     }
 
-    /// <summary>Whether a job's settings say to take the whole playlist its link is in.</summary>
+    /// <summary>Whether a transfer's settings say to take the whole playlist its link is in.</summary>
     internal static bool IsWholePlaylist(IReadOnlyDictionary<string, string> settings) =>
         bool.TryParse(settings.GetValueOrDefault(PlaylistSetting), out var whole) && whole;
 
@@ -544,7 +544,7 @@ public sealed class YtDlpEngine : ITransferEngine
 
     /// <summary>
     /// What to say where a site wants a sign-in, after what yt-dlp said, <c>{reason}</c>: another one where the user signed in
-    /// to it already. Its key, among the messages before there's a job and the errors of one, and its English.
+    /// to it already. Its key, among the messages before there's a transfer and the errors of one, and its English.
     /// </summary>
     internal async Task<(string Key, string English)> SignInErrorAsync(Uri reference, CancellationToken cancellationToken)
     {
@@ -555,7 +555,7 @@ public sealed class YtDlpEngine : ITransferEngine
             : ("signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry.");
     }
 
-    // What a site that wants a sign-in said, in Naqel's language, as there's no job to keep it by its key
+    // What a site that wants a sign-in said, in Naqel's language, as there's no transfer to keep it by its key
     private async Task<T> WordedAsync<T>(Uri reference, Func<Task<T>> ask, CancellationToken cancellationToken)
     {
         try
@@ -648,5 +648,5 @@ public sealed class YtDlpEngine : ITransferEngine
         }
     }
 
-    internal void Forget(YtDlpJob job) => _jobs.TryRemove(job.Id, out _);
+    internal void Forget(YtDlpTransfer transfer) => _transfers.TryRemove(transfer.Id, out _);
 }

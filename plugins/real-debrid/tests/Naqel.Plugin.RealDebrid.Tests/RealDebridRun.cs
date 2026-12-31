@@ -16,9 +16,9 @@ internal sealed class RealDebridRun : IAsyncDisposable
 {
     // English as it writes dates in Britain
     private readonly FakeNaqel _naqel = new() { Environment = { Language = "en-GB" } };
-    private readonly MemoryJobStore _jobs = new();
+    private readonly MemoryTransferStore _transfers = new();
     private readonly MemorySecretStore _secrets = new();
-    private JobManager? _manager;
+    private TransferManager? _manager;
     private LoadedPlugin? _plugin;
 
     private RealDebridRun()
@@ -45,7 +45,7 @@ internal sealed class RealDebridRun : IAsyncDisposable
 
     public NaqelEngine Engine { get; private set; } = null!;
 
-    public JobManager Manager => _manager!;
+    public TransferManager Manager => _manager!;
 
     public static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -100,22 +100,22 @@ internal sealed class RealDebridRun : IAsyncDisposable
         engineOptions.SourceResolvers.Add(new FileSourceResolver());
         engineOptions.TargetResolvers.Add(new FileTargetResolver());
         Engine = new NaqelEngine(engineOptions);
-        var options = new JobManagerOptions { Store = _jobs, Secrets = _secrets, TimeProvider = Time };
+        var options = new TransferManagerOptions { Store = _transfers, Secrets = _secrets, TimeProvider = Time };
         options.Engines.Add(Engine);
         set.ApplyTo(options);
-        _manager = new JobManager(options);
+        _manager = new TransferManager(options);
         accounts.Accounts = _manager.Accounts;
         await _manager.StartAsync(Token);
     }
 
-    /// <summary>Whether the links of a job are kept.</summary>
-    public bool KeepsLinksOf(string jobId) => _secrets.GetAsync($"naqel.job:{jobId}", "links", Token).GetAwaiter().GetResult() != null;
+    /// <summary>Whether the links of a transfer are kept.</summary>
+    public bool KeepsLinksOf(string transferId) => _secrets.GetAsync($"naqel.transfer:{transferId}", "links", Token).GetAwaiter().GetResult() != null;
 
     /// <summary>What it registered to be chosen.</summary>
     public TransferResolver Resolver => Plugin.AddedResolvers.Single();
 
-    public Task<JobInfo> AddAsync(string link, int connections = 1, string? resolver = null, string? files = null) =>
-        Manager.AddAsync(new Uri(link), new Uri(Output + Path.DirectorySeparatorChar), limits: new JobLimits { MaxConnections = connections }, resolver: resolver,
+    public Task<TransferInfo> AddAsync(string link, int connections = 1, string? resolver = null, string? files = null) =>
+        Manager.AddAsync(new Uri(link), new Uri(Output + Path.DirectorySeparatorChar), limits: new TransferLimits { MaxConnections = connections }, resolver: resolver,
             resolverSettings: files == null ? null : new Dictionary<string, IReadOnlyDictionary<string, string>> { ["real-debrid"] = new Dictionary<string, string> { ["files"] = files } }, cancellationToken: Token);
 
     /// <summary>What the page of the account answers: as it opens, or with a button pressed for rows.</summary>
@@ -127,10 +127,10 @@ internal sealed class RealDebridRun : IAsyncDisposable
 
     public Task<PluginView?> InspectAsync(string link, string? resolver = null) => Manager.Resolvers.Match(new Uri(link), name: resolver).InspectAsync(new Uri(link), new Dictionary<string, string>(), Token);
 
-    public async Task<JobInfo> StateAsync(string jobId, JobState state)
+    public async Task<TransferInfo> StateAsync(string transferId, TransferStatus state)
     {
-        await UntilAsync(() => Manager.Find(jobId)!.State == state, $"the job is {state}", () => $"{Manager.Find(jobId)!.State}, {Manager.Find(jobId)!.Error?.Message}");
-        return Manager.Find(jobId)!;
+        await UntilAsync(() => Manager.Find(transferId)!.State == state, $"the transfer is {state}", () => $"{Manager.Find(transferId)!.State}, {Manager.Find(transferId)!.Error?.Message}");
+        return Manager.Find(transferId)!;
     }
 
     public static async Task UntilAsync(Func<bool> condition, string because, Func<string>? now = null)
@@ -191,11 +191,11 @@ internal sealed class RealDebridRun : IAsyncDisposable
     }
 
     // The manager's, which exists after the plugin registered
-    private sealed class JobList(RealDebridRun run) : IJobs
+    private sealed class TransferList(RealDebridRun run) : ITransfers
     {
-        public IReadOnlyList<JobInfo> All => run._manager?.Jobs ?? [];
+        public IReadOnlyList<TransferInfo> All => run._manager?.Transfers ?? [];
 
-        public Task<JobInfo> AddAsync(NewJob job, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<TransferInfo> AddAsync(NewTransfer transfer, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     // Naqel as a test has it, but for what's the manager's
@@ -206,7 +206,7 @@ internal sealed class RealDebridRun : IAsyncDisposable
         public IPluginEntries Entries => run._naqel.Entries;
         public IAccounts Accounts => accounts;
         public IWebsites Websites => run._naqel.Websites;
-        public IJobs Jobs => new JobList(run);
+        public ITransfers Transfers => new TransferList(run);
         public IDownloads Downloads => downloads;
         public string DataDirectory => run.Data;
         public IAppEnvironment Environment => run._naqel.Environment;

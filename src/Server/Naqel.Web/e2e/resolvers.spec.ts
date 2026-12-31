@@ -4,13 +4,13 @@ import { ensureLocations, screenshots, servers, settled } from './servers'
 // Which resolver gets a link, and torrent files of the user's own device
 test.use({ baseURL: servers.actions })
 
-type Job = { id: string; reference: string; resolver: string; engine: string }
-const jobsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/jobs')).json()) as Job[]
+type Transfer = { id: string; reference: string; resolver: string; engine: string }
+const transfersOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/transfers')).json()) as Transfer[]
 const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as { resolverOrder: string[] }
 
 test.beforeEach(async ({ request }) => {
   await ensureLocations(request)
-  for (const job of await jobsOf(request)) await request.delete(`/api/v1/jobs/${job.id}`)
+  for (const transfer of await transfersOf(request)) await request.delete(`/api/v1/transfers/${transfer.id}`)
 })
 
 test('the order of the resolvers is changed in the settings, and says who gets a link', async ({ page, request }) => {

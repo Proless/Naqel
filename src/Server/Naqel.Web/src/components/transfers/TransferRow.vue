@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { JobInfo } from '../../api/client'
+import type { TransferInfo } from '../../api/client'
 import { useTransfer } from '../../composables/useTransfer'
 import { amountParts } from '../../lib/format'
 import ProgressLine from '../common/ProgressLine.vue'
@@ -12,13 +12,13 @@ import TransferTypeLabel from './TransferTypeLabel.vue'
 
 // A transfer in progress, with room for how it goes: where from and to, how fast, how long is left, how much of it is
 // there, and its parts as its progress
-const props = defineProps<{ job: JobInfo }>()
-const { name, typeText, typeIcon, from, to, facts, speed, left, size, status, bar, main, menu, open } = useTransfer(() => props.job)
+const props = defineProps<{ transfer: TransferInfo }>()
+const { name, typeText, typeIcon, from, to, facts, speed, left, size, status, bar, main, menu, open } = useTransfer(() => props.transfer)
 const speedParts = computed(() => amountParts(speed.value))
 </script>
 
 <template>
-  <TransferItem :job="job">
+  <TransferItem :transfer="transfer">
     <div class="running">
       <div class="running__what">
         <TransferName :name="name" class="running__name" @open="open" />

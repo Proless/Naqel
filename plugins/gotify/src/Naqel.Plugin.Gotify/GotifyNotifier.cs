@@ -7,13 +7,13 @@ namespace Naqel.Plugin.Gotify;
 /// <summary>
 /// Sends a notification to each Gotify server that wants it, through its message API, with its app's token.
 /// </summary>
-public sealed class GotifyNotifier(HttpClient client, IPluginEntries servers, IPluginLocalizer localizer) : IJobObserver
+public sealed class GotifyNotifier(HttpClient client, IPluginEntries servers, IPluginLocalizer localizer) : ITransferObserver
 {
     /// <inheritdoc />
     /// <exception cref="HttpRequestException">One or more servers couldn't be reached or didn't take it; the others got
     /// it</exception>
-    public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken) =>
-        TransferNotification.SendToEachAsync(jobEvent, servers.OfKind(GotifyPlugin.Kind), localizer, Service,
+    public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken) =>
+        TransferNotification.SendToEachAsync(transferEvent, servers.OfKind(GotifyPlugin.Kind), localizer, Service,
             (server, notification, cancellation) =>
                 PostAsync(server.GetValue, Service(server), notification.Title, notification.Message, notification.Completed ? 5 : 8, cancellation),
             cancellationToken);

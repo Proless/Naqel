@@ -40,7 +40,7 @@ public static class NaqelJson
             writer.WriteStringValue(value.IsAbsoluteUri ? value.AbsoluteUri : value.OriginalString);
     }
 
-    // Sets, such as a job's labels, are written as arrays; System.Text.Json can't read an IReadOnlySet back by itself
+    // Sets, such as a transfer's labels, are written as arrays; System.Text.Json can't read an IReadOnlySet back by itself
     private sealed class ReadOnlySetConverter : JsonConverterFactory
     {
         public override bool CanConvert(Type typeToConvert) =>

@@ -1,15 +1,15 @@
 import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr'
 import { t } from '../i18n'
 import { together } from '../lib/together'
-import type { Complete, JobInfo, JobSnapshot, JobState, PromptInfo } from './client'
+import type { Complete, TransferInfo, TransferSnapshot, TransferStatus, PromptInfo } from './client'
 import type { components } from './schema'
 
-export type JobEventKind = 'Added' | 'Started' | 'StateChanged' | 'Completed' | 'Failed' | 'Removed' | 'DataChanged'
+export type TransferEventKind = 'Added' | 'Started' | 'StateChanged' | 'Completed' | 'Failed' | 'Removed' | 'DataChanged'
 
 /** The contracts' events, as the server's hub sends them, each with its type. */
 export type NaqelEvent = { time: string } & (
-  | { type: 'job'; kind: JobEventKind; job: JobInfo; previousState?: JobState | null }
-  | { type: 'progress'; jobs: { jobId: string; progress: JobSnapshot }[] }
+  | { type: 'transfer'; kind: TransferEventKind; transfer: TransferInfo; previousState?: TransferStatus | null }
+  | { type: 'progress'; transfers: { transferId: string; progress: TransferSnapshot }[] }
   | { type: 'prompt-opened'; prompt: PromptInfo }
   | { type: 'prompt-closed'; promptId: string }
   | { type: 'locations' }

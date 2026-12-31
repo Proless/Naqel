@@ -14,8 +14,8 @@ using Naqel.Plugins;
 namespace Naqel.Server.Tests;
 
 /// <summary>
-/// The server through its API, as any client sees it: jobs from adding to removing, storage locations, prompts
-/// responded to while their job waits, settings, errors as problem details with the contracts' codes, the events over
+/// The server through its API, as any client sees it: transfers from adding to removing, storage locations, prompts
+/// responded to while their transfer waits, settings, errors as problem details with the contracts' codes, the events over
 /// SignalR, and the OpenAPI description.
 /// </summary>
 public sealed class ServerTests : IAsyncLifetime
@@ -62,11 +62,11 @@ public sealed class ServerTests : IAsyncLifetime
         return (await response.ReadAsync<LocationInfo>())!;
     }
 
-    private static async Task<JobInfo> JobInStateAsync(HttpClient api, string jobId, JobState state)
+    private static async Task<TransferInfo> TransferInStateAsync(HttpClient api, string transferId, TransferStatus state)
     {
-        JobInfo? job = null;
-        await Eventually.Async(async () => (job = await api.GetAsync<JobInfo>($"jobs/{jobId}")).State == state, $"the job is {state}");
-        return job!;
+        TransferInfo? transfer = null;
+        await Eventually.Async(async () => (transfer = await api.GetAsync<TransferInfo>($"transfers/{transferId}")).State == state, $"the transfer is {state}");
+        return transfer!;
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class ServerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_job_is_added_followed_changed_and_removed_through_the_api()
+    public async Task A_transfer_is_added_followed_changed_and_removed_through_the_api()
     {
         var api = Start();
         var input = Folder("in");
@@ -167,33 +167,33 @@ public sealed class ServerTests : IAsyncLifetime
         var location = await FolderAsync(api, "out", output);
         Assert.Equal(new Uri("location://out/"), location.Uri);
 
-        using var added = await api.PostAsync("jobs", new AddJobRequest(new Uri("location://in/a.txt")) { Destination = location.Uri, Labels = ["first"] });
+        using var added = await api.PostAsync("transfers", new AddTransferRequest(new Uri("location://in/a.txt")) { Destination = location.Uri, Labels = ["first"] });
 
         Assert.Equal(HttpStatusCode.Created, added.StatusCode);
-        var job = (await added.ReadAsync<JobInfo>())!;
-        Assert.Equal($"/api/v1/jobs/{job.Id}", added.Headers.Location?.OriginalString);
-        Assert.Equal(["first"], job.Labels);
-        await JobInStateAsync(api, job.Id, JobState.Completed);
+        var transfer = (await added.ReadAsync<TransferInfo>())!;
+        Assert.Equal($"/api/v1/transfers/{transfer.Id}", added.Headers.Location?.OriginalString);
+        Assert.Equal(["first"], transfer.Labels);
+        await TransferInStateAsync(api, transfer.Id, TransferStatus.Completed);
         Assert.Equal("hello server", await File.ReadAllTextAsync(Path.Combine(output, "a.txt"), Token));
-        Assert.Equal([job.Id], (await api.GetAsync<List<JobInfo>>("jobs")).Select(j => j.Id));
+        Assert.Equal([transfer.Id], (await api.GetAsync<List<TransferInfo>>("transfers")).Select(j => j.Id));
 
-        using (var labels = await api.PutAsync($"jobs/{job.Id}/labels", new[] { "a", "b" }))
+        using (var labels = await api.PutAsync($"transfers/{transfer.Id}/labels", new[] { "a", "b" }))
         {
             Assert.Equal(HttpStatusCode.NoContent, labels.StatusCode);
         }
-        using (var limits = await api.PutAsync($"jobs/{job.Id}/limits", new JobLimits { MaxBytesPerSecond = 1000, MaxConnections = 2 }))
+        using (var limits = await api.PutAsync($"transfers/{transfer.Id}/limits", new TransferLimits { MaxBytesPerSecond = 1000, MaxConnections = 2 }))
         {
             Assert.Equal(HttpStatusCode.NoContent, limits.StatusCode);
         }
-        var changed = await api.GetAsync<JobInfo>($"jobs/{job.Id}");
+        var changed = await api.GetAsync<TransferInfo>($"transfers/{transfer.Id}");
         Assert.Equal(["a", "b"], changed.Labels.Order());
-        Assert.Equal(new JobLimits { MaxBytesPerSecond = 1000, MaxConnections = 2 }, changed.Limits);
+        Assert.Equal(new TransferLimits { MaxBytesPerSecond = 1000, MaxConnections = 2 }, changed.Limits);
 
-        using (var removed = await api.DeleteAsync(new Uri($"jobs/{job.Id}?deleteData=true", UriKind.Relative), Token))
+        using (var removed = await api.DeleteAsync(new Uri($"transfers/{transfer.Id}?deleteData=true", UriKind.Relative), Token))
         {
             Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
         }
-        using var gone = await api.GetAsync(new Uri($"jobs/{job.Id}", UriKind.Relative), Token);
+        using var gone = await api.GetAsync(new Uri($"transfers/{transfer.Id}", UriKind.Relative), Token);
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
         Assert.False(File.Exists(Path.Combine(output, "a.txt")));
     }
@@ -204,23 +204,23 @@ public sealed class ServerTests : IAsyncLifetime
         var api = Start();
         await FolderAsync(api, "downloads", Folder("downloads"));
 
-        await AssertProblemAsync(HttpStatusCode.NotFound, NaqelErrorCode.NotFound, api.GetAsync(new Uri("jobs/nothing", UriKind.Relative), Token));
+        await AssertProblemAsync(HttpStatusCode.NotFound, NaqelErrorCode.NotFound, api.GetAsync(new Uri("transfers/nothing", UriKind.Relative), Token));
         await AssertProblemAsync(HttpStatusCode.Conflict, NaqelErrorCode.AlreadyExists,
             api.PostAsync("locations", new AddLocationRequest("downloads", NaqelApp.FolderKind) { Settings = new Dictionary<string, string> { ["path"] = Folder("other") } }));
         await AssertProblemAsync(HttpStatusCode.UnprocessableEntity, NaqelErrorCode.UnsupportedLink,
-            api.PostAsync("jobs", new AddJobRequest(new Uri("nothing://handles/this")) { Destination = new Uri("location://downloads/") }));
+            api.PostAsync("transfers", new AddTransferRequest(new Uri("nothing://handles/this")) { Destination = new Uri("location://downloads/") }));
         // A server saves only to its storage locations
         await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument,
-            api.PostAsync("jobs", new AddJobRequest(new Uri("location://downloads/a.txt")) { Destination = new Uri(Folder("elsewhere")) }));
-        await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument, api.PutAsync("settings", new NaqelSettings { ConnectionsPerJob = 0 }));
+            api.PostAsync("transfers", new AddTransferRequest(new Uri("location://downloads/a.txt")) { Destination = new Uri(Folder("elsewhere")) }));
+        await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument, api.PutAsync("settings", new NaqelSettings { ConnectionsPerTransfer = 0 }));
         await AssertProblemAsync(HttpStatusCode.NotFound, NaqelErrorCode.NotFound,
             api.PostAsync("prompts/nothing/response", new PromptResponse("yes")));
 
         // What the API can't read: malformed JSON, and a value the contracts' records refuse
         await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument,
-            api.PostAsync(new Uri("jobs", UriKind.Relative), new StringContent("{", System.Text.Encoding.UTF8, "application/json"), Token));
+            api.PostAsync(new Uri("transfers", UriKind.Relative), new StringContent("{", System.Text.Encoding.UTF8, "application/json"), Token));
         await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument,
-            api.PutAsync(new Uri("jobs/any/limits", UriKind.Relative), new StringContent("""{"maxConnections":0}""", System.Text.Encoding.UTF8, "application/json"), Token));
+            api.PutAsync(new Uri("transfers/any/limits", UriKind.Relative), new StringContent("""{"maxConnections":0}""", System.Text.Encoding.UTF8, "application/json"), Token));
     }
 
     [Fact]
@@ -231,7 +231,7 @@ public sealed class ServerTests : IAsyncLifetime
         location.EnsureSuccessStatusCode();
 
         // As a browser sends what was pasted, a host no link can have among them
-        using var response = await api.PostAsync(new Uri("jobs/batch", UriKind.Relative), new StringContent("""
+        using var response = await api.PostAsync(new Uri("transfers/batch", UriKind.Relative), new StringContent("""
             [
                 { "reference": "https://ex*mple.com/a.iso", "destination": "location://downloads/" },
                 { "reference": "location://downloads/a.txt", "destination": "location://downloads/" }
@@ -240,10 +240,10 @@ public sealed class ServerTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var results = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
-        Assert.Equal("jobs.linkNotAbsolute", results[0].GetProperty("error").GetProperty("key").GetString());
-        Assert.Equal(JsonValueKind.Null, results[0].GetProperty("job").ValueKind);
+        Assert.Equal("transfers.linkNotAbsolute", results[0].GetProperty("error").GetProperty("key").GetString());
+        Assert.Equal(JsonValueKind.Null, results[0].GetProperty("transfer").ValueKind);
         Assert.Equal(JsonValueKind.Null, results[1].GetProperty("error").ValueKind);
-        Assert.Equal("location://downloads/a.txt", results[1].GetProperty("job").GetProperty("reference").GetString());
+        Assert.Equal("location://downloads/a.txt", results[1].GetProperty("transfer").GetProperty("reference").GetString());
     }
 
     private static async Task AssertProblemAsync(HttpStatusCode status, NaqelErrorCode code, Task<HttpResponseMessage> request)
@@ -326,8 +326,8 @@ public sealed class ServerTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
             Assert.Equal("application/problem+json", unknown.Content.Headers.ContentType?.MediaType);
         }
-        using var jobs = await browser.GetAsync(new Uri("/api/v1/jobs", UriKind.Relative), Token);
-        Assert.Equal(HttpStatusCode.Unauthorized, jobs.StatusCode);
+        using var transfers = await browser.GetAsync(new Uri("/api/v1/transfers", UriKind.Relative), Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, transfers.StatusCode);
     }
 
     [Theory]
@@ -379,7 +379,7 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal("Naqel", document.GetProperty("info").GetProperty("title").GetString());
         string[] expected =
         [
-            "GetInfo", "ListJobs", "GetSpeedHistory", "GetJob", "GetJobView", "GetJobLinks", "AddJob", "AddJobs", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "PauseJobs", "ResumeJobs", "RemoveJobs", "SetJobLimits", "SetJobLabels", "StoreFile", "SetJobResolver", "ListResolvers", "FindResolvers",
+            "GetInfo", "ListTransfers", "GetSpeedHistory", "GetTransfer", "GetTransferView", "GetTransferLinks", "AddTransfer", "AddTransfers", "InspectLink", "PauseTransfer", "ResumeTransfer", "RemoveTransfer", "PauseTransfers", "ResumeTransfers", "RemoveTransfers", "SetTransferLimits", "SetTransferLabels", "StoreFile", "SetTransferResolver", "ListResolvers", "FindResolvers",
             "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationDetails", "UseLocationWithoutMount", "RemoveLocation", "BrowseLocation",
             "ReadLocationContent", "CreateLocationArchive", "ReadLocationArchive", "CreateLocationUpload", "GetLocationUpload", "WriteLocationUpload", "CompleteLocationUpload", "CancelLocationUpload",
             "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListPrompts", "RespondToPrompt",

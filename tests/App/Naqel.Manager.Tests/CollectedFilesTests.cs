@@ -14,10 +14,10 @@ namespace Naqel.Manager.Tests;
 public sealed class CollectedFilesTests : IAsyncDisposable
 {
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "naqel-collected-" + Guid.NewGuid().ToString("N"));
-    private readonly MemoryJobStore _store = new();
+    private readonly MemoryTransferStore _store = new();
     private readonly SlowResolver _slow = new();
     private readonly StorageLocations _locations = new();
-    private readonly List<JobManager> _managers = [];
+    private readonly List<TransferManager> _managers = [];
     private readonly ConcurrentQueue<string> _uploads = new();
     // Breaks an upload off once so much of it was sent
     private volatile int _breaksOffAt;
@@ -54,10 +54,10 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         var source = Slow("film.mkv", 50_000);
         _breaksOffAt = 20_000;
         var manager = await StartAsync();
-        var job = await AddAsync(manager, "slow:film.mkv");
-        await UntilAsync(manager, job, JobState.Failed);
+        var transfer = await AddAsync(manager, "slow:film.mkv");
+        await UntilAsync(manager, transfer, TransferStatus.Failed);
 
-        Assert.Equal((50_000, 50_000), (manager.Find(job)!.Progress.Transferred, manager.Find(job)!.Progress.Total));
+        Assert.Equal((50_000, 50_000), (manager.Find(transfer)!.Progress.Transferred, manager.Find(transfer)!.Progress.Total));
         Assert.Equal(50_000, manager.MeasureWorkFolder());
         var reads = source.Reads.Count;
         // It's gone since, and the user wants the folder used only where it's needed
@@ -68,8 +68,8 @@ public sealed class CollectedFilesTests : IAsyncDisposable
             await manager.DisposeAsync();
             manager = await StartAsync(prefers: false);
         }
-        await manager.ResumeAsync(job, Token);
-        await UntilAsync(manager, job, JobState.Completed);
+        await manager.ResumeAsync(transfer, Token);
+        await UntilAsync(manager, transfer, TransferStatus.Completed);
 
         Assert.Equal(source.Content, File.ReadAllBytes(Path.Combine(Cloud, "film.mkv")));
         Assert.Equal((reads, 2), (source.Reads.Count, _uploads.Count));
@@ -84,15 +84,15 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         var goOn = new TaskCompletionSource();
         _uploading = goOn.Task;
         var manager = await StartAsync();
-        var job = await AddAsync(manager, "slow:film.mkv");
-        await UntilAsync(manager, job, JobState.Saving);
+        var transfer = await AddAsync(manager, "slow:film.mkv");
+        await UntilAsync(manager, transfer, TransferStatus.Saving);
 
-        var progress = manager.Find(job)!.Progress;
+        var progress = manager.Find(transfer)!.Progress;
         Assert.Equal((50_000, 50_000), (progress.Transferred, progress.Total));
         Assert.InRange(progress.Saved!.Value, 0, 49_999);
         Assert.False(Assert.Single(progress.Files).Done);
         goOn.SetResult();
-        await UntilAsync(manager, job, JobState.Completed);
+        await UntilAsync(manager, transfer, TransferStatus.Completed);
     }
 
     [Theory]
@@ -114,7 +114,7 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         var goOn = new TaskCompletionSource();
         _uploading = goOn.Task;
         var manager = await StartAsync(limit: limit, prefers: prefers);
-        var job = await AddAsync(manager, reference, $"location://{to}/in/");
+        var transfer = await AddAsync(manager, reference, $"location://{to}/in/");
 
         if (to == "cloud")
         {
@@ -122,8 +122,8 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         }
         Assert.Equal(collected ? 50_000 : 0, manager.MeasureWorkFolder());
         goOn.SetResult();
-        await UntilAsync(manager, job, JobState.Completed);
-        Assert.Equal(50_000, manager.Find(job)!.Progress.Transferred);
+        await UntilAsync(manager, transfer, TransferStatus.Completed);
+        Assert.Equal(50_000, manager.Find(transfer)!.Progress.Transferred);
         AssertNothingHere();
     }
 
@@ -132,8 +132,8 @@ public sealed class CollectedFilesTests : IAsyncDisposable
     {
         var source = Slow("film.mkv", 50_000);
         var manager = await StartAsync(gone: true);
-        var job = await AddAsync(manager, "slow:film.mkv");
-        await UntilAsync(manager, job, JobState.Completed);
+        var transfer = await AddAsync(manager, "slow:film.mkv");
+        await UntilAsync(manager, transfer, TransferStatus.Completed);
 
         Assert.Equal(source.Content, File.ReadAllBytes(Path.Combine(Cloud, "film.mkv")));
         Assert.Empty(Directory.EnumerateFileSystemEntries(Work));
@@ -150,14 +150,14 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         var manager = await StartAsync(limit: 60_000);
         var held = new TaskCompletionSource();
         _slow.Sources["2.bin"].Gate = held.Task;
-        var job = await AddAsync(manager, "slow:folder/");
+        var transfer = await AddAsync(manager, "slow:folder/");
         await EventuallyAsync(() => _slow.Sources["2.bin"].Reads.Count > 0);
-        Assert.Equal(JobState.Transferring, manager.Find(job)!.State);
-        await manager.PauseAsync(job, Token);
-        await UntilAsync(manager, job, JobState.Paused);
+        Assert.Equal(TransferStatus.Transferring, manager.Find(transfer)!.State);
+        await manager.PauseAsync(transfer, Token);
+        await UntilAsync(manager, transfer, TransferStatus.Paused);
         held.SetResult();
-        await manager.ResumeAsync(job, Token);
-        await UntilAsync(manager, job, JobState.Completed);
+        await manager.ResumeAsync(transfer, Token);
+        await UntilAsync(manager, transfer, TransferStatus.Completed);
 
         Assert.All(_slow.Sources, file => Assert.Equal(file.Value.Content, File.ReadAllBytes(Path.Combine(Cloud, file.Key))));
         Assert.Equal(["0.bin", "1.bin", "2.bin", "3.bin"], _uploads.Select(Path.GetFileName));
@@ -170,23 +170,23 @@ public sealed class CollectedFilesTests : IAsyncDisposable
     {
         var source = Slow("film.mkv", 50_000);
         var missing = new ConcurrentDictionary<string, bool>();
-        _locations.Missing = (location, _, _) => Task.FromResult(missing.ContainsKey(location.Name) ? new JobError(TransferErrorKind.Network, "It isn't mounted", IsTransient: true) : null);
+        _locations.Missing = (location, _, _) => Task.FromResult(missing.ContainsKey(location.Name) ? new TransferError(TransferErrorKind.Network, "It isn't mounted", IsTransient: true) : null);
         _breaksOffAt = 20_000;
         var manager = await StartAsync();
-        var job = await AddAsync(manager, "location://slow/film.mkv");
-        await UntilAsync(manager, job, JobState.Failed);
+        var transfer = await AddAsync(manager, "location://slow/film.mkv");
+        await UntilAsync(manager, transfer, TransferStatus.Failed);
         missing["slow"] = true;
         source.Failure = new TransferException("It's gone", TransferErrorKind.Network, isTransient: true, side: TransferSide.Source);
 
         // Where it goes is needed all the same
         missing["cloud"] = true;
-        await manager.ResumeAsync(job, Token);
-        await EventuallyAsync(() => manager.Find(job) is { State: JobState.Queued, Error.Message: "It isn't mounted" });
+        await manager.ResumeAsync(transfer, Token);
+        await EventuallyAsync(() => manager.Find(transfer) is { State: TransferStatus.Queued, Error.Message: "It isn't mounted" });
         Assert.Single(_uploads);
         missing.TryRemove("cloud", out _);
         _breaksOffAt = 0;
         await manager.CheckQueueAsync(Token);
-        await UntilAsync(manager, job, JobState.Completed);
+        await UntilAsync(manager, transfer, TransferStatus.Completed);
 
         Assert.Equal(source.Content, File.ReadAllBytes(Path.Combine(Cloud, "film.mkv")));
     }
@@ -198,7 +198,7 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         return _slow.Sources[name] = new SlowSource(content, name, TimeSpan.FromMilliseconds(1));
     }
 
-    private async Task<JobManager> StartAsync(long? limit = null, bool prefers = true, bool gone = false)
+    private async Task<TransferManager> StartAsync(long? limit = null, bool prefers = true, bool gone = false)
     {
         var engine = new NaqelEngineOptions
         {
@@ -206,14 +206,14 @@ public sealed class CollectedFilesTests : IAsyncDisposable
             SourceResolvers = { _locations, _slow },
             TargetResolvers = { _locations }
         };
-        var manager = new JobManager(new JobManagerOptions
+        var manager = new TransferManager(new TransferManagerOptions
         {
             Store = _store,
             Locations = _locations,
             WorkFolder = Work,
             WorkFolderLimit = limit,
             PrefersWorkFolder = prefers,
-            WorkFolderMissing = (_, _, _) => Task.FromResult(gone ? new JobError(TransferErrorKind.Network, "It's gone", IsTransient: true) : null),
+            WorkFolderMissing = (_, _, _) => Task.FromResult(gone ? new TransferError(TransferErrorKind.Network, "It's gone", IsTransient: true) : null),
             DiskOf = _ => (500_000_000_000, 1_000_000_000_000),
             Engines = { new NaqelEngine(engine) }
         });
@@ -222,20 +222,20 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         return manager;
     }
 
-    private static async Task<string> AddAsync(JobManager manager, string reference, string destination = "location://cloud/") =>
+    private static async Task<string> AddAsync(TransferManager manager, string reference, string destination = "location://cloud/") =>
         (await manager.AddAsync(new Uri(reference), new Uri(destination), cancellationToken: Token)).Id;
 
     private void AssertNothingHere() => Assert.Empty(Directory.EnumerateFiles(Work, "*", SearchOption.AllDirectories));
 
-    private static async Task UntilAsync(JobManager manager, string job, JobState state)
+    private static async Task UntilAsync(TransferManager manager, string transfer, TransferStatus state)
     {
         try
         {
-            await EventuallyAsync(() => manager.Find(job)!.State == state);
+            await EventuallyAsync(() => manager.Find(transfer)!.State == state);
         }
         catch (OperationCanceledException) when (!Token.IsCancellationRequested)
         {
-            Assert.Fail($"The job is {manager.Find(job)!.State}, not {state}: {manager.Find(job)!.Error?.Message}");
+            Assert.Fail($"The transfer is {manager.Find(transfer)!.State}, not {state}: {manager.Find(transfer)!.Error?.Message}");
         }
     }
 

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import logo from '../../assets/logo.svg'
-import { transferTypes, typeLooks } from '../../lib/jobs'
+import { transferTypes, typeLooks } from '../../lib/transfers'
 import { useDesktop } from '../../stores/desktop'
 import NewTransferBar from './NewTransferBar.vue'
 

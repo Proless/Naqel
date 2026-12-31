@@ -10,7 +10,7 @@ namespace Naqel.Plugin.BitTorrent;
 /// <summary>
 /// A torrent while it runs: it learns what it holds and where that goes, has MonoTorrent download what isn't there yet, and
 /// shares it until it has shared enough. How its files are written depends on where they go: anywhere in them, as the pieces
-/// come (<see cref="DirectRun"/>), or each from its start to its end (<see cref="InOrderRun"/>), out of the job's work folder.
+/// come (<see cref="DirectRun"/>), or each from its start to its end (<see cref="InOrderRun"/>), out of the transfer's work folder.
 /// </summary>
 /// <remarks>
 /// It goes in passes, each with a <see cref="TorrentStore"/> and a MonoTorrent manager of its own: one ends where something
@@ -34,30 +34,30 @@ internal abstract class TorrentRun : IDisposable
     private bool _keptComplete;
     private long _keptUploaded = -1;
 
-    /// <summary>A run of a job whose torrent is known.</summary>
+    /// <summary>A run of a transfer whose torrent is known.</summary>
     /// <param name="engine">The engine</param>
-    /// <param name="job">The job</param>
-    /// <param name="files">The job's files</param>
+    /// <param name="transfer">The transfer</param>
+    /// <param name="files">The transfer's files</param>
     /// <param name="peers">The peers the torrent is known from</param>
-    protected TorrentRun(BitTorrentEngine engine, TorrentJob job, IJobFiles files, IReadOnlyList<Uri> peers)
+    protected TorrentRun(BitTorrentEngine engine, TorrentTransfer transfer, ITransferFiles files, IReadOnlyList<Uri> peers)
     {
         Engine = engine;
-        Job = job;
+        Transfer = transfer;
         Options = engine.RunOptions;
-        Torrent = job.Torrent!;
+        Torrent = transfer.Torrent!;
         Files = files;
-        Layout = job.Named(files.FileName);
-        Progress = job.Progress!;
+        Layout = transfer.Named(files.FileName);
+        Progress = transfer.Progress!;
         Checker = new PieceChecker(Torrent, Layout);
-        _cache = engine.CacheFor(job.Request.Destination);
+        _cache = engine.CacheFor(transfer.Request.Destination);
         _peers = peers;
     }
 
     /// <summary>The engine.</summary>
     protected BitTorrentEngine Engine { get; }
 
-    /// <summary>The job.</summary>
-    protected TorrentJob Job { get; }
+    /// <summary>The transfer.</summary>
+    protected TorrentTransfer Transfer { get; }
 
     /// <summary>How it goes about it.</summary>
     protected TorrentRunOptions Options { get; }
@@ -65,8 +65,8 @@ internal abstract class TorrentRun : IDisposable
     /// <summary>What it downloads.</summary>
     protected Torrent Torrent { get; }
 
-    /// <summary>The job's files.</summary>
-    protected IJobFiles Files { get; }
+    /// <summary>The transfer's files.</summary>
+    protected ITransferFiles Files { get; }
 
     /// <summary>Where the torrent's content goes.</summary>
     protected TorrentLayout Layout { get; }
@@ -80,21 +80,21 @@ internal abstract class TorrentRun : IDisposable
     /// <summary>Whether what it saves can be read again for others.</summary>
     protected virtual bool CanShare => true;
 
-    private bool IsDone => Progress.Complete && (Job.SharedEnough || !CanShare);
+    private bool IsDone => Progress.Complete && (Transfer.SharedEnough || !CanShare);
 
-    /// <summary>Runs a job's torrent until it has shared enough.</summary>
+    /// <summary>Runs a transfer's torrent until it has shared enough.</summary>
     /// <exception cref="OperationCanceledException">It was stopped; its files are closed</exception>
-    public static async Task RunAsync(BitTorrentEngine engine, TorrentJob job, CancellationToken cancellationToken)
+    public static async Task RunAsync(BitTorrentEngine engine, TorrentTransfer transfer, CancellationToken cancellationToken)
     {
-        var peers = job.Torrent == null ? await LearnAsync(engine, job, cancellationToken).ConfigureAwait(false) : [];
-        if (job is { Placed: false, Progress.Complete: false })
+        var peers = transfer.Torrent == null ? await LearnAsync(engine, transfer, cancellationToken).ConfigureAwait(false) : [];
+        if (transfer is { Placed: false, Progress.Complete: false })
         {
             // Where the user's rules say what it holds goes, if they say, which for a magnet link is known only now
-            var chosen = TorrentFiles.ChosenOrAll(job.Request.Settings, job.Torrent!.Files.Count);
-            job.GoesTo(await engine.Host.PlaceAsync(job.Request, TorrentFiles.ContentOf(job.Torrent, chosen), cancellationToken).ConfigureAwait(false));
+            var chosen = TorrentFiles.ChosenOrAll(transfer.Request.Settings, transfer.Torrent!.Files.Count);
+            transfer.GoesTo(await engine.Host.PlaceAsync(transfer.Request, TorrentFiles.ContentOf(transfer.Torrent, chosen), cancellationToken).ConfigureAwait(false));
         }
-        var files = await WhenThereAsync(engine, job, () => engine.Host.OpenFilesAsync(job.Request, cancellationToken), cancellationToken).ConfigureAwait(false);
-        using TorrentRun run = files.RandomAccess ? new DirectRun(engine, job, files, peers) : await InOrderRun.OpenAsync(engine, job, files, peers, cancellationToken).ConfigureAwait(false);
+        var files = await WhenThereAsync(engine, transfer, () => engine.Host.OpenFilesAsync(transfer.Request, cancellationToken), cancellationToken).ConfigureAwait(false);
+        using TorrentRun run = files.RandomAccess ? new DirectRun(engine, transfer, files, peers) : await InOrderRun.OpenAsync(engine, transfer, files, peers, cancellationToken).ConfigureAwait(false);
         await run.RunAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -169,7 +169,7 @@ internal abstract class TorrentRun : IDisposable
     /// <param name="picker">Makes what chooses the pieces to ask for; MonoTorrent's own, unless there's one</param>
     protected async Task<TorrentManager> StartAsync(ITorrentContent content, Action<TorrentManager, int> came, ReadOnlyBitField? has = null, Func<TorrentManager, IPieceRequester>? picker = null)
     {
-        var manager = await Engine.AddAsync(Job, CancellationToken.None).ConfigureAwait(false);
+        var manager = await Engine.AddAsync(Transfer, CancellationToken.None).ConfigureAwait(false);
         foreach (var place in Enumerable.Range(0, manager.Files.Count).Except(Layout.Wanted))
         {
             await manager.SetFilePriorityAsync(manager.Files[place], Priority.DoNotDownload).ConfigureAwait(false);
@@ -212,7 +212,7 @@ internal abstract class TorrentRun : IDisposable
         }
     }
 
-    /// <summary>Takes the files the job made before.</summary>
+    /// <summary>Takes the files the transfer made before.</summary>
     protected async Task TakeFilesAsync(TorrentStore store, CancellationToken cancellationToken)
     {
         foreach (var file in await Files.GetUnfinishedAsync(cancellationToken).ConfigureAwait(false))
@@ -230,7 +230,7 @@ internal abstract class TorrentRun : IDisposable
         {
             store.Take(place, file, whole: true);
         }
-        Job.SetSaved(saved);
+        Transfer.SetSaved(saved);
     }
 
     /// <summary>Keeps what it has and uploaded, for after a restart.</summary>
@@ -239,12 +239,12 @@ internal abstract class TorrentRun : IDisposable
         // Once complete, nothing of it changes
         if (!_keptComplete && Progress.Serialize() is var pieces && pieces != _kept)
         {
-            await Engine.Host.State.SetAsync(Job.Request.JobId, TorrentProgress.Key, pieces, cancellationToken).ConfigureAwait(false);
+            await Engine.Host.State.SetAsync(Transfer.Request.TransferId, TorrentProgress.Key, pieces, cancellationToken).ConfigureAwait(false);
             (_kept, _keptComplete) = (pieces, Progress.Complete);
         }
-        if (Job.Uploaded is var uploaded && uploaded != _keptUploaded)
+        if (Transfer.Uploaded is var uploaded && uploaded != _keptUploaded)
         {
-            await Engine.Host.State.SetAsync(Job.Request.JobId, TorrentJob.UploadedKey, uploaded.ToString(System.Globalization.CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+            await Engine.Host.State.SetAsync(Transfer.Request.TransferId, TorrentTransfer.UploadedKey, uploaded.ToString(System.Globalization.CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
             _keptUploaded = uploaded;
         }
     }
@@ -270,12 +270,12 @@ internal abstract class TorrentRun : IDisposable
     protected static ParallelOptions Together(CancellationToken cancellationToken) => new() { MaxDegreeOfParallelism = PiecesComparedAtOnce, CancellationToken = cancellationToken };
 
     // What a magnet link stands for, from a peer, and the peers it's known from
-    private static async Task<IReadOnlyList<Uri>> LearnAsync(BitTorrentEngine engine, TorrentJob job, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<Uri>> LearnAsync(BitTorrentEngine engine, TorrentTransfer transfer, CancellationToken cancellationToken)
     {
         IReadOnlyList<Uri> peers = [];
-        if (await engine.FetchedAsync(job.Id, cancellationToken).ConfigureAwait(false) is not { } content)
+        if (await engine.FetchedAsync(transfer.Id, cancellationToken).ConfigureAwait(false) is not { } content)
         {
-            var manager = await engine.AddAsync(job, cancellationToken).ConfigureAwait(false);
+            var manager = await engine.AddAsync(transfer, cancellationToken).ConfigureAwait(false);
             try
             {
                 if (!manager.HasMetadata)
@@ -299,12 +299,12 @@ internal abstract class TorrentRun : IDisposable
             finally
             {
                 await engine.StopAsync(manager).ConfigureAwait(false);
-                await engine.RemoveAsync(job, manager).ConfigureAwait(false);
+                await engine.RemoveAsync(transfer, manager).ConfigureAwait(false);
             }
         }
         var torrent = Torrent.Load(content);
-        await engine.KeepAsync(job.Id, content, cancellationToken).ConfigureAwait(false);
-        job.Learned(torrent, progress: null);
+        await engine.KeepAsync(transfer.Id, content, cancellationToken).ConfigureAwait(false);
+        transfer.Learned(torrent, progress: null);
         return peers;
     }
 
@@ -315,14 +315,14 @@ internal abstract class TorrentRun : IDisposable
             if (Progress.Complete)
             {
                 await Task.Delay(Options.FirstWait, cancellationToken).ConfigureAwait(false);
-                await WhenThereAsync(Engine, Job, () => TryFilesAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+                await WhenThereAsync(Engine, Transfer, () => TryFilesAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
     // Asks a storage for something, again and again while it's gone where the torrent has all it downloads: it's shared on
     // whenever the storage is back
-    private static async Task<T> WhenThereAsync<T>(BitTorrentEngine engine, TorrentJob job, Func<Task<T>> ask, CancellationToken cancellationToken)
+    private static async Task<T> WhenThereAsync<T>(BitTorrentEngine engine, TorrentTransfer transfer, Func<Task<T>> ask, CancellationToken cancellationToken)
     {
         try
         {
@@ -332,16 +332,16 @@ internal abstract class TorrentRun : IDisposable
                 {
                     return await ask().ConfigureAwait(false);
                 }
-                catch (TransferException ex) when (ex.IsTransient && job.Progress!.Complete)
+                catch (TransferException ex) when (ex.IsTransient && transfer.Progress!.Complete)
                 {
-                    job.StorageUnavailable = true;
+                    transfer.StorageUnavailable = true;
                 }
                 await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
         {
-            job.StorageUnavailable = false;
+            transfer.StorageUnavailable = false;
         }
     }
 
@@ -372,7 +372,7 @@ internal abstract class TorrentRun : IDisposable
                 {
                     await DownloadAsync(store, cancellationToken).ConfigureAwait(false);
                 }
-                if (Progress.Complete && !IsDone && (Job.Manager ?? await StartSharingAsync(store, cancellationToken).ConfigureAwait(false)) is { } manager)
+                if (Progress.Complete && !IsDone && (Transfer.Manager ?? await StartSharingAsync(store, cancellationToken).ConfigureAwait(false)) is { } manager)
                 {
                     await ShareAsync(store, manager, cancellationToken).ConfigureAwait(false);
                 }
@@ -431,20 +431,20 @@ internal abstract class TorrentRun : IDisposable
     private async Task EndAsync(TorrentStore store)
     {
         BitField? pieces = null;
-        if (Job.Manager is { } manager)
+        if (Transfer.Manager is { } manager)
         {
             _peers = await PeersOfAsync(manager).ConfigureAwait(false);
-            _ = Job.Uploaded;
+            _ = Transfer.Uploaded;
             Ending();
             await Engine.StopAsync(manager).ConfigureAwait(false);
             pieces = new BitField(manager.Bitfield);
         }
         Ended(store, pieces, await store.CloseAsync().ConfigureAwait(false));
-        await Engine.RemoveAsync(Job, Job.Manager).ConfigureAwait(false);
+        await Engine.RemoveAsync(Transfer, Transfer.Manager).ConfigureAwait(false);
         await KeepAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
-    // What nobody needs once it isn't shared anymore; where it can't be deleted now, it is with the job
+    // What nobody needs once it isn't shared anymore; where it can't be deleted now, it is with the transfer
     private static async Task DeletePartsAsync(TorrentStore store, CancellationToken cancellationToken)
     {
         try

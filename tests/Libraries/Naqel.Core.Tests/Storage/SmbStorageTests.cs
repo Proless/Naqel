@@ -176,7 +176,7 @@ public sealed class SmbStorageTests
         Assert.Equal("What_ 1_2/up.txt", written.TargetMetadata[StorageMetadata.Path]);
         Assert.Equal([1], _server.FileAt("files/What_ 1_2/up.txt"));
         Assert.Equal("What_ 1_2", (await storage.GetAsync("What? 1:2", Token))!.Path);
-        // As a job knows the folder it had made
+        // As a transfer knows the folder it had made
         Assert.True(await storage.DeleteEmptyFolderAsync("Empty.", Token));
         Assert.Null(await storage.GetAsync("Empty", Token));
         // A dot in front stays, as the trash has one

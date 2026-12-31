@@ -1,16 +1,16 @@
 import type { Complete } from '../api/client'
 import { t } from '../i18n'
 import type { components } from '../api/schema'
-import type { WriteMode } from './jobs'
+import type { WriteMode } from './transfers'
 
 export type NaqelSettings = Complete<components['schemas']['NaqelSettings']>
 export type PluginSource = Complete<components['schemas']['PluginSource']>
 
 /** Naqel's settings for transfers as the form edits them: the speed limit in KB/s, and a limit is none when empty or 0. */
 export interface TransferFields {
-  maxActiveJobs: number | null
-  maxActiveJobsPerHost: number | null
-  connectionsPerJob: number | null
+  maxActiveTransfers: number | null
+  maxActiveTransfersPerHost: number | null
+  connectionsPerTransfer: number | null
   speedLimit: number | null
   defaultDestination: string | null
   /** What a new transfer does when a file is there already, unless it says otherwise. */
@@ -25,9 +25,9 @@ export interface TransferFields {
 
 export function transferFields(settings: NaqelSettings): TransferFields {
   return {
-    maxActiveJobs: settings.maxActiveJobs,
-    maxActiveJobsPerHost: settings.maxActiveJobsPerHost || null,
-    connectionsPerJob: settings.connectionsPerJob,
+    maxActiveTransfers: settings.maxActiveTransfers,
+    maxActiveTransfersPerHost: settings.maxActiveTransfersPerHost || null,
+    connectionsPerTransfer: settings.connectionsPerTransfer,
     speedLimit: settings.maxBytesPerSecond > 0 ? Math.round(settings.maxBytesPerSecond / 1000) : null,
     defaultDestination: settings.defaultDestination,
     writeMode: settings.writeMode,
@@ -40,9 +40,9 @@ export function transferFields(settings: NaqelSettings): TransferFields {
 /** What's wrong with each field, as the desktop checks them: at least one download at once, and one connection. */
 export function transferErrors(fields: TransferFields): Partial<Record<keyof TransferFields, string>> {
   const errors: Partial<Record<keyof TransferFields, string>> = {}
-  if (!Number.isInteger(fields.maxActiveJobs) || fields.maxActiveJobs! < 1) errors.maxActiveJobs = t('settings.transfers.atLeastOne')
-  if (!Number.isInteger(fields.connectionsPerJob) || fields.connectionsPerJob! < 1) errors.connectionsPerJob = t('settings.transfers.atLeastOne')
-  if (fields.maxActiveJobsPerHost !== null && (!Number.isInteger(fields.maxActiveJobsPerHost) || fields.maxActiveJobsPerHost < 0)) errors.maxActiveJobsPerHost = t('settings.transfers.wholeNumber')
+  if (!Number.isInteger(fields.maxActiveTransfers) || fields.maxActiveTransfers! < 1) errors.maxActiveTransfers = t('settings.transfers.atLeastOne')
+  if (!Number.isInteger(fields.connectionsPerTransfer) || fields.connectionsPerTransfer! < 1) errors.connectionsPerTransfer = t('settings.transfers.atLeastOne')
+  if (fields.maxActiveTransfersPerHost !== null && (!Number.isInteger(fields.maxActiveTransfersPerHost) || fields.maxActiveTransfersPerHost < 0)) errors.maxActiveTransfersPerHost = t('settings.transfers.wholeNumber')
   if (fields.speedLimit !== null && (!Number.isInteger(fields.speedLimit) || fields.speedLimit < 0)) errors.speedLimit = t('settings.transfers.wholeNumber')
   return errors
 }
@@ -51,9 +51,9 @@ export function transferErrors(fields: TransferFields): Partial<Record<keyof Tra
 export function withTransfers(settings: NaqelSettings, fields: TransferFields): NaqelSettings {
   return {
     ...settings,
-    maxActiveJobs: fields.maxActiveJobs ?? settings.maxActiveJobs,
-    maxActiveJobsPerHost: fields.maxActiveJobsPerHost ?? 0,
-    connectionsPerJob: fields.connectionsPerJob ?? settings.connectionsPerJob,
+    maxActiveTransfers: fields.maxActiveTransfers ?? settings.maxActiveTransfers,
+    maxActiveTransfersPerHost: fields.maxActiveTransfersPerHost ?? 0,
+    connectionsPerTransfer: fields.connectionsPerTransfer ?? settings.connectionsPerTransfer,
     maxBytesPerSecond: (fields.speedLimit ?? 0) * 1000,
     defaultDestination: fields.defaultDestination,
     writeMode: fields.writeMode,

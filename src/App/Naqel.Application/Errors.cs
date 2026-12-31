@@ -10,12 +10,12 @@ namespace Naqel.Application;
 /// </summary>
 internal static class Errors
 {
-    // How many jobs a message names before it only says that there are more
+    // How many transfers a message names before it only says that there are more
     private const int Few = 3;
 
-    /// <summary>The first few of the jobs an error is about, by what <paramref name="name"/> calls them, and an ellipsis for any more.</summary>
-    public static string FirstFew(IReadOnlyList<JobInfo> jobs, Func<JobInfo, string> name) =>
-        string.Join(", ", jobs.Take(Few).Select(name)) + (jobs.Count > Few ? ", …" : "");
+    /// <summary>The first few of the transfers an error is about, by what <paramref name="name"/> calls them, and an ellipsis for any more.</summary>
+    public static string FirstFew(IReadOnlyList<TransferInfo> transfers, Func<TransferInfo, string> name) =>
+        string.Join(", ", transfers.Take(Few).Select(name)) + (transfers.Count > Few ? ", …" : "");
 
     public static async Task<T> Guard<T>(Func<Task<T>> operation)
     {

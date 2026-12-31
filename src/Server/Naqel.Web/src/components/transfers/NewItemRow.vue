@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { bytes } from '../../lib/format'
-import { placeText, typeLooks } from '../../lib/jobs'
+import { placeText, typeLooks } from '../../lib/transfers'
 import { iconFor, nameOf, type NewItem } from '../../lib/new-transfers'
 import { useNewTransfer } from '../../stores/new-transfer'
 

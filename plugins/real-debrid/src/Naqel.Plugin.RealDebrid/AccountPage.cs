@@ -10,7 +10,7 @@ namespace Naqel.Plugin.RealDebrid;
 /// Real-Debrid's site on another device, and any can be deleted there; nothing is added or deleted by itself.
 /// </summary>
 [SuppressMessage("Design", "CA1001", Justification = "The lock never creates a wait handle, so it holds nothing to release")]
-internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOut handedOut, IAccounts accounts, IJobs jobs, Texts texts, TimeProvider time)
+internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOut handedOut, IAccounts accounts, ITransfers transfers, Texts texts, TimeProvider time)
 {
     /// <summary>The page's key.</summary>
     public const string Key = "account";
@@ -303,9 +303,9 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     // What another resolver transfers, such as BitTorrent the same torrent, isn't added from here
     private List<Entry> EntriesOf(Contents account)
     {
-        var there = jobs.All.Where(job => job.Resolver == RealDebridApi.Service).ToList();
-        var jobIds = there.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
-        var references = there.Select(job => job.Reference).ToList();
+        var there = transfers.All.Where(transfer => transfer.Resolver == RealDebridApi.Service).ToList();
+        var transferIds = there.Select(transfer => transfer.Id).ToHashSet(StringComparer.Ordinal);
+        var references = there.Select(transfer => transfer.Reference).ToList();
         var links = references.Select(link => link.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
         var ids = references.Select(Torrents.IdOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var hashes = references.Select(HashOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -317,7 +317,7 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         var ofTorrents = new HashSet<string>(StringComparer.Ordinal);
         foreach (var torrent in account.Torrents)
         {
-            var (forAJob, onlyLookedAt) = torrents.UseOf(torrent.Torrent, jobIds);
+            var (forATransfer, onlyLookedAt) = torrents.UseOf(torrent.Torrent, transferIds);
             if (onlyLookedAt)
             {
                 continue;
@@ -327,7 +327,7 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
             var state = StateOf(torrent.State);
             entries.Add(new Entry($"torrent:{account.Account.Id}:{torrent.Torrent.Id}", account.Account.Id, torrent.Name, torrent.Length, torrent.Added, state,
                 state is "Ready" or "Failed" ? null : torrent.Progress / 100.0, Torrents.LinkOf(torrent.Torrent.Id, torrent.Name),
-                forAJob || ids.Contains(torrent.Torrent.Id) || hashes.Contains(torrent.Hash) || its.Count > 0 && its.All(IsAdded))
+                forATransfer || ids.Contains(torrent.Torrent.Id) || hashes.Contains(torrent.Hash) || its.Count > 0 && its.All(IsAdded))
             {
                 Torrent = torrent.Torrent,
                 CopyLink = torrent.Hash.Length > 0 ? Torrents.MagnetOf(torrent.Hash, torrent.Name).OriginalString : null,

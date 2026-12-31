@@ -4,7 +4,7 @@ using MonoTorrent;
 namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
-/// The pieces a torrent has, as they're kept with its job: those known to be on the storage's disk, and those that only may
+/// The pieces a torrent has, as they're kept with its transfer: those known to be on the storage's disk, and those that only may
 /// be, as they were written since, which are compared with the torrent's hashes before they count after a restart. So
 /// a torrent goes on at once, however large it is, and nothing is taken for saved that a crash or a server lost.
 /// </summary>

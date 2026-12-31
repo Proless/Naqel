@@ -1,26 +1,26 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { queuedJobs } from './jobs'
+import { queuedTransfers } from './transfers'
 import { ensureLocations, servers } from './servers'
 
 // One group of the transfers by itself: a table, however long, and what's done with several of them at once
 test.use({ baseURL: servers.actions })
 
-const rows = (page: Page) => page.locator('[data-job]')
+const rows = (page: Page) => page.locator('[data-transfer]')
 const box = (page: Page, name: string) => page.getByRole('checkbox', { name: `Select ${name}`, exact: true })
 const selection = (page: Page) => page.getByTestId('selection')
 
 type Listed = { id: string; state: string }
-const list = async (request: APIRequestContext) => (await (await request.get('/api/v1/jobs')).json()) as Listed[]
+const list = async (request: APIRequestContext) => (await (await request.get('/api/v1/transfers')).json()) as Listed[]
 
 test.beforeEach(async ({ request }) => {
   await ensureLocations(request)
-  const removed = await request.post('/api/v1/jobs/remove', { data: (await list(request)).map(({ id }) => id) })
+  const removed = await request.post('/api/v1/transfers/remove', { data: (await list(request)).map(({ id }) => id) })
   expect(await removed.json()).toEqual([])
 })
 
 test('several transfers are selected, paused, resumed and removed together', async ({ page, request }) => {
   // Slow enough to still run at the end; three at a time, as the settings have it
-  const added = await request.post('/api/v1/jobs/batch', {
+  const added = await request.post('/api/v1/transfers/batch', {
     data: Array.from({ length: 6 }, () => ({ reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', limits: { maxBytesPerSecond: 50_000 } })),
   })
   expect(added.ok()).toBeTruthy()
@@ -62,12 +62,12 @@ test('several transfers are selected, paused, resumed and removed together', asy
 })
 
 test('thousands of transfers are a table that draws those in view, all selected in one step', async ({ page }) => {
-  const jobs = queuedJobs(5000)
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
+  const transfers = queuedTransfers(5000)
+  await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: transfers }))
   const paused: string[][] = []
-  await page.route('**/api/v1/jobs/pause', (route) => {
+  await page.route('**/api/v1/transfers/pause', (route) => {
     paused.push(route.request().postDataJSON() as string[])
-    return route.fulfill({ json: [{ jobId: 'q0', error: { code: 'InvalidState', message: 'It completed already', key: null, arguments: {}, service: null } }] })
+    return route.fulfill({ json: [{ transferId: 'q0', error: { code: 'InvalidState', message: 'It completed already', key: null, arguments: {}, service: null } }] })
   })
   await page.goto('/transfers?group=queue')
   const table = page.getByRole('table', { name: 'Queue' })

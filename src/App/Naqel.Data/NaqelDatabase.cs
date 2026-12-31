@@ -7,7 +7,7 @@ using Naqel.Manager;
 namespace Naqel.Data;
 
 /// <summary>
-/// The app's database, a SQLite file: the job store, settings, secrets and storage locations. Each call uses a
+/// The app's database, a SQLite file: the transfer store, settings, secrets and storage locations. Each call uses a
 /// context of its own, so the stores can be used from several threads at once; writes take turns.
 /// </summary>
 public sealed class NaqelDatabase : IAsyncDisposable
@@ -24,14 +24,14 @@ public sealed class NaqelDatabase : IAsyncDisposable
         _connectionString = connectionString;
         _options = new DbContextOptionsBuilder<NaqelDbContext>().UseSqlite(connectionString).Options;
         Protector = protector;
-        Jobs = new SqliteJobStore(this);
+        Transfers = new SqliteTransferStore(this);
         Settings = new SqliteSettingsStore(this);
         Secrets = new SqliteSecretStore(this);
         PluginEntries = new SqlitePluginEntryStore(this);
     }
 
-    /// <summary>The jobs and the engines' state for them.</summary>
-    public IJobStore Jobs { get; }
+    /// <summary>The transfers and the engines' state for them.</summary>
+    public ITransferStore Transfers { get; }
 
     /// <summary>Settings by scope; secret ones are kept encrypted.</summary>
     public ISettingsStore Settings { get; }
@@ -64,7 +64,7 @@ public sealed class NaqelDatabase : IAsyncDisposable
         await using (var context = database.Context())
         {
             await context.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
-            // Readers don't wait for a writer, such as the UI listing jobs while a checkpoint is saved
+            // Readers don't wait for a writer, such as the UI listing transfers while a checkpoint is saved
             await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken).ConfigureAwait(false);
         }
         return database;

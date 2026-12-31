@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { ensureLocations, screenshots, servers, setAppearance, settled } from './servers'
 
-type Settings = { maxActiveJobs: number; maxActiveJobsPerHost: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; startFollowUps: boolean; pluginSources: Source[] }
+type Settings = { maxActiveTransfers: number; maxActiveTransfersPerHost: number; connectionsPerTransfer: number; maxBytesPerSecond: number; defaultDestination: string | null; startFollowUps: boolean; pluginSources: Source[] }
 type Source = { name: string; address: string; enabled: boolean; builtIn: boolean }
 
 const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as Settings
@@ -59,11 +59,11 @@ test.describe("Naqel's settings", () => {
     await page.goto('/settings')
     const section = page.getByTestId('transfers')
     const atOnce = section.getByLabel('Simultaneous transfers', { exact: true })
-    await expect(atOnce).toHaveValue(String(before.maxActiveJobs))
+    await expect(atOnce).toHaveValue(String(before.maxActiveTransfers))
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
 
     // A change made elsewhere shows while nothing is typed
-    await request.put('/api/v1/settings', { data: { ...before, connectionsPerJob: 6 } })
+    await request.put('/api/v1/settings', { data: { ...before, connectionsPerTransfer: 6 } })
     await expect(section.getByLabel('Connections per transfer')).toHaveValue('6')
 
     await atOnce.fill('5')
@@ -84,7 +84,7 @@ test.describe("Naqel's settings", () => {
     await page.screenshot({ path: `${screenshots}/settings.png`, fullPage: true })
     await section.getByRole('button', { name: 'Save' }).click()
     await expect(toast(page, 'Settings saved')).toBeVisible()
-    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/incoming/', writeMode: 'Overwrite', startFollowUps: false, checkSavedFiles: true })
+    expect(await settingsOf(request)).toMatchObject({ maxActiveTransfers: 5, maxActiveTransfersPerHost: 2, connectionsPerTransfer: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/incoming/', writeMode: 'Overwrite', startFollowUps: false, checkSavedFiles: true })
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
 
     await atOnce.fill('9')

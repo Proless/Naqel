@@ -7,8 +7,8 @@ using Naqel.Streams;
 namespace Naqel.Manager.Tests;
 
 /// <summary>
-/// The resolvers a job can go to: the engines and those plugins add to Naqel's own, which takes a link while none is chosen,
-/// in the user's order, and what one gets to know of its job.
+/// The resolvers a transfer can go to: the engines and those plugins add to Naqel's own, which takes a link while none is chosen,
+/// in the user's order, and what one gets to know of its transfer.
 /// </summary>
 public sealed class ResolverTests : IAsyncDisposable
 {
@@ -16,7 +16,7 @@ public sealed class ResolverTests : IAsyncDisposable
     private readonly FakeEngine _torrents = new("torrents", "magnet");
     private readonly Courier _courier = new();
     private readonly NaqelEngine _own;
-    private JobManager? _manager;
+    private TransferManager? _manager;
 
     public ResolverTests()
     {
@@ -44,21 +44,21 @@ public sealed class ResolverTests : IAsyncDisposable
         Directory.Delete(_temp, recursive: true);
     }
 
-    private async Task<JobManager> StartAsync(params string[] order)
+    private async Task<TransferManager> StartAsync(params string[] order)
     {
-        _manager = new JobManager(new JobManagerOptions { Engines = { _torrents, _own }, ResolverOrder = order });
+        _manager = new TransferManager(new TransferManagerOptions { Engines = { _torrents, _own }, ResolverOrder = order });
         await _manager.StartAsync(Token);
         return _manager;
     }
 
-    private static async Task<JobInfo> StateAsync(JobManager manager, string jobId, JobState state)
+    private static async Task<TransferInfo> StateAsync(TransferManager manager, string transferId, TransferStatus state)
     {
-        for (var i = 0; manager.Find(jobId)!.State != state; i++)
+        for (var i = 0; manager.Find(transferId)!.State != state; i++)
         {
-            Assert.True(i < 2_000, $"The job is {manager.Find(jobId)!.State}, not {state}: {manager.Find(jobId)!.Error?.Message}");
+            Assert.True(i < 2_000, $"The transfer is {manager.Find(transferId)!.State}, not {state}: {manager.Find(transferId)!.Error?.Message}");
             await Task.Delay(5, Token);
         }
-        return manager.Find(jobId)!;
+        return manager.Find(transferId)!;
     }
 
     [Fact]
@@ -86,21 +86,21 @@ public sealed class ResolverTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task The_chosen_ones_job_is_run_by_naqels_own_engine_and_it_sees_which_files_are_chosen()
+    public async Task The_chosen_ones_transfer_is_run_by_naqels_own_engine_and_it_sees_which_files_are_chosen()
     {
         var manager = await StartAsync();
         var view = (await manager.Resolvers.Match(Magnet, name: "courier").InspectAsync(Magnet, new Dictionary<string, string>(), Token))!;
-        Assert.Null(_courier.Job);
+        Assert.Null(_courier.Transfer);
         var items = Assert.Single(Assert.Single(view.Blocks.OfType<ItemsBlock>()).Items).Children;
         Assert.Equal(["a.txt", "b.txt"], items.Select(item => item.Title));
 
-        var job = await manager.AddAsync(Magnet, Output, resolver: "courier",
+        var transfer = await manager.AddAsync(Magnet, Output, resolver: "courier",
             resolverSettings: new Dictionary<string, IReadOnlyDictionary<string, string>> { ["courier"] = new Dictionary<string, string> { ["files"] = items[1].Id } }, cancellationToken: Token);
-        var done = await StateAsync(manager, job.Id, JobState.Completed);
+        var done = await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
         Assert.Equal(("naqel", "courier"), (done.Engine, done.Resolver));
-        Assert.Empty(_torrents.Jobs);
-        Assert.Equal((job.Id, "box/b.txt"), (_courier.Job, Assert.Single(_courier.Chosen)));
+        Assert.Empty(_torrents.Transfers);
+        Assert.Equal((transfer.Id, "box/b.txt"), (_courier.Transfer, Assert.Single(_courier.Chosen)));
         Assert.Equal("b of courier", await File.ReadAllTextAsync(Path.Combine(_temp, "out", "box", "b.txt"), Token));
         Assert.False(File.Exists(Path.Combine(_temp, "out", "box", "a.txt")));
         Assert.Equal(["courier"], _own.AddedResolvers.Where(resolver => resolver.Sources != null).Select(resolver => resolver.Name));
@@ -116,41 +116,41 @@ public sealed class ResolverTests : IAsyncDisposable
 
         Assert.Equal("press", manager.Resolvers.Match(new Uri(file), press).Name);
         Assert.Equal("naqel", manager.Resolvers.Match(new Uri(file), Output).Name);
-        var job = await manager.AddAsync(new Uri(file), press, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
+        var transfer = await manager.AddAsync(new Uri(file), press, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
-        Assert.Equal("press", job.Resolver);
+        Assert.Equal("press", transfer.Resolver);
         Assert.Equal("words", await File.ReadAllTextAsync(Path.Combine(_temp, "press", "a.txt"), Token));
     }
 
     [Fact]
-    public async Task A_job_that_doesnt_run_starts_over_with_another_and_none_while_it_runs()
+    public async Task A_transfer_that_doesnt_run_starts_over_with_another_and_none_while_it_runs()
     {
         var manager = await StartAsync();
         _courier.Failure = new TransferException("It won't", TransferErrorKind.NotFound, side: TransferSide.Source);
-        var job = await manager.AddAsync(Magnet, Output, resolver: "courier",
+        var transfer = await manager.AddAsync(Magnet, Output, resolver: "courier",
             resolverSettings: new Dictionary<string, IReadOnlyDictionary<string, string>> { ["courier"] = new Dictionary<string, string> { ["files"] = "abc" } }, cancellationToken: Token);
-        var failed = await StateAsync(manager, job.Id, JobState.Failed);
+        var failed = await StateAsync(manager, transfer.Id, TransferStatus.Failed);
         Assert.Equal(("It won't", 1), (failed.Error!.Message, failed.Settings.Count));
 
-        await manager.SetResolverAsync(job.Id, "torrents", Token);
-        var going = await StateAsync(manager, job.Id, JobState.Preparing);
+        await manager.SetResolverAsync(transfer.Id, "torrents", Token);
+        var going = await StateAsync(manager, transfer.Id, TransferStatus.Preparing);
         Assert.Equal(("torrents", "torrents", 0, null), (going.Engine, going.Resolver, going.Settings.Count, going.Error));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.SetResolverAsync(job.Id, "courier", Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.SetResolverAsync(transfer.Id, "courier", Token));
 
-        // And back, once it's paused: the first engine's job is gone, with what it had
-        await manager.PauseAsync(job.Id, Token);
+        // And back, once it's paused: the first engine's transfer is gone, with what it had
+        await manager.PauseAsync(transfer.Id, Token);
         _courier.Failure = null;
-        await manager.SetResolverAsync(job.Id, "courier", Token);
-        await StateAsync(manager, job.Id, JobState.Completed);
-        Assert.True(Assert.Single(_torrents.Jobs).RemovedWithData);
+        await manager.SetResolverAsync(transfer.Id, "courier", Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
+        Assert.True(Assert.Single(_torrents.Transfers).RemovedWithData);
         Assert.True(File.Exists(Path.Combine(_temp, "out", "box", "a.txt")));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.SetResolverAsync(job.Id, "torrents", Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => manager.SetResolverAsync(transfer.Id, "torrents", Token));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => manager.SetResolverAsync("nothing", "torrents", Token));
     }
 
     [Fact]
-    public async Task One_that_went_away_fails_its_jobs_until_its_back()
+    public async Task One_that_went_away_fails_its_transfers_until_its_back()
     {
         var manager = await StartAsync();
         _own.SetResolvers([], [new FileTargetResolver()], [], []);
@@ -158,13 +158,13 @@ public sealed class ResolverTests : IAsyncDisposable
 
         _own.SetResolvers([], [new FileTargetResolver()], [], [new TransferResolver("courier", "Courier") { Sources = _courier }]);
         _courier.Failure = new TransferException("Later", TransferErrorKind.NotFound, side: TransferSide.Source);
-        var job = await manager.AddAsync(Magnet, Output, resolver: "courier", cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.Failed);
+        var transfer = await manager.AddAsync(Magnet, Output, resolver: "courier", cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.Failed);
         _own.SetResolvers([], [new FileTargetResolver()], [], []);
-        await manager.ResumeAsync(job.Id, Token);
-        for (var i = 0; manager.Find(job.Id)!.Error?.Message != "The resolver courier isn't available"; i++)
+        await manager.ResumeAsync(transfer.Id, Token);
+        for (var i = 0; manager.Find(transfer.Id)!.Error?.Message != "The resolver courier isn't available"; i++)
         {
-            Assert.True(i < 2_000, manager.Find(job.Id)!.Error?.Message);
+            Assert.True(i < 2_000, manager.Find(transfer.Id)!.Error?.Message);
             await Task.Delay(5, Token);
         }
     }
@@ -181,14 +181,14 @@ public sealed class ResolverTests : IAsyncDisposable
         Assert.Equal(TransferErrorKind.Unsupported, (await Assert.ThrowsAsync<TransferException>(() => _own.Reader.ReadAsync(new Uri(_temp + Path.DirectorySeparatorChar), 100, Token))).Kind);
     }
 
-    // Brings a box of two files for any magnet link, and keeps what it's told of the job
+    // Brings a box of two files for any magnet link, and keeps what it's told of the transfer
     private sealed class Courier : ISourceResolver
     {
         public bool Open { get; set; } = true;
 
         public TransferException? Failure { get; set; }
 
-        public string? Job { get; private set; }
+        public string? Transfer { get; private set; }
 
         public List<string> Chosen { get; } = [];
 
@@ -198,9 +198,9 @@ public sealed class ResolverTests : IAsyncDisposable
         {
             await Task.Yield();
             Assert.NotNull(context.Get<ILinkReader>());
-            Job = context.Get<JobContext>()?.JobId;
+            Transfer = context.Get<TransferContext>()?.TransferId;
             Chosen.Clear();
-            if (Job != null && Failure is { } failure)
+            if (Transfer != null && Failure is { } failure)
             {
                 throw failure;
             }
@@ -208,7 +208,7 @@ public sealed class ResolverTests : IAsyncDisposable
             {
                 var content = Encoding.UTF8.GetBytes($"{name} of courier");
                 var file = new ResolvedSource(StreamSource.From(new MemoryStream(content), $"{name}.txt", content.Length), $"box/{name}.txt", new SourceInfo { Name = $"{name}.txt", Length = content.Length });
-                if (Job != null && context.Filter?.Invoke(file) == true)
+                if (Transfer != null && context.Filter?.Invoke(file) == true)
                 {
                     Chosen.Add(file.Path);
                 }

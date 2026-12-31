@@ -13,26 +13,26 @@ namespace Naqel.Server.Tests;
 public sealed partial class NaqelContractTests
 {
     [Fact]
-    public async Task A_file_from_the_users_device_is_kept_for_its_job_and_gone_with_it()
+    public async Task A_file_from_the_users_device_is_kept_for_its_transfer_and_gone_with_it()
     {
         InstallTestPlugin();
         var naqel = await StartAsync(localFiles: false);
         await FolderAsync(naqel, "downloads", Downloads);
         string[] Kept() => Directory.GetFiles(Path.Combine(Data, "stored-files"), "*", SearchOption.AllDirectories);
 
-        var kept = await naqel.Jobs.StoreFileAsync("my torrent #1.torrent", new MemoryStream("seven"u8.ToArray()), Token);
+        var kept = await naqel.Transfers.StoreFileAsync("my torrent #1.torrent", new MemoryStream("seven"u8.ToArray()), Token);
         Assert.Equal("my torrent #1.torrent", Path.GetFileName(Assert.Single(Kept())));
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(kept.Link) { Destination = ToDownloads, Resolver = "courier" }, Token);
-        await CompletedAsync(naqel, job.Id);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(kept.Link) { Destination = ToDownloads, Resolver = "courier" }, Token);
+        await CompletedAsync(naqel, transfer.Id);
         Assert.Equal("Brought seven", await File.ReadAllTextAsync(Path.Combine(Downloads, "brought.txt"), Token));
 
         // Where they are is no location of the user's, to list, save to or name one after
         Assert.Equal(["downloads"], (await naqel.Locations.ListAsync(Token)).Select(location => location.Name));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.BrowseAsync(kept.Link.Host, cancellationToken: Token)));
-        Assert.Equal("jobs.noSuchLocation", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = new Uri($"location://{kept.Link.Host}/") }, Token)));
+        Assert.Equal("transfers.noSuchLocation", await KeyOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(new Uri("greeting:world")) { Destination = new Uri($"location://{kept.Link.Host}/") }, Token)));
         Assert.Equal(NaqelErrorCode.AlreadyExists, await CodeOfAsync(() => FolderAsync(naqel, kept.Link.Host, Downloads)));
 
-        await naqel.Jobs.RemoveAsync(job.Id, cancellationToken: Token);
+        await naqel.Transfers.RemoveAsync(transfer.Id, cancellationToken: Token);
         await Eventually.Async(() =>
         {
             try
@@ -44,16 +44,16 @@ public sealed partial class NaqelContractTests
                 // Its folder is just being deleted, which Windows then lets no one look into
                 return false;
             }
-        }, "it's gone with its job");
+        }, "it's gone with its transfer");
 
-        Assert.Equal((NaqelErrorCode.UnsupportedLink, "jobs.fileNotTaken"), await RefusedAsync("notes.txt", 10));
-        Assert.Equal((NaqelErrorCode.InvalidArgument, "jobs.fileName"), await RefusedAsync("../up.torrent", 10));
-        Assert.Equal((NaqelErrorCode.InvalidArgument, "jobs.fileTooBig"), await RefusedAsync("big.torrent", 20_000_001));
+        Assert.Equal((NaqelErrorCode.UnsupportedLink, "transfers.fileNotTaken"), await RefusedAsync("notes.txt", 10));
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "transfers.fileName"), await RefusedAsync("../up.torrent", 10));
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "transfers.fileTooBig"), await RefusedAsync("big.torrent", 20_000_001));
         Assert.Empty(Kept());
 
         async Task<(NaqelErrorCode, string?)> RefusedAsync(string name, int length)
         {
-            var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.StoreFileAsync(name, new MemoryStream(new byte[length]), Token));
+            var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Transfers.StoreFileAsync(name, new MemoryStream(new byte[length]), Token));
             return (refused.Code, refused.Key);
         }
     }
@@ -81,14 +81,14 @@ public sealed partial class NaqelContractTests
 
         var added = await sender.AddAsync([Path.Combine(_temp, "device", "film #1.mkv"), Path.Combine(_temp, "device", "Trip")], Token);
         Assert.Equal([("film #1.mkv", false, 1), ("Trip", true, 2)], added.Select(files => (files.Name, files.IsFolder, files.Files.Count)));
-        var jobs = new List<JobInfo>();
+        var transfers = new List<TransferInfo>();
         foreach (var files in added)
         {
-            jobs.Add(await naqel.Jobs.AddAsync(new AddJobRequest(files.Link) { Destination = ToDownloads, Folder = files.IsFolder ? files.Name : "" }, Token));
+            transfers.Add(await naqel.Transfers.AddAsync(new AddTransferRequest(files.Link) { Destination = ToDownloads, Folder = files.IsFolder ? files.Name : "" }, Token));
         }
-        foreach (var job in jobs)
+        foreach (var transfer in transfers)
         {
-            await CompletedAsync(naqel, job.Id);
+            await CompletedAsync(naqel, transfer.Id);
         }
 
         Assert.Equal(film, await File.ReadAllBytesAsync(Path.Combine(Downloads, "film #1.mkv"), Token));
@@ -100,11 +100,11 @@ public sealed partial class NaqelContractTests
         // They're no location of the user's, to list, save to or name one after
         var link = added[0].Link;
         Assert.Equal(["downloads"], (await naqel.Locations.ListAsync(Token)).Select(location => location.Name));
-        Assert.Equal("jobs.noSuchLocation", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(link) { Destination = new Uri($"location://{link.Host}/") }, Token)));
+        Assert.Equal("transfers.noSuchLocation", await KeyOfAsync(() => naqel.Transfers.AddAsync(new AddTransferRequest(link) { Destination = new Uri($"location://{link.Host}/") }, Token)));
         Assert.Equal(NaqelErrorCode.AlreadyExists, await CodeOfAsync(() => FolderAsync(naqel, link.Host, Downloads)));
 
-        await naqel.Jobs.RemoveAsync(jobs[0].Id, cancellationToken: Token);
-        await Eventually.Async(() => Announced().Length == 1, "it's forgotten with its job");
+        await naqel.Transfers.RemoveAsync(transfers[0].Id, cancellationToken: Token);
+        await Eventually.Async(() => Announced().Length == 1, "it's forgotten with its transfer");
         Assert.Equal([added[0].Id], (await naqel.DeviceFiles.NextAsync(new NextDeviceRangeRequest([added[0].Id, added[1].Id]), Token)).Forgotten);
         Assert.Equal("deviceFiles.notFound", await KeyOfAsync(() => naqel.DeviceFiles.GetAsync(added[0].Id, Token)));
     }
@@ -116,7 +116,7 @@ public sealed partial class NaqelContractTests
         await FolderAsync(naqel, "downloads", Downloads);
         var content = WriteRandom("device/a.bin", 12_000_000);
         var files = Assert.Single(await naqel.DeviceFiles.AddAsync(new AddDeviceFilesRequest([new DeviceFile("a.bin", content.Length)]), Token));
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(files.Link) { Destination = ToDownloads, Limits = new JobLimits { MaxConnections = 1 } }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(files.Link) { Destination = ToDownloads, Limits = new TransferLimits { MaxConnections = 1 } }, Token);
         Task Send(long offset, int length) => naqel.DeviceFiles.SendAsync(files.Id, 0, offset, new MemoryStream(content, (int)offset, length), Token);
         async Task<DeviceRange> NextAsync() => (await naqel.DeviceFiles.NextAsync(new NextDeviceRangeRequest([files.Id]), Token)).Range!;
 
@@ -128,7 +128,7 @@ public sealed partial class NaqelContractTests
         await naqel.DeviceFiles.SendAsync(files.Id, 0, 3_000_000, new MemoryStream([.. content[3_000_000..11_000_000], .. new byte[100_000]]), Token);
         Assert.Equal(new DeviceRange(files.Id, 0, 11_000_000, 1_000_000), await NextAsync());
         await Send(offset: 11_000_000, length: 1_000_000);
-        await CompletedAsync(naqel, job.Id);
+        await CompletedAsync(naqel, transfer.Id);
 
         Assert.Equal("deviceFiles.notWanted", await KeyOfAsync(() => Send(offset: 0, length: 10)));
         Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(Downloads, "a.bin"), Token));
@@ -146,19 +146,19 @@ public sealed partial class NaqelContractTests
         {
             files = Assert.Single(await announcing.AddAsync([path], Token));
         }
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(files.Link) { Destination = ToDownloads, Limits = new JobLimits { MaxConnections = 1 } }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(files.Link) { Destination = ToDownloads, Limits = new TransferLimits { MaxConnections = 1 } }, Token);
 
         // One part, and then nobody is there anymore
         var next = new NextDeviceRangeRequest([files.Id]);
         Assert.Equal(0, (await naqel.DeviceFiles.NextAsync(next, Token)).Range!.Offset);
         await naqel.DeviceFiles.SendAsync(files.Id, 0, 0, new MemoryStream(content, 0, 8_000_000), Token);
         await naqel.DeviceFiles.NextAsync(new NextDeviceRangeRequest([files.Id]) { IsLeaving = true }, Token);
-        var waiting = await WaitingAsync(naqel, job.Id);
+        var waiting = await WaitingAsync(naqel, transfer.Id);
         Assert.Equal(("naqel.deviceFiles.absent", "Waiting for your device"), (waiting.Error!.Key, waiting.Error.Message));
 
         await StopAsync(naqel);
         naqel = await StartAsync(localFiles: false);
-        Assert.Equal("naqel.deviceFiles.absent", (await WaitingAsync(naqel, job.Id)).Error!.Key);
+        Assert.Equal("naqel.deviceFiles.absent", (await WaitingAsync(naqel, transfer.Id)).Error!.Key);
 
         // Another file, or none, isn't what it was
         await using var sender = new DeviceFileSender(naqel.DeviceFiles);
@@ -168,7 +168,7 @@ public sealed partial class NaqelContractTests
         Assert.Equal(8_000_000, (await naqel.DeviceFiles.NextAsync(next, Token)).Range!.Offset);
         await naqel.DeviceFiles.SendAsync(files.Id, 0, 8_000_000, new MemoryStream(content, 8_000_000, 8_000_000), Token);
         Assert.True(await sender.ContinueAsync(files.Id, path, Token));
-        await CompletedAsync(naqel, job.Id);
+        await CompletedAsync(naqel, transfer.Id);
         Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(Downloads, "a.bin"), Token));
     }
 
@@ -178,7 +178,7 @@ public sealed partial class NaqelContractTests
         var naqel = await StartAsync(localFiles: false);
         await FolderAsync(naqel, "downloads", Downloads);
         var files = Assert.Single(await naqel.DeviceFiles.AddAsync(new AddDeviceFilesRequest([new DeviceFile("a.txt", 5)]), Token));
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(files.Link) { Destination = ToDownloads }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(files.Link) { Destination = ToDownloads }, Token);
         var next = new NextDeviceRangeRequest([files.Id]);
         var range = (await naqel.DeviceFiles.NextAsync(next, Token)).Range!;
 
@@ -194,7 +194,7 @@ public sealed partial class NaqelContractTests
         }
         Assert.Equal(range, (await naqel.DeviceFiles.NextAsync(next, Token)).Range);
 
-        Assert.Equal("naqel.deviceFiles.absent", (await WaitingAsync(naqel, job.Id)).Error!.Key);
+        Assert.Equal("naqel.deviceFiles.absent", (await WaitingAsync(naqel, transfer.Id)).Error!.Key);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed partial class NaqelContractTests
         await Task.Delay(200, Token);
         var second = naqel.DeviceFiles.NextAsync(next, Token);
         Assert.Null((await first.WaitAsync(TimeSpan.FromSeconds(10), Token)).Range);
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(files.Link) { Destination = ToDownloads }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(files.Link) { Destination = ToDownloads }, Token);
         var range = (await second.WaitAsync(TimeSpan.FromSeconds(10), Token)).Range!;
 
         Assert.Equal(range, (await naqel.DeviceFiles.NextAsync(next, Token).WaitAsync(TimeSpan.FromSeconds(10), Token)).Range);
@@ -220,7 +220,7 @@ public sealed partial class NaqelContractTests
         await Task.Delay(1000, Token);
         Assert.False(sending.IsCompleted || other.IsCompleted);
         await naqel.DeviceFiles.SendAsync(files.Id, 0, 0, new MemoryStream("hello"u8.ToArray()), Token);
-        await CompletedAsync(naqel, job.Id);
+        await CompletedAsync(naqel, transfer.Id);
     }
 
     [Fact]
@@ -232,15 +232,15 @@ public sealed partial class NaqelContractTests
         var files = Assert.Single(await sender.AddAsync([WriteFile("device/notes.txt", "before")], Token));
         WriteFile("device/notes.txt", "afterwards");
 
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(files.Link) { Destination = ToDownloads }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(files.Link) { Destination = ToDownloads }, Token);
 
-        await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.State == JobState.Failed, "the job fails");
-        var error = (await naqel.Jobs.GetAsync(job.Id, Token)).Error!;
+        await Eventually.Async(() => naqel.Transfers.GetAsync(transfer.Id, Token).Result.State == TransferStatus.Failed, "the transfer fails");
+        var error = (await naqel.Transfers.GetAsync(transfer.Id, Token)).Error!;
         Assert.Equal(("naqel.deviceFiles.changed", "notes.txt was changed, moved or deleted on your device"), (error.Key, error.Message));
     }
 
     [Fact]
-    public async Task Files_of_the_users_device_are_checked_when_theyre_announced_and_forgotten_after_a_day_without_a_job()
+    public async Task Files_of_the_users_device_are_checked_when_theyre_announced_and_forgotten_after_a_day_without_a_transfer()
     {
         var naqel = await StartAsync(localFiles: false);
         await FolderAsync(naqel, "downloads", Downloads);
@@ -258,7 +258,7 @@ public sealed partial class NaqelContractTests
 
         var added = await AddAsync(new DeviceFile("used.txt", 1), new DeviceFile("unused.txt", 1), new DeviceFile("new.txt", 1));
         Assert.Equal(3, added.Count);
-        var job = await naqel.Jobs.AddAsync(new AddJobRequest(added[0].Link) { Destination = ToDownloads }, Token);
+        var transfer = await naqel.Transfers.AddAsync(new AddTransferRequest(added[0].Link) { Destination = ToDownloads }, Token);
         await StopAsync(naqel);
         foreach (var files in added.Take(2))
         {
@@ -270,6 +270,6 @@ public sealed partial class NaqelContractTests
         naqel = await StartAsync(localFiles: false);
 
         Assert.Equal([added[0].Id + ".json", added[2].Id + ".json"], Announced().Select(path => Path.GetFileName(path)).OrderBy(name => name != added[0].Id + ".json"));
-        Assert.Equal("naqel.deviceFiles.absent", (await WaitingAsync(naqel, job.Id)).Error!.Key);
+        Assert.Equal("naqel.deviceFiles.absent", (await WaitingAsync(naqel, transfer.Id)).Error!.Key);
     }
 }

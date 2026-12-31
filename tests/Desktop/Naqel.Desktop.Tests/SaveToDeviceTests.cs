@@ -31,7 +31,7 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
     {
         _pickers.Add(title);
         return pick();
-    }, naqel.Jobs, () => Task.FromResult(++_shown), (_, script) =>
+    }, naqel.Transfers, () => Task.FromResult(++_shown), (_, script) =>
     {
         _scripts.Add(script);
         return Task.CompletedTask;
@@ -88,13 +88,13 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
 
         ready.SetResult(connector);
         var until = DateTime.UtcNow.AddSeconds(60);
-        IReadOnlyList<JobInfo> jobs;
-        while (!(jobs = await naqel.Jobs.ListAsync(Token)).All(job => job.State is JobState.Completed or JobState.Failed))
+        IReadOnlyList<TransferInfo> transfers;
+        while (!(transfers = await naqel.Transfers.ListAsync(Token)).All(transfer => transfer.State is TransferStatus.Completed or TransferStatus.Failed))
         {
-            Assert.True(DateTime.UtcNow < until, "Waited in vain for " + string.Join(", ", jobs.Select(job => $"{job.Reference}: {job.State} {job.Error?.Message}")));
+            Assert.True(DateTime.UtcNow < until, "Waited in vain for " + string.Join(", ", transfers.Select(transfer => $"{transfer.Reference}: {transfer.State} {transfer.Error?.Message}")));
             await Task.Delay(50, Token);
         }
-        Assert.Equal([(JobState.Completed, null), (JobState.Completed, null), (JobState.Failed, TransferErrorKind.NotFound)], jobs.OrderBy(job => job.Reference.AbsoluteUri.Contains("gone", StringComparison.Ordinal)).Select(job => (job.State, job.Error?.Kind)));
+        Assert.Equal([(TransferStatus.Completed, null), (TransferStatus.Completed, null), (TransferStatus.Failed, TransferErrorKind.NotFound)], transfers.OrderBy(transfer => transfer.Reference.AbsoluteUri.Contains("gone", StringComparison.Ordinal)).Select(transfer => (transfer.State, transfer.Error?.Kind)));
         Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(picked, "Movie #1 & más", "film.mkv"), Token));
         Assert.True(Directory.Exists(Path.Combine(picked, "Movie #1 & más", "empty")));
         Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(picked, "notes 100%.txt"), Token));
@@ -134,7 +134,7 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
         await first;
         Assert.Single(_pickers);
         Assert.All(_scripts[^2..], script => Assert.EndsWith("(2, null, null);", script, StringComparison.Ordinal));
-        Assert.Empty(await naqel.Jobs.ListAsync(Token));
+        Assert.Empty(await naqel.Transfers.ListAsync(Token));
 
         await bridge.ReceiveAsync("""{"id":3,"call":"showTransfers"}""");
         Assert.Equal(1, _shown);

@@ -2,7 +2,7 @@ import { onScopeDispose, reactive, watch, type Ref } from 'vue'
 import { api, dataOf, NaqelError } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
 import { inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen, transfersForEach } from '../lib/inspections'
-import type { NewTransfer } from '../lib/jobs'
+import type { NewTransfer } from '../lib/transfers'
 import type { SettingDraft } from '../lib/settings'
 import { fieldsOf, separableItems, type ItemsBlock, type PluginView } from '../lib/views'
 import { messageOf } from '../lib/errors'
@@ -94,7 +94,7 @@ export function useLinkInspections(
   // The fields for a link, in its plugin's words, keeping what was chosen
   function draft(state: InspectedLinkState): void {
     const by = state.resolver ?? ''
-    const fields = state.view ? fieldsOf(state.view) : resolvers.jobSettingsOf(by)
+    const fields = state.view ? fieldsOf(state.view) : resolvers.transferSettingsOf(by)
     state.drafts = inspectionDrafts(fields, resolvers.wordsOf(by), state.drafts)
     state.chosen = itemsChoices(state.view, state.chosen)
   }
@@ -107,7 +107,7 @@ export function useLinkInspections(
     if (!state) return
     try {
       const found = dataOf(
-        await api.POST('/api/v1/jobs/inspect', { body: { reference: link, resolver: state.asked ?? resolver.value, settings: valuesOf(state) }, signal: stop.signal }),
+        await api.POST('/api/v1/transfers/inspect', { body: { reference: link, resolver: state.asked ?? resolver.value, settings: valuesOf(state) }, signal: stop.signal }),
       )
       if (stop.signal.aborted) return
       state.resolver = found.resolver

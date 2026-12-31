@@ -74,8 +74,8 @@ public sealed class DesktopServerTests : IAsyncLifetime
     [Fact]
     public async Task Only_the_window_signed_in_with_a_link_may_use_it()
     {
-        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync("api/v1/jobs"));
-        using (var refused = await _client.GetAsync(new Uri("api/v1/jobs", UriKind.Relative), Token))
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync("api/v1/transfers"));
+        using (var refused = await _client.GetAsync(new Uri("api/v1/transfers", UriKind.Relative), Token))
         {
             var problem = await refused.ProblemAsync();
             Assert.Equal("Unauthorized", problem.GetProperty("code").GetString());
@@ -92,7 +92,7 @@ public sealed class DesktopServerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, await StatusAsync("transfers"));
 
         await SignInAsync();
-        Assert.Equal(HttpStatusCode.OK, await StatusAsync("api/v1/jobs"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync("api/v1/transfers"));
         var after = await _client.GetFromJsonAsync<JsonElement>(new Uri("api/v1/auth", UriKind.Relative), Token);
         Assert.True(after.GetProperty("allowed").GetBoolean());
         // The cookie lasts as long as the app, not across its runs
@@ -135,7 +135,7 @@ public sealed class DesktopServerTests : IAsyncLifetime
     public async Task Another_host_is_refused(string host)
     {
         await SignInAsync();
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("api/v1/jobs", UriKind.Relative));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("api/v1/transfers", UriKind.Relative));
         request.Headers.Host = $"{host}:{_server.Address.Port}";
         using var response = await _client.SendAsync(request, Token);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -163,7 +163,7 @@ public sealed class DesktopServerTests : IAsyncLifetime
         // Nor does it take a key as a bearer, even one that looks right
         using var app = new HttpClient { BaseAddress = _server.Address };
         app.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "naqel_not-a-key");
-        using var response = await app.GetAsync(new Uri("api/v1/jobs", UriKind.Relative), Token);
+        using var response = await app.GetAsync(new Uri("api/v1/transfers", UriKind.Relative), Token);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
@@ -200,7 +200,7 @@ public sealed class DesktopServerTests : IAsyncLifetime
     public async Task Stopping_it_leaves_Naqel_running()
     {
         await _server.DisposeAsync();
-        Assert.Empty(await _app.Jobs.ListAsync(cancellationToken: Token));
+        Assert.Empty(await _app.Transfers.ListAsync(cancellationToken: Token));
         _server = await DesktopServer.StartAsync(_app, new NaqelAppOptions { DataDirectory = Path.Combine(_temp, "data") }, Path.Combine(_temp, "web"), Token);
     }
 

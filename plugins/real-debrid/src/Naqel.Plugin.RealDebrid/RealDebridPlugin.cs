@@ -10,7 +10,7 @@ namespace Naqel.Plugin.RealDebrid;
 /// </summary>
 public sealed class RealDebridPlugin : INaqelPlugin
 {
-    /// <summary>The setting for how many jobs run at once through Real-Debrid.</summary>
+    /// <summary>The setting for how many transfers run at once through Real-Debrid.</summary>
     public const string AtOnceSetting = "atOnce";
 
     /// <summary>The setting for using remote traffic, which Real-Debrid asks of servers and VPNs.</summary>
@@ -65,17 +65,17 @@ public sealed class RealDebridPlugin : INaqelPlugin
         var api = new RealDebridApi(client, context.Accounts, texts, time);
         registry.AddAccountProvider(new RealDebridAccounts(client, hosters, texts, time));
         var torrents = new Torrents(api, Path.Combine(context.DataDirectory, "torrents.json"), texts, time);
-        var handedOut = new HandedOut(Path.Combine(context.DataDirectory, "handed-out.txt"), () => [.. context.Jobs.All.Where(job => job.Resolver == RealDebridApi.Service)]);
+        var handedOut = new HandedOut(Path.Combine(context.DataDirectory, "handed-out.txt"), () => [.. context.Transfers.All.Where(transfer => transfer.Resolver == RealDebridApi.Service)]);
         var resolver = new RealDebridResolver(api, hosters, torrents, handedOut, context.Downloads, context.Accounts, context.Settings, texts);
         registry.AddResolver(new TransferResolver(RealDebridApi.Service, "Real-Debrid") { Sources = resolver, HandlesAutomatically = resolver.HandlesAutomatically });
         registry.AddObserver(torrents);
         registry.AddObserver(handedOut);
-        registry.AddPage(AccountPage.Page, new AccountPage(api, torrents, handedOut, context.Accounts, context.Jobs, texts, time).ShowAsync);
+        registry.AddPage(AccountPage.Page, new AccountPage(api, torrents, handedOut, context.Accounts, context.Transfers, texts, time).ShowAsync);
         registry.AddAction(new PluginAction("check", "Check account") { Description = "Checks whether the account is valid and when Premium expires." },
             (_, cancellationToken) => api.DescribeAccountAsync(cancellationToken));
     }
 
-    /// <summary>How many jobs run at once, as the setting says, or <c>null</c> for as Naqel's settings say.</summary>
+    /// <summary>How many transfers run at once, as the setting says, or <c>null</c> for as Naqel's settings say.</summary>
     internal static int? AtOnceOf(string? value) =>
         int.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var atOnce) ? atOnce : null;
 

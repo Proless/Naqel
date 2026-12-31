@@ -10,11 +10,11 @@ namespace Naqel.Application;
 /// when it's needed, so it goes on after a restart.
 /// </summary>
 /// <param name="kept">What's kept of it</param>
-/// <param name="manager">Knows which files jobs write</param>
+/// <param name="manager">Knows which files transfers write</param>
 /// <param name="save">Keeps what changed</param>
 /// <param name="time">The clock</param>
 #pragma warning disable CA1001 // Its locks hold nothing the collector doesn't free
-internal sealed class Upload(KeptUpload kept, Func<JobManager> manager, Func<KeptUpload, Task> save, TimeProvider time)
+internal sealed class Upload(KeptUpload kept, Func<TransferManager> manager, Func<KeptUpload, Task> save, TimeProvider time)
 #pragma warning restore CA1001
 {
     // How often it's kept how far a part is

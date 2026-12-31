@@ -14,7 +14,7 @@ import NameDialog from '../components/locations/NameDialog.vue'
 import { useSaveToDevice } from '../composables/useSaveToDevice'
 import { cleanFolder } from '../lib/destinations'
 import { folderOf, iconOf, pathIn, seedingAmong, transfersInto, usingAmong, whyNotInto } from '../lib/files'
-import { absoluteTime, bytes, jobName, relativeTime } from '../lib/format'
+import { absoluteTime, bytes, transferName, relativeTime } from '../lib/format'
 import { locationTitle, summaryOf, type LocationInfo, type LocationItem, type TrashedItem } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
@@ -27,7 +27,7 @@ import { useTransfers } from '../stores/transfers'
 const route = useRoute()
 const router = useRouter()
 const locations = useLocations()
-const transfers = useTransfers()
+const store = useTransfers()
 const toast = useToast()
 const { t } = useI18n()
 
@@ -127,15 +127,15 @@ const sendTitle = computed(() => {
   return move ? t('files.moveTitle', what) : t('files.copyTitle', what)
 })
 // What a transfer not yet completed uses can't be moved anywhere, which is said as long as that's so
-const usedBy = computed(() => (sendOpen.value && sending.value.move ? usingAmong(transfers.all, name.value, sending.value.items) : null))
+const usedBy = computed(() => (sendOpen.value && sending.value.move ? usingAmong(store.all, name.value, sending.value.items) : null))
 const whyNot = (folder: string, to: string) =>
-  whyNotInto(sending.value.items, name.value, { location: to, folder }, sending.value.move) ?? (usedBy.value && t('files.inUse', { transfer: jobName(usedBy.value) }))
+  whyNotInto(sending.value.items, name.value, { location: to, folder }, sending.value.move) ?? (usedBy.value && t('files.inUse', { transfer: transferName(usedBy.value) }))
 // A torrent goes on seeding from another location only where that can read a file from its middle, which not every server can
 function seedingNote(to: string): string | null {
   const target = locations.all.find((each) => each.name === to)
   if (!sendOpen.value || !sending.value.move || to === name.value || !target || target.abilities.randomAccess) return null
-  const job = seedingAmong(transfers.all, name.value, sending.value.items)
-  return job && t('files.stopsSeeding', { name: jobName(job), location: target.title })
+  const transfer = seedingAmong(store.all, name.value, sending.value.items)
+  return transfer && t('files.stopsSeeding', { name: transferName(transfer), location: target.title })
 }
 async function send(folder: string, to: string): Promise<void> {
   const { items: them, move } = sending.value
@@ -144,7 +144,7 @@ async function send(folder: string, to: string): Promise<void> {
   const failed = (item: { name: string }, why: string) =>
     toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: move ? t('files.notMoved', { name: item.name }) : t('files.notCopied', { name: item.name }), description: why })
   try {
-    const results = await transfers.addAll(transfersInto(them, name.value, { location: to, folder }, move, items.value ?? []))
+    const results = await store.addAll(transfersInto(them, name.value, { location: to, folder }, move, items.value ?? []))
     results.forEach(({ error }, i) => error && failed(them[i]!, error))
     const added = them.filter((_, i) => !results[i]!.error)
     selected.clear()

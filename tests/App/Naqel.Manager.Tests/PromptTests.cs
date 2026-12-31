@@ -5,13 +5,13 @@ using Naqel.Plugins;
 namespace Naqel.Manager.Tests;
 
 /// <summary>
-/// Prompting the user: a job awaits the response until the user gives it, declines, or nothing waits for it anymore,
+/// Prompting the user: a transfer awaits the response until the user gives it, declines, or nothing waits for it anymore,
 /// and accounts sign in and get their tokens through their providers.
 /// </summary>
 public sealed class PromptTests : IAsyncDisposable
 {
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelPromptTests", Guid.NewGuid().ToString("N"));
-    private readonly List<JobManager> _managers = [];
+    private readonly List<TransferManager> _managers = [];
     private readonly ProtectedResolver _protected = new("open sesame");
 
     public PromptTests()
@@ -40,15 +40,15 @@ public sealed class PromptTests : IAsyncDisposable
         }
     }
 
-    private async Task<JobManager> StartAsync(Action<JobManagerOptions>? configure = null)
+    private async Task<TransferManager> StartAsync(Action<TransferManagerOptions>? configure = null)
     {
         var engineOptions = new NaqelEngineOptions();
         engineOptions.SourceResolvers.Add(_protected);
         engineOptions.TargetResolvers.Add(new FileTargetResolver());
-        var options = new JobManagerOptions();
+        var options = new TransferManagerOptions();
         options.Engines.Add(new NaqelEngine(engineOptions));
         configure?.Invoke(options);
-        var manager = new JobManager(options);
+        var manager = new TransferManager(options);
         _managers.Add(manager);
         await manager.StartAsync(Token);
         return manager;
@@ -71,28 +71,28 @@ public sealed class PromptTests : IAsyncDisposable
         }
     }
 
-    private static Task StateAsync(JobManager manager, string jobId, JobState state) =>
-        EventuallyAsync(() => manager.Find(jobId)?.State == state, $"the job is {state}, not {manager.Find(jobId)?.State}");
+    private static Task StateAsync(TransferManager manager, string transferId, TransferStatus state) =>
+        EventuallyAsync(() => manager.Find(transferId)?.State == state, $"the transfer is {state}, not {manager.Find(transferId)?.State}");
 
     [Fact]
-    public async Task A_job_awaits_the_response_to_its_prompt()
+    public async Task A_transfer_awaits_the_response_to_its_prompt()
     {
         var observer = new RecordingObserver();
         var manager = await StartAsync(options => options.Observers.Add(observer));
 
-        var job = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.AwaitingResponse);
+        var transfer = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.AwaitingResponse);
 
         var prompt = Assert.Single(manager.Prompts.Pending);
-        Assert.Equal((job.Id, "prompts.password"), (prompt.Request.JobId, prompt.Request.Key));
+        Assert.Equal((transfer.Id, "prompts.password"), (prompt.Request.TransferId, prompt.Request.Key));
         Assert.Equal(["open"], prompt.Request.Responses.Select(button => button.Key));
 
         Assert.True(manager.Prompts.Respond(prompt.Id, ProtectedResolver.Response("open sesame")));
-        await StateAsync(manager, job.Id, JobState.Completed);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
 
         Assert.Empty(manager.Prompts.Pending);
         Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(_temp, "out", "secret.bin")));
-        await EventuallyAsync(() => observer.Events.Any(e => e.Job.State == JobState.AwaitingResponse), "the observer heard the job awaited a response");
+        await EventuallyAsync(() => observer.Events.Any(e => e.Transfer.State == TransferStatus.AwaitingResponse), "the observer heard the transfer awaited a response");
     }
 
     [Fact]
@@ -101,9 +101,9 @@ public sealed class PromptTests : IAsyncDisposable
         var manager = await StartAsync();
         manager.Prompts.Opened += prompt => manager.Prompts.Respond(prompt.Id, ProtectedResolver.Response("open sesame"));
 
-        var job = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
+        var transfer = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
 
-        await StateAsync(manager, job.Id, JobState.Completed);
+        await StateAsync(manager, transfer.Id, TransferStatus.Completed);
     }
 
     [Fact]
@@ -132,49 +132,49 @@ public sealed class PromptTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_declined_prompt_fails_the_job_as_its_plugin_decides()
+    public async Task A_declined_prompt_fails_the_transfer_as_its_plugin_decides()
     {
         var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.AwaitingResponse);
+        var transfer = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
+        await StateAsync(manager, transfer.Id, TransferStatus.AwaitingResponse);
 
         manager.Prompts.Respond(manager.Prompts.Pending[0].Id, PromptResponse.Declined);
-        await StateAsync(manager, job.Id, JobState.Failed);
+        await StateAsync(manager, transfer.Id, TransferStatus.Failed);
 
-        Assert.Equal(TransferErrorKind.AccessDenied, manager.Find(job.Id)!.Error!.Kind);
+        Assert.Equal(TransferErrorKind.AccessDenied, manager.Find(transfer.Id)!.Error!.Kind);
     }
 
     [Fact]
-    public async Task Removing_or_pausing_a_job_closes_its_prompt_and_resuming_prompts_again()
+    public async Task Removing_or_pausing_a_transfer_closes_its_prompt_and_resuming_prompts_again()
     {
         var manager = await StartAsync();
         var paused = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
         var removed = await manager.AddAsync(new Uri("protected:secret.bin"), new Uri(Path.Combine(_temp, "other") + Path.DirectorySeparatorChar), cancellationToken: Token);
-        await StateAsync(manager, paused.Id, JobState.AwaitingResponse);
-        await StateAsync(manager, removed.Id, JobState.AwaitingResponse);
+        await StateAsync(manager, paused.Id, TransferStatus.AwaitingResponse);
+        await StateAsync(manager, removed.Id, TransferStatus.AwaitingResponse);
         Assert.Equal(2, manager.Prompts.Pending.Count);
 
         await manager.RemoveAsync(removed.Id, cancellationToken: Token);
         await manager.PauseAsync(paused.Id, Token);
 
         await EventuallyAsync(() => manager.Prompts.Pending.Count == 0, "no prompt is open anymore");
-        Assert.Equal(JobState.Paused, manager.Find(paused.Id)!.State);
+        Assert.Equal(TransferStatus.Paused, manager.Find(paused.Id)!.State);
 
         await manager.ResumeAsync(paused.Id, Token);
-        await StateAsync(manager, paused.Id, JobState.AwaitingResponse);
+        await StateAsync(manager, paused.Id, TransferStatus.AwaitingResponse);
         Assert.Equal(3, _protected.Asked);
     }
 
     [Fact]
-    public async Task A_job_awaiting_a_response_keeps_its_place_in_the_queue()
+    public async Task A_transfer_awaiting_a_response_keeps_its_place_in_the_queue()
     {
-        var manager = await StartAsync(options => options.MaxActiveJobs = 1);
+        var manager = await StartAsync(options => options.MaxActiveTransfers = 1);
         var first = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
         var second = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
-        await StateAsync(manager, first.Id, JobState.AwaitingResponse);
+        await StateAsync(manager, first.Id, TransferStatus.AwaitingResponse);
 
         await Task.Delay(50, Token);
 
-        Assert.Equal(JobState.Queued, manager.Find(second.Id)!.State);
+        Assert.Equal(TransferStatus.Queued, manager.Find(second.Id)!.State);
     }
 }

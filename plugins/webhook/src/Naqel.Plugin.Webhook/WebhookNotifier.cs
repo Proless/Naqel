@@ -12,7 +12,7 @@ namespace Naqel.Plugin.Webhook;
 /// the <c>transfer</c>: its id, name, link, destination, engine, state and error. The request's User-Agent is Naqel
 /// and its version, and <c>X-Naqel-Event</c> is the event, too.
 /// </summary>
-public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, IPluginLocalizer localizer, IAppEnvironment environment) : IJobObserver
+public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, IPluginLocalizer localizer, IAppEnvironment environment) : ITransferObserver
 {
     /// <summary>
     /// Whether <paramref name="header"/> can be sent with the JSON: a header's name, and not one of the content's
@@ -34,8 +34,8 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
     /// <inheritdoc />
     /// <exception cref="HttpRequestException">One or more webhooks couldn't be reached or didn't take it; the others
     /// got it</exception>
-    public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken) =>
-        TransferNotification.SendToEachAsync(jobEvent, webhooks.OfKind(WebhookPlugin.Kind), localizer, Service,
+    public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken) =>
+        TransferNotification.SendToEachAsync(transferEvent, webhooks.OfKind(WebhookPlugin.Kind), localizer, Service,
             (webhook, notification, cancellation) => PostAsync(webhook.GetValue, Service(webhook), Payload(webhook, notification),
                 notification.Completed ? "completed" : "failed", cancellation),
             cancellationToken);
@@ -81,7 +81,7 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
     /// </summary>
     private static JsonObject Payload(PluginEntry webhook, TransferNotification notification)
     {
-        var job = notification.Event.Job;
+        var transfer = notification.Event.Transfer;
         return new JsonObject
         {
             ["event"] = notification.Completed ? "completed" : "failed",
@@ -91,13 +91,13 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
             ["webhook"] = webhook.Name,
             ["transfer"] = new JsonObject
             {
-                ["id"] = job.Id,
+                ["id"] = transfer.Id,
                 ["name"] = notification.Name,
-                ["reference"] = job.Reference.OriginalString,
-                ["destination"] = job.Destination.OriginalString,
-                ["engine"] = job.Engine,
-                ["state"] = job.State.ToString(),
-                ["error"] = job.Error == null ? null : new JsonObject { ["kind"] = job.Error.Kind.ToString(), ["message"] = job.Error.Message }
+                ["reference"] = transfer.Reference.OriginalString,
+                ["destination"] = transfer.Destination.OriginalString,
+                ["engine"] = transfer.Engine,
+                ["state"] = transfer.State.ToString(),
+                ["error"] = transfer.Error == null ? null : new JsonObject { ["kind"] = transfer.Error.Kind.ToString(), ["message"] = transfer.Error.Message }
             }
         };
     }

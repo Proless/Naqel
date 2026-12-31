@@ -1,4 +1,4 @@
-import type { JobInfo } from '../api/client'
+import type { TransferInfo } from '../api/client'
 
 /** Where a destination in a location is: the location, and the folder in it, empty for the location itself. */
 export interface Place {
@@ -43,10 +43,10 @@ const folderFrom = (parts: string[]) =>
     .join('/')
 
 /** The folders of a location transfers were saved to, the latest first, each once; not one that's in its trash since. */
-export function recentFolders(jobs: readonly Pick<JobInfo, 'destination' | 'added'>[], name: string, most = 5): string[] {
-  const places = [...jobs]
+export function recentFolders(transfers: readonly Pick<TransferInfo, 'destination' | 'added'>[], name: string, most = 5): string[] {
+  const places = [...transfers]
     .sort((a, b) => Date.parse(b.added) - Date.parse(a.added))
-    .map((job) => placeOf(job.destination))
+    .map((transfer) => placeOf(transfer.destination))
     .filter((place) => place !== null && place.name === name && place.folder !== '' && place.folder.split('/')[0] !== '.naqel-trash')
   return [...new Set(places.map((place) => place!.folder))].slice(0, most)
 }

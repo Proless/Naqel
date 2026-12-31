@@ -40,7 +40,7 @@
       "description": "Speicherplatz für Torrents, die auf WebDAV-Speicherorten oder unter Links gespeichert werden."
     }
   },
-  "jobSettings": {
+  "transferSettings": {
     "files": { "title": "Dateien" }
   },
   "facts": {

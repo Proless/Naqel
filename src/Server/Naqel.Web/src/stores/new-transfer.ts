@@ -8,7 +8,7 @@ import { parseLinks } from '../lib/actions'
 import { isOfDevice, placeholderOf, type DeviceEntry } from '../lib/device-files'
 import { messageOf } from '../lib/errors'
 import { folderOfLink, uploadLink, type PickedItem } from '../lib/files'
-import { typeOf, type NewTransfer, type TransferType, type WriteMode } from '../lib/jobs'
+import { typeOf, type NewTransfer, type TransferType, type WriteMode } from '../lib/transfers'
 import { nameOf, notAdded, totalSize, withItems, type NewItem } from '../lib/new-transfers'
 import { placeOf } from '../lib/destinations'
 import { choiceSize } from '../lib/inspections'
@@ -37,7 +37,7 @@ const MOST_STORED = 20_000_000
  * chosen starts from the settings, until it's chosen here, so nothing that loads later undoes a choice.
  */
 export const useNewTransfer = defineStore('new-transfer', () => {
-  const transfers = useTransfers()
+  const store = useTransfers()
   const settings = useSettings()
   const server = useServer()
   const locations = useLocations()
@@ -163,7 +163,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
       storing.value = false
     }
   }
-  const opened = async (device: DeviceEntry, opener: string): Promise<NewItem> => ({ reference: await transfers.storeFile(device.files[0]!.file), device, opener })
+  const opened = async (device: DeviceEntry, opener: string): Promise<NewItem> => ({ reference: await store.storeFile(device.files[0]!.file), device, opener })
   const itself = (device: DeviceEntry, opener?: string): NewItem => {
     const reference = placeholderOf(device)
     return { reference, device, opener, file: { name: device.name, uri: reference, isFolder: device.isFolder, size: device.size } }
@@ -284,7 +284,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     }
     // A torrent of which no file is chosen, or a playlist of which no video is, has nothing to download
     const none = unchosen()
-    if (none) return { problem: t('transfers.adding.chooseSome', { what: translatePlugin(none.pluginId, `jobSettings.${none.block.key}.title`, none.block.title), link: none.link }) }
+    if (none) return { problem: t('transfers.adding.chooseSome', { what: translatePlugin(none.pluginId, `transferSettings.${none.block.key}.title`, none.block.title), link: none.link }) }
     return { transfers: planned.value.flatMap((each) => each.transfers.map((transfer) => ({ ...transfer, destination }))) }
   }
 
@@ -325,7 +325,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
       const devices = sent.flatMap(({ item }) => (item.file && item.device ? [item.device] : []))
       const links = await deviceFiles.announce(devices, stopped)
       const linkOf = new Map(devices.map((device, i) => [placeholderOf(device), links[i]!]))
-      const results = await transfers.addAll(asked.transfers.map((transfer) => ({ ...transfer, reference: linkOf.get(transfer.reference) ?? transfer.reference })), { writeMode: writeMode.value, labels: labels.value }, stopped)
+      const results = await store.addAll(asked.transfers.map((transfer) => ({ ...transfer, reference: linkOf.get(transfer.reference) ?? transfer.reference })), { writeMode: writeMode.value, labels: labels.value }, stopped)
       asked.transfers.forEach(({ reference }, i) => results[i]!.error && linkOf.has(reference) && deviceFiles.forget(linkOf.get(reference)!))
       const failed = notAdded(sent, results)
       if (failed.length === 0) close()

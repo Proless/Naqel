@@ -7,13 +7,13 @@ namespace Naqel.TestPlugin;
 
 /// <summary>
 /// Registers a site resolver for <c>greeting:name</c> links, whose content is the <c>greeting</c> setting, an
-/// observer that writes the events it sees into the plugin's data folder, an engine whose jobs do nothing, and a list of
+/// observer that writes the events it sees into the plugin's data folder, an engine whose transfers do nothing, and a list of
 /// greeters, each a greeting of its own, signed with a secret when its style is <c>signed</c>, which refuses one that
 /// shouts. With the setting <c>fail</c> set to <c>true</c>, it fails while registering. Its greeting is in a group of
 /// its own, <c>words</c>, and it refuses one that shouts too; it can say it (the action <c>say</c>, which fails for
 /// <c>silence</c>), and a greeter can try its words (<c>try</c>). Its page, <c>echo</c>, says words back
 /// (<see cref="EchoPage"/>), and another, <c>deliveries</c>, there only while the user is signed in to <c>cloud</c>, lists
-/// the jobs there are. It writes what becomes of it into <c>life.txt</c> in its data folder: that its work started and
+/// the transfers there are. It writes what becomes of it into <c>life.txt</c> in its data folder: that its work started and
 /// stopped, with the greeting <c>restless</c> never stopping and with <c>clumsy</c> failing at once, and that it was disposed.
 /// With <c>reckless</c>, its work crashes on a thread of its own, with <c>endless</c> it never ends registering, and with
 /// <c>speechless</c> it doesn't say whether it takes a link until it has another greeting.
@@ -46,7 +46,7 @@ public sealed class TestPlugin : INaqelPlugin, IAsyncDisposable
         }
         registry.AddBackgroundWork(async stopping =>
         {
-            Live($"started with {context.Jobs.All.Count} jobs");
+            Live($"started with {context.Transfers.All.Count} transfers");
             if (context.Settings.GetValue("greeting") == "reckless")
             {
                 new Thread(() => throw new InvalidOperationException("It crashed")).Start();
@@ -112,14 +112,14 @@ public sealed class TestPlugin : INaqelPlugin, IAsyncDisposable
         registry.AddResolver(new TransferResolver(context.Manifest.Id == "Naqel.TestPlugin" ? "courier" : $"courier-{context.Manifest.Id}", "Courier") { Sources = new CourierResolver(context.Accounts), HandlesAutomatically = link => link.AbsolutePath.StartsWith("express", StringComparison.Ordinal) });
         registry.AddAccountProvider(new FakeAccountProvider(context.Manifest.Id == "Naqel.TestPlugin" ? "cloud" : $"cloud-{context.Manifest.Id}"));
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
-        registry.AddObserver(new Repeater(context.Jobs, Path.Combine(context.DataDirectory, "refused.txt")));
+        registry.AddObserver(new Repeater(context.Transfers, Path.Combine(context.DataDirectory, "refused.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id, context.Settings));
         registry.AddPage(new PluginPage("echo", "Echo", PageIcon.Search) { Description = "Says words back" }, EchoPage.ShowAsync);
         registry.AddPage(new PluginPage("deliveries", "Deliveries", PageIcon.List) { Service = "cloud" }, (_, _) => Task.FromResult(new PageResponse
         {
             View = new PluginView
             {
-                Blocks = [new TableBlock("jobs", "Jobs", [new TableColumn("link", "Link", FactKind.Text)], [.. context.Jobs.All.Select(job => new TableRow(job.Id, [TableCell.TextOf(job.Reference.OriginalString)]))])]
+                Blocks = [new TableBlock("transfers", "Transfers", [new TableColumn("link", "Link", FactKind.Text)], [.. context.Transfers.All.Select(transfer => new TableRow(transfer.Id, [TableCell.TextOf(transfer.Reference.OriginalString)]))])]
             }
         }));
     }
@@ -167,9 +167,9 @@ public static class EchoPage
 }
 
 /// <summary>
-/// An engine that's there, to be listed, whose jobs do nothing: it handles only <c>idle:</c> links, as jobs that run
-/// until they're removed, with a view of their own (<see cref="IdleJob"/>), and refuses any other, but can be chosen for
-/// any link, with a setting of a job's own, its pace. It says one fact about itself, that it's idle.
+/// An engine that's there, to be listed, whose transfers do nothing: it handles only <c>idle:</c> links, as transfers that run
+/// until they're removed, with a view of their own (<see cref="IdleTransfer"/>), and refuses any other, but can be chosen for
+/// any link, with a setting of a transfer's own, its pace. It says one fact about itself, that it's idle.
 /// Asked whether it takes a <c>faulty:</c> link, it throws.
 /// Named after its plugin, as the tests install this plugin under other ids too, and engines' names are unique.
 /// </summary>
@@ -179,17 +179,17 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
 
     public string Title => "Idle";
 
-    public EngineCapabilities Capabilities { get; } = new() { Pause = true, AcceptsAnyLink = true, JobViews = true };
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true, AcceptsAnyLink = true, TransferViews = true };
 
     private IEngineHost? _host;
 
-    public IReadOnlyList<SettingDefinition> JobSettings { get; } =
+    public IReadOnlyList<SettingDefinition> TransferSettings { get; } =
         [
             new("pace", "Pace", SettingKind.Choice) { Choices = ["slow", "fast"], ChoiceTitles = new Dictionary<string, string> { ["slow"] = "Slowly" } },
             new("parts", "Parts", SettingKind.Choice) { Multiple = true }
         ];
 
-    public IReadOnlyList<Fact> Facts { get; } = [Fact.TextOf("state", "State", "Idle"), Fact.NumberOf("jobs", "Jobs", FactKind.Count, 0)];
+    public IReadOnlyList<Fact> Facts { get; } = [Fact.TextOf("state", "State", "Idle"), Fact.NumberOf("transfers", "Transfers", FactKind.Count, 0)];
 
     public bool CanHandle(Uri reference) => reference.Scheme == "faulty" ? throw new InvalidOperationException("It can't say") : reference.Scheme == "idle";
 
@@ -214,14 +214,14 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
             [
                 new FieldsBlock(
                 [
-                    JobSettings[0] with
+                    TransferSettings[0] with
                     {
                         Choices = slow ? ["slow"] : ["slow", "fast"],
                         Default = "slow",
                         ChoiceFacts = new Dictionary<string, IReadOnlyList<Fact>> { ["slow"] = [Fact.NumberOf("size", "Size", FactKind.Bytes, 5)] }
                     }
                 ]),
-                new NoticeBlock(NoticeTone.Warning, "Idle") { Text = "It takes no jobs", Key = "idle" },
+                new NoticeBlock(NoticeTone.Warning, "Idle") { Text = "It takes no transfers", Key = "idle" },
                 new ItemsBlock("parts", "Parts",
                 [
                     new ViewItem("first", "First") { Facts = [Fact.NumberOf("size", "Size", FactKind.Bytes, 3)], Link = new Uri("idle:first"), Folder = "clip" },
@@ -247,13 +247,13 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
         return Task.CompletedTask;
     }
 
-    /// <summary>Takes only its own links, as jobs that run until they're removed, doing nothing.</summary>
-    public Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken) =>
+    /// <summary>Takes only its own links, as transfers that run until they're removed, doing nothing.</summary>
+    public Task<IEngineTransfer> AddAsync(TransferRequest request, CancellationToken cancellationToken) =>
         CanHandle(request.Reference)
-            ? Task.FromResult<IEngineJob>(new IdleJob(_host!, request))
-            : throw new NotSupportedException("The idle engine takes no jobs but its own");
+            ? Task.FromResult<IEngineTransfer>(new IdleTransfer(_host!, request))
+            : throw new NotSupportedException("The idle engine takes no transfers but its own");
 
-    public Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) => Task.FromResult<IEngineJob?>(null);
+    public Task<IEngineTransfer?> AttachAsync(TransferRequest request, string engineTransferId, CancellationToken cancellationToken) => Task.FromResult<IEngineTransfer?>(null);
 
     public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -261,36 +261,36 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
 }
 
 /// <summary>
-/// A job of the idle engine: it runs, doing nothing, until it's paused or removed, and shows a view of its peers, a
+/// A transfer of the idle engine: it runs, doing nothing, until it's paused or removed, and shows a view of its peers, a
 /// table of one, and how often it was asked for it, which counts up, as a live view's does.
 /// </summary>
-public sealed class IdleJob : IEngineJob
+public sealed class IdleTransfer : IEngineTransfer
 {
     private readonly IEngineHost _host;
-    private readonly JobRequest _request;
+    private readonly TransferRequest _request;
     private int _asked;
 
-    public IdleJob(IEngineHost host, JobRequest request)
+    public IdleTransfer(IEngineHost host, TransferRequest request)
     {
         _host = host;
         _request = request;
-        Report(JobState.Transferring);
+        Report(TransferStatus.Transferring);
     }
 
-    public string Id => _request.JobId;
+    public string Id => _request.TransferId;
 
-    public JobSnapshot Snapshot { get; private set; } = JobSnapshot.Empty;
+    public TransferSnapshot Snapshot { get; private set; } = TransferSnapshot.Empty;
 
-    public Task PauseAsync(CancellationToken cancellationToken) => Report(JobState.Paused);
+    public Task PauseAsync(CancellationToken cancellationToken) => Report(TransferStatus.Paused);
 
-    public Task ResumeAsync(CancellationToken cancellationToken) => Report(JobState.Transferring);
+    public Task ResumeAsync(CancellationToken cancellationToken) => Report(TransferStatus.Transferring);
 
     public Task RemoveAsync(bool deleteData, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task SetLimitsAsync(TransferLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task<IReadOnlyList<JobFileLinks>> GetLinksAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<JobFileLinks>>([new JobFileLinks("a.bin", "a.bin", [new SourceLink(new Uri("https://files.test/a.bin?key=1%2F2"), IsDirect: true)])]);
+    public Task<IReadOnlyList<TransferFileLinks>> GetLinksAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TransferFileLinks>>([new TransferFileLinks("a.bin", "a.bin", [new SourceLink(new Uri("https://files.test/a.bin?key=1%2F2"), IsDirect: true)])]);
 
     public Task<PluginView?> GetViewAsync(CancellationToken cancellationToken) => Task.FromResult<PluginView?>(new PluginView
     {
@@ -309,17 +309,17 @@ public sealed class IdleJob : IEngineJob
         ]
     });
 
-    private Task Report(JobState state)
+    private Task Report(TransferStatus state)
     {
-        Snapshot = JobSnapshot.Empty with { State = state };
-        _host.Report(_request.JobId, Snapshot);
+        Snapshot = TransferSnapshot.Empty with { State = state };
+        _host.Report(_request.TransferId, Snapshot);
         return Task.CompletedTask;
     }
 }
 
 /// <summary>
 /// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting,
-/// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, one at once unless the
+/// <c>greeting:forever</c> to one whose content never ends, so its transfer runs until it's paused, one at once unless the
 /// greeting is <c>all at once</c>, and
 /// <c>greeting:everyone</c> to a folder of two, <c>hello.txt</c> and <c>good, bye.txt</c>, each with a link of its own,
 /// <c>greeting:whoami</c> to one that never ends either, called after the accounts at <c>cloud</c>, which it signs in to, and
@@ -329,7 +329,7 @@ public sealed class IdleJob : IEngineJob
 /// </summary>
 public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer, IAccounts accounts, IWebsites websites) : ISourceResolver, ISiteHost
 {
-    public JobHost? HostOf(Uri reference) => reference.AbsolutePath == "forever" ? new JobHost("forever") { MaxActiveJobs = settings.GetValue("greeting") == "all at once" ? null : 1 } : null;
+    public TransferHost? HostOf(Uri reference) => reference.AbsolutePath == "forever" ? new TransferHost("forever") { MaxActiveTransfers = settings.GetValue("greeting") == "all at once" ? null : 1 } : null;
 
     public bool CanResolve(Uri reference)
     {
@@ -478,28 +478,28 @@ public sealed class EndlessStream : Stream
 }
 
 /// <summary>
-/// Adds a job of its own once one labelled <c>repeat</c> completes, <c>greeting:repeated</c>, labelled <c>repeated</c>,
+/// Adds a transfer of its own once one labelled <c>repeat</c> completes, <c>greeting:repeated</c>, labelled <c>repeated</c>,
 /// to where the first one went, and three that are refused, whose failures it writes on a line of its own each.
 /// </summary>
-public sealed class Repeater(IJobs jobs, string path) : IJobObserver
+public sealed class Repeater(ITransfers transfers, string path) : ITransferObserver
 {
-    public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
+    public async Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken)
     {
-        if (jobEvent.Kind != JobEventKind.Completed || !jobEvent.Job.Labels.Contains("repeat"))
+        if (transferEvent.Kind != TransferEventKind.Completed || !transferEvent.Transfer.Labels.Contains("repeat"))
         {
             return;
         }
-        await jobs.AddAsync(new NewJob(new Uri("greeting:repeated")) { Destination = jobEvent.Job.Destination, Labels = ["repeated"] }, cancellationToken);
+        await transfers.AddAsync(new NewTransfer(new Uri("greeting:repeated")) { Destination = transferEvent.Transfer.Destination, Labels = ["repeated"] }, cancellationToken);
         foreach (var wrong in new[]
         {
-            new NewJob(new Uri("nothing:handles")) { Destination = jobEvent.Job.Destination },
-            new NewJob(new Uri("greeting:nowhere")),
-            new NewJob(new Uri("greeting:wrong")) { Destination = new Uri("location://missing/") }
+            new NewTransfer(new Uri("nothing:handles")) { Destination = transferEvent.Transfer.Destination },
+            new NewTransfer(new Uri("greeting:nowhere")),
+            new NewTransfer(new Uri("greeting:wrong")) { Destination = new Uri("location://missing/") }
         })
         {
             try
             {
-                await jobs.AddAsync(wrong, cancellationToken);
+                await transfers.AddAsync(wrong, cancellationToken);
             }
             catch (Exception ex) when (ex is TransferException or ArgumentException)
             {
@@ -512,8 +512,8 @@ public sealed class Repeater(IJobs jobs, string path) : IJobObserver
 /// <summary>
 /// Writes each event's kind on a line of its own.
 /// </summary>
-public sealed class FileObserver(string path) : IJobObserver
+public sealed class FileObserver(string path) : ITransferObserver
 {
-    public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken) =>
-        File.AppendAllTextAsync(path, jobEvent.Kind + Environment.NewLine, cancellationToken);
+    public Task OnEventAsync(TransferEvent transferEvent, CancellationToken cancellationToken) =>
+        File.AppendAllTextAsync(path, transferEvent.Kind + Environment.NewLine, cancellationToken);
 }

@@ -94,14 +94,14 @@ test('the password is changed and removed in Access, and API keys are made and r
   await made.getByRole('button', { name: 'Done' }).click()
   await expect(keys.locator('[data-key="e2e script"]')).toBeVisible()
   const app = await browser.newContext({ baseURL: servers.fresh })
-  expect((await app.request.get('/api/v1/jobs', { headers: { authorization: `Bearer ${key}` } })).status()).toBe(200)
+  expect((await app.request.get('/api/v1/transfers', { headers: { authorization: `Bearer ${key}` } })).status()).toBe(200)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/access.png`, fullPage: true })
 
   await keys.getByRole('button', { name: 'Remove e2e script' }).click()
   await page.getByRole('dialog', { name: 'Remove e2e script?' }).getByRole('button', { name: 'Remove key' }).click()
   await expect(keys.locator('[data-key="e2e script"]')).toHaveCount(0)
-  expect((await app.request.get('/api/v1/jobs', { headers: { authorization: `Bearer ${key}` } })).status()).toBe(401)
+  expect((await app.request.get('/api/v1/transfers', { headers: { authorization: `Bearer ${key}` } })).status()).toBe(401)
   await app.close()
 
   // Removing the password needs it too, and brings the banner back
