@@ -89,7 +89,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
         });
         registry.AddSettingGroup(new SettingGroup(Preset.SettingsGroup, "Videos")
         {
-            Description = "Default download options. Presets and individual transfers can override them."
+            Description = "Default options for transfers. Presets and individual transfers can override them."
         });
 
         registry.AddEntryKind(Preset.Kind, values => Preset.Check(values, localizer));

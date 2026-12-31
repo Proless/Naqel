@@ -2,12 +2,20 @@
 
 The desktop app and a server's web UI are the same, so this is about both.
 
+A transfer moves data from a source to a destination. Its type follows from the two:
+
+| Type | From | To |
+|---|---|---|
+| Download | A link | A location |
+| Upload | A location, or files on your device | A link, or from your device also a location |
+| Copy, move | A location | A location, the same or another. A move deletes the originals |
+
 ## Adding a transfer
 
 Choose *New transfer*, and say what goes where:
 
 - **From:** paste links, one or many, drop files, or choose files, a folder, or something from a location. A link can be a web address, a `magnet:` link or a torrent file.
-- **To:** a location, a folder in it, or a link to upload to, such as a WebDAV folder's.
+- **To:** a location, a folder in it, or a link, such as a WebDAV folder's.
 
 Naqel looks at each link and shows what it found, such as a file's size, a torrent's files or a video's qualities, to choose from. The [plugins](plugins/README.md) decide which links it knows. For a link that several can take, *Resolver* under *More options* chooses one; otherwise it's the first that takes it, in the order under *Settings* › *Transfers* › *Resolvers*.
 
@@ -33,9 +41,9 @@ Some files are only for those who are signed in. A transfer that fails for that 
 | Cookies | For every site. Sign in in a private window, export the cookies with a browser extension as `cookies.txt` or JSON, or copy the `Cookie` header of a request, and close the window without signing out |
 | User name and password | For sites that ask for them in a dialog of the browser's own, such as a NAS or a web server's folder, and those a plugin can sign in to. Not for a sign-in on a page of the site |
 
-Naqel keeps them encrypted and sends them only to the site they're for, never on to another a link leads to. A password goes only over an encrypted connection, unless you gave the site's address with `http://`. The cookies a site renews are kept. Signing out forgets them here; Firefox stays signed in. **A site can block an account that downloads a lot**, so use one you could do without.
+Naqel keeps them encrypted and sends them only to the site they're for, never on to another a link leads to. A password goes only over an encrypted connection, unless you gave the site's address with `http://`. The cookies a site renews are kept. Signing out forgets them here; Firefox stays signed in. **A site can block an account that's used a lot**, so use one you could do without.
 
-Every download over HTTP uses these accounts, also one a plugin has Naqel make, without the plugin seeing them. A plugin that signs in to sites itself, such as yt-dlp, gets them only if it says so: *Can use your website accounts* is shown before you install it.
+Every transfer over HTTP uses these accounts, also one Naqel makes for a plugin, without the plugin seeing them. A plugin that signs in to sites itself, such as yt-dlp, gets them only if it says so: *Can use your website accounts* is shown before you install it.
 
 ## Locations
 
@@ -67,9 +75,9 @@ Under *Settings* › *Transfers*:
 | Connections per transfer | More can be faster with servers that limit each one |
 | Speed limit | For all transfers together |
 | If the file exists | What *New transfer* starts with |
-| Automatically open downloaded torrent files | Starts the torrent, in the same location |
+| Automatically open transferred torrent files | Starts the torrent, in the same location |
 | Check files after saving | Reads each file back and compares it. Slower, for storage you don't fully trust |
-| User-Agent | What Naqel says it is to every site, for one that lets only browsers download |
+| User-Agent | What Naqel says it is to every site, for one that lets only browsers in |
 
 The others are *Plugins*, *Accounts* for the websites and services you sign in to, *Appearance*, *Language* (English, Arabic and German), and *Access* on a server or *Desktop* in the desktop app.
 

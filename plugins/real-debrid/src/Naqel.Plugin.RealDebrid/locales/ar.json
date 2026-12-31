@@ -1,6 +1,6 @@
 {
   "name": "Real-Debrid",
-  "description": "ينزّل روابط مواقع استضافة الملفات، مثل 1fichier وRapidgator، ومجلداتها وملفات التورنت عبر حسابك في Real-Debrid.",
+  "description": "مواقع استضافة الملفات، مثل 1fichier وRapidgator، ومجلداتها وملفات التورنت كمصادر، عبر حسابك في Real-Debrid.",
   "services": {
     "real-debrid": { "title": "Real-Debrid" }
   },

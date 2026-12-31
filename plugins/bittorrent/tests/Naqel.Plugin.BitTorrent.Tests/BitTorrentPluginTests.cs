@@ -46,7 +46,7 @@ public sealed class BitTorrentPluginTests : TorrentTests
         ("tables.trackers.columns.status.values.Offline", "Offline"),
         ("tables.trackers.columns.status.values.Failing", "Failing"),
         ("notices.noMetadata.title", "Metadata unavailable"),
-        ("notices.noMetadata.text", "The torrent's metadata couldn't be retrieved in time. All files will be downloaded."),
+        ("notices.noMetadata.text", "The torrent's metadata couldn't be retrieved in time. All files will be transferred."),
         ("notices.storageUnavailable.title", "Storage unavailable"),
         ("notices.storageUnavailable.text", "Seeding resumes when the storage is available again."),
     ];

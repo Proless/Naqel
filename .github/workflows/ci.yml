@@ -319,7 +319,7 @@ jobs:
             type=raw,value=latest,enable=${{ github.ref_type == 'tag' && needs.version.outputs.suffix == '' }}
           labels: |
             org.opencontainers.image.title=Naqel Server
-            org.opencontainers.image.description=Naqel, the download and upload manager, as a self-hosted service with a REST API
+            org.opencontainers.image.description=Naqel, a self-hosted hub for data transfers, with a web UI and a REST API
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
 
       # The SDK builds on the runner's platform for each image's, so neither needs emulation

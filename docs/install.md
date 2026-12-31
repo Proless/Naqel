@@ -105,7 +105,7 @@ Plugins have updates of their own, [offered in their rows](plugins/README.md#ins
 | The server on Linux | `sudo ./install-server.sh --uninstall` |
 | Docker | `docker compose down` |
 
-None of them deletes your downloads or Naqel's data, which is in:
+None of them deletes the files you transferred or Naqel's data, which is in:
 
 | Naqel | Its data |
 |---|---|

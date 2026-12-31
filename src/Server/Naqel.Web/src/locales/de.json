@@ -147,7 +147,7 @@
     },
     "first": {
       "title": "Noch keine Übertragungen",
-      "description": "Von Links herunterladen, Dateien hochladen oder zwischen Speicherorten kopieren und verschieben.",
+      "description": "Eine Übertragung geht von einer Quelle zu einem Ziel, zum Beispiel einem Link oder einem Speicherort.",
       "link": "Eine Webadresse, ein Magnet-Link oder eine Torrent-Datei",
       "location": "Ein Speicherort",
       "files": "Dateien in einem Speicherort",
@@ -187,7 +187,7 @@
     "yourDevice": "Ihr Gerät",
     "linkCopied": "{count, plural, one {Link kopiert} other {# Links kopiert}}",
     "links": {
-      "description": "Die Links, die diese Übertragung verwendet. Direkte Links können ablaufen, und jeder, der einen solchen Link hat, kann die Datei herunterladen.",
+      "description": "Die Links, die diese Übertragung verwendet. Direkte Links können ablaufen, und jeder, der einen solchen Link hat, kann auf die Datei zugreifen.",
       "original": "Ursprünglicher Link",
       "direct": "Direkter Link",
       "via": "Link von {host}",
@@ -322,18 +322,18 @@
       "whenThere": "Wenn die Datei existiert",
       "newLocation": "Neuer Speicherort…",
       "computerFolder": "Ordner auf diesem Computer…",
-      "uploadLink": "Upload-Link…",
+      "uploadLink": "Link…",
       "pickFolder": "Speichern in",
       "unhandledLinks": "{scheme}-Links werden nicht unterstützt. Installieren Sie ein Plugin dafür und fügen Sie sie erneut hinzu.",
-      "unhandledUpload": "Das Hochladen zu {scheme}-Links wird nicht unterstützt. Installieren Sie ein Plugin dafür und versuchen Sie es erneut.",
+      "unhandledUpload": "{scheme}-Links werden als Ziel nicht unterstützt. Installieren Sie ein Plugin dafür und versuchen Sie es erneut.",
       "findPlugin": "Plugin für {scheme}-Links suchen",
       "addTransfers": "{count, plural, one {Übertragung hinzufügen} other {# Übertragungen hinzufügen}}",
       "total": "{count, plural, one {# Übertragung} other {# Übertragungen}}",
       "totalSize": "{count, plural, one {# Übertragung} other {# Übertragungen}}, {size}",
       "remains": "{free} bleiben in {location} frei",
       "tooLarge": "Nicht genug Speicherplatz in {location}: {size} fehlen",
-      "inOrder": "{resolver} lädt Dateien bei diesem Ziel nacheinander herunter. Das kann langsamer sein.",
-      "inOrderToLink": "{resolver} lädt Dateien bei diesem Ziel nacheinander herunter. Das kann langsamer sein. Nach dem Hochladen ist kein Teilen möglich.",
+      "inOrder": "{resolver} überträgt Dateien nacheinander an dieses Ziel. Das kann langsamer sein.",
+      "inOrderToLink": "{resolver} überträgt Dateien nacheinander an dieses Ziel. Das kann langsamer sein. Teilen ist bei diesem Ziel nicht möglich.",
       "workFolderTooSmall": "{name} benötigt möglicherweise bis zu {needed} im Arbeitsordner, der höchstens {most} fasst",
       "notALink": "„{text}“ ist kein gültiger Link.",
       "chooseWhere": "Wählen Sie ein Ziel.",
@@ -345,12 +345,12 @@
       "on": "Ein",
       "off": "Aus",
       "analyzing": "Link wird analysiert …",
-      "mayBePage": "Dieser Link scheint eine Webseite zu sein. Es wird nur die Seite selbst heruntergeladen.",
+      "mayBePage": "Dieser Link scheint eine Webseite zu sein. Es wird nur die Seite selbst übertragen.",
       "lookWith": "Mit {resolver} nach Videos suchen",
       "findVideoPlugin": "Plugin für Videos suchen",
       "videoPlugins": "Ein Plugin kann die Videos auf dieser Seite finden.",
       "noResults": "Keine Ergebnisse von {resolver}: {reason}",
-      "pageItself": "Webseite herunterladen",
+      "pageItself": "Seite selbst übertragen",
       "moreOptions": "Weitere Optionen",
       "fewerOptions": "Weniger Optionen",
       "chooseSome": "Wählen Sie unter {what} mindestens ein Element für {link} aus.",
@@ -520,7 +520,7 @@
     },
     "choose": {
       "title": "Plugins auswählen",
-      "description": "Naqel lädt Dateien von Weblinks herunter. Plugins unterstützen weitere Websites, Protokolle und Speicher.",
+      "description": "Naqel überträgt Dateien zwischen Weblinks und Ordnern. Plugins unterstützen weitere Websites, Protokolle und Speicher.",
       "install": "{count, plural, one {Plugin installieren} other {# Plugins installieren}}",
       "skip": "Überspringen",
       "later": "Dies können Sie jederzeit unter Einstellungen › Plugins ändern."
@@ -761,7 +761,7 @@
       "noDefault": "Keiner",
       "newLocation": "Neuer Speicherort…",
       "whenThere": "Wenn die Datei existiert",
-      "followUps": "Heruntergeladene Torrent-Dateien automatisch öffnen",
+      "followUps": "Übertragene Torrent-Dateien automatisch öffnen",
       "followUpsDescription": "Startet den Torrent am selben Speicherort.",
       "checkFiles": "Dateien nach dem Speichern prüfen",
       "checkFilesDescription": "Liest jede Datei zurück und vergleicht sie mit den übertragenen Daten. Übertragungen dauern länger.",
@@ -782,7 +782,7 @@
       "pathHelp": "Vollständiger Pfad eines vorhandenen Ordners auf dem Server. Leer lassen, um {path} zu verwenden.",
       "pathHelpDesktop": "Vollständiger Pfad eines vorhandenen Ordners auf diesem Computer. Leer lassen, um {path} zu verwenden.",
       "use": "Verwendung",
-      "useHelp": "Torrents und Dateien für Ziele, die Uploads nicht fortsetzen können, lassen sich zuerst hier speichern. Weitere Versuche benötigen die Quelle dann nicht, belegen aber mehr Speicherplatz.",
+      "useHelp": "Torrents und Dateien für Ziele, die unterbrochene Übertragungen nicht fortsetzen können, lassen sich zuerst hier speichern. Weitere Versuche benötigen die Quelle dann nicht, belegen aber mehr Speicherplatz.",
       "whenNeeded": "Bei Bedarf",
       "whenThereIsRoom": "Wenn Speicherplatz verfügbar ist",
       "limit": "Größenlimit (GB)",
@@ -870,7 +870,7 @@
     },
     "resolvers": {
       "title": "Resolver",
-      "description": "Resolver bestimmen, wie ein Link heruntergeladen wird, zum Beispiel über Real-Debrid oder BitTorrent. Verwendet wird der erste Resolver in dieser Liste, der einen Link unterstützt, sofern für die Übertragung kein anderer ausgewählt ist.",
+      "description": "Resolver bestimmen, wie eine Quelle gelesen oder in ein Ziel geschrieben wird, zum Beispiel über Real-Debrid oder BitTorrent. Verwendet wird der erste Resolver in dieser Liste, der einen Link unterstützt, sofern für die Übertragung kein anderer ausgewählt ist.",
       "up": "Nach oben: {resolver}",
       "down": "Nach unten: {resolver}",
       "failed": "Die Reihenfolge konnte nicht gespeichert werden"
@@ -879,7 +879,7 @@
   "about": {
     "naqel": {
       "title": "Naqel",
-      "description": "Ein Download- und Upload-Manager."
+      "description": "Überträgt Daten zwischen Links, Servern und Speichern."
     },
     "version": "Version",
     "runsAs": "Läuft als",
@@ -947,7 +947,7 @@
       "moveTo": "Wählen Sie einen Speicherort, in den die Dateien verschoben werden sollen",
       "copyIntoItself": "{path} kann nicht in sich selbst kopiert werden",
       "moveNowhere": "{path} befindet sich bereits in diesem Ordner",
-      "nothingUploads": "Speichern in {destination} nicht möglich: Hochladen zu {scheme}-Links wird nicht unterstützt",
+      "nothingUploads": "Speichern in {destination} nicht möglich: {scheme}-Links werden als Ziel nicht unterstützt",
       "noSuchResolver": "Der Resolver {resolver} ist nicht verfügbar",
       "resolverDoesntTake": "{resolver} unterstützt {link} nicht",
       "fileName": "{name} ist kein gültiger Dateiname",
@@ -980,7 +980,7 @@
       "inUse": "{name} wird von {count, plural, one {einer Übertragung} other {# Übertragungen}} verwendet, die noch nicht abgeschlossen sind ({transfers}). Warten Sie, bis sie fertig sind, oder entfernen Sie sie, und versuchen Sie es dann erneut.",
       "shared": "{name} wird noch geteilt ({transfers}). Pausieren oder entfernen Sie zuerst die Übertragung und versuchen Sie es dann erneut.",
       "beingWritten": "{path} wird noch geschrieben. Versuchen Sie es erneut, sobald der Vorgang abgeschlossen ist.",
-      "contentChanged": "{path} wurde während des Downloads geändert oder gelöscht",
+      "contentChanged": "{path} wurde während des Lesens geändert oder gelöscht",
       "nothingSelected": "Keine Dateien oder Ordner ausgewählt",
       "archiveNotFound": "Archiv {id} nicht gefunden",
       "uploadNotFound": "Der Upload {id} wurde nicht gefunden",
@@ -1131,7 +1131,7 @@
     "notices": {
       "tooManyFiles": {
         "title": "Dateiauswahl nicht verfügbar",
-        "text": "Der Link enthält zu viele Dateien zum Auflisten. Alle Dateien werden heruntergeladen."
+        "text": "Der Link enthält zu viele Dateien zum Auflisten. Alle Dateien werden übertragen."
       }
     },
     "services": {
@@ -1142,7 +1142,7 @@
     "prompts": {
       "signIn": {
         "title": "Bei einer Website anmelden",
-        "text": "Websites können Konten mit hoher Downloadaktivität sperren. Es wird empfohlen, ein Zweitkonto zu verwenden.",
+        "text": "Websites können Konten mit hoher Aktivität sperren. Es wird empfohlen, ein Zweitkonto zu verwenden.",
         "notASite": {
           "title": "Ungültige Domain: {site}"
         },

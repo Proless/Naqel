@@ -122,7 +122,7 @@ public sealed class BitTorrentEngine : ITransferEngine
     /// <inheritdoc />
     /// <remarks>
     /// A torrent's name, size and files, to choose those to download; a magnet link's once a peer has sent what the
-    /// torrent holds, kept to add it with, or else what the link says, with a notice that all of it will be downloaded.
+    /// torrent holds, kept to add it with, or else what the link says, with a notice that all of it will be transferred.
     /// </remarks>
     public async Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
@@ -149,7 +149,7 @@ public sealed class BitTorrentEngine : ITransferEngine
             [
                 new NoticeBlock(NoticeTone.Warning, "Metadata unavailable")
                 {
-                    Text = "The torrent's metadata couldn't be retrieved in time. All files will be downloaded.",
+                    Text = "The torrent's metadata couldn't be retrieved in time. All files will be transferred.",
                     Key = "notices.noMetadata"
                 }
             ]

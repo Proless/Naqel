@@ -2,7 +2,7 @@
 
 	<PropertyGroup>
 		<Description>SFTP for Naqel: a folder on an SSH server as a storage to list, read, write, delete and move, with resumable, parallel reads and writes, signing in with a password or a private key, and the server's host key checked, on SSH.NET.</Description>
-		<PackageTags>naqel;transfer;download;upload;sftp;ssh;storage</PackageTags>
+		<PackageTags>naqel;transfer;sftp;ssh;storage;download;upload</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

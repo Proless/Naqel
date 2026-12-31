@@ -14,7 +14,7 @@ public static class PluginCategories
     /// <summary>Gets videos, music, podcasts or pictures from sites.</summary>
     public const string Media = "media";
 
-    /// <summary>Downloads from file hosts, or through a service for them.</summary>
+    /// <summary>Transfers from file hosts, or through a service for them.</summary>
     public const string FileHost = "file-host";
 
     /// <summary>Adds a kind of storage for locations, such as SFTP or WebDAV.</summary>

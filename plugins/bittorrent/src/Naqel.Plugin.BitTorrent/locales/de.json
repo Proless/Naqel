@@ -1,5 +1,5 @@
 {
-  "description": "Lädt Magnet-Links und Torrent-Dateien über BitTorrent herunter und teilt sie, mit MonoTorrent.",
+  "description": "Magnet-Links und Torrent-Dateien als Quellen, auch zum Teilen, mit MonoTorrent.",
   "settings": {
     "seedRatio": {
       "title": "Seeding-Verhältnis",
@@ -23,7 +23,7 @@
     },
     "bufferSize": {
       "title": "Puffergröße (MB)",
-      "description": "Maximaler Speicherplatz pro Torrent. Dateien, die größer als der halbe Puffer sind, werden nach einem unterbrochenen Upload erneut heruntergeladen."
+      "description": "Maximaler Speicherplatz pro Torrent. Dateien, die größer als der halbe Puffer sind, werden erneut übertragen, wenn das Speichern unterbrochen wird."
     }
   },
   "settingGroups": {
@@ -37,7 +37,7 @@
     },
     "storage": {
       "title": "Speicher",
-      "description": "Speicherplatz für Torrents, die auf WebDAV-Speicherorten oder über Upload-Links gespeichert werden."
+      "description": "Speicherplatz für Torrents, die auf WebDAV-Speicherorten oder unter Links gespeichert werden."
     }
   },
   "jobSettings": {
@@ -63,7 +63,7 @@
   "notices": {
     "noMetadata": {
       "title": "Metadaten nicht verfügbar",
-      "text": "Die Metadaten des Torrents konnten nicht rechtzeitig abgerufen werden. Alle Dateien werden heruntergeladen."
+      "text": "Die Metadaten des Torrents konnten nicht rechtzeitig abgerufen werden. Alle Dateien werden übertragen."
     },
     "storageUnavailable": {
       "title": "Speicher nicht verfügbar",

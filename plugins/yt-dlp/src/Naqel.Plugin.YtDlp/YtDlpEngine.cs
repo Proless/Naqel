@@ -184,12 +184,12 @@ public sealed class YtDlpEngine : ITransferEngine
         },
         new(PlaylistSetting, "Whole playlist", SettingKind.Boolean)
         {
-            Description = "Downloads all videos of the playlist into a folder named after it.",
+            Description = "Transfers all videos of the playlist into a folder named after it.",
             Default = "false"
         },
         new(VideosSetting, "Videos", SettingKind.Choice) { Multiple = true },
-        new(FromSetting, "Start time", SettingKind.Text) { Description = "Beginning of the section to download, such as 1:30.", Advanced = true },
-        new(ToSetting, "End time", SettingKind.Text) { Description = "End of the section to download, such as 4:00.", Advanced = true },
+        new(FromSetting, "Start time", SettingKind.Text) { Description = "Beginning of the section to transfer, such as 1:30.", Advanced = true },
+        new(ToSetting, "End time", SettingKind.Text) { Description = "End of the section to transfer, such as 4:00.", Advanced = true },
         .. PlaylistChoices.Settings,
         new(Preset.LanguagesKey, "Subtitles", SettingKind.Text) { Description = "Language codes of the subtitles to embed, such as en, de, or all." },
         .. Preset.TransferSettings

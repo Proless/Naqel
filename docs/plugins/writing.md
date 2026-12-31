@@ -35,7 +35,7 @@ dotnet test
 | `tests/Acme.GitHub.Tests` | Its tests, which need no Naqel |
 | `.github/workflows/plugin.yml` | What builds, tests and [releases](#sharing-it) it on GitHub |
 
-It's a whole plugin: paste a link to a file's page on GitHub, or to a repository, and Naqel downloads the file, or the repository as a ZIP file.
+It's a whole plugin: paste a link to a file's page on GitHub, or to a repository, and Naqel transfers the file, or the repository as a ZIP file.
 
 ## Try it
 
@@ -56,7 +56,7 @@ public sealed class Plugin : INaqelPlugin
 {
     public void Register(IPluginRegistry registry, IPluginContext context)
     {
-        registry.AddSettings(new SettingSet([ /* "Download repositories", a Boolean */ ]));
+        registry.AddSettings(new SettingSet([ /* "Repositories as ZIP files", a Boolean */ ]));
         registry.AddResolver(new TransferResolver { Sources = new GitHubResolver(context.Settings, context.Localizer) });
     }
 }
@@ -64,7 +64,7 @@ public sealed class Plugin : INaqelPlugin
 
 `context` is what Naqel gives it: its settings, its entries, the user's accounts, the transfers, a localizer, and a `DataDirectory` of its own.
 
-The resolver does the work. `CanResolve` is asked for every link the user pastes, so it only looks at the link, and never at the network: a plugin that takes longer than ten seconds to answer is left out until it does. `ResolveAsync` says what a link leads to. Here that's another link, which Naqel resolves in turn, so its own HTTP does the download:
+The resolver does the work. `CanResolve` is asked for every link the user pastes, so it only looks at the link, and never at the network: a plugin that takes longer than ten seconds to answer is left out until it does. `ResolveAsync` says what a link leads to. Here that's another link, which Naqel resolves in turn, so its own HTTP does the transfer:
 
 ```csharp
 Resolved next = new ResolvedReference(new Uri($"https://github.com/{file}"));
@@ -80,7 +80,7 @@ The project says what Naqel shows of it:
 <NaqelPlugin>true</NaqelPlugin>
 <Version>1.0.0</Version>
 <Title>GitHub files</Title>
-<Description>Downloads files and repositories from their pages on GitHub.</Description>
+<Description>Files and repositories on GitHub as sources, by the links of their pages.</Description>
 <Authors>Acme</Authors>
 <NaqelPluginCategory>file-host</NaqelPluginCategory>
 ```
@@ -240,7 +240,7 @@ Before you share one:
 |---|---|---|
 | `protocol` | Protocols | add a way to transfer, such as FTP, tus or Usenet |
 | `media` | Media | get videos, music, podcasts or pictures from sites |
-| `file-host` | File hosts | download from file hosts, or through a service for them |
+| `file-host` | File hosts | transfer from file hosts, or through a service for them |
 | `storage` | Storage | add a kind of storage for locations, such as FTP or S3 |
 | `search` | Search | have a page to find something to transfer |
 | `automation` | Automation | add transfers by themselves, such as links another program hands over |

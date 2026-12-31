@@ -4,7 +4,7 @@ How Naqel's UI looks, behaves and speaks. There is one UI, the web UI in `src/Se
 
 ## Principles
 
-1. **Transfers come first.** A page, a word or an icon never speaks of downloads where uploads, copies and moves are meant too.
+1. **Transfers come first.** Naqel moves data from a source to a destination, and download, upload, copy and move are types of that. A page, a word or an icon never speaks of downloads where the others are meant too.
 2. **What needs the user is on top,** then what's moving, what waits, and what's done.
 3. **Colour has a meaning.** One accent for what can be done and what's moving, and status colours only for a status, always with a word or an icon beside them.
 4. **Few words.** The UI names things and actions. It doesn't explain how Naqel works.
@@ -128,14 +128,16 @@ The same thing has the same word everywhere, in the UI, its errors and the docum
 
 | Word | Means | Not | In code | Arabic | German |
 |---|---|---|---|---|---|
-| transfer | moving content from one place to another | job, task | `JobInfo` | نقل | Übertragung |
+| transfer | moving data from a source to a destination, one file or many | job, task | `JobInfo` | نقل | Übertragung |
+| source | what a transfer reads: a link, something in a location, or files of the user's device | origin | `Reference` | مصدر | Quelle |
+| destination | where a transfer goes: a location, a folder in it, or a link | target | `Destination` | وجهة | Ziel |
 | download | a transfer from a link to a location | fetch | `'download'` | تنزيل | Download |
 | upload | a transfer from a location or a file to a link, or from the user's device | send | `'upload'` | رفع | Upload |
 | copy, move | a transfer between locations that keeps the original, or deletes it | duplicate | `'copy'`, `'move'` | نسخ، نقل | Kopie, Verschieben |
 | type | which of these four a transfer is | direction | `typeOf()` | النوع | Typ |
 | location | a place to save to and read from: a folder, or a service's storage | storage location, drive | `LocationInfo` | موقع | Speicherort |
 | folder | a folder | directory | | مجلد | Ordner |
-| link | what a transfer starts from | URL, address | `reference` | رابط | Link |
+| link | an address on the web or of another service, such as `https:` or `magnet:`, as a source or a destination | URL, address | | رابط | Link |
 | engine | what moves a transfer's bytes | backend | `ITransferEngine` | محرّك | Engine |
 | plugin | what adds protocols, sites, services or engines | extension, add-on | `PluginInfo` | إضافة | Plugin |
 | prompt | what a plugin asks the user | question | `PromptRequest` | مطالبة | Eingabeaufforderung |

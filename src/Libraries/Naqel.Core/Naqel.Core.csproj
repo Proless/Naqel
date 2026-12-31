@@ -4,7 +4,7 @@
 		<!-- The package and assembly are Naqel.Core; the namespace is Naqel, as in using Naqel; -->
 		<RootNamespace>Naqel</RootNamespace>
 		<Description>The core of Naqel, a .NET library that moves data from a source to a target: the transfer engine (parallel parts, retries, timeouts, throttling, progress) and file and stream sources and targets. Install a protocol package such as Naqel.Http for remote transfers.</Description>
-		<PackageTags>naqel;transfer;download;upload;file</PackageTags>
+		<PackageTags>naqel;transfer;file;stream;download;upload</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

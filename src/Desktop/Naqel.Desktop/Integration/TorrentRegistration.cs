@@ -114,7 +114,7 @@ internal sealed class LinuxTorrentRegistration(Launch launch, string dataHome, s
         "[Desktop Entry]",
         "Type=Application",
         "Name=Naqel",
-        "Comment=Downloads and uploads",
+        "Comment=Transfers between links, servers and storage",
         $"Exec={launch.DesktopExec("%u")}",
         "Terminal=false",
         "Categories=Network;FileTransfer;",

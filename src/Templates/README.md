@@ -1,6 +1,6 @@
 # Templates for Naqel
 
-A template for plugins for [Naqel](https://github.com/Proless/Naqel), the download and upload manager:
+A template for plugins for [Naqel](https://github.com/Proless/Naqel), the self-hosted hub for data transfers:
 
 ```bash
 dotnet new install Naqel.Templates

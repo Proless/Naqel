@@ -4,7 +4,7 @@
   "classifications": ["Naqel", "Plugin"],
   "identity": "Naqel.Templates.Plugin",
   "name": "Naqel plugin",
-  "description": "A plugin for Naqel, the download and upload manager, with its tests",
+  "description": "A plugin for Naqel, the self-hosted hub for data transfers, with its tests",
   "shortName": "naqel-plugin",
   "tags": { "language": "C#", "type": "solution" },
   "defaultName": "Company.NaqelPlugin",

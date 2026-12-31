@@ -49,8 +49,8 @@ public sealed class YtDlpPluginTests : IDisposable
         // The quality prompt's view
         ("prompts.quality.title", "Choose a quality"), ("prompts.quality.fields.quality.title", "Quality"),
         ("prompts.quality.fields.quality.choices.best", "Best"), ("prompts.quality.fields.quality.choices.audio", "Audio only"),
-        ("prompts.quality.actions.download.title", "Download"),
-        ("errors.noQuality", "No video quality selected"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
+        ("prompts.quality.actions.download.title", "Continue"),
+        ("errors.noQuality", "No video quality selected"), ("errors.missing", "{count} of {total} videos couldn't be transferred: {reason}"),
         ("errors.signIn", "{reason} Sign in to the site under Accounts, then retry."), ("errors.signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry."),
         ("errors.signInWithCookies", "{reason} yt-dlp can't sign in to this site with a user name and password. Sign in with cookies under Accounts, then retry."),
         ("notices.leftOut.title", "Some options are ignored"), ("notices.leftOut.text", "{why}")

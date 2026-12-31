@@ -1,6 +1,6 @@
 # Plugins
 
-By itself Naqel downloads and uploads over HTTP, and copies between folders. Plugins add protocols, sites, kinds of storage and services. None comes with it: you choose those you want, and find them under *Settings* › *Plugins*, where each can be turned off, removed and set up.
+By itself Naqel transfers over HTTP and between folders. Plugins add more to transfer from and to, such as protocols, sites and kinds of storage, and services. None comes with it: you choose those you want, and find them under *Settings* › *Plugins*, where each can be turned off, removed and set up.
 
 ## Naqel's own
 

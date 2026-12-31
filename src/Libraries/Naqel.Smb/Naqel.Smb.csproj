@@ -2,7 +2,7 @@
 
 	<PropertyGroup>
 		<Description>SMB for Naqel: a folder in a share on an SMB server, such as a NAS or a Windows computer, as a storage to list, read, write, delete and move without mounting it, with resumable, parallel reads and writes, over SMB 2 and 3, on SMBLibrary.</Description>
-		<PackageTags>naqel;transfer;download;upload;smb;cifs;samba;nas;storage</PackageTags>
+		<PackageTags>naqel;transfer;smb;cifs;samba;nas;storage;download;upload</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

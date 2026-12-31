@@ -215,7 +215,7 @@ public sealed record Preset(string Id, string Title)
     /// <summary>What the user sets a preset of their own up with.</summary>
     public static EntryKind Kind { get; } = new(KindName, "Preset", Definitions(Level.Preset))
     {
-        Description = "Reusable download options for new transfers. Built-in presets: Music, Maximum compatibility and Archive."
+        Description = "Reusable options for new transfers. Built-in presets: Music, Maximum compatibility and Archive."
     };
 
     /// <summary>The plugin's settings for what neither a preset nor a transfer says.</summary>
@@ -368,7 +368,7 @@ public sealed record Preset(string Id, string Title)
             },
             new(AudioFileKey, "Save audio as", SettingKind.Choice)
             {
-                Description = level == Level.Plugin ? "Format for audio-only downloads." : null,
+                Description = level == Level.Plugin ? "Format for audio-only transfers." : null,
                 Default = DownloadChoices.OriginalAudio,
                 Choices = DownloadChoices.AudioFiles,
                 ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.OriginalAudio] = "Original" },

@@ -2,7 +2,7 @@
 
 	<PropertyGroup>
 		<Description>WebDAV for Naqel: a folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a storage to list, read, write, delete, move and copy, on Naqel.Http.</Description>
-		<PackageTags>naqel;transfer;download;upload;webdav;nextcloud;owncloud;storage</PackageTags>
+		<PackageTags>naqel;transfer;webdav;nextcloud;owncloud;storage;download;upload</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

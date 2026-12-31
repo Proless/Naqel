@@ -73,8 +73,8 @@ test.describe("Naqel's settings", () => {
     await section.getByRole('combobox', { name: 'Default location' }).click()
     await page.getByRole('option', { name: /e2e-out/ }).click()
     await section.getByRole('textbox', { name: 'Folder' }).fill('incoming')
-    await expect(section.getByRole('switch', { name: 'Automatically open downloaded torrent files' })).toBeChecked()
-    await section.getByRole('switch', { name: 'Automatically open downloaded torrent files' }).click()
+    await expect(section.getByRole('switch', { name: 'Automatically open transferred torrent files' })).toBeChecked()
+    await section.getByRole('switch', { name: 'Automatically open transferred torrent files' }).click()
     await expect(section.getByRole('switch', { name: 'Check files after saving' })).not.toBeChecked()
     await section.getByRole('switch', { name: 'Check files after saving' }).click()
     // A file that's there is kept, the new one beside it, unless the user says otherwise

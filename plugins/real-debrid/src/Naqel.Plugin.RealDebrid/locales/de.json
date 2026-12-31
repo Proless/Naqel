@@ -1,6 +1,6 @@
 {
   "name": "Real-Debrid",
-  "description": "Lädt Links zu Filehostern wie 1fichier und Rapidgator, deren Ordner und Torrents über Ihr Real-Debrid-Konto herunter.",
+  "description": "Filehoster wie 1fichier und Rapidgator, deren Ordner und Torrents als Quellen, über Ihr Real-Debrid-Konto.",
   "services": {
     "real-debrid": { "title": "Real-Debrid" }
   },

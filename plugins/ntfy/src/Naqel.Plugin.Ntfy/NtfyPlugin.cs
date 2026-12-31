@@ -30,7 +30,7 @@ public sealed class NtfyPlugin : INaqelPlugin
         [
             new SettingDefinition(UrlSetting, "URL", SettingKind.Text)
             {
-                Description = "The topic's URL, such as https://ntfy.sh/my-downloads.",
+                Description = "The topic's URL, such as https://ntfy.sh/my-transfers.",
                 Required = true,
                 IsAddress = true
             },

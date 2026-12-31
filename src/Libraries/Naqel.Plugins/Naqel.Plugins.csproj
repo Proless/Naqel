@@ -9,7 +9,7 @@
 	<PropertyGroup>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Description>The plugin contracts of the Naqel app: what a plugin adds, such as a site, a protocol or a kind of storage, and what it gets of the app. Its build targets make a project a plugin.</Description>
-		<PackageTags>naqel;plugin;download;upload</PackageTags>
+		<PackageTags>naqel;plugin;transfer;download;upload</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

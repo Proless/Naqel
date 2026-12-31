@@ -18,6 +18,8 @@ const pluginCatalogs = readdirSync(join(repository, 'plugins'), { recursive: tru
 // Words that mean nothing to someone using Naqel, always mean something the UI has another word for, or are said the usual
 // way instead
 const never = [
+  'download manager',
+  'upload manager',
   'job',
   'jobs',
   'task',

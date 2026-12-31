@@ -1,6 +1,6 @@
 # Naqel libraries
 
-The .NET libraries behind [Naqel](https://github.com/Proless/Naqel), a download and upload manager, which anyone can use on their own. They move data from a **source** to a **target**: a download, an upload, or a copy between two servers is the same operation. Their engine does what every transfer needs, for every protocol:
+The .NET libraries behind [Naqel](https://github.com/Proless/Naqel), a self-hosted hub for data transfers. Anyone can use them on their own. They move data from a **source** to a **target**: a download, an upload, or a copy between two servers is the same operation. Their engine does what every transfer needs, for every protocol:
 
 - parallel parts over several connections, when the source supports ranges, with connections that free up taking over the end of slower parts
 - retries with backoff, continuing a part where it stopped when both sides allow it

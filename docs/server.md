@@ -27,7 +27,7 @@ Most settings are in the web UI. These are for how the server itself runs. They'
 | `NAQEL_DATA` | The folder for everything Naqel keeps. The image and the Linux service set it |
 | `NAQEL_WORKFOLDER` | The [work folder](using.md#the-work-folder), until it's changed in the web UI |
 | `NAQEL_WORKFOLDERLIMIT` | The most the work folder may hold, such as `500GB`; `0` for no limit |
-| `NAQEL_WORKFOLDERUSE` | `when-needed`, or `when-there-is-room` to collect torrents and uploads there first |
+| `NAQEL_WORKFOLDERUSE` | `when-needed`, or `when-there-is-room` to collect torrents there first, and files for destinations that can't resume |
 | `NAQEL_PLUGINS` | The [plugins](plugins/README.md) to install as it starts, by their ids, separated by commas: `Naqel.Plugin.BitTorrent,Naqel.Plugin.YtDlp`. One you remove in the web UI stays removed |
 | `NAQEL_PLUGINSOURCES__0`, `__1`, … | Where it looks for plugins, until it's changed in the web UI: a NuGet feed, or a folder of packages |
 | `ASPNETCORE_URLS` | Where it listens, such as `http://127.0.0.1:8080` for this computer alone. In Docker, change the port that's published instead |
@@ -95,7 +95,7 @@ docker compose run --rm --user 0 --entrypoint tar -v "$PWD:/backup" naqel -czf /
 docker compose start
 ```
 
-It has everything but your downloads: transfers, locations, plugins, settings, and accounts with their secrets and **the key to them**, so keep a backup as safe as the server. On Windows that key belongs to the Windows user, so the accounts and saved passwords can't be restored for another one.
+It has everything but the files you transferred: the list of transfers, locations, plugins, settings, and accounts with their secrets and **the key to them**, so keep a backup as safe as the server. On Windows that key belongs to the Windows user, so the accounts and saved passwords can't be restored for another one.
 
 To restore it, put it back in place of the data folder while the server is stopped.
 
@@ -117,4 +117,4 @@ curl -X POST http://nas:8080/api/v1/jobs \
   -d '{"reference": "https://example.com/file.zip"}'
 ```
 
-That adds a download to the default location. `GET /api/v1/jobs` lists the transfers, and `/api/v1/events` tells what happens to them as it does, as a SignalR stream. To be told only when one completes or fails, a [webhook](../plugins/webhook/README.md) is simpler. [The server's readme](../src/Server/README.md#the-api) has more. Until the first stable release, the API may change.
+That adds a transfer from the link to the default location. `GET /api/v1/jobs` lists the transfers, and `/api/v1/events` tells what happens to them as it does, as a SignalR stream. To be told only when one completes or fails, a [webhook](../plugins/webhook/README.md) is simpler. [The server's readme](../src/Server/README.md#the-api) has more. Until the first stable release, the API may change.

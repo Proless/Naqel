@@ -83,7 +83,7 @@ test("what's chosen in New stays as files of the computer and links handed over 
   await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso'])
   await adding.getByTestId('write-mode').click()
   await page.getByRole('option', { name: 'Replace' }).click()
-  await sendTo(page, 'Upload link…')
+  await sendTo(page, 'Link…')
   await adding.getByLabel('Link', { exact: true }).fill('https://dav.example.test/files/')
 
   await adding.getByRole('button', { name: 'Choose files' }).click()
