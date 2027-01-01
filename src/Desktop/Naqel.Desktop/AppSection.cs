@@ -17,7 +17,7 @@ internal sealed class AppSection : UserControl
     private readonly AppUse _use;
     private readonly bool _onlyServers;
     private readonly Func<Task<int>> _unfinished;
-    private readonly Func<Task> _restart;
+    private readonly Action _restart;
     private readonly TextBlock _what = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly StackPanel _confirm;
@@ -29,7 +29,7 @@ internal sealed class AppSection : UserControl
     /// <param name="integration">What the app does with the system, if it can</param>
     /// <param name="unfinished">How many of this computer's transfers aren't finished</param>
     /// <param name="restart">Restarts the app</param>
-    public AppSection(AppUse use, bool onlyServers, IDesktopIntegration? integration, Func<Task<int>> unfinished, Func<Task> restart)
+    public AppSection(AppUse use, bool onlyServers, IDesktopIntegration? integration, Func<Task<int>> unfinished, Action restart)
     {
         (_use, _onlyServers, _unfinished, _restart, _picked) = (use, onlyServers, unfinished, restart, onlyServers);
         _problem.Bind(TextBlock.ForegroundProperty, _problem.GetResourceObservable("SemiColorDanger"));
@@ -38,7 +38,13 @@ internal sealed class AppSection : UserControl
         Cancel = new Button { Content = Localizer.Format("servers.cancel") };
         Cancel.Click += (_, _) => (_onlyServers ? OnlyServers : Both).IsChecked = true;
         Restart = new Button { Content = Localizer.Format("use.restart") };
-        Restart.Click += async (_, _) => await RestartAsync().ConfigureAwait(true);
+        Restart.Click += (_, _) =>
+        {
+            if (Try(() => _use.Choose(_picked)))
+            {
+                _restart();
+            }
+        };
         _confirm = new StackPanel
         {
             Spacing = 8,
@@ -116,14 +122,6 @@ internal sealed class AppSection : UserControl
         }
         _what.Text = onlyServers ? Localizer.Format("use.turnOff", ("count", await _unfinished().ConfigureAwait(true))) : Localizer.Format("use.turnOn");
         _confirm.IsVisible = _picked != _onlyServers;
-    }
-
-    private async Task RestartAsync()
-    {
-        if (Try(() => _use.Choose(_picked)))
-        {
-            await _restart().ConfigureAwait(true);
-        }
     }
 
     // An option of the system's, which takes effect at once and shows what the system has

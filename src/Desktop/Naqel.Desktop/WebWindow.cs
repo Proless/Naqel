@@ -62,6 +62,12 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         });
     }
 
+    /// <summary>Whether the page of what's shown has loaded, also while the servers are in its place.</summary>
+    public bool IsPageLoaded { get; private set; }
+
+    /// <summary>The page of what's shown has loaded.</summary>
+    public event EventHandler? PageLoaded;
+
     /// <summary>Files and folders were dropped on the window, by their full paths, or links.</summary>
     public event EventHandler<IReadOnlyList<string>>? Dropped;
 
@@ -132,6 +138,10 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     public void ShowNotSent(string server, string problem) =>
         ShowMessage(Localizer.Format("window.cantSend", ("server", server), ("problem", problem.TrimEnd('.'))), [(Localizer.Format("window.back"), () => _ = _switcher?.ReloadAsync())]);
 
+    /// <summary>Asks before the app ends while files are being saved: whether to go on saving, or to stop.</summary>
+    public void AskStopSaving(Action stop) => ShowMessage(Localizer.Format("window.stillSaving"),
+        [(Localizer.Format("window.keepSaving"), () => _ = _switcher?.ReloadAsync()), (Localizer.Format("window.stopSaving"), stop)]);
+
     /// <summary>Opens the servers to add one, as there's nothing else to show.</summary>
     public void ShowNoServer() => ShowServers(null);
 
@@ -182,6 +192,11 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         };
         page.NavigationCompleted += (_, e) =>
         {
+            IsPageLoaded = e.IsSuccess;
+            if (e.IsSuccess)
+            {
+                PageLoaded?.Invoke(this, EventArgs.Empty);
+            }
             if (_servers is { IsVisible: true })
             {
                 return;
@@ -231,6 +246,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     public void ShowPage(Uri link, Uri site, bool local)
     {
         ArgumentNullException.ThrowIfNull(link);
+        IsPageLoaded = false;
         _site = site;
         _local = local;
         _bridge = local ? LocalBridge : _switcher?.Current is { } shown ? ServerBridge?.Invoke(shown) : null;

@@ -29,6 +29,9 @@ internal sealed partial class App : Avalonia.Application
     private ThisComputer? _thisComputer;
     private FollowedNaqels? _followed;
     private DroppedItems? _dropped;
+    private HandedItems? _handed;
+    private readonly List<string> _early = [];
+    private DirectSaver? _saver;
     private NativeMenuItem? _show;
     private NativeMenuItem? _pauseAll;
     private NativeMenuItem? _resumeAll;
@@ -85,6 +88,13 @@ internal sealed partial class App : Avalonia.Application
                 ShowProblem(Localizer.Format("app.alreadyRunning", ("folder", command.DataDirectory)));
                 return;
             }
+            // Another start of Naqel shows the window, with the links it was given
+            _early.AddRange(command.Links);
+            instance.OnLinks(links => Dispatcher.UIThread.Post(() =>
+            {
+                ShowWindow();
+                Take(links);
+            }));
             // This computer's transfers go on as Naqel starts, and those from servers once the app has their keys
             var connectorReady = new TaskCompletionSource<ServerConnector>(TaskCreationOptions.RunContinuationsAsynchronously);
             var serverFiles = _serverFiles = new ServerFiles(connectorReady.Task);
@@ -126,27 +136,19 @@ internal sealed partial class App : Avalonia.Application
             connectorReady.SetResult(connector);
             var switcher = new ConnectionSwitcher(connector, connections, thisComputer?.Page, _window);
             var transfers = thisComputer?.Naqel.Transfers;
-            _window.ServerBridge = transfers == null ? null : shown => new ServerPageBridge(shown, services.PickFolderAsync, transfers, switcher.ShowLocalAsync, _window.RunScriptAsync);
+            // This computer's Naqel saves a server's files as its transfers; without one, the app does
+            IFileSaver saver = transfers != null ? new TransferSaver(transfers) : _saver = new DirectSaver(serverFiles, NotifyUnless(() => false));
+            _window.ServerBridge = shown => new ServerPageBridge(shown, services.PickFolderAsync, saver, switcher.HasLocal ? switcher.ShowLocalAsync : null, _window.RunScriptAsync);
             _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), NotifyUnless(IsLookedAt)) { OnServerSettings = thisComputer == null ? Follow : null };
             switcher.Changed += (_, _) => _ = FollowShownAsync(switcher);
-            _window.AppSettings = () => new AppSection(use, onlyServers, integration, () => UnfinishedAsync(transfers), RestartAsync);
+            _window.AppSettings = () => new AppSection(use, onlyServers, integration, () => UnfinishedAsync(transfers), () => Leave(restart: true));
             _window.Switcher = switcher;
             _dropped = new DroppedItems(connection => switcher.ClientAsync(connection));
-            _window.Dropped += (_, items) => _ = TakeDroppedAsync(_dropped, items, switcher.Current);
+            _handed = new HandedItems(switcher, _dropped, () => _window.IsPageLoaded, links => _window.LocalBridge?.HandOverAsync(links) ?? Task.CompletedTask, _window.ShowNotSent);
+            _window.PageLoaded += (_, _) => _ = _handed.PageLoadedAsync();
+            _window.Dropped += (_, items) => Take(items);
             await switcher.StartAsync().ConfigureAwait(true);
-            if (command.Links.Count > 0)
-            {
-                await HandOverAsync(command.Links).ConfigureAwait(true);
-            }
-            // Another start of Naqel shows the window, with the links it was given
-            instance.OnLinks(links => Dispatcher.UIThread.Post(() =>
-            {
-                ShowWindow();
-                if (links.Count > 0)
-                {
-                    _ = HandOverAsync(links);
-                }
-            }));
+            Take([.. _early]);
         }
 #pragma warning disable CA1031 // Whatever stops Naqel from starting, the window says what it was
         catch (Exception ex)
@@ -172,32 +174,16 @@ internal sealed partial class App : Avalonia.Application
 
     private void ShowProblem(string problem) => _window?.ShowProblem(problem);
 
-    // Links open in New transfer: through the bridge on this computer's page, on a server's own page for a server
-    private async Task HandOverAsync(IReadOnlyList<string> links)
+    // Links and files it's handed open in New transfer, once the app has started
+    private void Take(IReadOnlyList<string> items)
     {
-        if (_window?.Switcher?.HandOver(links) != true && _window?.LocalBridge is { } bridge)
+        if (_handed == null)
         {
-            await bridge.HandOverAsync(links).ConfigureAwait(true);
+            _early.AddRange(items);
         }
-    }
-
-    // What was dropped opens in New transfer, where its server is still shown
-    private async Task TakeDroppedAsync(DroppedItems dropped, IReadOnlyList<string> items, ServerConnection? server)
-    {
-        try
+        else if (items.Count > 0)
         {
-            var links = await dropped.LinksAsync(items, server).ConfigureAwait(true);
-            if (_window?.Switcher?.Current?.Id == server?.Id && links.Count > 0)
-            {
-                await HandOverAsync(links).ConfigureAwait(true);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NaqelException or ConnectionException or HttpRequestException)
-        {
-            if (server != null && _window?.Switcher?.Current?.Id == server.Id)
-            {
-                _window.ShowNotSent(server.Name, ex.Message);
-            }
+            _ = _handed.TakeAsync(items);
         }
     }
 
@@ -244,7 +230,7 @@ internal sealed partial class App : Avalonia.Application
         var resumeAll = _resumeAll = new NativeMenuItem();
         resumeAll.Click += (_, _) => Run(_followed?.Shown is not { } shown ? null : shown.ResumeAllAsync);
         var quit = _quit = new NativeMenuItem();
-        quit.Click += (_, _) => _ = QuitAsync();
+        quit.Click += (_, _) => Leave(restart: false);
         UpdateTrayMenu();
         Localizer.LanguageChanged += () => Dispatcher.UIThread.Post(UpdateTrayMenu);
 
@@ -285,10 +271,23 @@ internal sealed partial class App : Avalonia.Application
     private static async Task<int> UnfinishedAsync(ITransferOperations? transfers) =>
         transfers == null ? 0 : (await transfers.ListAsync().ConfigureAwait(true)).Count(transfer => transfer.State is not (TransferStatus.Completed or TransferStatus.Failed));
 
-    private Task RestartAsync()
+    // Ends the app, or starts it again, asking first while it saves files itself, which wouldn't go on
+    private void Leave(bool restart)
     {
-        Restarts = true;
-        return QuitAsync();
+        void End()
+        {
+            Restarts = restart;
+            _ = QuitAsync();
+        }
+        if (_saver?.IsSaving == true && _window != null)
+        {
+            ShowWindow();
+            _window.AskStopSaving(End);
+        }
+        else
+        {
+            End();
+        }
     }
 
     // Stops Naqel before the app ends, so the transfers keep where they are for the next start; it ends also when that fails
@@ -302,6 +301,7 @@ internal sealed partial class App : Avalonia.Application
         _window?.Hide();
         await Stopping.AllAsync(Stopping.Patience,
             () => _dropped?.DisposeAsync() ?? default,
+            () => _saver?.DisposeAsync() ?? default,
             () => _followed?.DisposeAsync() ?? default,
             () => _thisComputer?.StopServingAsync() ?? default,
             () =>

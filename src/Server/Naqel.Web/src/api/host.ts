@@ -5,7 +5,7 @@ import type { components } from './schema'
  * The desktop app the page runs in, when it does: its window's web view gives the page invokeCSharpAction
  * to send it messages, and the app answers, and hands over links from another start of Naqel, by calling
  * window.naqelHost. Each call has an id its answer comes back with. A server's page in the window may only ask it to save files of
- * the server on the computer (saveToDevice) and to show them (showTransfers). In a browser, there's no host, and none of this is offered.
+ * the server on the computer (saveToDevice) and to show the computer's transfers that do (showTransfers). In a browser, there's no host, and none of this is offered.
  */
 
 /** A folder of the computer the desktop app runs on, as the user picked it, and as transfers save to it. */
@@ -33,6 +33,12 @@ export interface DesktopOptions {
 export interface SavedItem {
   path: string
   isFolder: boolean
+}
+
+/** What became of the items to save: why each can't be, or null for one that's on its way, and whether the computer's transfers show them. */
+export interface SaveAnswer {
+  errors: (components['schemas']['NaqelError'] | null)[]
+  showsTransfers: boolean
 }
 
 export type DesktopOption = 'startsWithSystem' | 'opensTorrents'
@@ -107,10 +113,10 @@ export const host = {
   pickFiles: (title: string) => call<PickedFile[]>('pickFiles', { title }),
   /**
    * On a server's page: has the user pick a folder of the computer, and saves files and folders of one of the server's locations there, as
-   * transfers of the computer's; why each can't be, or null for one that's on its way. Null when no folder was picked.
+   * transfers of the computer's where it has a Naqel of its own. Null when no folder was picked.
    */
-  saveToDevice: (location: string, items: SavedItem[]) => call<(components['schemas']['NaqelError'] | null)[] | null>('saveToDevice', { location, items }),
-  /** On a server's page: shows the computer's transfers in its place. */
+  saveToDevice: (location: string, items: SavedItem[]) => call<SaveAnswer | null>('saveToDevice', { location, items }),
+  /** On a server's page: shows the computer's transfers in its place, where it has any (showsTransfers). */
   showTransfers: () => call<null>('showTransfers'),
   options: () => call<DesktopOptions>('desktopOptions'),
   /** Switches an option; answers with the options as the system has them now. */

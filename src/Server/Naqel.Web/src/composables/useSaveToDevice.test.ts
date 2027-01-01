@@ -84,12 +84,18 @@ describe('saving on the device', () => {
     expect(await save('media', [film, note])).toBe(false)
     expect(seen.notices).toEqual([])
 
-    answer = [null, { code: 'InvalidArgument', message: 'No such location', key: null, arguments: {} }]
+    answer = { errors: [null, { code: 'InvalidArgument', message: 'No such location', key: null, arguments: {} }], showsTransfers: true }
     expect(await save('media', [film, note])).toBe(true)
     expect(messages[1]).toMatchObject({ call: 'saveToDevice', location: 'media', items: [{ path: film.path, isFolder: true }, { path: note.path, isFolder: false }] })
     expect(seen.asked).toEqual([])
     expect(seen.notices.map(({ title, description }) => [title, description])).toEqual([["Couldn't save note.txt", 'No such location'], ['Saving New to this device', undefined]])
     seen.notices[1]!.actions![0]!.onClick()
     expect(messages[2]).toMatchObject({ call: 'showTransfers' })
+  })
+
+  it('offers no transfers to show where the computer has none', async () => {
+    page(false, () => ({ errors: [null], showsTransfers: false }))
+    expect(await useSaveToDevice().save('media', [note])).toBe(true)
+    expect(seen.notices.map(({ title, actions }) => [title, actions])).toEqual([['Saving note.txt to this device', undefined]])
   })
 })

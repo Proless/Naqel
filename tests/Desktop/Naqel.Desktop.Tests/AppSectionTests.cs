@@ -22,7 +22,7 @@ public sealed class AppSectionTests : IDisposable
         }
     }
 
-    private AppSection Section(bool onlyServers, int unfinished = 0) => new(new AppUse(_data), onlyServers, _integration, () => Task.FromResult(unfinished), () => Task.FromResult(++_restarts));
+    private AppSection Section(bool onlyServers, int unfinished = 0) => new(new AppUse(_data), onlyServers, _integration, () => Task.FromResult(unfinished), () => _restarts++);
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -115,6 +115,29 @@ public sealed class AppSectionTests : IDisposable
         finally
         {
             File.Delete(_data);
+        }
+    });
+
+    [Fact]
+    public Task Before_it_ends_while_files_are_saved_the_window_asks() => TestApp.RunAsync(() =>
+    {
+        var window = new WebWindow();
+        window.Show();
+        try
+        {
+            var stopped = 0;
+            window.AskStopSaving(() => stopped++);
+            window.UpdateLayout();
+            var buttons = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Button>().Where(button => button.Content is "Keep saving" or "Stop saving").ToList();
+            Assert.Equal(["Keep saving", "Stop saving"], buttons.Select(button => (string)button.Content!));
+            Click(buttons[0]);
+            Assert.Equal(0, stopped);
+            Click(buttons[1]);
+            Assert.Equal(1, stopped);
+        }
+        finally
+        {
+            window.Close();
         }
     });
 

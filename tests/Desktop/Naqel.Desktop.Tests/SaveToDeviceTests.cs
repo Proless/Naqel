@@ -31,7 +31,7 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
     {
         _pickers.Add(title);
         return pick();
-    }, naqel.Transfers, () => Task.FromResult(++_shown), (_, script) =>
+    }, new TransferSaver(naqel.Transfers), () => Task.FromResult(++_shown), (_, script) =>
     {
         _scripts.Add(script);
         return Task.CompletedTask;
@@ -83,7 +83,8 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
         Assert.Equal(["Choose a folder for the files from NAS"], _pickers);
         var (result, error) = Answer(0);
         Assert.Null(error);
-        Assert.Equal([JsonValueKind.Null, JsonValueKind.Null, JsonValueKind.Null], result.EnumerateArray().Select(each => each.ValueKind));
+        Assert.Equal([JsonValueKind.Null, JsonValueKind.Null, JsonValueKind.Null], result.GetProperty("errors").EnumerateArray().Select(each => each.ValueKind));
+        Assert.True(result.GetProperty("showsTransfers").GetBoolean());
         Assert.DoesNotContain("My downloads", string.Concat(_scripts), StringComparison.Ordinal);
 
         ready.SetResult(connector);
@@ -98,6 +99,95 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
         Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(picked, "Movie #1 & más", "film.mkv"), Token));
         Assert.True(Directory.Exists(Path.Combine(picked, "Movie #1 & más", "empty")));
         Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(picked, "notes 100%.txt"), Token));
+    }
+
+    // A server with a location of these files, by their paths, and the app's connection to it; a folder's path ends with a slash
+    private async Task<(ServerConnector Connector, ServerConnection Server)> ServerWithAsync(params (string Path, byte[] Content)[] files)
+    {
+        var server = _servers.Start("server password");
+        var connector = new ServerConnector(new ConnectionStore(_servers.Desktop), new FileKeyStore(_servers.Desktop), server.Server.CreateHandler);
+        var nas = await connector.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, "server password", Token);
+        var media = Directory.CreateDirectory(Path.Combine(_servers.Temp, "media")).FullName;
+        foreach (var (path, content) in files)
+        {
+            var full = Path.Combine(media, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            if (!path.EndsWith('/'))
+            {
+                await File.WriteAllBytesAsync(full, content, Token);
+            }
+        }
+        await using var client = await connector.ClientAsync(nas, Token);
+        await client.Locations.AddAsync(new AddLocationRequest("media", NaqelApp.FolderKind) { Settings = new Dictionary<string, string> { ["path"] = media } }, Token);
+        return (connector, nas);
+    }
+
+    private static async Task UntilSavedAsync(DirectSaver saver)
+    {
+        for (var until = DateTime.UtcNow.AddSeconds(30); saver.IsSaving; await Task.Delay(20, Token))
+        {
+            Assert.True(DateTime.UtcNow < until, "Waited in vain for the files to be saved");
+        }
+    }
+
+    [Fact]
+    public async Task Without_a_naqel_on_this_computer_the_app_saves_them_itself_beside_what_is_there()
+    {
+        var content = System.Security.Cryptography.RandomNumberGenerator.GetBytes(3_000_000);
+        var (connector, nas) = await ServerWithAsync(("new/Movie #1 & más/film.mkv", content), ("new/Movie #1 & más/empty/", []), ("new/notes 100%.txt", "hello"u8.ToArray()));
+        var picked = Directory.CreateDirectory(Path.Combine(_servers.Temp, "My downloads")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(picked, "notes 100%.txt"), "mine", Token);
+        Directory.CreateDirectory(Path.Combine(picked, "Movie #1 & más"));
+        var told = new System.Collections.Concurrent.ConcurrentQueue<(string, string)>();
+        await using var files = new ServerFiles(Task.FromResult(connector));
+        await using var saver = new DirectSaver(files, (title, message) => told.Enqueue((title, message)));
+        var bridge = new ServerPageBridge(nas, _ => Task.FromResult<string?>(picked), saver, showTransfers: null, (_, script) =>
+        {
+            _scripts.Add(script);
+            return Task.CompletedTask;
+        });
+
+        await bridge.ReceiveAsync("""
+            {"id":1,"call":"saveToDevice","location":"media","items":[{"path":"new/Movie #1 & más","isFolder":true},{"path":"new/gone.txt","isFolder":false},{"path":"new/notes 100%.txt","isFolder":false}]}
+            """);
+        var (result, error) = Answer(0);
+        Assert.Null(error);
+        Assert.Equal(3, result.GetProperty("errors").GetArrayLength());
+        Assert.False(result.GetProperty("showsTransfers").GetBoolean());
+        await UntilSavedAsync(saver);
+
+        Assert.Equal([("Transfer completed", "Movie #1 & más"), ("Transfer failed", told.ElementAt(1).Item2), ("Transfer completed", "notes 100%.txt")], told);
+        Assert.StartsWith("gone.txt: ", told.ElementAt(1).Item2, StringComparison.Ordinal);
+        Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(picked, "Movie #1 & más", "film.mkv"), Token));
+        Assert.True(Directory.Exists(Path.Combine(picked, "Movie #1 & más", "empty")));
+        Assert.Equal("mine", await File.ReadAllTextAsync(Path.Combine(picked, "notes 100%.txt"), Token));
+        Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(picked, "notes 100% (1).txt"), Token));
+
+        // It has no transfers to show
+        await bridge.ReceiveAsync("""{"id":2,"call":"showTransfers"}""");
+        Assert.False(string.IsNullOrEmpty(Answer(1).Error));
+    }
+
+    [Fact]
+    public async Task What_the_app_was_still_saving_as_it_quits_leaves_nothing_behind()
+    {
+        var (connector, nas) = await ServerWithAsync(("film.mkv", new byte[5_000_000]));
+        var picked = Directory.CreateDirectory(Path.Combine(_servers.Temp, "My downloads")).FullName;
+        var told = 0;
+        await using var files = new ServerFiles(Task.FromResult(connector));
+        var saver = new DirectSaver(files, (_, _) => told++, TransferOptions.Default with { MaxBytesPerSecond = 200_000 });
+        await saver.SaveAsync([new SavedItem(ServerFiles.LinkTo(nas, "media", "film.mkv", isFolder: false), "")], new Uri(DesktopBridge.FolderUri(picked)));
+        for (var until = DateTime.UtcNow.AddSeconds(20); !Directory.EnumerateFiles(picked).Any(); await Task.Delay(20, Token))
+        {
+            Assert.True(DateTime.UtcNow < until, "Waited in vain for the file to begin");
+        }
+        Assert.True(saver.IsSaving);
+
+        await saver.DisposeAsync();
+
+        Assert.False(saver.IsSaving);
+        Assert.Empty(Directory.EnumerateFiles(picked));
+        Assert.Equal(0, told);
     }
 
     [Fact]
