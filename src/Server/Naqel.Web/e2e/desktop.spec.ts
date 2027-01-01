@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { takeAdded } from './transfers'
 import { itemsIn, newOf, pasteLinks, sendTo } from './new'
@@ -60,6 +61,8 @@ async function fakeApp(page: Page, refuse = false): Promise<void> {
       if (message.call === 'pickFolder') answer({ path: '/home/sam/Downloads', uri: 'file:///home/sam/Downloads/' })
       else if (message.call === 'pickFiles') answer([{ name: 'report.pdf', uri: 'file:///home/sam/report.pdf' }])
       else if (message.call === 'desktopOptions') answer(options())
+      else if (message.call === 'offersSettings') answer(true)
+      else if (message.call === 'useOnlyServers' || message.call === 'showSettings') answer(null)
       else if (message.call === 'setDesktopOption' && refused) answer(null, 'Access to the registry key is denied.')
       else if (message.call === 'setDesktopOption') {
         state[message.option!] = message.value!
@@ -140,6 +143,30 @@ test("this computer's options are switched in Settings", async ({ page }) => {
   ])
 })
 
+test('using only servers is asked about, and then the app restarts', async ({ page }) => {
+  await desktop(page, true)
+  await fakeApp(page)
+  await page.goto('/settings/desktop')
+  const computer = page.getByTestId('desktop')
+  await computer.getByRole('radio', { name: 'Only my servers' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Use only your servers?' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(computer.getByRole('radio', { name: 'This computer and my servers' })).toBeChecked()
+  expect((await sent(page)).map((message) => message.call)).not.toContain('useOnlyServers')
+  await computer.getByRole('radio', { name: 'Only my servers' }).click()
+  await dialog.getByRole('button', { name: 'Restart Naqel' }).click()
+  await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('useOnlyServers')
+})
+
+test("a server's page in the app's window has the app open its own settings, and stays where it is", async ({ page }) => {
+  await fakeApp(page)
+  await page.goto('/settings/language')
+  await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Desktop' }).click()
+  await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('showSettings')
+  await expect(page).toHaveURL(/\/settings\/language$/)
+  expect((await sent(page)).map((message) => message.call)).not.toContain('desktopOptions')
+})
+
 test("links in a server's address, as the desktop app hands them over, fill in New once", async ({ page }) => {
   await page.goto(`/transfers?add=${encodeURIComponent('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')}`)
   await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso', 'magnet:?xt=urn:btih:abc&dn=b'])
@@ -148,4 +175,35 @@ test("links in a server's address, as the desktop app hands them over, fill in N
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Transfers', level: 1 })).toBeVisible()
   await expect(newOf(page)).toHaveCount(0)
+})
+
+// The script the app runs in each page, from its C# file
+const appPage = readFileSync(new URL('../../../Desktop/Naqel.Desktop/Host/AppPage.cs', import.meta.url), 'utf8').split('"""')[1]!
+
+test("in the app's window the page behaves as an app's, not as a browser's", async ({ page }) => {
+  await desktop(page, true)
+  await page.goto('/settings')
+  await expect(page.getByTestId('transfers')).toBeVisible()
+  await page.evaluate(appPage)
+  const result = await page.evaluate(() => {
+    const field = document.body.appendChild(document.createElement('input'))
+    const link = document.querySelector('a')!
+    const prevented = (target: Element, event: Event) => !target.dispatchEvent(event)
+    const menu = (target: Element) => prevented(target, new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    const key = (name: string, shiftKey = false) => prevented(field, new KeyboardEvent('keydown', { key: name, ctrlKey: true, shiftKey, bubbles: true, cancelable: true }))
+    return {
+      menus: [menu(link), menu(field)],
+      browsers: [key('r'), key('p'), key('+'), key('I', true)],
+      fields: [key('c'), key('v'), key('x'), key('a'), key('z')],
+      cursors: [getComputedStyle(link).cursor, getComputedStyle(field).cursor],
+      selecting: getComputedStyle(field).userSelect,
+    }
+  })
+  expect(result).toEqual({
+    menus: [true, false],
+    browsers: [true, true, true, true],
+    fields: [false, false, false, false, false],
+    cursors: ['default', 'text'],
+    selecting: 'text',
+  })
 })

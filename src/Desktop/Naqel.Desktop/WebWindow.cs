@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
+using Naqel.Desktop.Integration;
 using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop;
@@ -26,7 +27,8 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     // Drops are taken only where something is drawn
     private readonly Panel _content = new() { Background = Brushes.Transparent };
     private NativeWebView? _page;
-    private ServersPanel? _servers;
+    // One of the app's own views, while it's open in place of the page
+    private Control? _panel;
     private ConnectionSwitcher? _switcher;
     private Uri? _site;
     private PageBridge? _bridge;
@@ -62,7 +64,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         });
     }
 
-    /// <summary>Whether the page of what's shown has loaded, also while the servers are in its place.</summary>
+    /// <summary>Whether the page of what's shown has loaded, also while a view of the app's own is in its place.</summary>
     public bool IsPageLoaded { get; private set; }
 
     /// <summary>The page of what's shown has loaded.</summary>
@@ -74,8 +76,11 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     /// <summary>The web view, once <see cref="Open"/> has made it.</summary>
     public NativeWebView? Page => _page;
 
-    /// <summary>The servers' panel, once it was opened.</summary>
-    internal ServersPanel? Servers => _servers;
+    /// <summary>The servers, while they're open.</summary>
+    internal ServersPanel? Servers => _panel as ServersPanel;
+
+    /// <summary>The app's own settings, while they're open.</summary>
+    internal DesktopSettingsPanel? DesktopSettings => _panel as DesktopSettingsPanel;
 
     /// <summary>What this computer's page may ask of the app.</summary>
     public DesktopBridge? LocalBridge { get; set; }
@@ -83,8 +88,8 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     /// <summary>Makes what a server's page may ask of the app, for each time one is shown.</summary>
     public Func<ServerConnection, PageBridge>? ServerBridge { get; set; }
 
-    /// <summary>Makes the app's own settings, shown below the servers.</summary>
-    public Func<Control>? AppSettings { get; set; }
+    /// <summary>Makes the app's own settings, given the way back from them; only with only servers, as this computer's page has them else.</summary>
+    public Func<Action, DesktopSettingsPanel>? MakeDesktopSettings { get; set; }
 
     /// <summary>The question at the first start, while it's asked.</summary>
     internal FirstStartPanel? FirstStart { get; private set; }
@@ -111,7 +116,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         set
         {
             _switcher = value;
-            TitleBarLeftContent = value == null ? null : new SwitcherButton(value, ShowServers);
+            TitleBarLeftContent = value == null ? null : new SwitcherButton(value, () => ShowServers(panel => panel.ShowAdd()), () => ShowServers());
         }
     }
 
@@ -123,14 +128,22 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(problem);
+        // What was loaded before isn't this server's
+        IsPageLoaded = false;
         var actions = new List<(string, Action)> { (Localizer.Format("window.tryAgain"), () => _ = _switcher?.ShowAsync(connection)) };
         if (problem.Problem == ConnectionProblem.Unauthorized)
         {
-            actions.Insert(0, (Localizer.Format("window.signInAgain"), () => ShowServers(connection)));
+            actions.Insert(0, (Localizer.Format("window.signInAgain"), () => ShowServers(panel => panel.ShowSignIn(connection))));
         }
-        actions.Add(_switcher?.HasLocal == false
-            ? (Localizer.Format("switcher.servers"), () => ShowServers(null))
-            : (Localizer.Format("switcher.thisComputer"), () => _ = _switcher?.ShowLocalAsync()));
+        actions.Add((Localizer.Format("switcher.servers"), () => ShowServers()));
+        if (_switcher?.HasLocal == true)
+        {
+            actions.Add((Localizer.Format("switcher.thisComputer"), () => _ = _switcher.ShowLocalAsync()));
+        }
+        else if (MakeDesktopSettings != null)
+        {
+            actions.Add((Localizer.Format("use.settings"), ShowDesktopSettings));
+        }
         ShowMessage(Localizer.Format("window.cantShow", ("server", connection.Name), ("problem", problem.Message.TrimEnd('.'))), actions);
     }
 
@@ -142,27 +155,63 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     public void AskStopSaving(Action stop) => ShowMessage(Localizer.Format("window.stillSaving"),
         [(Localizer.Format("window.keepSaving"), () => _ = _switcher?.ReloadAsync()), (Localizer.Format("window.stopSaving"), stop)]);
 
-    /// <summary>Opens the servers to add one, as there's nothing else to show.</summary>
-    public void ShowNoServer() => ShowServers(null);
+    /// <summary>Opens the form to add a server, as there's nothing else to show.</summary>
+    public void ShowNoServer()
+    {
+        IsPageLoaded = false;
+        ShowServers(panel => panel.ShowAdd());
+    }
 
-    /// <summary>Opens the servers in place of the page: to add one, or with one to sign in to again.</summary>
-    public void ShowServers(ServerConnection? signInAgain)
+    /// <summary>Opens the servers in place of the page: their list, or the form that <paramref name="open"/> opens.</summary>
+    internal void ShowServers(Action<ServersPanel>? open = null)
     {
         if (_switcher == null)
         {
             return;
         }
-        if (_servers == null)
+        var panel = new ServersPanel(_switcher, ClosePanel, MakeDesktopSettings == null ? null : ShowDesktopSettings);
+        open?.Invoke(panel);
+        ShowPanel(panel);
+    }
+
+    /// <summary>Opens the app's own settings in place of the page.</summary>
+    public void ShowDesktopSettings()
+    {
+        if (MakeDesktopSettings is { } make)
         {
-            _servers = new ServersPanel(_switcher, CloseServers, AppSettings);
-            _content.Children.Add(_servers);
+            ShowPanel(make(ClosePanel));
         }
-        _servers.Show(signInAgain);
-        _servers.IsVisible = true;
+    }
+
+    private void ShowPanel(Control panel)
+    {
+        RemovePanel();
+        _content.Children.Add(_panel = panel);
         _starting.IsVisible = false;
-        if (_page != null)
+        _page?.IsVisible = false;
+    }
+
+    private void RemovePanel()
+    {
+        if (_panel != null)
         {
-            _page.IsVisible = false;
+            _content.Children.Remove(_panel);
+            _panel = null;
+        }
+    }
+
+    // Back to the page as it was, or to what was said in its place
+    private void ClosePanel()
+    {
+        RemovePanel();
+        if (_page != null && IsPageLoaded)
+        {
+            _starting.IsVisible = false;
+            _page.IsVisible = true;
+        }
+        else
+        {
+            _ = _switcher?.ReloadAsync();
         }
     }
 
@@ -176,6 +225,13 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     {
         var page = new NativeWebView { IsVisible = false };
         page.EnvironmentRequested += (_, e) => Configure(e, dataDirectory);
+        page.AdapterCreated += (_, e) =>
+        {
+            if (OperatingSystem.IsWindows() && e.TryGetPlatformHandle() is IWindowsWebView2PlatformHandle webView2)
+            {
+                WebView2Settings.Apply(webView2);
+            }
+        };
         page.NavigationStarted += (_, e) =>
         {
             // Only the pages of what's shown show here; any other goes to the browser
@@ -195,9 +251,10 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
             IsPageLoaded = e.IsSuccess;
             if (e.IsSuccess)
             {
+                _ = page.InvokeScript(AppPage.Script);
                 PageLoaded?.Invoke(this, EventArgs.Empty);
             }
-            if (_servers is { IsVisible: true })
+            if (_panel != null)
             {
                 return;
             }
@@ -250,10 +307,6 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         _site = site;
         _local = local;
         _bridge = local ? LocalBridge : _switcher?.Current is { } shown ? ServerBridge?.Invoke(shown) : null;
-        if (_servers != null)
-        {
-            _servers.IsVisible = false;
-        }
         ShowMessage(local || _switcher?.Current?.Name is not { } name ? Localizer.Format("window.opening") : Localizer.Format("window.openingServer", ("server", name)), []);
         if (_page != null)
         {
@@ -316,20 +369,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         {
             _page.IsVisible = false;
         }
-        if (_servers != null)
-        {
-            _servers.IsVisible = false;
-        }
-    }
-
-    // Back from the servers to the page, or to what was said in its place
-    private void CloseServers()
-    {
-        if (_servers != null)
-        {
-            _servers.IsVisible = false;
-        }
-        _ = _switcher?.ReloadAsync();
+        RemovePanel();
     }
 
     /// <summary>Whether a link is one of the app's own pages, on its address: the same scheme, host and port.</summary>
@@ -339,8 +379,11 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     // What the page stores, such as its theme, stays in Naqel's data folder, not the web view's own
     private static void Configure(WebViewEnvironmentRequestedEventArgs e, string dataDirectory)
     {
+        // Only for whoever works on Naqel, who asks for them
 #if DEBUG
-        e.EnableDevTools = true;
+        e.EnableDevTools = Environment.GetEnvironmentVariable("NAQEL_DEVTOOLS") == "1";
+#else
+        e.EnableDevTools = false;
 #endif
         var folder = Path.Combine(dataDirectory, "web-view");
         switch (e)

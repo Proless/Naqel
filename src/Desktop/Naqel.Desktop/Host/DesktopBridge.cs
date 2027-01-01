@@ -17,6 +17,9 @@ internal interface IBridgeHost
 
     /// <summary>Starting with the system and opening magnet links and torrent files, or <c>null</c> where it can't.</summary>
     IDesktopIntegration? Integration { get; }
+
+    /// <summary>Uses only servers from now on, without this computer's Naqel, which the app restarts for.</summary>
+    void UseOnlyServers();
 }
 
 /// <summary>
@@ -60,6 +63,9 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<PageBridge, string, T
                 return Options();
             case "setDesktopOption":
                 return SetOption(message);
+            case "useOnlyServers":
+                host.UseOnlyServers();
+                return null;
             default:
                 return await base.DoAsync(call, message).ConfigureAwait(true);
         }

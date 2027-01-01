@@ -1,246 +1,170 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop.Connections;
 
 /// <summary>
-/// The servers, in the window in place of the page while it's open (a native page can't be drawn over): adding one,
-/// signing in to one again with its password, renaming and forgetting them, and the app's own settings below. Its own, not the web UI's, so
-/// no server's page has a say in it.
+/// The servers, in the window in place of the page while it's open (a native page can't be drawn over): the list of what can be
+/// connected to, and the form to add or edit one (<see cref="ServerForm"/>). The app's own, not the web UI's, so no server's page has
+/// a say in it.
 /// </summary>
 internal sealed class ServersPanel : UserControl
 {
     private readonly ConnectionSwitcher _switcher;
-    private readonly StackPanel _list = new() { Spacing = 8 };
-    private readonly TextBlock _heading = new() { FontSize = 18, FontWeight = FontWeight.SemiBold };
-    private readonly TextBlock _about = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.75 };
-    private readonly TextBox _name = new();
-    private readonly TextBox _address = new() { PlaceholderText = "nas:8080" };
-    private readonly TextBox _password = new() { PasswordChar = '●' };
-    private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly Button _submit = new() { HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Button _back = new() { HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock _nameLabel = new() { FontSize = 12 };
-    private readonly TextBlock _addressLabel = new() { FontSize = 12 };
-    private readonly TextBlock _passwordLabel = new() { FontSize = 12 };
-    private readonly TextBlock _yours = new() { FontWeight = FontWeight.SemiBold };
-    private readonly StackPanel _addressFields;
-    private readonly StackPanel _servers;
-    private readonly ContentControl _app = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly Func<Control>? _appSettings;
-    private ServerConnection? _signingIn;
+    private readonly Action _close;
+    private readonly Action? _showSettings;
 
     /// <param name="switcher">Which Naqel is shown, and the servers</param>
     /// <param name="close">Goes back to the page</param>
-    /// <param name="appSettings">Makes the app's own settings, anew each time the panel opens</param>
-    public ServersPanel(ConnectionSwitcher switcher, Action close, Func<Control>? appSettings = null)
+    /// <param name="showSettings">Opens the app's own settings, where no page leads to them</param>
+    public ServersPanel(ConnectionSwitcher switcher, Action close, Action? showSettings = null)
     {
-        _switcher = switcher;
-        _appSettings = appSettings;
-        // Semi's colours, so they follow light and dark
-        _problem.Bind(TextBlock.ForegroundProperty, _problem.GetResourceObservable("SemiColorDanger"));
-        // The panel's one action, filled with the accent
-        _submit.Bind(ThemeProperty, _submit.GetResourceObservable("SolidButton"));
-        _submit.Click += async (_, _) => await SubmitAsync().ConfigureAwait(true);
-        _password.KeyDown += async (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                await SubmitAsync().ConfigureAwait(true);
-            }
-        };
-        _back.Click += (_, _) => close();
-
-        _addressFields = new StackPanel { Spacing = 12, Children = { Field(_nameLabel, _name), Field(_addressLabel, _address) } };
-        _servers = new StackPanel { Spacing = 8, Children = { _yours, _list } };
-        Content = new ScrollViewer
-        {
-            Content = new StackPanel
-            {
-                Margin = new Thickness(24),
-                MaxWidth = 560,
-                Spacing = 20,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Children =
-                {
-                    _back,
-                    new StackPanel { Spacing = 6, Children = { _heading, _about } },
-                    new StackPanel
-                    {
-                        Spacing = 12,
-                        Children =
-                        {
-                            _addressFields,
-                            Field(_passwordLabel, _password),
-                            _problem,
-                            _submit
-                        }
-                    },
-                    _servers,
-                    _app
-                }
-            }
-        };
-        switcher.Changed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(FillList);
-        Show(null);
+        (_switcher, _close, _showSettings) = (switcher, close, showSettings);
+        ShowList();
     }
 
-    /// <summary>
-    /// Shows the panel to add a server, or, given one whose key no longer works, to sign in to it again.
-    /// </summary>
-    public void Show(ServerConnection? signInAgain)
+    /// <summary>The form, while it's open instead of the list.</summary>
+    internal ServerForm? Form => Content as ServerForm;
+
+    /// <summary>The list's rows, this computer's first if it has one, while it's open.</summary>
+    internal IReadOnlyList<Control> Rows { get; private set; } = [];
+
+    /// <summary>Shows what can be connected to.</summary>
+    public void ShowList()
     {
-        _signingIn = signInAgain;
-        _problem.IsVisible = false;
-        _password.Text = "";
-        // Localized each time it opens, in the current language
-        _back.Content = Localizer.Format("servers.back");
-        _nameLabel.Text = Localizer.Format("servers.name");
-        _name.PlaceholderText = Localizer.Format("servers.namePlaceholder");
-        _addressLabel.Text = Localizer.Format("servers.address");
-        _passwordLabel.Text = Localizer.Format("servers.password");
-        _yours.Text = Localizer.Format("servers.yours");
-        if (signInAgain is { } server)
+        var add = PanelParts.MainButton(Localizer.Format("servers.addTitle"));
+        add.Click += (_, _) => Open(null, ShowList);
+        var rows = new List<Control>();
+        if (_switcher.HasLocal)
         {
-            _heading.Text = Localizer.Format("servers.signInAgainTitle", ("server", server.Name));
-            _about.Text = Localizer.Format("servers.signInAgainAbout", ("address", server.Address.Authority));
-            _password.PlaceholderText = Localizer.Format("servers.theServersPassword");
-            _submit.Content = Localizer.Format("servers.signIn");
+            rows.Add(Row(PanelParts.Computer, Localizer.Format("switcher.thisComputer"), null, _switcher.Current == null, null, _switcher.ShowLocalAsync, null));
         }
-        else
+        rows.AddRange(_switcher.Servers.Select(server =>
         {
-            _heading.Text = Localizer.Format("servers.addTitle");
-            _about.Text = Localizer.Format("servers.addAbout", ("where", _switcher.KeysWhere));
-            _password.PlaceholderText = Localizer.Format("servers.passwordPlaceholder");
-            _submit.Content = Localizer.Format("servers.addAndOpen");
-            _name.Text = "";
-            _address.Text = "";
-        }
-        _addressFields.IsVisible = signInAgain == null;
-        _servers.IsVisible = signInAgain == null;
-        _app.IsVisible = signInAgain == null;
-        _app.Content = _appSettings?.Invoke();
-        // There's nothing to go back to until there's a server, with only those
-        _back.IsVisible = _switcher.HasLocal || _switcher.Servers.Count > 0;
-        FillList();
+            var current = _switcher.Current?.Id == server.Id;
+            var connected = current && _switcher.IsConnected;
+            // One that's shown but didn't answer is tried again
+            return Row(PanelParts.Server, server.Name, AddressOf(server), current, connected ? Localizer.Format("servers.connected") : null,
+                connected ? null : () => _switcher.ShowAsync(server), () => Open(server, ShowList));
+        }));
+        Rows = rows;
+        var list = new StackPanel();
+        list.Children.AddRange(rows);
+        var sheet = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), ClipToBounds = true, Child = list };
+        sheet.Bind(Border.BorderBrushProperty, sheet.GetResourceObservable("SemiColorBorder"));
+        sheet.Bind(Border.BackgroundProperty, sheet.GetResourceObservable("SemiColorBackground1"));
+        Content = PanelParts.Page(Localizer.Format("servers.yours"), PanelParts.Back(_close), add, sheet);
     }
 
-    /// <summary>Whether it offers to go back to the page, for the tests.</summary>
-    internal bool HasBack => _back.IsVisible;
-
-    /// <summary>The panel's fields and buttons, for the tests.</summary>
-    internal (TextBox Name, TextBox Address, TextBox Password, Button Submit, TextBlock Problem, StackPanel List) Parts => (_name, _address, _password, _submit, _problem, _list);
-
-    /// <summary>Adds the server, or signs in to it again; what goes wrong stays in the panel.</summary>
-    internal async Task SubmitAsync()
+    /// <summary>Opens the form to add a server; where there's nothing else to show, without a way back.</summary>
+    public void ShowAdd()
     {
-        _problem.IsVisible = false;
-        _submit.IsEnabled = false;
-        try
+        var nothing = !_switcher.HasLocal && _switcher.Servers.Count == 0;
+        Open(null, nothing ? null : _close, nothing ? _showSettings : null);
+    }
+
+    /// <summary>Opens the form for a server whose key no longer works.</summary>
+    public void ShowSignIn(ServerConnection server) => Open(server, _close, signIn: true);
+
+    /// <summary>A server's address as it's read: without http, which is most of them, and the slash at its end.</summary>
+    internal static string AddressOf(ServerConnection server) =>
+        (server.Address.Scheme == "http" ? server.Address.AbsoluteUri["http://".Length..] : server.Address.AbsoluteUri).TrimEnd('/');
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _switcher.Changed += OnChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _switcher.Changed -= OnChanged;
+    }
+
+    // What's typed in the form stays
+    private void OnChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    {
+        if (Form == null)
         {
-            if (_signingIn is { } server)
+            ShowList();
+        }
+    });
+
+    private void Open(ServerConnection? server, Action? back, Action? showSettings = null, bool signIn = false)
+    {
+        Rows = [];
+        Content = new ServerForm(_switcher, server, back, ShowList, showSettings, signIn);
+    }
+
+    // What it connects to, over the whole row, and beside it the way to edit it
+    private Grid Row(string icon, string name, string? address, bool current, string? state, Func<Task>? connect, Action? edit)
+    {
+        var names = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { Plain(name, current) } };
+        if (address != null)
+        {
+            // An address keeps its own direction
+            names.Children.Add(PanelParts.Quiet("\u2066" + address + "\u2069"));
+        }
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12, Children = { PanelParts.Icon(icon), names } };
+        Grid.SetColumn(names, 1);
+        if (current && (state != null || address == null))
+        {
+            var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { PanelParts.Icon(PanelParts.Check) } };
+            if (state != null)
             {
-                await _switcher.SignInAgainAsync(server, _password.Text ?? "").ConfigureAwait(true);
+                mark.Children.Add(PanelParts.Quiet(state));
+            }
+            Grid.SetColumn(mark, 2);
+            content.Children.Add(mark);
+        }
+        var open = new Button
+        {
+            Content = content,
+            Height = double.NaN,
+            MinHeight = 56,
+            Padding = new Thickness(16, 10),
+            CornerRadius = default,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        open.Bind(ThemeProperty, open.GetResourceObservable("BorderlessButton"));
+        AutomationProperties.SetName(open, state != null ? $"{name}, {state}" : address == null ? name : Localizer.Format("servers.connectTo", ("server", name)));
+        open.Click += async (_, _) =>
+        {
+            if (connect == null || (current && address == null))
+            {
+                _close();
             }
             else
             {
-                await _switcher.AddAsync(_name.Text ?? "", _address.Text ?? "", _password.Text).ConfigureAwait(true);
-            }
-            _password.Text = "";
-        }
-        catch (ConnectionException ex)
-        {
-            _problem.Text = ex.Message;
-            _problem.IsVisible = true;
-        }
-        finally
-        {
-            _submit.IsEnabled = true;
-        }
-    }
-
-    // Each server with what can be done with it
-    private void FillList()
-    {
-        _list.Children.Clear();
-        if (_switcher.Servers.Count == 0)
-        {
-            _list.Children.Add(new TextBlock { Text = Localizer.Format("servers.none"), Opacity = 0.75 });
-        }
-        foreach (var server in _switcher.Servers)
-        {
-            _list.Children.Add(Row(server));
-        }
-    }
-
-    private Border Row(ServerConnection server)
-    {
-        var name = new TextBox { Text = server.Name, MinWidth = 160 };
-        name.LostFocus += (_, _) =>
-        {
-            if (name.Text != server.Name)
-            {
-                _switcher.Rename(server, name.Text ?? "");
+                await connect().ConfigureAwait(true);
             }
         };
-        var open = new Button { Content = Localizer.Format(_switcher.Current?.Id == server.Id ? "servers.shown" : "servers.open"), IsEnabled = _switcher.Current?.Id != server.Id };
-        open.Click += async (_, _) => await _switcher.ShowAsync(server).ConfigureAwait(true);
-        var forget = new Button { Content = Localizer.Format("servers.forget") };
-        var confirm = new StackPanel
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { open } };
+        if (edit != null)
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            IsVisible = false,
-            Children = { new TextBlock { Text = Localizer.Format("servers.forgetAsk"), VerticalAlignment = VerticalAlignment.Center } }
-        };
-        var yes = new Button { Content = Localizer.Format("servers.forget") };
-        yes.Click += async (_, _) => await _switcher.ForgetAsync(server).ConfigureAwait(true);
-        var no = new Button { Content = Localizer.Format("servers.cancel") };
-        no.Click += (_, _) => confirm.IsVisible = false;
-        confirm.Children.Add(yes);
-        confirm.Children.Add(no);
-        forget.Click += (_, _) => confirm.IsVisible = true;
-        var row = new Border
+            var change = PanelParts.IconButton(PanelParts.Pencil, Localizer.Format("servers.edit", ("server", name)), edit);
+            change.Margin = new Thickness(8, 0);
+            Grid.SetColumn(change, 1);
+            row.Children.Add(change);
+        }
+        if (current)
         {
-            Padding = new Thickness(12),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Tag = server.Id,
-            Child = new StackPanel
-            {
-                Spacing = 8,
-                Children =
-                {
-                    new DockPanel
-                    {
-                        Children =
-                        {
-                            Docked(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { open, forget } }, Dock.Right),
-                            new StackPanel
-                            {
-                                Spacing = 2,
-                                Children = { name, new TextBlock { Text = server.KeyId == null ? server.Address.AbsoluteUri : Localizer.Format("servers.withKey", ("address", server.Address.AbsoluteUri)), FontSize = 12, Opacity = 0.75 } }
-                            }
-                        }
-                    },
-                    confirm
-                }
-            }
-        };
-        row.Bind(Border.BorderBrushProperty, row.GetResourceObservable("SemiColorBorder"));
+            row.Bind(Panel.BackgroundProperty, row.GetResourceObservable("SemiColorFill0"));
+        }
         return row;
     }
 
-    private static Control Docked(Control control, Dock dock)
+    private static TextBlock Plain(string text, bool strong)
     {
-        DockPanel.SetDock(control, dock);
-        control.Margin = new Thickness(12, 0, 0, 0);
-        return control;
+        var plain = new TextBlock { Text = text, FontWeight = strong ? FontWeight.SemiBold : FontWeight.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
+        plain.Bind(TextBlock.ForegroundProperty, plain.GetResourceObservable("SemiColorText0"));
+        return plain;
     }
-
-    private static StackPanel Field(TextBlock label, Control input) =>
-        new() { Spacing = 4, Children = { label, input } };
 }

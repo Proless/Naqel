@@ -37,8 +37,8 @@ internal sealed class ConnectionSwitcher(ServerConnector connector, ConnectionSt
     /// <summary>The servers, in the order they were added.</summary>
     public IReadOnlyList<ServerConnection> Servers => connector.Connections;
 
-    /// <summary>Where the servers' keys are kept, for the user.</summary>
-    public string KeysWhere => connector.KeysWhere;
+    /// <summary>Whether the server shown answered and let the app in.</summary>
+    public bool IsConnected { get; private set; }
 
     /// <summary>The server shown, or the servers, changed.</summary>
     public event EventHandler? Changed;
@@ -52,7 +52,7 @@ internal sealed class ConnectionSwitcher(ServerConnector connector, ConnectionSt
     public Task ShowLocalAsync()
     {
         var page = local ?? throw new InvalidOperationException("There's no Naqel on this computer");
-        Current = null;
+        (Current, IsConnected) = (null, false);
         store.CurrentId = null;
         Changed?.Invoke(this, EventArgs.Empty);
         view.ShowPage(page.SignIn(), page.Address, local: true);
@@ -66,22 +66,23 @@ internal sealed class ConnectionSwitcher(ServerConnector connector, ConnectionSt
     public async Task<bool> ShowAsync(ServerConnection connection, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        Current = connection;
+        (Current, IsConnected) = (connection, false);
         store.CurrentId = connection.Id;
         Changed?.Invoke(this, EventArgs.Empty);
         try
         {
             var link = await connector.OpenAsync(connection, cancellationToken).ConfigureAwait(true);
-            if (Current?.Id != connection.Id)
+            if (Current != connection)
             {
                 return false;
             }
+            IsConnected = true;
             view.ShowPage(link, connection.Address, local: false);
             return true;
         }
         catch (ConnectionException ex)
         {
-            if (Current?.Id == connection.Id)
+            if (Current == connection)
             {
                 view.ShowProblem(connection, ex);
             }
@@ -125,23 +126,26 @@ internal sealed class ConnectionSwitcher(ServerConnector connector, ConnectionSt
         return added;
     }
 
-    /// <summary>Makes a new key for a server with its password, and shows it.</summary>
-    /// <exception cref="ConnectionException">Why it can't</exception>
-    public async Task SignInAgainAsync(ServerConnection connection, string password, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Changes a server's name, address or, with its password, the app's key. The one shown is connected to again where that
+    /// takes it; whether it was.
+    /// </summary>
+    /// <exception cref="ConnectionException">Why it can't be changed</exception>
+    public async Task<bool> UpdateAsync(ServerConnection connection, string name, string address, string? password, CancellationToken cancellationToken = default)
     {
-        var renewed = await connector.RenewKeyAsync(connection, password, cancellationToken).ConfigureAwait(true);
-        await ShowAsync(renewed, cancellationToken).ConfigureAwait(true);
-    }
-
-    /// <summary>Renames a server.</summary>
-    public void Rename(ServerConnection connection, string name)
-    {
-        var renamed = connector.Rename(connection, name);
-        if (Current?.Id == renamed.Id)
+        ArgumentNullException.ThrowIfNull(connection);
+        var changed = await connector.UpdateAsync(connection, name, address, password, cancellationToken).ConfigureAwait(true);
+        if (Current?.Id == changed.Id)
         {
-            Current = renamed;
+            if (!IsConnected || changed with { Name = Current.Name } != Current)
+            {
+                await ShowAsync(changed, cancellationToken).ConfigureAwait(true);
+                return true;
+            }
+            Current = changed;
         }
         Changed?.Invoke(this, EventArgs.Empty);
+        return false;
     }
 
     /// <summary>Forgets a server, there and here; when it's shown, this computer is shown instead, or another server.</summary>
@@ -172,7 +176,7 @@ internal sealed class ConnectionSwitcher(ServerConnector connector, ConnectionSt
         }
         else
         {
-            Current = null;
+            (Current, IsConnected) = (null, false);
             store.CurrentId = null;
             Changed?.Invoke(this, EventArgs.Empty);
             view.ShowNoServer();

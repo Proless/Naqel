@@ -16,8 +16,8 @@ internal sealed class ServerFiles(Task<ServerConnector> connector) : ISourceReso
     public const string Scheme = "naqel";
 
     private readonly SemaphoreSlim _opening = new(1, 1);
-    // By the server and its key, which is another after signing in again
-    private readonly Dictionary<(string Id, string? KeyId), NaqelClient> _clients = [];
+    // By the server, its address and its key, which the user may change
+    private readonly Dictionary<(string Id, Uri Address, string? KeyId), NaqelClient> _clients = [];
     // Those whose key wasn't taken, which a transfer may still use
     private readonly List<NaqelClient> _refused = [];
 
@@ -82,10 +82,10 @@ internal sealed class ServerFiles(Task<ServerConnector> connector) : ISourceReso
         await _opening.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!_clients.TryGetValue((server.Id, server.KeyId), out var client))
+            if (!_clients.TryGetValue((server.Id, server.Address, server.KeyId), out var client))
             {
                 client = await servers.ClientAsync(server, cancellationToken).ConfigureAwait(false);
-                _clients.Add((server.Id, server.KeyId), client);
+                _clients.Add((server.Id, server.Address, server.KeyId), client);
             }
             return client;
         }
@@ -104,9 +104,9 @@ internal sealed class ServerFiles(Task<ServerConnector> connector) : ISourceReso
         await _opening.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_clients.GetValueOrDefault((server.Id, server.KeyId)) == client)
+            if (_clients.GetValueOrDefault((server.Id, server.Address, server.KeyId)) == client)
             {
-                _clients.Remove((server.Id, server.KeyId));
+                _clients.Remove((server.Id, server.Address, server.KeyId));
                 _refused.Add(client);
             }
         }

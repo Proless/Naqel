@@ -38,7 +38,7 @@ It asks how you want to use Naqel:
 - **This computer and my servers:** it transfers on this computer by itself, and can manage servers too.
 - **Only my servers:** it only manages servers, and transfers nothing on this computer.
 
-You can change it later: open *Servers…* in the title bar's menu, and choose under *This app*. Naqel restarts then. Without this computer, its transfers stop and nothing is deleted; they continue once you choose it again.
+You can change it later under *Settings* › *Desktop*. Naqel restarts then. Without this computer, its transfers stop and nothing is deleted; they continue once you choose it again.
 
 ## The server on Linux
 

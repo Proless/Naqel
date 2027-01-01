@@ -82,10 +82,12 @@ public sealed class SwitcherTests : IAsyncLifetime
         // It stays the one shown, so trying again or signing in again is about it
         Assert.Equal(added.Id, switcher.Current?.Id);
 
-        var wrong = await Assert.ThrowsAsync<ConnectionException>(() => switcher.SignInAgainAsync(added, "not it", Token));
+        var wrong = await Assert.ThrowsAsync<ConnectionException>(() => switcher.UpdateAsync(added, added.Name, added.Address.AbsoluteUri, "not it", Token));
         Assert.Equal(ConnectionProblem.Unauthorized, wrong.Problem);
         _view.Pages.Clear();
-        await switcher.SignInAgainAsync(added, Password, Token);
+        Assert.False(switcher.IsConnected);
+        Assert.True(await switcher.UpdateAsync(added, added.Name, added.Address.AbsoluteUri, Password, Token));
+        Assert.True(switcher.IsConnected);
         Assert.False(Assert.Single(_view.Pages).Local);
 
         // A server that doesn't answer says so
@@ -102,7 +104,10 @@ public sealed class SwitcherTests : IAsyncLifetime
         var server = _servers.Start(password: null);
         var (switcher, _) = Switcher(server);
         var added = await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
-        switcher.Rename(added, "Home NAS");
+        var pages = _view.Pages.Count;
+        Assert.False(await switcher.UpdateAsync(added, "Home NAS", added.Address.AbsoluteUri, null, Token));
+        // Its page stays
+        Assert.Equal(pages, _view.Pages.Count);
         Assert.Equal("Home NAS", switcher.Current?.Name);
         Assert.Equal("Home NAS", Assert.Single(switcher.Servers).Name);
 
@@ -151,21 +156,25 @@ public sealed class SwitcherTests : IAsyncLifetime
             var server = _servers.Start(password: null);
             var (switcher, _) = Switcher(server, window, onlyServers: true);
             window.Switcher = switcher;
+            window.MakeDesktopSettings = close => new DesktopSettingsPanel(new AppUse(_servers.Desktop), null, () => { }, close);
             await switcher.StartAsync(Token);
-            Assert.True(window.Servers!.IsVisible);
-            Assert.False(window.Servers.HasBack);
+            Assert.False(window.Servers!.Form!.HasBack);
             var button = (SwitcherButton)window.TitleBarLeftContent!;
-            Assert.Equal(["Add a server…", "Servers…"], button.Items.Select(item => (string)item.Header!));
+            Assert.Equal(["Add a server…"], button.Items.Select(item => (string)item.Header!));
             window.UpdateLayout();
             Assert.Contains("Servers", Text(button));
+            // Nothing else leads to the app's settings yet
+            Click(window, "Desktop settings");
+            Assert.NotNull(window.DesktopSettings);
+            await switcher.ReloadAsync(Token);
+            Assert.NotNull(window.Servers!.Form);
 
             var nas = await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
-            Assert.False(window.Servers.IsVisible);
+            Assert.Null(window.Servers);
             window.ShowProblem(nas, new ConnectionException(ConnectionProblem.Unreachable, "nas:8080 doesn't answer"));
-            Assert.Equal(["Try again", "Servers…"], Buttons(window));
+            Assert.Equal(["Try again", "Servers…", "Desktop settings"], Buttons(window));
             Click(window, "Servers…");
-            Assert.True(window.Servers.IsVisible);
-            Assert.True(window.Servers.HasBack);
+            Assert.Single(window.Servers!.Rows);
             Assert.DoesNotContain("This computer", Texts(window));
         }
         finally
@@ -180,8 +189,8 @@ public sealed class SwitcherTests : IAsyncLifetime
         var server = _servers.Start(password: null);
         var (switcher, _) = Switcher(server);
         await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
-        var shownServers = new List<ServerConnection?>();
-        var button = new SwitcherButton(switcher, shownServers.Add);
+        var opened = new List<string>();
+        var button = new SwitcherButton(switcher, () => opened.Add("add"), () => opened.Add("servers"));
         using var shown = new Shown(button);
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
@@ -195,50 +204,67 @@ public sealed class SwitcherTests : IAsyncLifetime
         Assert.Null(switcher.Current);
         Assert.Contains("This computer", Text(button));
         button.Items[2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Assert.Equal([null], shownServers);
+        button.Items[3].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal(["add", "servers"], opened);
     });
 
     [Fact]
-    public Task The_servers_panel_adds_one_says_why_it_cant_and_forgets_one_after_asking() => TestApp.RunAsync(async () =>
+    public Task A_server_is_added_edited_and_removed_in_its_form_and_the_list_connects() => TestApp.RunAsync(async () =>
     {
         var server = _servers.Start(Password);
         var (switcher, _) = Switcher(server);
         var closed = 0;
         var panel = new ServersPanel(switcher, () => closed++);
         using var shown = new Shown(panel);
-        var (name, address, password, submit, problem, list) = panel.Parts;
+        Assert.Single(panel.Rows);
 
-        address.Text = "ftp://nas";
-        await panel.SubmitAsync();
-        Assert.True(problem.IsVisible);
-        Assert.Contains("isn't a valid address", problem.Text, StringComparison.Ordinal);
+        panel.ShowAdd();
+        var form = panel.Form!;
+        Assert.True(form.HasBack);
+        Assert.Null(form.Remove);
+        form.Address.Text = "ftp://nas";
+        await form.SubmitAsync();
+        Assert.Contains("isn't a valid address", form.Problem.Text, StringComparison.Ordinal);
+        form.Address.Text = server.Server.BaseAddress.AbsoluteUri;
+        await form.SubmitAsync();
+        Assert.Contains("requires a password", form.Problem.Text, StringComparison.Ordinal);
+        (form.Name.Text, form.Password.Text) = ("NAS", Password);
+        await form.SubmitAsync();
+        Assert.False(form.Problem.IsVisible);
+        Assert.Equal(("NAS", true), (switcher.Current?.Name, switcher.IsConnected));
 
-        address.Text = server.Server.BaseAddress.AbsoluteUri;
-        await panel.SubmitAsync();
-        Assert.Contains("requires a password", problem.Text, StringComparison.Ordinal);
-        name.Text = "NAS";
-        password.Text = Password;
-        await panel.SubmitAsync();
-        Assert.False(problem.IsVisible);
-        Assert.Equal("", password.Text);
-        Assert.Equal("NAS", switcher.Current?.Name);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        var row = Assert.Single(list.Children.OfType<Border>());
-        Assert.Contains(Texts(row), text => text.Contains("API key", StringComparison.Ordinal));
+        // Only a server that answered says it's connected, and its row leads back to its page
+        panel.ShowList();
+        Assert.Equal(2, panel.Rows.Count);
+        panel.UpdateLayout();
+        Assert.Contains("Connected", Texts(panel.Rows[1]));
+        ClickNamed(panel.Rows[1], "NAS, Connected");
+        Assert.Equal(1, closed);
+
+        // Edited, it has all but its password, which isn't known
+        ClickNamed(panel.Rows[1], "Edit NAS");
+        form = panel.Form!;
+        Assert.Equal(("NAS", server.Server.BaseAddress.AbsoluteUri.TrimEnd('/'), "Unchanged"), (form.Name.Text, form.Address.Text, form.Password.PlaceholderText));
+        form.Name.Text = "Home";
+        await form.SubmitAsync();
+        Assert.Null(panel.Form);
+        panel.UpdateLayout();
+        Assert.Contains("Home", Texts(panel.Rows[1]));
 
         // Removing asks first
-        Click(row, "Remove");
+        ClickNamed(panel.Rows[1], "Edit Home");
+        form = panel.Form!;
+        form.Remove!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Single(switcher.Servers);
-        Click(row, "Remove", last: true);
-        // It's shown until it's forgotten
+        Assert.True(form.ConfirmRemove!.IsEffectivelyVisible);
+        form.ConfirmRemove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await WaitAsync(() => switcher.Current == null);
         Assert.Empty(switcher.Servers);
 
-        // Signing in again shows only the password
-        panel.Show(new ServerConnection("x", "Office", new Uri("http://office:8080/")) { KeyId = "k" });
-        Assert.False(address.IsEffectivelyVisible);
-        Assert.True(password.IsEffectivelyVisible);
-        Assert.Equal("Sign in", submit.Content);
+        // Signing in again needs the password
+        panel.ShowSignIn(new ServerConnection("x", "Office", new Uri("http://office:8080/")) { KeyId = "k" });
+        await panel.Form!.SubmitAsync();
+        Assert.Equal(("Sign in", "Enter the password for Office."), (panel.Form.Submit.Content, panel.Form.Problem.Text));
     });
 
     [Fact]
@@ -253,16 +279,15 @@ public sealed class SwitcherTests : IAsyncLifetime
             var nas = new ServerConnection("1", "NAS", new Uri("http://nas:8080/")) { KeyId = "k" };
             window.ShowProblem(nas, new ConnectionException(ConnectionProblem.Unauthorized, "nas:8080 rejected the API key"));
             var texts = Texts(window);
-            Assert.True(texts.Contains("Couldn't open NAS. nas:8080 rejected the API key."), string.Join(" | ", texts));
-            Assert.Equal(["Sign in again", "Try again", "This computer"], Buttons(window));
+            Assert.True(texts.Contains("Couldn't connect to NAS. nas:8080 rejected the API key."), string.Join(" | ", texts));
+            Assert.Equal(["Sign in again", "Try again", "Servers…", "This computer"], Buttons(window));
 
             window.ShowProblem(nas, new ConnectionException(ConnectionProblem.Incompatible, "The server runs Naqel 0.0.1, which is too old for this app: update the server"));
-            Assert.Equal(["Try again", "This computer"], Buttons(window));
+            Assert.Equal(["Try again", "Servers…", "This computer"], Buttons(window));
 
             // Signing in again opens the servers in the page's place, for that server
-            window.ShowServers(nas);
+            window.ShowServers(panel => panel.ShowSignIn(nas));
             window.UpdateLayout();
-            Assert.True(window.Servers!.IsVisible);
             Assert.Contains("Sign in to NAS again", Texts(window));
         }
         finally
@@ -300,6 +325,11 @@ public sealed class SwitcherTests : IAsyncLifetime
         var buttons = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(within).OfType<Button>().Where(button => (button.Content as string) == label).ToList();
         (last ? buttons[^1] : buttons[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
+
+    // A button by what it's called, as one with an icon has no text
+    private static void ClickNamed(Control within, string name) =>
+        Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(within).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetName(button) == name)
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     private static async Task WaitAsync(Func<bool> condition)
     {

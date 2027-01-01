@@ -116,7 +116,11 @@ internal sealed partial class App : Avalonia.Application
             var services = new WindowServices(_window!);
             // The page asks the app for what only it can do; the app tells the user through the system while they
             // don't look at the page, which tells them itself
-            _window!.LocalBridge = thisComputer == null ? null : new DesktopBridge(new BridgeHost(services, integration), _window.RunScriptAsync);
+            _window!.LocalBridge = thisComputer == null ? null : new DesktopBridge(new BridgeHost(services, integration, () =>
+            {
+                use.Choose(onlyServers: true);
+                Leave(restart: true);
+            }), _window.RunScriptAsync);
             Action<string, string> NotifyUnless(Func<bool> seen) => (title, message) => Dispatcher.UIThread.Post(() =>
             {
                 if (!seen())
@@ -138,10 +142,10 @@ internal sealed partial class App : Avalonia.Application
             var transfers = thisComputer?.Naqel.Transfers;
             // This computer's Naqel saves a server's files as its transfers; without one, the app does
             IFileSaver saver = transfers != null ? new TransferSaver(transfers) : _saver = new DirectSaver(serverFiles, NotifyUnless(() => false));
-            _window.ServerBridge = shown => new ServerPageBridge(shown, services.PickFolderAsync, saver, switcher.HasLocal ? switcher.ShowLocalAsync : null, _window.RunScriptAsync);
+            _window.ServerBridge = shown => new ServerPageBridge(shown, services.PickFolderAsync, saver, switcher.HasLocal ? switcher.ShowLocalAsync : null, switcher.HasLocal ? null : _window.ShowDesktopSettings, _window.RunScriptAsync);
             _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), NotifyUnless(IsLookedAt)) { OnServerSettings = thisComputer == null ? Follow : null };
             switcher.Changed += (_, _) => _ = FollowShownAsync(switcher);
-            _window.AppSettings = () => new AppSection(use, onlyServers, integration, () => UnfinishedAsync(transfers), () => Leave(restart: true));
+            _window.MakeDesktopSettings = onlyServers ? close => new DesktopSettingsPanel(use, integration, () => Leave(restart: true), close) : null;
             _window.Switcher = switcher;
             _dropped = new DroppedItems(connection => switcher.ClientAsync(connection));
             _handed = new HandedItems(switcher, _dropped, () => _window.IsPageLoaded, links => _window.LocalBridge?.HandOverAsync(links) ?? Task.CompletedTask, _window.ShowNotSent);
@@ -266,10 +270,6 @@ internal sealed partial class App : Avalonia.Application
         }
         _window.Activate();
     }
-
-    // How many of this computer's transfers would stop
-    private static async Task<int> UnfinishedAsync(ITransferOperations? transfers) =>
-        transfers == null ? 0 : (await transfers.ListAsync().ConfigureAwait(true)).Count(transfer => transfer.State is not (TransferStatus.Completed or TransferStatus.Failed));
 
     // Ends the app, or starts it again, asking first while it saves files itself, which wouldn't go on
     private void Leave(bool restart)

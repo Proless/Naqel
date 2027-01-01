@@ -10,6 +10,8 @@ export const useDesktop = defineStore('desktop', () => {
   const available = ref(false)
   /** Whether the app has answered, or the wait for it is over. */
   const known = ref(false)
+  /** Whether the app opens its own settings from this page, which is then a server's. */
+  const settingsInApp = ref(false)
   const options = ref<DesktopOptions | null>(null)
   /** Links handed over, waiting for New to open with them. */
   const handedOver = shallowRef<string[] | null>(null)
@@ -17,6 +19,7 @@ export const useDesktop = defineStore('desktop', () => {
   return {
     available,
     known,
+    settingsInApp,
     options,
     handedOver,
     /** Connects to the app, if the page runs in its window. */
@@ -27,6 +30,12 @@ export const useDesktop = defineStore('desktop', () => {
       available.value = await connectHost()
       known.value = true
     },
+    /** On a server's page, asks the app, if it runs in its window, whether it opens its own settings from here. */
+    async startOnServer(): Promise<void> {
+      settingsInApp.value = (await connectHost()) && (await host.offersSettings())
+    },
+    showSettings: (): Promise<null> => host.showSettings(),
+    useOnlyServers: (): Promise<null> => host.useOnlyServers(),
     pickFolder: (title: string): Promise<PickedFolder | null> => host.pickFolder(title),
     pickFiles: (title: string): Promise<PickedFile[]> => host.pickFiles(title),
     async loadOptions(): Promise<void> {

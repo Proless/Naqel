@@ -20,6 +20,7 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
     private readonly List<string> _scripts = [];
     private readonly List<string> _pickers = [];
     private int _shown;
+    private int _settings;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -31,7 +32,7 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
     {
         _pickers.Add(title);
         return pick();
-    }, new TransferSaver(naqel.Transfers), () => Task.FromResult(++_shown), (_, script) =>
+    }, new TransferSaver(naqel.Transfers), () => Task.FromResult(++_shown), () => _settings++, (_, script) =>
     {
         _scripts.Add(script);
         return Task.CompletedTask;
@@ -141,7 +142,7 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
         var told = new System.Collections.Concurrent.ConcurrentQueue<(string, string)>();
         await using var files = new ServerFiles(Task.FromResult(connector));
         await using var saver = new DirectSaver(files, (title, message) => told.Enqueue((title, message)));
-        var bridge = new ServerPageBridge(nas, _ => Task.FromResult<string?>(picked), saver, showTransfers: null, (_, script) =>
+        var bridge = new ServerPageBridge(nas, _ => Task.FromResult<string?>(picked), saver, showTransfers: null, showSettings: null, (_, script) =>
         {
             _scripts.Add(script);
             return Task.CompletedTask;
@@ -164,8 +165,10 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
         Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(picked, "notes 100% (1).txt"), Token));
 
         // It has no transfers to show
+        await bridge.ReceiveAsync("""{"id":4,"call":"offersSettings"}""");
+        Assert.False(Answer(_scripts.Count - 1).Result.GetBoolean());
         await bridge.ReceiveAsync("""{"id":2,"call":"showTransfers"}""");
-        Assert.False(string.IsNullOrEmpty(Answer(1).Error));
+        Assert.False(string.IsNullOrEmpty(Answer(_scripts.Count - 1).Error));
     }
 
     [Fact]
@@ -226,6 +229,15 @@ public sealed class SaveToDeviceTests : IAsyncLifetime
         Assert.All(_scripts[^2..], script => Assert.EndsWith("(2, null, null);", script, StringComparison.Ordinal));
         Assert.Empty(await naqel.Transfers.ListAsync(Token));
 
+        // The app's settings are opened, and neither read nor changed
+        await bridge.ReceiveAsync("""{"id":4,"call":"offersSettings"}""");
+        Assert.True(Answer(_scripts.Count - 1).Result.GetBoolean());
+        await bridge.ReceiveAsync("""{"id":5,"call":"showSettings"}""");
+        Assert.Equal(1, _settings);
+        await bridge.ReceiveAsync("""{"id":6,"call":"desktopOptions"}""");
+        Assert.NotNull(Answer(_scripts.Count - 1).Error);
+        await bridge.ReceiveAsync("""{"id":7,"call":"useOnlyServers"}""");
+        Assert.NotNull(Answer(_scripts.Count - 1).Error);
         await bridge.ReceiveAsync("""{"id":3,"call":"showTransfers"}""");
         Assert.Equal(1, _shown);
     }

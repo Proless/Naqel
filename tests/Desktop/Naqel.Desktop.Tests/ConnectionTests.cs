@@ -211,12 +211,73 @@ public sealed class ConnectionTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => withOldKey.Transfers.ListAsync(Token))).Code);
     }
 
+    [Fact]
+    public async Task A_server_can_get_another_name_address_and_key_and_keeps_what_it_had_when_that_fails()
+    {
+        var (home, moved) = (Server(Password), Server("moved password"));
+        var (homeAt, movedAt) = (new Uri("http://home:8080/"), new Uri("http://moved:8080/"));
+        var keys = new FileKeyStore(Data);
+        // Which server got which key
+        var sent = new List<(string Host, string? Key)>();
+        var connector = new ServerConnector(new ConnectionStore(Data), keys, () => new ByHost(new() { ["home"] = home.Server.CreateHandler(), ["moved"] = moved.Server.CreateHandler() }, sent));
+        var added = await connector.AddAsync("NAS", homeAt.AbsoluteUri, Password, Token);
+        var key = await keys.GetAsync(added.Id, Token);
+
+        // Only its name, which no server is asked for
+        sent.Clear();
+        var named = await connector.UpdateAsync(added, " Home ", homeAt.AbsoluteUri, "", Token);
+        Assert.Equal(added with { Name = "Home" }, named);
+        Assert.Empty(sent);
+
+        // Another address needs its password, and doesn't get the key
+        Assert.Equal(ConnectionProblem.NeedsPassword, (await Assert.ThrowsAsync<ConnectionException>(() => connector.UpdateAsync(named, "Home", movedAt.AbsoluteUri, "", Token))).Problem);
+        Assert.Equal(ConnectionProblem.Unauthorized, (await Assert.ThrowsAsync<ConnectionException>(() => connector.UpdateAsync(named, "Home", movedAt.AbsoluteUri, Password, Token))).Problem);
+        Assert.Equal(ConnectionProblem.Unauthorized, (await Assert.ThrowsAsync<ConnectionException>(() => connector.UpdateAsync(named, "Home", homeAt.AbsoluteUri, "not it", Token))).Problem);
+        Assert.Equal([named], connector.Connections);
+        Assert.Equal(key, await keys.GetAsync(named.Id, Token));
+
+        // Its password makes a new key, and the old one goes
+        var renewed = await connector.UpdateAsync(named, "Home", homeAt.AbsoluteUri, Password, Token);
+        Assert.NotEqual(named.KeyId, renewed.KeyId);
+        Assert.Equal([renewed.KeyId], await KeyIdsAsync(home, (await keys.GetAsync(renewed.Id, Token))!));
+
+        var homeKey = await keys.GetAsync(renewed.Id, Token);
+        var there = await connector.UpdateAsync(renewed, "", movedAt.AbsoluteUri, "moved password", Token);
+        Assert.Equal((added.Id, "moved", movedAt), (there.Id, there.Name, there.Address));
+        Assert.Equal([there], connector.Connections);
+        await connector.OpenAsync(there, Token);
+        Assert.DoesNotContain(("moved", key), sent);
+        Assert.DoesNotContain(("moved", homeKey), sent);
+        await using var before = new NaqelClient(homeAt, new NaqelClientOptions { CreateHandler = home.Server.CreateHandler, ApiKey = homeKey });
+        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => before.Transfers.ListAsync(Token))).Code);
+    }
+
+    private static async Task<List<string?>> KeyIdsAsync(WebApplicationFactory<global::Program> server, string key)
+    {
+        using var http = server.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", key);
+        return JsonIds(await http.GetStringAsync(new Uri("api/v1/auth/keys", UriKind.Relative), Token));
+    }
+
+    // Several servers, each by its host's name
+    private sealed class ByHost(Dictionary<string, HttpMessageHandler> servers, List<(string Host, string? Key)> sent) : HttpMessageHandler
+    {
+        private readonly Dictionary<string, HttpMessageInvoker> _servers = servers.ToDictionary(each => each.Key, each => new HttpMessageInvoker(each.Value));
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            lock (sent)
+            {
+                sent.Add((request.RequestUri!.Host, request.Headers.Authorization?.Parameter));
+            }
+            return _servers[request.RequestUri!.Host].SendAsync(request, cancellationToken);
+        }
+    }
+
     // A keyring whose prompt the user dismisses while it's locked
     private sealed class LockedKeyring(IKeyStore inner) : IKeyStore
     {
         public bool Locked { get; set; }
-
-        public string Where => inner.Where;
 
         public Task<string?> GetAsync(string connectionId, CancellationToken cancellationToken = default) => Unlocked().GetAsync(connectionId, cancellationToken);
 
@@ -253,7 +314,7 @@ public sealed class ConnectionTests : IAsyncLifetime
         keyring.Locked = true;
         await SaysItsLockedAsync(() => connector.OpenAsync(added, Token));
         await SaysItsLockedAsync(() => connector.AddAsync("Again", address, Password, Token));
-        await SaysItsLockedAsync(() => connector.RenewKeyAsync(added, Password, Token));
+        await SaysItsLockedAsync(() => connector.UpdateAsync(added, added.Name, address, Password, Token));
 
         Assert.Equal(before, JsonIds(await KeysAsync()));
         Assert.Equal([added], connector.Connections);

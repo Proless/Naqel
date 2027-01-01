@@ -29,7 +29,7 @@ const pages = computed<Section[]>(() => [
   ...(server.access?.desktop ? [] : [{ label: t('nav.access'), icon: 'i-lucide-shield', to: '/settings/access' }]),
   { label: t('settings.appearance.title'), icon: 'i-lucide-palette', to: '/settings/appearance' },
   { label: t('settings.language.title'), icon: 'i-lucide-languages', to: '/settings/language' },
-  ...(desktop.available ? [{ label: t('settings.desktop.title'), icon: 'i-lucide-monitor', to: '/settings/desktop' }] : []),
+  ...(desktop.available || desktop.settingsInApp ? [{ label: t('settings.desktop.title'), icon: 'i-lucide-monitor', to: '/settings/desktop' }] : []),
 ])
 
 const atMenu = computed(() => route.name === 'settings')
