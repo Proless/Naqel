@@ -76,7 +76,7 @@ deploy/docker/e2e-web.sh naqel:dev                    # all of them, with the pl
 deploy/docker/e2e-web.sh naqel:dev files.spec.ts      # or one file
 ```
 
-Screenshots, and what failed, are in `src/Server/Naqel.Web/test-results`.
+Screenshots, and what failed, are in `src/Server/Naqel.Web/test-results`. The README's pictures are two of them: after a change to what they show, copy `screenshots/readme-light.png` and `readme-dark.png` to `docs/images/transfers-light.png` and `transfers-dark.png`.
 
 ### Faults that show only on Linux, or only sometimes
 

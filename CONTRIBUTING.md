@@ -5,6 +5,7 @@ Thanks for helping. Naqel is MIT-licensed, and so is what you contribute.
 | Guide | What it says |
 |---|---|
 | [Development](docs/contributing/development.md) | What to install, and how to build, run and test Naqel on Windows and Linux |
+| [Architecture](docs/contributing/architecture.md) | How Naqel is put together, and where to find what |
 | [Coding](docs/contributing/coding.md) | Where code goes and how it's written |
 | [UI design](docs/contributing/ui-design.md) | How the UI looks, behaves and speaks |
 | [Testing](docs/contributing/testing.md) | Which tests a change needs, and how to run them |
