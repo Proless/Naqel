@@ -177,8 +177,8 @@ test("links in a server's address, as the desktop app hands them over, fill in N
   await expect(newOf(page)).toHaveCount(0)
 })
 
-// The script the app runs in each page, from its C# file
-const appPage = readFileSync(new URL('../../../Desktop/Naqel.Desktop/Host/AppPage.cs', import.meta.url), 'utf8').split('"""')[1]!
+// The script the app runs in each page, from its C# file, which e2e-web.sh gives the tests
+const appPage = readFileSync(process.env.NAQEL_APP_PAGE ?? '../../Desktop/Naqel.Desktop/Host/AppPage.cs', 'utf8').split('"""')[1]!
 
 test("in the app's window the page behaves as an app's, not as a browser's", async ({ page }) => {
   await desktop(page, true)
