@@ -5,9 +5,6 @@ namespace Naqel.Desktop.Connections;
 /// </summary>
 internal interface IKeyStore
 {
-    /// <summary>Where the keys are, for the user: such as "the desktop's keyring".</summary>
-    string Where { get; }
-
     /// <summary>The key of a connection, or <c>null</c> when none is kept.</summary>
     Task<string?> GetAsync(string connectionId, CancellationToken cancellationToken = default);
 

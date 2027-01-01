@@ -820,6 +820,12 @@
     },
     "desktop": {
       "title": "Desktop",
+      "useFor": "Naqel verwenden für",
+      "both": "Dieser Computer und meine Server",
+      "onlyServers": "Nur meine Server",
+      "turnOff": "Nur Ihre Server verwenden?",
+      "turnOffDescription": "Naqel wird neu gestartet. {count, plural, =0 {Die Übertragungen dieses Computers halten an} one {# unfertige Übertragung auf diesem Computer hält an} other {# unfertige Übertragungen auf diesem Computer halten an}}, bis Sie diesen Computer wieder auswählen. Es wird nichts gelöscht.",
+      "restart": "Naqel neu starten",
       "startWithSystem": "Mit dem System starten",
       "startsInTray": "Startet minimiert im Infobereich.",
       "cantStart": "Auf diesem System nicht unterstützt.",

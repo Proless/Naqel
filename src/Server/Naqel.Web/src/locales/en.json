@@ -820,6 +820,12 @@
     },
     "desktop": {
       "title": "Desktop",
+      "useFor": "Use Naqel for",
+      "both": "This computer and my servers",
+      "onlyServers": "Only my servers",
+      "turnOff": "Use only your servers?",
+      "turnOffDescription": "Naqel restarts. {count, plural, =0 {This computer's transfers stop} one {# unfinished transfer on this computer stops} other {# unfinished transfers on this computer stop}} until you choose this computer again. Nothing is deleted.",
+      "restart": "Restart Naqel",
       "startWithSystem": "Start with the system",
       "startsInTray": "Starts minimized in the tray.",
       "cantStart": "Not supported on this system.",

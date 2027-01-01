@@ -51,9 +51,6 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
     /// <summary>The servers, in the order they were added.</summary>
     public IReadOnlyList<ServerConnection> Connections => store.List();
 
-    /// <summary>Where the servers' keys are kept, for the user.</summary>
-    public string KeysWhere => keys.Where;
-
     /// <summary>
     /// Adds a server, after checking it answers as a Naqel Server this app can manage. One with a password needs it,
     /// to make the app's key; the password isn't kept. Typed without http or https, it's reached over https, and only where
@@ -63,50 +60,37 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
     public async Task<ServerConnection> AddAsync(string name, string address, string? password, CancellationToken cancellationToken = default)
     {
         var server = await ReachAsync(address, cancellationToken).ConfigureAwait(false);
-        await using var client = Client(server, null);
-        var access = await Guard(() => client.GetAccessAsync(cancellationToken), server).ConfigureAwait(false);
-        var connection = new ServerConnection(Guid.NewGuid().ToString("N"), string.IsNullOrWhiteSpace(name) ? server.Host : name.Trim(), server);
-        if (access.PasswordSet)
-        {
-            if (string.IsNullOrEmpty(password))
-            {
-                throw new ConnectionException(ConnectionProblem.NeedsPassword, Localizer.Format("connections.hasPassword", ("server", connection.Name)));
-            }
-            var key = await Guard(() => NaqelClient.CreateApiKeyAsync(server, password, $"Naqel Desktop on {Environment.MachineName}",
-                new NaqelClientOptions { CreateHandler = createHandler }, cancellationToken), server).ConfigureAwait(false);
-            connection = connection with { KeyId = key.Id };
-            await KeepKeyAsync(connection, key.Key, cancellationToken).ConfigureAwait(false);
-        }
+        var connection = new ServerConnection(Guid.NewGuid().ToString("N"), NameOf(name, server), server);
+        connection = await SignInAsync(connection, password, cancellationToken).ConfigureAwait(false);
         store.Save(connection);
         return connection;
     }
 
     /// <summary>
-    /// Makes the app a new key on a server, with its password, such as when the one kept was lost or removed there.
+    /// Changes a server's name, its address, or with its password the app's key. Another address is checked as a new server's is,
+    /// and needs the password where that has one, as the key kept is never sent there. What goes wrong leaves the server as it was.
     /// </summary>
-    /// <exception cref="ConnectionException">Why it can't</exception>
-    public async Task<ServerConnection> RenewKeyAsync(ServerConnection connection, string password, CancellationToken cancellationToken = default)
+    /// <param name="connection">The server as it's kept</param>
+    /// <param name="name">What to call it; its host, when empty</param>
+    /// <param name="address">Its address, as typed</param>
+    /// <param name="password">Its password, to make a new key; empty to keep the one there is</param>
+    /// <param name="cancellationToken">Stops it</param>
+    /// <exception cref="ConnectionException">Why it can't be changed</exception>
+    public async Task<ServerConnection> UpdateAsync(ServerConnection connection, string name, string address, string? password, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        if (string.IsNullOrEmpty(password))
+        var server = AddressOf(address) == connection.Address ? connection.Address : await ReachAsync(address, cancellationToken).ConfigureAwait(false);
+        var changed = connection with { Name = NameOf(name, server), Address = server };
+        if (server == connection.Address && string.IsNullOrEmpty(password))
         {
-            throw new ConnectionException(ConnectionProblem.NeedsPassword, Localizer.Format("connections.typePassword", ("server", connection.Name)));
+            store.Save(changed);
+            return changed;
         }
-        var key = await Guard(() => NaqelClient.CreateApiKeyAsync(connection.Address, password, $"Naqel Desktop on {Environment.MachineName}",
-            new NaqelClientOptions { CreateHandler = createHandler }, cancellationToken), connection.Address).ConfigureAwait(false);
-        var renewed = connection with { KeyId = key.Id };
-        await KeepKeyAsync(renewed, key.Key, cancellationToken).ConfigureAwait(false);
-        store.Save(renewed);
-        return renewed;
-    }
-
-    /// <summary>Renames a server.</summary>
-    public ServerConnection Rename(ServerConnection connection, string name)
-    {
-        ArgumentNullException.ThrowIfNull(connection);
-        var renamed = connection with { Name = string.IsNullOrWhiteSpace(name) ? connection.Address.Host : name.Trim() };
-        store.Save(renamed);
-        return renamed;
+        var oldKey = await KeptKeyAsync(connection, cancellationToken).ConfigureAwait(false);
+        changed = await SignInAsync(changed with { KeyId = null }, password, cancellationToken).ConfigureAwait(false);
+        store.Save(changed);
+        await RemoveOldKeyAsync(connection, oldKey, changed, cancellationToken).ConfigureAwait(false);
+        return changed;
     }
 
     /// <summary>
@@ -178,6 +162,87 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
         return info.ContractVersions.Count > 0 && info.ContractVersions.Max() < NaqelContract.Version
             ? Localizer.Format("connections.tooOld", ("version", info.Version))
             : Localizer.Format("connections.tooNew", ("version", info.Version));
+    }
+
+    private static string NameOf(string name, Uri server) => string.IsNullOrWhiteSpace(name) ? server.Host : name.Trim();
+
+    // The server with a key of the app's, made with its password and kept, or without one where it has no password
+    private async Task<ServerConnection> SignInAsync(ServerConnection connection, string? password, CancellationToken cancellationToken)
+    {
+        await using var client = Client(connection.Address, null);
+        var access = await Guard(() => client.GetAccessAsync(cancellationToken), connection.Address).ConfigureAwait(false);
+        if (!access.PasswordSet)
+        {
+            return connection;
+        }
+        if (string.IsNullOrEmpty(password))
+        {
+            throw new ConnectionException(ConnectionProblem.NeedsPassword, Localizer.Format("connections.hasPassword", ("server", connection.Name)));
+        }
+        var key = await Guard(() => NaqelClient.CreateApiKeyAsync(connection.Address, password, $"Naqel Desktop on {Environment.MachineName}",
+            new NaqelClientOptions { CreateHandler = createHandler }, cancellationToken), connection.Address).ConfigureAwait(false);
+        connection = connection with { KeyId = key.Id };
+        await KeepKeyAsync(connection, key.Key, cancellationToken).ConfigureAwait(false);
+        return connection;
+    }
+
+    private async Task<string?> KeptKeyAsync(ServerConnection connection, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return connection.KeyId == null ? null : await KeysAsync(() => keys.GetAsync(connection.Id, cancellationToken)).ConfigureAwait(false);
+        }
+        catch (ConnectionException)
+        {
+            return null;
+        }
+    }
+
+    // The key a server had before is of no more use. It's removed with the new one, as the server may only have another address now,
+    // or else with itself where it was; one that can't be removed stays there, for the user to
+    private async Task RemoveOldKeyAsync(ServerConnection before, string? oldKey, ServerConnection now, CancellationToken cancellationToken)
+    {
+        if (before.KeyId is not { } keyId)
+        {
+            return;
+        }
+        // The old address may be gone, which the user shouldn't have to wait for
+        using var soon = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        soon.CancelAfter(TimeSpan.FromSeconds(5));
+        await TryAsync(async () =>
+        {
+            if (now.KeyId == null)
+            {
+                await keys.RemoveAsync(now.Id, soon.Token).ConfigureAwait(false);
+                return;
+            }
+            await using var signedIn = await ClientAsync(now, soon.Token).ConfigureAwait(false);
+            await signedIn.RemoveApiKeyAsync(keyId, soon.Token).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+        if (before.Address != now.Address && oldKey != null)
+        {
+            await TryAsync(async () =>
+            {
+                await using var old = Client(before.Address, oldKey);
+                await old.RemoveApiKeyAsync(keyId, soon.Token).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
+        // The server is changed all the same
+        static async Task TryAsync(Func<Task> remove)
+        {
+            try
+            {
+                await KeysAsync(async () =>
+                {
+                    await remove().ConfigureAwait(false);
+                    return true;
+                }).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is NaqelException or ConnectionException or OperationCanceledException)
+            {
+            }
+        }
     }
 
     // The server's address, once a Naqel Server this app can manage answered there. Nothing secret is sent before

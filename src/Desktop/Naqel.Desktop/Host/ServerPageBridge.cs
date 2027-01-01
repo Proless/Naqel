@@ -7,15 +7,17 @@ namespace Naqel.Desktop.Host;
 
 /// <summary>
 /// What a server's page in the window may ask of the app, which is little, as the page is the server's and not the app's: to
-/// save files and folders of the server's locations on this computer, and to show this computer's transfers, where those save them.
+/// save files and folders of the server's locations on this computer,
+/// to show this computer's transfers, where those save them, and with only servers to open the app's own settings, which it can't read or change.
 /// Where they go, only the user says, in the system's own dialog, and the page never learns.
 /// </summary>
 /// <param name="server">The server whose page it is</param>
 /// <param name="pickFolder">Lets the user pick a folder of this computer, under a title; <c>null</c> when none was picked</param>
 /// <param name="saver">Saves them there</param>
 /// <param name="showTransfers">Shows this computer's transfers in place of the page; <c>null</c> where it has none</param>
+/// <param name="showSettings">Opens the app's own settings in place of the page; <c>null</c> where this computer's page has them</param>
 /// <param name="runScript">Runs a script in the page</param>
-internal sealed class ServerPageBridge(ServerConnection server, Func<string, Task<string?>> pickFolder, IFileSaver saver, Func<Task>? showTransfers, Func<PageBridge, string, Task> runScript) : PageBridge(runScript)
+internal sealed class ServerPageBridge(ServerConnection server, Func<string, Task<string?>> pickFolder, IFileSaver saver, Func<Task>? showTransfers, Action? showSettings, Func<PageBridge, string, Task> runScript) : PageBridge(runScript)
 {
     private bool _picking;
 
@@ -27,6 +29,11 @@ internal sealed class ServerPageBridge(ServerConnection server, Func<string, Tas
                 return await SaveAsync(message.Deserialize<SaveRequest>(Json)!).ConfigureAwait(true);
             case "showTransfers" when showTransfers != null:
                 await showTransfers().ConfigureAwait(true);
+                return null;
+            case "offersSettings":
+                return showSettings != null;
+            case "showSettings" when showSettings != null:
+                showSettings();
                 return null;
             default:
                 return await base.DoAsync(call, message).ConfigureAwait(true);

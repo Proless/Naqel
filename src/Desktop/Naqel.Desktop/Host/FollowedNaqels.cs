@@ -15,7 +15,7 @@ internal sealed class FollowedNaqels(DesktopEvents? local, Func<ServerConnection
 {
     private readonly SemaphoreSlim _changing = new(1, 1);
     private DesktopEvents? _server;
-    private string? _serverId;
+    private ServerConnection? _followed;
 
     /// <summary>This computer's, if there is one.</summary>
     public DesktopEvents? Local => local;
@@ -38,9 +38,9 @@ internal sealed class FollowedNaqels(DesktopEvents? local, Func<ServerConnection
         await _changing.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (shown?.Id == _serverId)
+            // With another name, address or key, it's followed anew
+            if (shown == _followed)
             {
-                ShownName = shown?.Name;
                 return;
             }
             if (_server != null)
@@ -48,12 +48,12 @@ internal sealed class FollowedNaqels(DesktopEvents? local, Func<ServerConnection
                 await _server.DisposeAsync().ConfigureAwait(false);
                 _server = null;
             }
-            (_serverId, ShownName) = (null, shown?.Name);
+            (_followed, ShownName) = (null, shown?.Name);
             if (shown != null)
             {
                 // Where its key can't be read, it isn't followed yet, so the next time tries again
                 var client = await clientOf(shown).ConfigureAwait(false);
-                _serverId = shown.Id;
+                _followed = shown;
                 _server = new DesktopEvents(client, notify, shown.Name, client) { FirstRetry = FirstRetry, OnSettings = OnServerSettings };
                 _server.Start();
             }

@@ -21,8 +21,8 @@ app.use(pinia).use(router).use(i18n).use(ui)
 // Who may use the server decides where the UI starts: signing in, or the transfers
 const server = useServer(pinia)
 const started = server.start(router)
-// In the desktop app's window, the page connects to the app too; it needn't wait for that
-void started.then(() => (server.access?.desktop ? useDesktop(pinia).start() : undefined)).catch(() => undefined)
+// In the desktop app's window, the page connects to the app too, this computer's or a server's; it needn't wait for that
+void started.then(() => (server.access?.desktop ? useDesktop(pinia).start() : useDesktop(pinia).startOnServer())).catch(() => undefined)
 let offers = true
 router.beforeEach(async (to) => {
   await started.catch(() => undefined)

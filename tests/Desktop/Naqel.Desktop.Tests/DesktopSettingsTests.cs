@@ -5,12 +5,12 @@ using Naqel.Desktop.Integration;
 namespace Naqel.Desktop.Tests;
 
 /// <summary>
-/// The first start's question and the app's own settings below the servers: choosing whether this computer's Naqel is used, which
-/// the app restarts for, and the system's options, which only an app without one shows there.
+/// The first start's question and the app's own settings with only servers: using this computer's Naqel too, which the app restarts
+/// for, and the system's options.
 /// </summary>
-public sealed class AppSectionTests : IDisposable
+public sealed class DesktopSettingsTests : IDisposable
 {
-    private readonly string _data = Path.Combine(Path.GetTempPath(), "NaqelAppSectionTests", Guid.NewGuid().ToString("N"));
+    private readonly string _data = Path.Combine(Path.GetTempPath(), "NaqelDesktopSettingsTests", Guid.NewGuid().ToString("N"));
     private readonly FakeIntegration _integration = new();
     private int _restarts;
 
@@ -22,7 +22,7 @@ public sealed class AppSectionTests : IDisposable
         }
     }
 
-    private AppSection Section(bool onlyServers, int unfinished = 0) => new(new AppUse(_data), onlyServers, _integration, () => Task.FromResult(unfinished), () => _restarts++);
+    private DesktopSettingsPanel Settings() => new(new AppUse(_data), _integration, () => _restarts++, () => { });
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -51,49 +51,32 @@ public sealed class AppSectionTests : IDisposable
     });
 
     [Fact]
-    public Task Turning_this_computer_off_says_what_stops_and_restarts_only_once_agreed() => TestApp.RunAsync(() =>
-    {
-        var section = Section(onlyServers: false, unfinished: 3);
-        Assert.True(section.Both.IsChecked);
-        // This computer's page has these
-        Assert.Null(section.StartsWithSystem);
-        Assert.Null(section.OpensTorrents);
-        Assert.Null(section.Asks);
-
-        section.OnlyServers.IsChecked = true;
-        Assert.EndsWith("Unfinished transfers: 3", section.Asks, StringComparison.Ordinal);
-        Click(section.Cancel);
-        Assert.True(section.Both.IsChecked);
-        Assert.Null(section.Asks);
-        Assert.Null(new AppUse(_data).OnlyServers);
-
-        section.OnlyServers.IsChecked = true;
-        Click(section.Restart);
-        Assert.True(new AppUse(_data).OnlyServers);
-        Assert.Equal(1, _restarts);
-    });
-
-    [Fact]
     public Task With_only_servers_it_has_the_systems_options_and_turns_this_computer_on() => TestApp.RunAsync(() =>
     {
-        var section = Section(onlyServers: true);
-        Click(section.StartsWithSystem!);
-        section.OpensTorrents!.IsChecked = true;
-        Click(section.OpensTorrents);
-        Assert.Equal((_integration.StartsWithSystem, _integration.OpensTorrents), (section.StartsWithSystem!.IsChecked, section.OpensTorrents.IsChecked));
-        Assert.Null(section.Problem);
+        var settings = Settings();
+        Assert.True(settings.OnlyServers.IsChecked);
+        Click(settings.StartsWithSystem!);
+        settings.OpensTorrents!.IsChecked = true;
+        Click(settings.OpensTorrents);
+        Assert.Equal((_integration.StartsWithSystem, _integration.OpensTorrents), (settings.StartsWithSystem!.IsChecked, settings.OpensTorrents.IsChecked));
+        Assert.Null(settings.Problem);
 
         // What the system refuses says why, and shows what it has
         _integration.Refuse = true;
         var had = _integration.OpensTorrents;
-        section.OpensTorrents.IsChecked = !had;
-        Click(section.OpensTorrents);
-        Assert.Equal("Access to the registry key is denied.", section.Problem);
-        Assert.Equal(had, section.OpensTorrents.IsChecked);
+        settings.OpensTorrents.IsChecked = !had;
+        Click(settings.OpensTorrents);
+        Assert.Equal("Access to the registry key is denied.", settings.Problem);
+        Assert.Equal(had, settings.OpensTorrents.IsChecked);
 
-        section.Both.IsChecked = true;
-        Assert.StartsWith("Naqel restarts and also transfers on this computer.", section.Asks, StringComparison.Ordinal);
-        Click(section.Restart);
+        settings.Both.IsChecked = true;
+        Assert.True(settings.Asks);
+        Click(settings.Cancel);
+        Assert.True(settings.OnlyServers.IsChecked);
+        Assert.False(settings.Asks);
+        Assert.Null(new AppUse(_data).OnlyServers);
+        settings.Both.IsChecked = true;
+        Click(settings.Restart);
         Assert.False(new AppUse(_data).OnlyServers);
         Assert.Equal(1, _restarts);
     });
@@ -106,10 +89,10 @@ public sealed class AppSectionTests : IDisposable
         File.WriteAllText(_data, "");
         try
         {
-            var section = Section(onlyServers: true);
-            section.Both.IsChecked = true;
-            Click(section.Restart);
-            Assert.False(string.IsNullOrEmpty(section.Problem));
+            var settings = Settings();
+            settings.Both.IsChecked = true;
+            Click(settings.Restart);
+            Assert.False(string.IsNullOrEmpty(settings.Problem));
             Assert.Equal(0, _restarts);
         }
         finally

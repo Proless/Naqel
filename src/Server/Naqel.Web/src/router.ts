@@ -16,6 +16,7 @@ import PluginSettingsView from './views/settings/PluginSettingsView.vue'
 import PluginSourcesView from './views/settings/PluginSourcesView.vue'
 import PluginsView from './views/settings/PluginsView.vue'
 import TransferSettingsView from './views/settings/TransferSettingsView.vue'
+import { useDesktop } from './stores/desktop'
 import { useServer } from './stores/server'
 
 declare module 'vue-router' {
@@ -61,7 +62,8 @@ export const routes: RouteRecordRaw[] = [
       { path: 'access', component: AccessView, meta: { title: 'nav.access', parent: settings }, beforeEnter: () => (useServer().access?.desktop ? '/settings' : true) },
       { path: 'appearance', component: AppearanceView, meta: { title: 'settings.appearance.title', parent: settings } },
       { path: 'language', component: LanguageView, meta: { title: 'settings.language.title', parent: settings } },
-      { path: 'desktop', component: DesktopView, meta: { title: 'settings.desktop.title', parent: settings } },
+      // On a server's page in the app's window, the app opens them itself, and the page stays where it is
+      { path: 'desktop', component: DesktopView, meta: { title: 'settings.desktop.title', parent: settings }, beforeEnter: () => !useDesktop().settingsInApp || (void useDesktop().showSettings().catch(() => undefined), false) },
       { path: ':rest(.*)+', redirect: '/settings' },
     ],
   },

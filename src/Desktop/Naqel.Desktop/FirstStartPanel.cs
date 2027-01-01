@@ -44,6 +44,17 @@ internal sealed class FirstStartPanel : UserControl
     /// <summary>Uses only servers.</summary>
     internal Button OnlyServers { get; }
 
+    // A name with what it means below it
+    private static StackPanel Described(string name, string about) => new()
+    {
+        Spacing = 2,
+        Children =
+        {
+            new TextBlock { Text = Localizer.Format(name), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+            new TextBlock { Text = Localizer.Format(about), FontSize = 12, FontWeight = FontWeight.Normal, TextWrapping = TextWrapping.Wrap, Opacity = 0.75 }
+        }
+    };
+
     private Button Choice(string name, string about, Action choose)
     {
         var button = new Button
@@ -52,7 +63,7 @@ internal sealed class FirstStartPanel : UserControl
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Height = double.NaN,
             Padding = new Thickness(16, 12),
-            Content = AppSection.Described(name, about)
+            Content = Described(name, about)
         };
         AutomationProperties.SetName(button, Localizer.Format(name));
         button.Click += (_, _) =>

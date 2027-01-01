@@ -161,6 +161,14 @@ public sealed class HostTests
     }
 
     [Fact]
+    public async Task Only_servers_are_used_once_the_page_asks()
+    {
+        await _bridge.ReceiveAsync("""{"id":1,"call":"useOnlyServers"}""");
+        Assert.Equal(1, _host.OnlyServers);
+        Assert.Equal(JsonValueKind.Null, Called(0).Arguments[2].ValueKind);
+    }
+
+    [Fact]
     public async Task An_unknown_call_is_answered_as_an_error()
     {
         await _bridge.ReceiveAsync("""{"id":3,"call":"formatDisk"}""");
@@ -205,6 +213,10 @@ public sealed class HostTests
         public FakeIntegration Integration { get; } = new();
 
         IDesktopIntegration? IBridgeHost.Integration => Integration;
+
+        public int OnlyServers { get; private set; }
+
+        public void UseOnlyServers() => OnlyServers++;
 
         public Task<string?> PickFolderAsync(string title)
         {

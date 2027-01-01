@@ -98,7 +98,7 @@ public sealed class WebWindowTests
             ServerBridge = server =>
             {
                 served.Add(server.Name);
-                return new ServerPageBridge(server, null!, null!, null!, (_, _) => Task.CompletedTask);
+                return new ServerPageBridge(server, null!, null!, null!, null, (_, _) => Task.CompletedTask);
             }
         };
         var switcher = new ConnectionSwitcher(new ServerConnector(store, null!, () => new Silent()), store, (local, () => local), window);

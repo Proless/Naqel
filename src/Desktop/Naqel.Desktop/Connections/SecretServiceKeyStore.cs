@@ -31,8 +31,6 @@ internal sealed class SecretServiceKeyStore : IKeyStore, IDisposable
         _dataDirectory = dataDirectory;
     }
 
-    public string Where => Localizer.Format("servers.keysInKeyring");
-
     /// <summary>
     /// The keyring, when the session has one that answers; <c>null</c> otherwise, such as without a desktop session.
     /// </summary>

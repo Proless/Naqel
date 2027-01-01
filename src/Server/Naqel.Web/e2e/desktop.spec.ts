@@ -60,6 +60,8 @@ async function fakeApp(page: Page, refuse = false): Promise<void> {
       if (message.call === 'pickFolder') answer({ path: '/home/sam/Downloads', uri: 'file:///home/sam/Downloads/' })
       else if (message.call === 'pickFiles') answer([{ name: 'report.pdf', uri: 'file:///home/sam/report.pdf' }])
       else if (message.call === 'desktopOptions') answer(options())
+      else if (message.call === 'offersSettings') answer(true)
+      else if (message.call === 'useOnlyServers' || message.call === 'showSettings') answer(null)
       else if (message.call === 'setDesktopOption' && refused) answer(null, 'Access to the registry key is denied.')
       else if (message.call === 'setDesktopOption') {
         state[message.option!] = message.value!
@@ -138,6 +140,30 @@ test("this computer's options are switched in Settings", async ({ page }) => {
     { id: expect.any(Number), call: 'setDesktopOption', option: 'startsWithSystem', value: true },
     { id: expect.any(Number), call: 'setDesktopOption', option: 'opensTorrents', value: true },
   ])
+})
+
+test('using only servers is asked about, and then the app restarts', async ({ page }) => {
+  await desktop(page, true)
+  await fakeApp(page)
+  await page.goto('/settings/desktop')
+  const computer = page.getByTestId('desktop')
+  await computer.getByRole('radio', { name: 'Only my servers' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Use only your servers?' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(computer.getByRole('radio', { name: 'This computer and my servers' })).toBeChecked()
+  expect((await sent(page)).map((message) => message.call)).not.toContain('useOnlyServers')
+  await computer.getByRole('radio', { name: 'Only my servers' }).click()
+  await dialog.getByRole('button', { name: 'Restart Naqel' }).click()
+  await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('useOnlyServers')
+})
+
+test("a server's page in the app's window has the app open its own settings, and stays where it is", async ({ page }) => {
+  await fakeApp(page)
+  await page.goto('/settings/language')
+  await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Desktop' }).click()
+  await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('showSettings')
+  await expect(page).toHaveURL(/\/settings\/language$/)
+  expect((await sent(page)).map((message) => message.call)).not.toContain('desktopOptions')
 })
 
 test("links in a server's address, as the desktop app hands them over, fill in New once", async ({ page }) => {
