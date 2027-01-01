@@ -85,6 +85,17 @@ export const galleryTransfers = (now = Date.now()) => [
   transfer('g9', 'Transferring', 'https://archive.example.org/a-very-long-name-for-a-backup-of-the-whole-photo-library-2019-to-2026-part2.zip', 'a-very-long-name-for-a-backup-of-the-whole-photo-library-2019-to-2026-part2.zip', 3e9, 4e9, 30e6),
 ]
 
+/** An ordinary day's transfers, between all kinds of places, for the pictures in the README. */
+export const everydayTransfers = (now = Date.now()) => [
+  withParts(transfer('r1', 'Transferring', 'https://releases.ubuntu.com/24.04.1/ubuntu-24.04.1-desktop-amd64.iso', 'ubuntu-24.04.1-desktop-amd64.iso', 3.9e9, 5.8e9, 24.6e6), 1.45e9, 1.3e9, 7.5e8, 4e8),
+  transfer('r2', 'Transferring', 'location://nas/Photos/2026', 'Photos 2026', 11.2e9, 18.4e9, 31.8e6, { destination: 'location://offsite/Photos/' }),
+  transfer('r3', 'Transferring', 'location://nas/Projects/quarterly-report.zip', 'quarterly-report.zip', 214e6, 336e6, 4.4e6, { destination: 'https://dav.example.net/reports/' }),
+  transfer('r4', 'Queued', 'https://data.example.org/dataset-2026-q3.parquet', 'dataset-2026-q3.parquet', 0, 820e6, 0, { destination: 'location://nas/Data/' }),
+  transfer('r5', 'Queued', 'location://server/backups/database-2026-12-31.tar.gz', 'database-2026-12-31.tar.gz', 0, 2.3e9, 0, { destination: 'location://nas/Backups/', move: true }),
+  transfer('r6', 'Seeding', 'magnet:?xt=urn:btih:abc&dn=field-recordings', 'field-recordings', 1.4e9, 1.4e9, 0, { engine: 'bittorrent', resolver: 'bittorrent', completed: new Date(now - 600_000).toISOString() }),
+  transfer('r7', 'Completed', 'https://media.example.org/conference-talk.mp4', 'conference-talk.mp4', 980e6, 980e6, 0, { completed: new Date(now - 1_500_000).toISOString() }),
+]
+
 /** How fast it all went over the last five minutes, as the server keeps it: from two minutes in, with a drop on the way. */
 export const speeds = (now = Date.now()) =>
   Array.from({ length: 90 }, (_, i) => ({ time: new Date(now - (90 - i) * 2_000).toISOString(), bytesPerSecond: i > 30 && i < 36 ? 6e6 : 24e6 + i * 2.6e5 + (i % 7) * 9e5 }))

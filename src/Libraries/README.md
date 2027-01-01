@@ -26,7 +26,7 @@ The .NET libraries behind [Naqel](https://github.com/Proless/Naqel), a self-host
 
 The packages run on .NET 10 and later. None has dependencies outside Naqel, except `Naqel.Sftp`, which brings SSH.NET, `Naqel.Smb`, which brings SMBLibrary, and `Naqel.Plugins.Testing`, which brings MessageFormat.NET.
 
-The first release is a preview, so install it with `--prerelease`:
+They're on NuGet as previews ([Naqel.Core](https://www.nuget.org/packages/Naqel.Core), [Naqel.Http](https://www.nuget.org/packages/Naqel.Http)), so install them with `--prerelease`:
 
 ```bash
 dotnet add package Naqel.Core --prerelease

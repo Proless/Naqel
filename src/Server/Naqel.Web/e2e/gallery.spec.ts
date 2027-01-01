@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { galleryTransfers, speeds } from './transfers'
+import { everydayTransfers, galleryTransfers, speeds } from './transfers'
 import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
@@ -139,4 +139,21 @@ test('a transfer in every state, on a phone', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'quarterly-report.zip' })).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/details-phone.png` })
+})
+
+// The README's pictures, which are copied to docs/images by hand when the UI changed
+test("the README's pictures", async ({ browser }) => {
+  const page = await browser.newPage({ baseURL: servers.open, viewport: { width: 1200, height: 678 }, deviceScaleFactor: 2 })
+  const transfers = everydayTransfers()
+  await page.route('**/api/v1/transfers', (route) => route.fulfill({ json: transfers }))
+  await page.route('**/api/v1/transfers/speed', (route) => route.fulfill({ json: speeds() }))
+  await page.route('**/api/v1/auth', (route) => route.fulfill({ json: { passwordSet: true, allowed: true, desktop: false } }))
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.goto('/transfers')
+    await expect(page.locator('[data-transfer]')).toHaveCount(transfers.length)
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/readme-${colorScheme}.png` })
+  }
+  await page.close()
 })

@@ -4,21 +4,7 @@ How Naqel's code is written. Tools check what they can: the compiler, the analyz
 
 ## Where code goes
 
-```
- Naqel.Web ─────────── the web UI, in a browser or in the desktop app's window
-     │  REST API and live events
- Naqel.Server ──────── the API            Naqel.Desktop ── the window, the tray, the system
-     │                                         │
- Naqel.Contracts ───── every operation and event the UIs use
-     │
- Naqel.Application ─── the app: its settings, locations and plugins, in one data folder
-     │
- Naqel.Manager ─────── transfers, the queue, engines and the plugin host        Plugins
-     │                                                                             │
- Naqel.Core, Naqel.Http, … ── the libraries, usable without the app ◄──────────────┘
-```
-
-Each layer uses only those below it.
+Naqel is in layers, each using only those below it. [Architecture](architecture.md#the-layers) shows them and says what each does. These rules keep them apart:
 
 - **Behaviour goes below the UIs,** so the desktop app, the server and the API all have it. The web UI only shows it, and an endpoint only translates HTTP.
 - **A site or a service is a plugin.** Nothing outside a plugin knows about one, and a plugin uses only what the contracts, `Naqel.Plugins`, offer, never the app's own parts, which the build checks. If that's too little, the contract grows for every plugin, not for one.

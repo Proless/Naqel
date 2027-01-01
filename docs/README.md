@@ -17,4 +17,6 @@
 |---|---|
 | [Writing a plugin](plugins/writing.md) | From a template to a plugin others can install |
 | [The libraries](../src/Libraries/README.md) | Transfers in a .NET program of your own |
+| [The REST API](server.md#the-rest-api) | Controlling Naqel from scripts and other programs |
+| [Architecture](contributing/architecture.md) | How Naqel is put together, and where to find what |
 | [Contributing](../CONTRIBUTING.md) | Changing Naqel itself |
