@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
+using Naqel.Desktop.Integration;
 using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop;
@@ -224,6 +225,13 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     {
         var page = new NativeWebView { IsVisible = false };
         page.EnvironmentRequested += (_, e) => Configure(e, dataDirectory);
+        page.AdapterCreated += (_, e) =>
+        {
+            if (OperatingSystem.IsWindows() && e.TryGetPlatformHandle() is IWindowsWebView2PlatformHandle webView2)
+            {
+                WebView2Settings.Apply(webView2);
+            }
+        };
         page.NavigationStarted += (_, e) =>
         {
             // Only the pages of what's shown show here; any other goes to the browser
@@ -243,6 +251,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
             IsPageLoaded = e.IsSuccess;
             if (e.IsSuccess)
             {
+                _ = page.InvokeScript(AppPage.Script);
                 PageLoaded?.Invoke(this, EventArgs.Empty);
             }
             if (_panel != null)
@@ -370,8 +379,11 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     // What the page stores, such as its theme, stays in Naqel's data folder, not the web view's own
     private static void Configure(WebViewEnvironmentRequestedEventArgs e, string dataDirectory)
     {
+        // Only for whoever works on Naqel, who asks for them
 #if DEBUG
-        e.EnableDevTools = true;
+        e.EnableDevTools = Environment.GetEnvironmentVariable("NAQEL_DEVTOOLS") == "1";
+#else
+        e.EnableDevTools = false;
 #endif
         var folder = Path.Combine(dataDirectory, "web-view");
         switch (e)
