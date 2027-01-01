@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Naqel.Desktop.Integration;
 using Naqel.Desktop.Localization;
 
@@ -122,6 +123,8 @@ internal sealed class AppSection : UserControl
         }
         _what.Text = onlyServers ? Localizer.Format("use.turnOff", ("count", await _unfinished().ConfigureAwait(true))) : Localizer.Format("use.turnOn");
         _confirm.IsVisible = _picked != _onlyServers;
+        // At the panel's end, it may be out of view
+        Dispatcher.UIThread.Post(_confirm.BringIntoView, DispatcherPriority.Background);
     }
 
     // An option of the system's, which takes effect at once and shows what the system has

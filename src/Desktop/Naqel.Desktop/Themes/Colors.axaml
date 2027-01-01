@@ -44,6 +44,21 @@
             <SolidColorBrush x:Key="ButtonSolidPrimaryBorderBrush" Color="#155F57" />
             <SolidColorBrush x:Key="ButtonSolidPrimaryPointeroverBorderBrush" Color="#104C45" />
             <SolidColorBrush x:Key="ButtonSolidPrimaryPressedBorderBrush" Color="#104C45" />
+            <!-- A choice and an option that are on -->
+            <SolidColorBrush x:Key="RadioButtonCheckIconDefaultBackground" Color="#155F57" />
+            <SolidColorBrush x:Key="CheckBoxCheckedDefaultBackground" Color="#155F57" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconDefaultBorderBrush" Color="#155F57" />
+            <SolidColorBrush x:Key="CheckBoxCheckedDefaultBorderBrush" Color="#155F57" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconPointeroverBackground" Color="#104C45" />
+            <SolidColorBrush x:Key="CheckBoxCheckedPointeroverBackground" Color="#104C45" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconPointeroverBorderBrush" Color="#104C45" />
+            <SolidColorBrush x:Key="CheckBoxCheckedPointeroverBorderBrush" Color="#104C45" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconPressedBackground" Color="#104C45" />
+            <SolidColorBrush x:Key="CheckBoxCheckedPressedBackground" Color="#104C45" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconPressedBorderBrush" Color="#104C45" />
+            <SolidColorBrush x:Key="CheckBoxCheckedPressedBorderBrush" Color="#104C45" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CheckBoxGlyphFill" Color="#FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="SemiColorBackground0" Color="#0F1414" />
@@ -81,6 +96,20 @@
             <SolidColorBrush x:Key="ButtonSolidPrimaryBorderBrush" Color="#46B5A6" />
             <SolidColorBrush x:Key="ButtonSolidPrimaryPointeroverBorderBrush" Color="#5FC6B8" />
             <SolidColorBrush x:Key="ButtonSolidPrimaryPressedBorderBrush" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconDefaultBackground" Color="#46B5A6" />
+            <SolidColorBrush x:Key="CheckBoxCheckedDefaultBackground" Color="#46B5A6" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconDefaultBorderBrush" Color="#46B5A6" />
+            <SolidColorBrush x:Key="CheckBoxCheckedDefaultBorderBrush" Color="#46B5A6" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconPointeroverBackground" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="CheckBoxCheckedPointeroverBackground" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconPointeroverBorderBrush" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="CheckBoxCheckedPointeroverBorderBrush" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconPressedBackground" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="CheckBoxCheckedPressedBackground" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="RadioButtonCheckIconPressedBorderBrush" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="CheckBoxCheckedPressedBorderBrush" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#06201C" />
+            <SolidColorBrush x:Key="CheckBoxGlyphFill" Color="#06201C" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

@@ -1,6 +1,6 @@
 # Installing Naqel
 
-Naqel comes as a **desktop app** for the computer you sit at, and as a **server** for one that's always on, such as a NAS, which you use in a browser. They do the same, and the desktop app can also manage a server.
+Naqel comes as a **desktop app** for the computer you sit at, and as a **server** for one that's always on, such as a NAS, which you use in a browser. They do the same, and the desktop app can also manage a server, or do only that.
 
 There's no stable release yet. The [edge build](https://github.com/Proless/Naqel/releases/tag/edge) is what was finished last and passed every test. It's for trying Naqel out: a newer one may not open the data of an older one.
 
@@ -30,6 +30,15 @@ sudo apt install ./naqel-desktop-linux-x64.deb
 ```
 
 On others, install WebKitGTK 4.1 (`webkit2gtk4.1` on Fedora), unpack `naqel-desktop-linux-x64.tar.gz` and start `Naqel` in it.
+
+## The desktop app's first start
+
+It asks how you want to use Naqel:
+
+- **This computer and my servers:** it transfers on this computer by itself, and can manage servers too.
+- **Only my servers:** it only manages servers, and transfers nothing on this computer.
+
+You can change it later: open *Servers…* in the title bar's menu, and choose under *This app*. Naqel restarts then. Without this computer, its transfers stop and nothing is deleted; they continue once you choose it again.
 
 ## The server on Linux
 

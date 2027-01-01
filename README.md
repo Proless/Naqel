@@ -10,7 +10,7 @@ It comes as a server with a web UI and a REST API, and as a desktop app for Wind
 >
 > - **What it transfers today:** from and to HTTP links, folders, network shares (SMB), SFTP and WebDAV servers; and from torrents, video sites and file hosts. More kinds of storage, transfers that repeat and schedules are planned.
 > - **The libraries** Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own.
-> - **The desktop app** runs on its own on Windows and Linux: transfers, storage locations, plugins from a catalog, accounts and settings, with a tray icon, notifications, starting with the system, and link handling. It can also switch to a Naqel Server and manage it.
+> - **The desktop app** runs on its own on Windows and Linux: transfers, storage locations, plugins from a catalog, accounts and settings, with a tray icon, notifications, starting with the system, and link handling. It can also switch to a Naqel Server and manage it, or be used for that only.
 > - **The server** runs Naqel as a service with a REST API, live events, and an optional password with API keys.
 > - **The web UI** is the UI of both, in light and dark, and in English, Arabic and German: the transfers as they happen and everything done with them, storage locations and their files, plugins, accounts, settings and the server's access.
 

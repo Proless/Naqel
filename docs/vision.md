@@ -15,7 +15,7 @@ It isn't a download manager. A download is one type of transfer, as are an uploa
 - **Your data is safe first.** A file gets its name only once it's whole, an original is deleted only after its copy was checked, and a transfer goes on after a restart.
 - **It's yours.** It runs on your own machines, needs no account and no cloud of ours, and sends nothing anywhere by itself.
 - **Small at its core.** Protocols, sites, services and kinds of storage are plugins, which anyone can write. There's a package with all of Naqel's own for those who want everything at once.
-- **One Naqel everywhere.** The desktop app and the server do the same, with one UI, and everything the UI does, the API does.
+- **One Naqel everywhere.** The desktop app and the server do the same, with one UI, and everything the UI does, the API does. The app can also do without transfers of its own and only manage servers.
 - **The core comes before what's built on it.** It has to be dependable before more is added.
 
 ## Where it's going
