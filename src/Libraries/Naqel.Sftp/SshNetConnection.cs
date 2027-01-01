@@ -253,6 +253,42 @@ internal sealed class SshNetConnection : ISftpConnection
         }
     });
 
+    public Task MoveAsync(string from, string to, CancellationToken cancellationToken) => RunAsync(from, async () =>
+    {
+        // SSH.NET resolves the links in every path it's given, so renaming a link by its path would rename the file it leads to.
+        // An entry of a folder's list is moved as it is, but a long list for each of many files takes long, so it's only asked
+        // for where there's a link
+        if (!await IsLinkAsync(from, cancellationToken).ConfigureAwait(false))
+        {
+            await _client.RenameFileAsync(from, to, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        await foreach (var file in _client.ListDirectoryAsync(FolderOf(from), cancellationToken).ConfigureAwait(false))
+        {
+            if (file.Name == NameOf(from))
+            {
+                await Task.Run(() => file.MoveTo(to), cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+        }
+        throw new SftpPathNotFoundException($"'{from}' not found");
+    });
+
+    // Whether there's a link at a path itself, or nothing: one leads elsewhere than its folder and name say, or nowhere
+    private async Task<bool> IsLinkAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var file = await _client.GetAsync(path, cancellationToken).ConfigureAwait(false);
+            var folder = await _client.GetAsync(FolderOf(path), cancellationToken).ConfigureAwait(false);
+            return file.IsSymbolicLink || file.FullName != folder.FullName.TrimEnd('/') + "/" + NameOf(path);
+        }
+        catch (SftpPathNotFoundException)
+        {
+            return true;
+        }
+    }
+
     public Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken) => RunAsync(from, async () =>
     {
         if (!replace)
@@ -269,6 +305,13 @@ internal sealed class SshNetConnection : ISftpConnection
 
     private static SftpEntry EntryOf(string name, SftpFileAttributes attributes) =>
         new(name, attributes.IsDirectory, attributes.Size, new DateTimeOffset(DateTime.SpecifyKind(attributes.LastWriteTimeUtc, DateTimeKind.Utc)));
+
+    private static string FolderOf(string path) => path.LastIndexOf('/') switch
+    {
+        < 0 => ".",
+        0 => "/",
+        var slash => path.Substring(0, slash)
+    };
 
     private static string NameOf(string path) => path.Substring(path.LastIndexOf('/') + 1);
 

@@ -307,9 +307,15 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
             throw new TransferException($"There's something at '{to}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
         }
         await MakeFoldersAsync(lease.Connection, Parent(to), cancellationToken).ConfigureAwait(false);
-        await lease.Connection.RenameAsync(from.FullPath(item.Path), FullPath(to), replace: false, cancellationToken).ConfigureAwait(false);
-        return ItemOf(to, await lease.Connection.GetAsync(FullPath(to), cancellationToken).ConfigureAwait(false)
-            ?? throw new TransferException($"The server reported moving '{item.Path}' to '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target));
+        await lease.Connection.MoveAsync(from.FullPath(item.Path), FullPath(to), cancellationToken).ConfigureAwait(false);
+        if (await lease.Connection.GetAsync(FullPath(to), cancellationToken).ConfigureAwait(false) is { } moved)
+        {
+            return ItemOf(to, moved);
+        }
+        // A link that says where it leads from its own folder may lead nowhere from another, and is there all the same
+        return await FindOwnAsync(lease.Connection, FullPath(to), cancellationToken).ConfigureAwait(false) != null
+            ? item with { Path = to, Name = NameOf(to) }
+            : throw new TransferException($"The server reported moving '{item.Path}' to '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);
     }
 
     /// <inheritdoc />

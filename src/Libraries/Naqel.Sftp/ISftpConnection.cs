@@ -59,8 +59,14 @@ internal interface ISftpConnection : IDisposable
     Task DeleteFolderAsync(string path, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Renames <paramref name="from"/> to <paramref name="to"/>, which fails when something is there on most servers; with
-    /// <paramref name="replace"/>, over a file that's there, at once, which throws <see cref="NotSupportedException"/> where the server can't (OpenSSH's
+    /// Moves what's at <paramref name="from"/> itself to <paramref name="to"/>, a link rather than what it leads to, which fails
+    /// when something is there on most servers.
+    /// </summary>
+    Task MoveAsync(string from, string to, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Renames <paramref name="from"/>, following links, so only for a file that's Naqel's own, to <paramref name="to"/>, which fails
+    /// when something is there on most servers; with <paramref name="replace"/>, over a file that's there, at once, which throws <see cref="NotSupportedException"/> where the server can't (OpenSSH's
     /// <c>posix-rename</c>).
     /// </summary>
     Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken);

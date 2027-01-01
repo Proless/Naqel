@@ -314,9 +314,14 @@ public sealed class FakeSftpServer
             return true;
         });
 
-        public Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken) => Run(() =>
+        // By its path, SSH.NET renames what a link leads to
+        public Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken) => RenameAsync(from, server.Real(from), to, replace);
+
+        public Task MoveAsync(string from, string to, CancellationToken cancellationToken) => RenameAsync(from, server.Real(from, followLast: false), to, replace: false);
+
+        private Task RenameAsync(string from, string source, string to, bool replace) => Run(() =>
         {
-            var (source, target) = (Full(from), Full(to));
+            var target = server.Real(to);
             if (!server._nodes.ContainsKey(source))
             {
                 throw new TransferException($"'{from}' not found", TransferErrorKind.NotFound);
