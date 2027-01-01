@@ -1,29 +1,33 @@
 using Naqel.Client;
+using Naqel.Contracts;
 using Naqel.Desktop.Connections;
 
 namespace Naqel.Desktop.Host;
 
 /// <summary>
-/// The Naqels the app follows itself: this computer's always, as its downloads go on whatever the window
+/// The Naqels the app follows itself: this computer's always, as its transfers go on whatever the window
 /// shows, and the server the window shows, if any, through a client with its key. The tray acts on the one shown.
 /// </summary>
-/// <param name="local">This computer's</param>
+/// <param name="local">This computer's, or <c>null</c> with only the servers</param>
 /// <param name="clientOf">A client for a server, with its key</param>
 /// <param name="notify">Tells the user, with a title and a message</param>
-internal sealed class FollowedNaqels(DesktopEvents local, Func<ServerConnection, Task<NaqelClient>> clientOf, Action<string, string> notify) : IAsyncDisposable
+internal sealed class FollowedNaqels(DesktopEvents? local, Func<ServerConnection, Task<NaqelClient>> clientOf, Action<string, string> notify) : IAsyncDisposable
 {
     private readonly SemaphoreSlim _changing = new(1, 1);
     private DesktopEvents? _server;
     private string? _serverId;
 
-    /// <summary>This computer's.</summary>
-    public DesktopEvents Local => local;
+    /// <summary>This computer's, if there is one.</summary>
+    public DesktopEvents? Local => local;
 
-    /// <summary>The one the window shows: a server's, or this computer's.</summary>
-    public DesktopEvents Shown => _server ?? local;
+    /// <summary>The one the window shows: a server's, or this computer's, or <c>null</c> without either.</summary>
+    public DesktopEvents? Shown => _server ?? local;
 
     /// <summary>The name of the server shown, or <c>null</c> for this computer.</summary>
     public string? ShownName { get; private set; }
+
+    /// <summary>Told of a server's settings, such as its language, where this computer has none of its own.</summary>
+    public Action<NaqelSettings>? OnServerSettings { get; init; }
 
     /// <summary>How long to wait before trying a lost connection to a server again, the first time.</summary>
     public TimeSpan FirstRetry { get; init; } = TimeSpan.FromSeconds(2);
@@ -50,7 +54,7 @@ internal sealed class FollowedNaqels(DesktopEvents local, Func<ServerConnection,
                 // Where its key can't be read, it isn't followed yet, so the next time tries again
                 var client = await clientOf(shown).ConfigureAwait(false);
                 _serverId = shown.Id;
-                _server = new DesktopEvents(client, notify, shown.Name, client) { FirstRetry = FirstRetry };
+                _server = new DesktopEvents(client, notify, shown.Name, client) { FirstRetry = FirstRetry, OnSettings = OnServerSettings };
                 _server.Start();
             }
         }
@@ -66,7 +70,10 @@ internal sealed class FollowedNaqels(DesktopEvents local, Func<ServerConnection,
         {
             await _server.DisposeAsync().ConfigureAwait(false);
         }
-        await local.DisposeAsync().ConfigureAwait(false);
+        if (local != null)
+        {
+            await local.DisposeAsync().ConfigureAwait(false);
+        }
         _changing.Dispose();
     }
 }

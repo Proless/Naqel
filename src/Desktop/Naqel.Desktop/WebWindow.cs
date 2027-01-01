@@ -8,7 +8,6 @@ using Avalonia.Threading;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Desktop.Localization;
-using Naqel.Server;
 
 namespace Naqel.Desktop;
 
@@ -63,6 +62,12 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         });
     }
 
+    /// <summary>Whether the page of what's shown has loaded, also while the servers are in its place.</summary>
+    public bool IsPageLoaded { get; private set; }
+
+    /// <summary>The page of what's shown has loaded.</summary>
+    public event EventHandler? PageLoaded;
+
     /// <summary>Files and folders were dropped on the window, by their full paths, or links.</summary>
     public event EventHandler<IReadOnlyList<string>>? Dropped;
 
@@ -77,6 +82,25 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
 
     /// <summary>Makes what a server's page may ask of the app, for each time one is shown.</summary>
     public Func<ServerConnection, PageBridge>? ServerBridge { get; set; }
+
+    /// <summary>Makes the app's own settings, shown below the servers.</summary>
+    public Func<Control>? AppSettings { get; set; }
+
+    /// <summary>The question at the first start, while it's asked.</summary>
+    internal FirstStartPanel? FirstStart { get; private set; }
+
+    /// <summary>Asks at the first start whether only servers are used, or this computer's Naqel too.</summary>
+    public async Task<bool> AskOnlyServersAsync()
+    {
+        var chosen = new TaskCompletionSource<bool>();
+        _content.Children.Add(FirstStart = new FirstStartPanel(onlyServers => chosen.TrySetResult(onlyServers)));
+        _starting.IsVisible = false;
+        var onlyServers = await chosen.Task.ConfigureAwait(true);
+        _content.Children.Remove(FirstStart);
+        FirstStart = null;
+        _starting.IsVisible = true;
+        return onlyServers;
+    }
 
     /// <summary>
     /// Which Naqel the window shows; set once the app has its servers, it puts the switcher in the title bar.
@@ -94,7 +118,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     /// <summary>Says why Naqel can't be shown, in place of it.</summary>
     public void ShowProblem(string problem) => ShowMessage(problem, []);
 
-    /// <summary>Says why a server can't be shown, with what can be done: try again, sign in again, or this computer.</summary>
+    /// <summary>Says why a server can't be shown, with what can be done: try again, sign in again, or this computer or the servers.</summary>
     public void ShowProblem(ServerConnection connection, ConnectionException problem)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -104,13 +128,22 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         {
             actions.Insert(0, (Localizer.Format("window.signInAgain"), () => ShowServers(connection)));
         }
-        actions.Add((Localizer.Format("switcher.thisComputer"), () => _ = _switcher?.ShowLocalAsync()));
+        actions.Add(_switcher?.HasLocal == false
+            ? (Localizer.Format("switcher.servers"), () => ShowServers(null))
+            : (Localizer.Format("switcher.thisComputer"), () => _ = _switcher?.ShowLocalAsync()));
         ShowMessage(Localizer.Format("window.cantShow", ("server", connection.Name), ("problem", problem.Message.TrimEnd('.'))), actions);
     }
 
     /// <summary>Says why what was dropped couldn't be sent to the server shown.</summary>
     public void ShowNotSent(string server, string problem) =>
         ShowMessage(Localizer.Format("window.cantSend", ("server", server), ("problem", problem.TrimEnd('.'))), [(Localizer.Format("window.back"), () => _ = _switcher?.ReloadAsync())]);
+
+    /// <summary>Asks before the app ends while files are being saved: whether to go on saving, or to stop.</summary>
+    public void AskStopSaving(Action stop) => ShowMessage(Localizer.Format("window.stillSaving"),
+        [(Localizer.Format("window.keepSaving"), () => _ = _switcher?.ReloadAsync()), (Localizer.Format("window.stopSaving"), stop)]);
+
+    /// <summary>Opens the servers to add one, as there's nothing else to show.</summary>
+    public void ShowNoServer() => ShowServers(null);
 
     /// <summary>Opens the servers in place of the page: to add one, or with one to sign in to again.</summary>
     public void ShowServers(ServerConnection? signInAgain)
@@ -121,7 +154,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         }
         if (_servers == null)
         {
-            _servers = new ServersPanel(_switcher, CloseServers);
+            _servers = new ServersPanel(_switcher, CloseServers, AppSettings);
             _content.Children.Add(_servers);
         }
         _servers.Show(signInAgain);
@@ -137,14 +170,10 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     /// Makes the web view, with the page's messages going to the bridge for it, and its other links going to the browser.
     /// What it shows comes from <see cref="ShowPage"/>.
     /// </summary>
-    /// <param name="server">The app's own API</param>
     /// <param name="dataDirectory">Naqel's data folder, where the web view keeps what the page stores, such as its theme</param>
     /// <param name="openExternally">Opens a link in the user's browser</param>
-    public void Open(DesktopServer server, string dataDirectory, Func<Uri, Task> openExternally)
+    public void Open(string dataDirectory, Func<Uri, Task> openExternally)
     {
-        ArgumentNullException.ThrowIfNull(server);
-        _site = server.Address;
-        _bridge = LocalBridge;
         var page = new NativeWebView { IsVisible = false };
         page.EnvironmentRequested += (_, e) => Configure(e, dataDirectory);
         page.NavigationStarted += (_, e) =>
@@ -163,6 +192,11 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         };
         page.NavigationCompleted += (_, e) =>
         {
+            IsPageLoaded = e.IsSuccess;
+            if (e.IsSuccess)
+            {
+                PageLoaded?.Invoke(this, EventArgs.Empty);
+            }
             if (_servers is { IsVisible: true })
             {
                 return;
@@ -192,17 +226,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
             }
         };
         // The web view's process can end, such as after a crash; it starts again with a new sign-in
-        page.ProcessTerminated += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            if (_switcher != null)
-            {
-                _ = _switcher.ReloadAsync();
-            }
-            else
-            {
-                ShowPage(server.NewSignInAddress(), server.Address, local: true);
-            }
-        });
+        page.ProcessTerminated += (_, _) => Dispatcher.UIThread.Post(() => _ = _switcher?.ReloadAsync());
         _page = page;
         _content.Children.Insert(0, page);
         // A system without a web view, such as Linux without WebKitGTK, can't show the page: the window says what's missing
@@ -222,6 +246,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     public void ShowPage(Uri link, Uri site, bool local)
     {
         ArgumentNullException.ThrowIfNull(link);
+        IsPageLoaded = false;
         _site = site;
         _local = local;
         _bridge = local ? LocalBridge : _switcher?.Current is { } shown ? ServerBridge?.Invoke(shown) : null;

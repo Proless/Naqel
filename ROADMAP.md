@@ -28,7 +28,7 @@ It also needs:
 - **Linked servers:** a Naqel Server as a location of another Naqel. Reading and writing its files over the API is built.
 - **A choice of format, quality or language** that any plugin can offer in the same way, chosen by the user's rules or by asking.
 - **An MCP server** on the API, so an AI assistant can start, watch and explain transfers. An idea so far, not decided.
-- **An Android app** that manages a server.
+- **An Android app** that manages a server, as the desktop app can without transfers of its own.
 - **A browser extension** that hands links to the desktop app or a server.
 - **For the libraries:** packages for dependency injection and logging, splitting a transfer by how fast its parts are, and a builder method for it.
 

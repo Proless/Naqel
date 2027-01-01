@@ -61,9 +61,9 @@ describe('the desktop app the page runs in', () => {
   })
 
   it("answers a server's page too, which never says it's ready", async () => {
-    const messages = fakeApp((message) => ({ result: message.call === 'saveToDevice' ? [null] : null }))
+    const messages = fakeApp((message) => ({ result: message.call === 'saveToDevice' ? { errors: [null], showsTransfers: true } : null }))
     const items = [{ path: 'films/a.mkv', isFolder: false }]
-    expect(await host.saveToDevice('media', items)).toEqual([null])
+    expect(await host.saveToDevice('media', items)).toEqual({ errors: [null], showsTransfers: true })
     await host.showTransfers()
     expect(messages).toMatchObject([{ call: 'saveToDevice', location: 'media', items }, { call: 'showTransfers' }])
   })

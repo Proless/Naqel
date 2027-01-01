@@ -98,3 +98,4 @@ Some files can't go straight to their place: a video is put together first, and 
 - Closing the window keeps Naqel in the tray, where it goes on. Quit it from there.
 - Under *Settings* › *Desktop*, it can start with the system, and open `magnet:` links and torrent files.
 - The switcher in the title bar goes between this computer's Naqel and your servers. Add one with its address and its password; Naqel keeps an API key, not the password.
+- It can also be used with [only your servers](install.md#the-desktop-apps-first-start), without transfers on this computer. Starting with the system and opening `magnet:` links and torrent files are then under *Servers…* › *This app*. A server's files you save on this computer are saved while Naqel runs; what wasn't finished when you quit it has to be saved again.

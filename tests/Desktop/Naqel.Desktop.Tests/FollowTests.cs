@@ -73,16 +73,16 @@ public sealed class FollowTests : IAsyncLifetime
         var (_, connection, switcher) = await ServerWithFilesAsync();
         var local = await NaqelApp.StartAsync(new NaqelAppOptions { DataDirectory = Path.Combine(_servers.Temp, "local"), DefaultPluginSources = [] }, Token);
         await using var followed = new FollowedNaqels(new DesktopEvents(local, Tell, owned: local), each => switcher.ClientAsync(each), Tell);
-        followed.Local.Start();
-        Assert.Same(local, followed.Shown.Naqel);
+        followed.Local!.Start();
+        Assert.Same(local, followed.Shown!.Naqel);
 
         await followed.FollowAsync(connection);
         Assert.Equal("NAS", followed.ShownName);
-        Assert.IsType<NaqelClient>(followed.Shown.Naqel);
+        Assert.IsType<NaqelClient>(followed.Shown!.Naqel);
 
         // A download on the server that finishes is told, by the server's name. Added through the client that follows the
         // server, whose requests wait until it's subscribed, so nothing is missed
-        var client = followed.Shown.Naqel;
+        var client = followed.Shown!.Naqel;
         await client.Transfers.AddAsync(new AddTransferRequest(new Uri("location://in/movie.mkv")) { Destination = new Uri("location://out/") }, Token);
         await UntilAsync(() => Task.FromResult(Told().Any(told => told == ("NAS: Transfer completed", "movie.mkv"))), "the server's download to be told");
 
@@ -92,15 +92,52 @@ public sealed class FollowTests : IAsyncLifetime
             Destination = new Uri("location://out/"),
             Limits = new TransferLimits { MaxBytesPerSecond = 20_000 }
         }, Token);
-        await followed.Shown.PauseAllAsync();
+        await followed.Shown!.PauseAllAsync();
         await UntilAsync(async () => (await client.Transfers.GetAsync(slow.Id, Token)).State == TransferStatus.Paused, "the server's download to pause");
-        await followed.Shown.ResumeAllAsync();
+        await followed.Shown!.ResumeAllAsync();
         await UntilAsync(async () => (await client.Transfers.GetAsync(slow.Id, Token)).State != TransferStatus.Paused, "the server's download to resume");
 
         // Back on this computer, the server isn't followed any more
         await followed.FollowAsync(null);
         Assert.Null(followed.ShownName);
-        Assert.Same(local, followed.Shown.Naqel);
+        Assert.Same(local, followed.Shown!.Naqel);
+    }
+
+    [Fact]
+    public async Task With_only_servers_the_one_shown_is_followed_and_says_the_language()
+    {
+        var (_, connection, switcher) = await ServerWithFilesAsync();
+        await using var client = await switcher.ClientAsync(connection, Token);
+        await client.Settings.SetAsync((await client.Settings.GetAsync(Token)) with { Language = "de" }, Token);
+        var languages = new List<string?>();
+        await using var followed = new FollowedNaqels(local: null, each => switcher.ClientAsync(each), Tell)
+        {
+            OnServerSettings = settings =>
+            {
+                lock (languages)
+                {
+                    languages.Add(settings.Language);
+                }
+            }
+        };
+        Assert.Null(followed.Shown);
+        Assert.Null(followed.Local);
+
+        bool Said(string language)
+        {
+            lock (languages)
+            {
+                return languages.LastOrDefault() == language;
+            }
+        }
+
+        await followed.FollowAsync(connection);
+        await UntilAsync(() => Task.FromResult(Said("de")), "the server's language");
+        await followed.Shown!.Naqel.Settings.SetAsync((await client.Settings.GetAsync(Token)) with { Language = "ar" }, Token);
+        await UntilAsync(() => Task.FromResult(Said("ar")), "the language chosen on the server");
+
+        await followed.FollowAsync(null);
+        Assert.Null(followed.Shown);
     }
 
     [Fact]
@@ -174,6 +211,71 @@ public sealed class FollowTests : IAsyncLifetime
         await Assert.ThrowsAnyAsync<IOException>(() => dropped.LinksAsync([Path.Combine(_servers.Temp, "gone.txt")], nas));
     }
 
+    [Fact]
+    public async Task A_torrent_file_opened_with_the_app_is_sent_to_the_server_shown_once_its_page_is_there()
+    {
+        var (_, nas, _) = await ServerWithFilesAsync();
+        var (switcher, view) = Recording(onlyServers: false);
+        var torrent = Path.Combine(_servers.Temp, "My 100% torrent #1.torrent");
+        await File.WriteAllTextAsync(torrent, "d4:infoe", Token);
+        await using var dropped = new DroppedItems(connection => switcher.ClientAsync(connection, Token));
+        var (loaded, local, problems) = (false, new List<string>(), new List<string>());
+        var handed = new HandedItems(switcher, dropped, () => loaded, links =>
+        {
+            local.AddRange(links);
+            return Task.CompletedTask;
+        }, (server, problem) => problems.Add($"{server}: {problem}"));
+
+        // This computer reads it itself, whether the system gives its path or its link
+        await handed.TakeAsync([torrent, DesktopBridge.FileUri(torrent), "magnet:?xt=urn:btih:abc"]);
+        Assert.Equal(["magnet:?xt=urn:btih:abc", DesktopBridge.FileUri(torrent), DesktopBridge.FileUri(torrent)], local);
+
+        // A server's page has to be signed in to first
+        await switcher.ShowAsync(nas, Token);
+        var pages = view.Pages.Count;
+        await handed.TakeAsync([torrent]);
+        await handed.TakeAsync(["magnet:?xt=urn:btih:abc"]);
+        Assert.Equal(pages, view.Pages.Count);
+        loaded = true;
+        await handed.PageLoadedAsync();
+        Assert.Equal(pages + 1, view.Pages.Count);
+        var links = Uri.UnescapeDataString(view.Pages[^1].Link.Query["?add=".Length..]).Split('\n');
+        Assert.Equal("magnet:?xt=urn:btih:abc", links[0]);
+        Assert.StartsWith("location://device-", links[1], StringComparison.Ordinal);
+        Assert.EndsWith(".torrent", links[1], StringComparison.Ordinal);
+
+        // Once only
+        await handed.PageLoadedAsync();
+        Assert.Equal(pages + 1, view.Pages.Count);
+
+        await handed.TakeAsync([torrent + ".gone.torrent"]);
+        Assert.StartsWith("NAS: ", Assert.Single(problems), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_only_servers_links_wait_until_one_is_added()
+    {
+        var server = _servers.Start(password: null);
+        var (switcher, view) = Recording(onlyServers: true, server);
+        await using var dropped = new DroppedItems(connection => switcher.ClientAsync(connection, Token));
+        var handed = new HandedItems(switcher, dropped, () => view.Pages.Count > 0, _ => throw new InvalidOperationException("There's no such page"), (_, _) => { });
+        await handed.TakeAsync(["magnet:?xt=urn:btih:abc"]);
+        Assert.Empty(view.Pages);
+
+        await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
+        await handed.PageLoadedAsync();
+        Assert.EndsWith("?add=" + Uri.EscapeDataString("magnet:?xt=urn:btih:abc"), view.Pages[^1].Link.AbsoluteUri, StringComparison.Ordinal);
+    }
+
+    // A switcher with the servers kept, whose pages are recorded
+    private (ConnectionSwitcher Switcher, RecordingView View) Recording(bool onlyServers, Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program>? server = null)
+    {
+        var view = new RecordingView();
+        var store = new ConnectionStore(_servers.Desktop);
+        (Uri, Func<Uri>)? local = onlyServers ? null : (new Uri("http://127.0.0.1:5555/"), () => new Uri("http://127.0.0.1:5555/"));
+        return (new ConnectionSwitcher(new ServerConnector(store, new FileKeyStore(_servers.Desktop), (server ?? _servers.First).Server.CreateHandler), store, local, view), view);
+    }
+
     private sealed class NoView : IConnectionView
     {
         public void ShowPage(Uri link, Uri site, bool local)
@@ -181,6 +283,10 @@ public sealed class FollowTests : IAsyncLifetime
         }
 
         public void ShowProblem(ServerConnection connection, ConnectionException problem)
+        {
+        }
+
+        public void ShowNoServer()
         {
         }
     }
@@ -192,6 +298,10 @@ public sealed class FollowTests : IAsyncLifetime
         public void ShowPage(Uri link, Uri site, bool local) => Pages.Add((link, site, local));
 
         public void ShowProblem(ServerConnection connection, ConnectionException problem)
+        {
+        }
+
+        public void ShowNoServer()
         {
         }
     }

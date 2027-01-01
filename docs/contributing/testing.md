@@ -94,6 +94,7 @@ Some things no test here can see. After a change that touches them, try them on 
 |---|---|
 | The desktop app's window | Moving, resizing, maximizing, and closing it to the tray; opening it again; light and dark |
 | The system integration | A notification, starting with the system, opening a `magnet:` link and a `.torrent` file, with Naqel running and not |
+| The desktop app with only servers | The first start's question; no server, one and its removal; saving a server's file and folder; turning this computer on and off under *This app* |
 | The desktop app on a server | Adding a server, switching to it and back, and the server going away and coming back |
 | Transfers | A large download: pause it, quit Naqel, start it again and resume it. It goes on where it stopped |
 | BitTorrent | A Linux distribution's torrent, from its magnet link and from its `.torrent` file |

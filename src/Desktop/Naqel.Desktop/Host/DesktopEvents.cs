@@ -28,7 +28,7 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
     /// <summary>How long to wait before trying a lost connection again, the first time; the tests make it short.</summary>
     public TimeSpan FirstRetry { get; init; } = Retries[0];
 
-    /// <summary>Told of the Naqel's settings when they change, such as the language and light or dark.</summary>
+    /// <summary>Told of the Naqel's settings as it's followed and when they change, such as the language and light or dark.</summary>
     public Action<NaqelSettings>? OnSettings { get; init; }
 
     /// <summary>Starts following Naqel's events, from now on.</summary>
@@ -95,10 +95,12 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
     private async Task FollowAsync()
     {
         var failures = 0;
+        var reading = Task.CompletedTask;
         while (!_stopping.IsCancellationRequested)
         {
             try
             {
+                reading = OnSettings == null ? Task.CompletedTask : ReadSettingsAsync(OnSettings);
                 await foreach (var @event in naqel.SubscribeAsync(_stopping.Token).ConfigureAwait(false))
                 {
                     failures = 0;
@@ -138,6 +140,23 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
             {
                 return;
             }
+            finally
+            {
+                await reading.ConfigureAwait(false);
+            }
+        }
+    }
+
+    // What they are now, beside following, as they may have changed while the connection was lost
+    private async Task ReadSettingsAsync(Action<NaqelSettings> read)
+    {
+        try
+        {
+            read(await naqel.Settings.GetAsync(_stopping.Token).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is NaqelException or OperationCanceledException)
+        {
+            // Following says it, or tries again
         }
     }
 }

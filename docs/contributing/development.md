@@ -76,7 +76,7 @@ dotnet run --project src/Server/Naqel.Server -- --data /srv/naqel-test --urls ht
 dotnet run --project src/Desktop/Naqel.Desktop -- --data ./desktop-data
 ```
 
-It has its own server inside, so nothing else has to run. Closing its window keeps it in the tray; quit it from there. Without `--data` it uses the data of the Naqel you may have installed. Its first start makes your real Downloads folder the place where downloads go.
+It has its own server inside, so nothing else has to run. Closing its window keeps it in the tray; quit it from there. Without `--data` it uses the data of the Naqel you may have installed. Its first start asks whether to use Naqel on this computer or [only servers](../install.md#the-desktop-apps-first-start); with this computer, it makes your real Downloads folder the place where downloads go.
 
 ### The web UI, updated as you type
 

@@ -16,6 +16,9 @@ internal sealed class TestServers : IAsyncDisposable
     /// <summary>The desktop app's data folder, beside the servers'.</summary>
     public string Desktop => Path.Combine(Temp, "desktop");
 
+    /// <summary>The one started first.</summary>
+    public WebApplicationFactory<global::Program> First => _servers[0];
+
     public WebApplicationFactory<global::Program> Start(string? password)
     {
         var data = Path.Combine(Temp, "server-" + _servers.Count);
