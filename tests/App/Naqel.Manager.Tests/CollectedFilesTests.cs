@@ -152,7 +152,8 @@ public sealed class CollectedFilesTests : IAsyncDisposable
         _slow.Sources["2.bin"].Gate = held.Task;
         var transfer = await AddAsync(manager, "slow:folder/");
         await EventuallyAsync(() => _slow.Sources["2.bin"].Reads.Count > 0);
-        Assert.Equal(TransferStatus.Transferring, manager.Find(transfer)!.State);
+        // The manager takes in what the engine reports one after another, so it may still be at the file before
+        await UntilAsync(manager, transfer, TransferStatus.Transferring);
         await manager.PauseAsync(transfer, Token);
         await UntilAsync(manager, transfer, TransferStatus.Paused);
         held.SetResult();
