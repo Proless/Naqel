@@ -384,6 +384,32 @@ public sealed class StorageTests
 
     [Theory]
     [MemberData(nameof(Storages))]
+    public async Task What_a_link_leads_to_stays_where_it_is_when_the_link_is_moved(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var storage = under.Storage;
+        var moves = Assert.IsAssignableFrom<IStorageMove>(storage);
+        under.Put("kept/photo.jpg", [1, 2, 3]);
+        Assert.SkipUnless(under.Link("folder", "kept"), "It has no links, or doesn't tell of them");
+        under.Link("file", "kept/photo.jpg");
+
+        await moves.MoveAsync(await ItemAsync(storage, "folder"), "folder2", Token);
+        await moves.MoveAsync(await ItemAsync(storage, "file"), "file2", Token);
+
+        Assert.Null(await storage.GetAsync("folder", Token));
+        Assert.Null(await storage.GetAsync("file", Token));
+        Assert.Equal([1, 2, 3], under.Files()["kept/photo.jpg"]);
+        Assert.True((await ItemAsync(storage, "folder2")).IsFolder);
+        // What's behind a link moves as anything else, which the SMB server of the tests doesn't find there
+        if (kind != StorageKind.Smb)
+        {
+            await moves.MoveAsync(await ItemAsync(storage, "folder2/photo.jpg"), "folder2/photo2.jpg", Token);
+            Assert.Equal(3, (await ItemAsync(storage, "kept/photo2.jpg")).Size);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
     public async Task What_a_link_leads_to_stays_when_the_link_or_the_folder_its_in_is_deleted(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);

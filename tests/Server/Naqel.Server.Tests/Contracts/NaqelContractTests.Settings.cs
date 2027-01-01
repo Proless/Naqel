@@ -126,6 +126,46 @@ public sealed partial class NaqelContractTests
         Assert.True(File.Exists(Path.Combine(Data, "naqel.db")));
     }
 
+    [Fact]
+    public async Task A_password_in_a_link_of_the_settings_is_kept_encrypted()
+    {
+        var naqel = await StartAsync();
+        var settings = (await naqel.Settings.GetAsync(Token)) with
+        {
+            DefaultDestination = new Uri("https://me:default-secret@files.test/in/"),
+            Rules = [new DestinationRule(new Uri("https://me:rule-secret@files.test/films/")) { Sites = ["films.test"] }],
+            PluginSources = [new PluginSource("Mine", "https://me:feed-secret@feed.test/v3/index.json")]
+        };
+        await naqel.Settings.SetAsync(settings, Token);
+
+        Assert.DoesNotContain(await KeptSettingsAsync(), value => value.Contains("secret", StringComparison.Ordinal));
+        await StopAsync(naqel);
+        naqel = await StartAsync();
+        var back = await naqel.Settings.GetAsync(Token);
+        Assert.Equal(settings.DefaultDestination.OriginalString, back.DefaultDestination?.OriginalString);
+        Assert.Equal(settings.Rules[0].Destination.OriginalString, Assert.Single(back.Rules).Destination.OriginalString);
+        Assert.Equal(settings.PluginSources, back.PluginSources);
+
+        // Without one it's kept as the others are, which don't need the keys
+        await naqel.Settings.SetAsync(back with { DefaultDestination = new Uri("https://files.test/in/") }, Token);
+        Assert.Contains("https://files.test/in/", await KeptSettingsAsync());
+    }
+
+    private async Task<List<string>> KeptSettingsAsync()
+    {
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(Data, "naqel.db")};Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Value FROM Settings WHERE Scope = 'naqel'";
+        await using var reader = await command.ExecuteReaderAsync(Token);
+        var values = new List<string>();
+        while (await reader.ReadAsync(Token))
+        {
+            values.Add(reader.GetString(0));
+        }
+        return values;
+    }
+
     // The database refuses a setting of this key, as when its disk is full halfway
     private async Task RefuseAsync(string key)
     {
