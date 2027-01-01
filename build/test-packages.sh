@@ -66,7 +66,9 @@ apt-get install -y -qq --no-install-recommends xvfb xauth dbus desktop-file-util
 desktop-file-validate /usr/share/applications/naqel.desktop
 useradd --create-home someone
 mkdir /tmp/unpacked && tar -xf /packages/naqel-desktop-linux-x64.tar.gz -C /tmp/unpacked
+# The first start asks how Naqel is used, which is answered here beforehand
 starts() {
+    su someone -c "mkdir /home/someone/$2 && echo '{\"onlyServers\":false}' > /home/someone/$2/desktop.json"
     su someone -c "timeout 60 xvfb-run -a dbus-run-session -- $1 --data /home/someone/$2" >/tmp/run.log 2>&1 &
     for _ in $(seq 1 45); do
         # The window's page has asked for its first data once the web view runs
@@ -81,7 +83,25 @@ starts() {
     echo "FAILED: $1 didn't show its window" >&2; tail -30 /tmp/run.log >&2; ps aux >&2
     exit 1
 }
+starts_with_only_servers() {
+    su someone -c "mkdir /home/someone/servers && echo '{\"onlyServers\":true}' > /home/someone/servers/desktop.json"
+    su someone -c "timeout 60 xvfb-run -a dbus-run-session -- /usr/bin/naqel --data /home/someone/servers" >/tmp/run.log 2>&1 &
+    for _ in $(seq 1 45); do
+        [ ! -e /home/someone/servers/naqel-icon.png ] || break
+        sleep 1
+    done
+    sleep 5
+    if [ -e /home/someone/servers/naqel-icon.png ] && pgrep -u someone -f 'naqel.*servers' >/dev/null && [ ! -e /home/someone/servers/naqel.db ] && [ ! -e /home/someone/servers/plugins ]; then
+        echo "/usr/bin/naqel starts with only servers"
+        pkill -u someone -f Naqel || true
+        wait || true
+        return 0
+    fi
+    echo "FAILED: it didn't start with only servers, or started this computer's Naqel: $(ls /home/someone/servers)" >&2; tail -30 /tmp/run.log >&2; ps aux >&2
+    exit 1
+}
 starts /usr/bin/naqel deb
+starts_with_only_servers
 starts /tmp/unpacked/naqel-desktop-linux-x64/Naqel tar
 apt-get install -y -qq --no-install-recommends --reinstall --allow-downgrades /packages/naqel-desktop-linux-x64-full.deb >/tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
 starts /usr/bin/naqel full

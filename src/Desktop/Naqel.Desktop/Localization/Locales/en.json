@@ -37,6 +37,20 @@
     "addServer": "Add a server…",
     "servers": "Servers…"
   },
+  "use": {
+    "title": "How do you want to use Naqel?",
+    "later": "You can change this later under Servers.",
+    "both": "This computer and my servers",
+    "bothAbout": "Naqel transfers on this computer, and can also manage your Naqel Servers.",
+    "onlyServers": "Only my servers",
+    "onlyServersAbout": "Naqel only manages your Naqel Servers. Nothing is transferred on this computer.",
+    "app": "This app",
+    "turnOff": "Naqel restarts. This computer's transfers stop, and continue when you choose it again. Nothing is deleted. Unfinished transfers: {count}",
+    "turnOn": "Naqel restarts and also transfers on this computer. Earlier transfers continue.",
+    "restart": "Restart Naqel",
+    "startWithSystem": "Start with the system",
+    "openTorrents": "Open magnet links and torrent files with Naqel"
+  },
   "servers": {
     "back": "Back",
     "name": "Name",

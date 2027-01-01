@@ -24,12 +24,16 @@ function Test-Plugins([string] $Data) {
     if ($installed -ne $expected) { throw "$installed of $expected plugins are installed" }
 }
 
-function Test-App([string] $Program, [string] $Data) {
+# The first start asks how Naqel is used, which is answered here beforehand
+function Test-App([string] $Program, [string] $Data, [switch] $OnlyServers) {
+    New-Item -ItemType Directory $Data | Out-Null
+    @{ onlyServers = [bool] $OnlyServers } | ConvertTo-Json | Set-Content (Join-Path $Data "desktop.json")
     $process = Start-Process $Program -ArgumentList "--data", "`"$Data`"" -PassThru
-    Wait-Until { Test-Path (Join-Path $Data "naqel.db") } "$Program didn't start"
+    Wait-Until { Test-Path (Join-Path $Data $(if ($OnlyServers) { "naqel-icon.png" } else { "naqel.db" })) } "$Program didn't start"
     Start-Sleep 5
     if ($process.HasExited) { throw "$Program ended by itself with $($process.ExitCode)" }
-    Write-Host "$Program starts"
+    if ($OnlyServers -and ((Test-Path (Join-Path $Data "naqel.db")) -or (Test-Path (Join-Path $Data "plugins")))) { throw "With only servers, $Program started this computer's Naqel" }
+    Write-Host "$Program starts$(if ($OnlyServers) { ' with only servers' })"
     $process
 }
 
@@ -48,6 +52,7 @@ try {
 
     Expand-Archive (Join-Path $Folder "naqel-desktop-windows-x64.zip") $work
     Stop-Process (Test-App "$work\naqel-desktop-windows-x64\Naqel.exe" "$work\portable").Id
+    Stop-Process (Test-App "$work\naqel-desktop-windows-x64\Naqel.exe" "$work\servers" -OnlyServers).Id
 
     Expand-Archive (Join-Path $Folder "naqel-server-windows-x64.zip") $work
     $env:ASPNETCORE_URLS = "http://127.0.0.1:18080"

@@ -8,7 +8,7 @@ namespace Naqel.Desktop.Connections;
 
 /// <summary>
 /// The servers, in the window in place of the page while it's open (a native page can't be drawn over): adding one,
-/// signing in to one again with its password, renaming and forgetting them. Its own, not the web UI's, so
+/// signing in to one again with its password, renaming and forgetting them, and the app's own settings below. Its own, not the web UI's, so
 /// no server's page has a say in it.
 /// </summary>
 internal sealed class ServersPanel : UserControl
@@ -29,13 +29,17 @@ internal sealed class ServersPanel : UserControl
     private readonly TextBlock _yours = new() { FontWeight = FontWeight.SemiBold };
     private readonly StackPanel _addressFields;
     private readonly StackPanel _servers;
+    private readonly ContentControl _app = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly Func<Control>? _appSettings;
     private ServerConnection? _signingIn;
 
     /// <param name="switcher">Which Naqel is shown, and the servers</param>
     /// <param name="close">Goes back to the page</param>
-    public ServersPanel(ConnectionSwitcher switcher, Action close)
+    /// <param name="appSettings">Makes the app's own settings, anew each time the panel opens</param>
+    public ServersPanel(ConnectionSwitcher switcher, Action close, Func<Control>? appSettings = null)
     {
         _switcher = switcher;
+        _appSettings = appSettings;
         // Semi's colours, so they follow light and dark
         _problem.Bind(TextBlock.ForegroundProperty, _problem.GetResourceObservable("SemiColorDanger"));
         // The panel's one action, filled with the accent
@@ -75,7 +79,8 @@ internal sealed class ServersPanel : UserControl
                             _submit
                         }
                     },
-                    _servers
+                    _servers,
+                    _app
                 }
             }
         };
@@ -116,6 +121,8 @@ internal sealed class ServersPanel : UserControl
         }
         _addressFields.IsVisible = signInAgain == null;
         _servers.IsVisible = signInAgain == null;
+        _app.IsVisible = signInAgain == null;
+        _app.Content = _appSettings?.Invoke();
         // There's nothing to go back to until there's a server, with only those
         _back.IsVisible = _switcher.HasLocal || _switcher.Servers.Count > 0;
         FillList();

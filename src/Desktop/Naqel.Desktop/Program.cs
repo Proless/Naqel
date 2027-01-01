@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Naqel.Application;
@@ -19,14 +20,29 @@ internal static class Program
     public static int Main(string[] args)
     {
         var command = CommandLine.Parse(args);
-        using var instance = SingleInstance.TryStart(command.DataDirectory);
+        var instance = SingleInstance.TryStart(command.DataDirectory);
         if (instance == null && SingleInstance.HandOverAsync(command.DataDirectory, command.Links, TimeSpan.FromSeconds(5)).GetAwaiter().GetResult())
         {
             return 0;
         }
         NaqelApp.SurvivePluginCrashes();
         App.Startup = new AppStartup(command, instance);
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+        int ended;
+        try
+        {
+            ended = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+        }
+        finally
+        {
+            // The next start needs the data folder
+            instance?.Dispose();
+        }
+        if (App.Restarts)
+        {
+            var launch = Launch.Current(command.DataArguments);
+            Process.Start(new ProcessStartInfo(launch.Program, launch.Arguments))?.Dispose();
+        }
+        return ended;
     }
 
     // Also what the designer and the tests use

@@ -10,6 +10,7 @@ using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Desktop.Integration;
 using Naqel.Desktop.Localization;
+using Naqel.Plugins;
 
 namespace Naqel.Desktop;
 
@@ -39,6 +40,9 @@ internal sealed partial class App : Avalonia.Application
     /// <summary>What <see cref="Program"/> started the app with; the tests leave it unset.</summary>
     public static AppStartup? Startup { get; set; }
 
+    /// <summary>Whether the app starts again once it has ended.</summary>
+    public static bool Restarts { get; private set; }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -47,6 +51,8 @@ internal sealed partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && Startup is { } startup)
         {
             _desktop = desktop;
+            // The system's, until a Naqel says otherwise
+            Localizer.SetLanguage(null);
             _window = new WebWindow();
             _window.Closing += (_, e) =>
             {
@@ -83,16 +89,16 @@ internal sealed partial class App : Avalonia.Application
             var connectorReady = new TaskCompletionSource<ServerConnector>(TaskCreationOptions.RunContinuationsAsynchronously);
             var serverFiles = _serverFiles = new ServerFiles(connectorReady.Task);
             var use = new AppUse(command.DataDirectory);
-            var onlyServers = use.OnlyServers == true;
+            if (use.OnlyServers is not { } onlyServers)
+            {
+                onlyServers = await _window!.AskOnlyServersAsync().ConfigureAwait(true);
+                use.Choose(onlyServers);
+            }
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
             var thisComputer = _thisComputer = onlyServers ? null : await Task.Run(() => ThisComputer.StartAsync(command.DataDirectory, serverFiles, Path.Combine(AppContext.BaseDirectory, "wwwroot"))).ConfigureAwait(true);
             if (thisComputer != null)
             {
                 Use(await thisComputer.Naqel.Settings.GetAsync().ConfigureAwait(true));
-            }
-            else
-            {
-                Localizer.SetLanguage(null);
             }
             void Follow(NaqelSettings settings) => Dispatcher.UIThread.Post(() => Use(settings));
             var notifier = SystemNotifier.Create(SaveIcon(command.DataDirectory));
@@ -123,6 +129,7 @@ internal sealed partial class App : Avalonia.Application
             _window.ServerBridge = transfers == null ? null : shown => new ServerPageBridge(shown, services.PickFolderAsync, transfers, switcher.ShowLocalAsync, _window.RunScriptAsync);
             _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), NotifyUnless(IsLookedAt)) { OnServerSettings = thisComputer == null ? Follow : null };
             switcher.Changed += (_, _) => _ = FollowShownAsync(switcher);
+            _window.AppSettings = () => new AppSection(use, onlyServers, integration, () => UnfinishedAsync(transfers), RestartAsync);
             _window.Switcher = switcher;
             _dropped = new DroppedItems(connection => switcher.ClientAsync(connection));
             _window.Dropped += (_, items) => _ = TakeDroppedAsync(_dropped, items, switcher.Current);
@@ -272,6 +279,16 @@ internal sealed partial class App : Avalonia.Application
             _window.WindowState = WindowState.Normal;
         }
         _window.Activate();
+    }
+
+    // How many of this computer's transfers would stop
+    private static async Task<int> UnfinishedAsync(ITransferOperations? transfers) =>
+        transfers == null ? 0 : (await transfers.ListAsync().ConfigureAwait(true)).Count(transfer => transfer.State is not (TransferStatus.Completed or TransferStatus.Failed));
+
+    private Task RestartAsync()
+    {
+        Restarts = true;
+        return QuitAsync();
     }
 
     // Stops Naqel before the app ends, so the transfers keep where they are for the next start; it ends also when that fails

@@ -37,6 +37,20 @@
     "addServer": "Server hinzufügen…",
     "servers": "Server…"
   },
+  "use": {
+    "title": "Wie möchten Sie Naqel verwenden?",
+    "later": "Sie können dies später unter „Server“ ändern.",
+    "both": "Dieser Computer und meine Server",
+    "bothAbout": "Naqel überträgt auf diesem Computer und kann auch Ihre Naqel-Server verwalten.",
+    "onlyServers": "Nur meine Server",
+    "onlyServersAbout": "Naqel verwaltet nur Ihre Naqel-Server. Auf diesem Computer wird nichts übertragen.",
+    "app": "Diese App",
+    "turnOff": "Naqel wird neu gestartet. Die Übertragungen dieses Computers halten an und laufen weiter, sobald Sie ihn wieder auswählen. Es wird nichts gelöscht. Unfertige Übertragungen: {count}",
+    "turnOn": "Naqel wird neu gestartet und überträgt auch auf diesem Computer. Frühere Übertragungen laufen weiter.",
+    "restart": "Naqel neu starten",
+    "startWithSystem": "Mit dem System starten",
+    "openTorrents": "Magnet-Links und Torrent-Dateien mit Naqel öffnen"
+  },
   "servers": {
     "back": "Zurück",
     "name": "Name",

@@ -77,6 +77,25 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     /// <summary>Makes what a server's page may ask of the app, for each time one is shown.</summary>
     public Func<ServerConnection, PageBridge>? ServerBridge { get; set; }
 
+    /// <summary>Makes the app's own settings, shown below the servers.</summary>
+    public Func<Control>? AppSettings { get; set; }
+
+    /// <summary>The question at the first start, while it's asked.</summary>
+    internal FirstStartPanel? FirstStart { get; private set; }
+
+    /// <summary>Asks at the first start whether only servers are used, or this computer's Naqel too.</summary>
+    public async Task<bool> AskOnlyServersAsync()
+    {
+        var chosen = new TaskCompletionSource<bool>();
+        _content.Children.Add(FirstStart = new FirstStartPanel(onlyServers => chosen.TrySetResult(onlyServers)));
+        _starting.IsVisible = false;
+        var onlyServers = await chosen.Task.ConfigureAwait(true);
+        _content.Children.Remove(FirstStart);
+        FirstStart = null;
+        _starting.IsVisible = true;
+        return onlyServers;
+    }
+
     /// <summary>
     /// Which Naqel the window shows; set once the app has its servers, it puts the switcher in the title bar.
     /// </summary>
@@ -125,7 +144,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         }
         if (_servers == null)
         {
-            _servers = new ServersPanel(_switcher, CloseServers);
+            _servers = new ServersPanel(_switcher, CloseServers, AppSettings);
             _content.Children.Add(_servers);
         }
         _servers.Show(signInAgain);
