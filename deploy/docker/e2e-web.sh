@@ -92,6 +92,7 @@ docker run --rm --network "$run" --ipc=host \
     -e NAQEL_WORKERS="$workers" -e NAQEL_OPEN="http://$run-open-{worker}:8080" -e NAQEL_ACTIONS="http://$run-actions-{worker}:8080" \
     -e NAQEL_PROTECTED="http://$run-protected:8080" -e NAQEL_FRESH="http://$run-fresh:8080" -e NAQEL_PLUGINS="http://$run-plugins:8080" -e NAQEL_NEW="http://$run-new:8080" -e NAQEL_PASSWORD=e2e-password \
     -e NAQEL_SFTP="$run-sftp" -e NAQEL_SFTP_KEY="$sftp_key" -e NAQEL_SFTP_HOST_KEY="$sftp_host_key" -e NAQEL_SMB="$run-smb" -e NAQEL_WEBDAV="http://$run-webdav" \
+    -e NAQEL_APP_PAGE=/AppPage.cs -v "$repo/src/Desktop/Naqel.Desktop/Host/AppPage.cs:/AppPage.cs:ro" \
     -e NAQEL_OWN_PLUGIN=/own-plugin -v "$files/own-plugin:/own-plugin:ro" -e NAQEL_RESULTS=/results -v "$web:/web:ro" -v "$results:/results" "$playwright" \
     bash -c 'mkdir -p /e2e/src/lib && cd /e2e && cp -r /web/e2e /web/playwright.config.ts . && cp /web/src/lib/about.ts src/lib/ \
         && npm install --no-audit --no-fund --no-update-notifier --loglevel=error '"$packages"' && npx playwright test "$@"' bash "$@" || status=$?
