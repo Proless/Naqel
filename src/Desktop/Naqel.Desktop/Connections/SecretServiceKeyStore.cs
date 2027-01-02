@@ -192,9 +192,9 @@ internal sealed class SecretServiceKeyStore : IKeyStore, IDisposable
                 {
                     completed.TrySetResult(notification.Value);
                 }
-                else if (notification.Exception is { } exception)
+                else if (notification.IsCompletion)
                 {
-                    completed.TrySetException(exception);
+                    completed.TrySetException(notification.CompletionReason);
                 }
             }, ObserverFlags.None, emitOnCapturedContext: false, state: null).ConfigureAwait(false);
         await CallAsync<bool>(prompt, PromptInterface, "Prompt", "s", (ref MessageWriter writer) => writer.WriteString(""),
