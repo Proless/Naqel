@@ -32,7 +32,7 @@ jobs:
       packages: ${{ steps.slow.outputs.packages }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Every commit and tag, to compare with the last release
           fetch-depth: 0
@@ -75,9 +75,9 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -93,7 +93,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: git diff --exit-code -- src/Server/Naqel.Web/openapi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: matrix.os == 'ubuntu-latest'
         with:
           node-version-file: src/Server/Naqel.Web/.nvmrc
@@ -135,7 +135,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: build/test-plugin-template.sh artifacts Release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.os == 'ubuntu-latest'
         with:
           name: nuget
@@ -146,9 +146,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -167,7 +167,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Test the storages on OpenSSH, Samba, Apache and rclone
         run: build/test-storage-servers.sh
@@ -184,13 +184,13 @@ jobs:
       SUFFIX: ${{ needs.version.outputs.suffix }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: src/Server/Naqel.Web/.nvmrc
           cache: npm
@@ -232,7 +232,7 @@ jobs:
         shell: pwsh
         run: build/Test-Packages.ps1
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.os }}
           path: artifacts/naqel-*
@@ -245,9 +245,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -270,14 +270,14 @@ jobs:
         run: deploy/docker/e2e-web.sh naqel:ci
 
       # In a pull request, as nothing is published from there: publish-image builds both platforms itself
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
         if: github.event_name == 'pull_request'
 
       - name: Build it for both platforms
         if: github.event_name == 'pull_request'
         run: docker buildx build -f deploy/docker/Dockerfile --platform linux/amd64,linux/arm64 --output type=cacheonly .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: web-ui-test-results
@@ -298,23 +298,23 @@ jobs:
       group: publish-image-${{ github.ref }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # A run that took longer than a later push's must not replace what that published
       - name: See whether main has moved on
         id: newest
         run: echo "newest=$([ "$GITHUB_REF_TYPE" = tag ] || [ "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository_owner }}/naqel
           flavor: latest=false
@@ -328,7 +328,7 @@ jobs:
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
 
       # The SDK builds on the runner's platform for each image's, so neither needs emulation
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         if: steps.newest.outputs.newest == 'true'
         with:
           context: .
@@ -339,7 +339,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         if: steps.newest.outputs.newest == 'true'
         with:
           global-json-file: global.json
@@ -349,7 +349,7 @@ jobs:
         run: dotnet pack plugins/Plugins.slnx --configuration Release --output artifacts/plugins "-p:VersionSuffix=${{ needs.version.outputs.suffix }}"
 
       - id: full
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository_owner }}/naqel
           flavor: latest=false
@@ -363,7 +363,7 @@ jobs:
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
 
       # The same image with one more layer, so nearly all of it is there already
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         if: steps.newest.outputs.newest == 'true'
         with:
           context: .
@@ -390,12 +390,12 @@ jobs:
       id-token: write
 
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: nuget
           path: release
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -430,7 +430,7 @@ jobs:
       SUFFIX: ${{ needs.version.outputs.suffix }}
 
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: packages-*
           merge-multiple: true

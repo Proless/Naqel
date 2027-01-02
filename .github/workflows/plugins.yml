@@ -42,7 +42,7 @@ jobs:
       last: ${{ steps.which.outputs.last }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Every tag, to compare with the plugin's last release
           fetch-depth: 0
@@ -79,9 +79,9 @@ jobs:
         shell: bash
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -101,7 +101,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: dotnet pack "$PACK" --configuration Release --no-build --output artifacts "-p:VersionSuffix=$SUFFIX"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.os == 'ubuntu-latest'
         with:
           name: plugins
@@ -127,16 +127,16 @@ jobs:
       LISTED: ${{ vars.PUBLISH_NUGET == 'true' && 'yes' || '' }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugins
           path: release
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
