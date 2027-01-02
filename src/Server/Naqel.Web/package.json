@@ -22,7 +22,7 @@
     "@microsoft/signalr": "^11.0.0",
     "@nuxt/ui": "^4.13.1",
     "@vueuse/core": "^15.1.0",
-    "intl-messageformat": "^12.2.1",
+    "intl-messageformat": "^13.1.0",
     "openapi-fetch": "^0.17.0",
     "pinia": "^4.1.0",
     "reka-ui": "^2.12.0",
