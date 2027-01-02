@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultLimit, mostInWorkFolder, transferErrors, transferFields, same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withTransfers, withWorkFolder, workFolderFields, type NaqelSettings, type WorkFolderInfo } from './server-settings'
+import { defaultLimit, mostInWorkFolder, transferErrors, transferFields, same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withoutPassword, withTransfers, withWorkFolder, workFolderFields, type NaqelSettings, type WorkFolderInfo } from './server-settings'
 
 const settings: NaqelSettings = {
   maxActiveTransfers: 3,
@@ -77,6 +77,12 @@ describe("Naqel's settings", () => {
     expect(sourceNameFor(' /srv/naqel/packages/ ')).toBe('packages')
     expect(sourceNameFor('C:\\Plugins\\feed')).toBe('feed')
     expect(sourceNameFor('  ')).toBe('')
+  })
+
+  it('has no password in an address once it is saved', () => {
+    expect(withoutPassword('https://me:secret@feed.test/v3/index.json')).toBe('https://feed.test/v3/index.json')
+    expect(withoutPassword('https://feed.test/v3')).toBe('https://feed.test/v3')
+    expect(withoutPassword('/srv/me@home/packages')).toBe('/srv/me@home/packages')
   })
 
   it('need a name and an address for each plugin source, and no address twice', () => {

@@ -4027,7 +4027,7 @@
               "null",
               "string"
             ],
-            "description": "Where transfers save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or\n`null`.",
+            "description": "Where transfers save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or\n`null`. A user name and password in a link here, in a rule or in a plugin source is kept but not given out: the link\ncomes without, and keeps them when it's set as it came.",
             "format": "uri"
           },
           "rules": {

@@ -1887,7 +1887,8 @@ export interface components {
             /**
              * Format: uri
              * @description Where transfers save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or
-             *     `null`.
+             *     `null`. A user name and password in a link here, in a rule or in a plugin source is kept but not given out: the link
+             *     comes without, and keeps them when it's set as it came.
              */
             defaultDestination?: null | string;
             /**

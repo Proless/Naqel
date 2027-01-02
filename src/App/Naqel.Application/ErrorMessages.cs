@@ -137,7 +137,7 @@ internal static partial class ErrorMessages
     {
         var values = arguments.ToDictionary(
             argument => argument.Name,
-            argument => Convert.ToString(argument.Value, CultureInfo.InvariantCulture) ?? "",
+            argument => Convert.ToString(argument.Value is Uri link ? LinkPasswords.Without(link) : argument.Value, CultureInfo.InvariantCulture) ?? "",
             StringComparer.Ordinal);
         return new NaqelException(code, Format(Templates[key], values), inner) { Key = key, Arguments = values };
     }

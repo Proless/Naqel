@@ -74,7 +74,8 @@ public sealed record NaqelSettings
 
     /// <summary>
     /// Where transfers save to when they're added without a destination and none of the <see cref="Rules"/> is for them, or
-    /// <c>null</c>.
+    /// <c>null</c>. A user name and password in a link here, in a rule or in a plugin source is kept but not given out: the link
+    /// comes without, and keeps them when it's set as it came.
     /// </summary>
     public Uri? DefaultDestination { get; init; }
 

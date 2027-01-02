@@ -183,9 +183,13 @@ public sealed class PluginCatalog
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"{source} didn't answer within {Patience.TotalSeconds:0} seconds");
+            throw new TimeoutException($"{LinkPasswords.Without(source)} didn't answer within {Patience.TotalSeconds:0} seconds");
         }
     }
+
+    // Why a source failed, without the password in its address, which NuGet writes out
+    private static Exception WithoutPassword(Exception problem, string source) =>
+        Uri.TryCreate(source, UriKind.Absolute, out var address) && LinkPasswords.HideIn(problem.Message, address) is var message && message != problem.Message ? new FatalProtocolException(message) : problem;
 
     /// <summary>
     /// The plugins the sources offer that match <paramref name="query"/>, newest version each, the first source's when
@@ -204,14 +208,14 @@ public sealed class PluginCatalog
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
             {
-                return (Source: source, Found: [], Problem: ex);
+                return (Source: source, Found: [], Problem: WithoutPassword(ex, source));
             }
         });
         var results = await Task.WhenAll(searches).ConfigureAwait(false);
         ThrowIfAllFailed([.. results.Select(result => result.Problem).OfType<Exception>()]);
         return new CatalogSearch(
             [.. results.SelectMany(result => result.Found).DistinctBy(entry => entry.Id, StringComparer.OrdinalIgnoreCase)],
-            [.. results.Where(result => result.Problem != null).Select(result => result.Source)]);
+            [.. results.Where(result => result.Problem != null).Select(result => LinkPasswords.Without(result.Source))]);
     }
 
     private async Task<List<CatalogEntry>> SearchAsync(string source, string query, CancellationToken cancellationToken)
@@ -293,7 +297,7 @@ public sealed class PluginCatalog
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
             {
-                problems.Add(ex);
+                problems.Add(WithoutPassword(ex, source));
             }
         }
         ThrowIfAllFailed(problems);
@@ -361,7 +365,7 @@ public sealed class PluginCatalog
 
     private CatalogEntry EntryOf(IPackageSearchMetadata package, string source, PackageOwner owner) =>
         new(package.Identity.Id, package.Identity.Version.ToNormalizedString(), package.Title is { Length: > 0 } title ? title : package.Identity.Id,
-            package.Description, package.Authors, CategoryOf(package.Tags), source, Fits(package))
+            package.Description, package.Authors, CategoryOf(package.Tags), LinkPasswords.Without(source), Fits(package))
         {
             Uses = UsesOf(package.Tags),
             Owners = owner.Accounts,
@@ -783,7 +787,7 @@ public sealed class PluginCatalog
     {
         var wanted = version == null ? null : NuGetVersion.Parse(version);
         var installed = from == null ? OriginOf(id) : null;
-        List<string> sources = from == null ? [.. Sources] : [.. Sources.Where(source => source == from)];
+        List<string> sources = from == null ? [.. Sources] : [.. Sources.Where(source => source == from || LinkPasswords.Without(source) == from)];
         Exception? problem = null;
         // Without a version, one for this Naqel is looked for everywhere before any other, which then says why it can't be used
         bool[] fitting = wanted == null ? [true, false] : [false];
@@ -810,7 +814,7 @@ public sealed class PluginCatalog
                 catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
                 {
-                    problem ??= ex;
+                    problem ??= WithoutPassword(ex, source);
                 }
             }
         }

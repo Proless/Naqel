@@ -122,6 +122,16 @@ export function sourceNameFor(address: string): string {
   return typed.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || typed
 }
 
+/** An address without the user name and password in it, as the server gives it out once it's saved. */
+export function withoutPassword(address: string): string {
+  if (!URL.canParse(address)) return address
+  const url = new URL(address)
+  if (!url.username && !url.password) return address
+  url.username = ''
+  url.password = ''
+  return url.href
+}
+
 /** What's wrong with each row, as the server checks them: a name and an address each, and no address twice. */
 export function sourceErrors(rows: readonly SourceRow[]): { name?: string; address?: string }[] {
   return rows.map((row, index) => {

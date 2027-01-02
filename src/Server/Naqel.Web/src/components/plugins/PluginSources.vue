@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import PageSheet from '../common/PageSheet.vue'
-import { same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, type SourceRow } from '../../lib/server-settings'
+import { same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withoutPassword, type SourceRow } from '../../lib/server-settings'
 import { messageOf } from '../../lib/errors'
 import { useSettings } from '../../stores/settings'
 
@@ -62,7 +62,7 @@ async function save(): Promise<void> {
   try {
     const sources = sourcesFrom(rows.value)
     await settings.save({ ...settings.current, pluginSources: sources })
-    kept.value = sourceRows(sources)
+    kept.value = sourceRows(sources).map((row) => ({ ...row, address: withoutPassword(row.address) }))
     rows.value = kept.value.map((row) => ({ ...row }))
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.sources.saved') })
   } catch (error) {

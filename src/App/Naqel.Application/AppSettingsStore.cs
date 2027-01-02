@@ -40,10 +40,10 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             (settings, text) => bool.TryParse(text, out var check) ? settings with { CheckSavedFiles = check } : settings),
         new("defaultDestination", settings => settings.DefaultDestination?.OriginalString,
             (settings, text) => Uri.TryCreate(text, UriKind.Absolute, out var destination) ? settings with { DefaultDestination = destination } : settings,
-            settings => HasPassword(settings.DefaultDestination)),
+            settings => settings.DefaultDestination is { } destination && LinkPasswords.HasOne(destination)),
         new("rules", settings => Json(settings.Rules),
             (settings, text) => ReadList<DestinationRule>(text) is { } rules ? settings with { Rules = rules } : settings,
-            settings => settings.Rules.Any(rule => HasPassword(rule.Destination))),
+            settings => settings.Rules.Any(rule => LinkPasswords.HasOne(rule.Destination))),
         new("resolverOrder", settings => Json(settings.ResolverOrder),
             (settings, text) => ReadList<string>(text) is { } order ? settings with { ResolverOrder = order } : settings),
         new("writeMode", settings => settings.WriteMode.ToString(),
@@ -58,7 +58,7 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             (settings, text) => AppHttp.IsUserAgent(text) ? settings with { UserAgent = text } : settings),
         new("pluginSources", settings => Json(settings.PluginSources),
             (settings, text) => ReadList<PluginSource>(text) is { } sources ? settings with { PluginSources = sources } : settings,
-            settings => settings.PluginSources.Any(source => Uri.TryCreate(source.Address, UriKind.Absolute, out var address) && HasPassword(address))),
+            settings => settings.PluginSources.Any(source => Uri.TryCreate(source.Address, UriKind.Absolute, out var address) && LinkPasswords.HasOne(address))),
         new("pluginsOffered", settings => settings.PluginsOffered ? "true" : "false",
             (settings, text) => bool.TryParse(text, out var offered) ? settings with { PluginsOffered = offered } : settings),
         new("scheme", settings => settings.Scheme.ToString(),
@@ -161,9 +161,6 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             return null;
         }
     }
-
-    // Whether a link says how to sign in, such as https://me:secret@example.com/
-    private static bool HasPassword(Uri? link) => link is { IsAbsoluteUri: true, UserInfo.Length: > 0 };
 
     // One that's secret, as with a link's password in it, is kept encrypted, and only then, as what's encrypted is lost with the keys
     private sealed record Field(string Key, Func<NaqelSettings, string?> Write, Func<NaqelSettings, string, NaqelSettings> Read, Func<NaqelSettings, bool>? IsSecret = null);
