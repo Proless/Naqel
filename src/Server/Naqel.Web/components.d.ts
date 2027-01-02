@@ -58,6 +58,7 @@ declare module 'vue' {
     PageHeader: typeof import('./src/components/layout/PageHeader.vue')['default']
     PageSheet: typeof import('./src/components/common/PageSheet.vue')['default']
     PasswordInput: typeof import('./src/components/access/PasswordInput.vue')['default']
+    PasswordSaved: typeof import('./src/components/settings/PasswordSaved.vue')['default']
     PasswordSettings: typeof import('./src/components/access/PasswordSettings.vue')['default']
     PasswordStrength: typeof import('./src/components/access/PasswordStrength.vue')['default']
     PluginBlocks: typeof import('./src/components/views/PluginBlocks.vue')['default']
