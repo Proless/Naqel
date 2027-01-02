@@ -904,6 +904,7 @@ public sealed class TransferEngineTests
         // The handler is busy for the whole retry, as the reports are when the thread pool has no thread to spare
         var reports = new List<TransferProgress>();
         var busy = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var retried = new ManualResetEventSlim();
         var progress = new SynchronousProgress(report =>
         {
             lock (reports)
@@ -912,7 +913,7 @@ public sealed class TransferEngineTests
             }
             if (busy.TrySetResult(true))
             {
-                Thread.Sleep(600);
+                retried.Wait(TimeSpan.FromSeconds(30), Token);
             }
         });
         var source = new MemorySource(Content(1_000))
@@ -924,6 +925,7 @@ public sealed class TransferEngineTests
                     await busy.Task;
                     throw Broken();
                 }
+                retried.Set();
             }
         };
         var options = Options with { Retry = Options.Retry with { InitialDelay = TimeSpan.FromMilliseconds(200) } };
