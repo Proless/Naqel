@@ -84,7 +84,8 @@ docker run -d --name "$run-smb" --network "$run" naqel-e2e-smb >/dev/null
 docker build --quiet --tag naqel-e2e-webdav - < "$servers/webdav.Dockerfile" >/dev/null
 docker run -d --name "$run-webdav" --network "$run" naqel-e2e-webdav >/dev/null
 
-# The tests run on a copy of what they need of the web project, with only the packages they use, in the versions it has
+# The tests run on a copy of what they need of the web project, with only the packages they use, in the versions it has.
+# Their results are copied out at the end: Chromium can't save a download in a folder Docker Desktop shares from Windows
 packages="$(docker run --rm -v "$web/package-lock.json:/lock.json:ro" "$playwright" node -p \
     "['@playwright/test', 'axe-core'].map((name) => name + '@' + require('/lock.json').packages['node_modules/' + name].version).join(' ')")"
 status=0
@@ -93,9 +94,9 @@ docker run --rm --network "$run" --ipc=host \
     -e NAQEL_PROTECTED="http://$run-protected:8080" -e NAQEL_FRESH="http://$run-fresh:8080" -e NAQEL_PLUGINS="http://$run-plugins:8080" -e NAQEL_NEW="http://$run-new:8080" -e NAQEL_PASSWORD=e2e-password \
     -e NAQEL_SFTP="$run-sftp" -e NAQEL_SFTP_KEY="$sftp_key" -e NAQEL_SFTP_HOST_KEY="$sftp_host_key" -e NAQEL_SMB="$run-smb" -e NAQEL_WEBDAV="http://$run-webdav" \
     -e NAQEL_APP_PAGE=/AppPage.cs -v "$repo/src/Desktop/Naqel.Desktop/Host/AppPage.cs:/AppPage.cs:ro" \
-    -e NAQEL_OWN_PLUGIN=/own-plugin -v "$files/own-plugin:/own-plugin:ro" -e NAQEL_RESULTS=/results -v "$web:/web:ro" -v "$results:/results" "$playwright" \
-    bash -c 'mkdir -p /e2e/src/lib && cd /e2e && cp -r /web/e2e /web/playwright.config.ts . && cp /web/src/lib/about.ts src/lib/ \
-        && npm install --no-audit --no-fund --no-update-notifier --loglevel=error '"$packages"' && npx playwright test "$@"' bash "$@" || status=$?
+    -e NAQEL_OWN_PLUGIN=/own-plugin -v "$files/own-plugin:/own-plugin:ro" -e NAQEL_RESULTS=/tmp/results -v "$web:/web:ro" -v "$results:/results" "$playwright" \
+    bash -c 'mkdir -p /e2e/src/lib /tmp/results && cd /e2e && cp -r /web/e2e /web/playwright.config.ts . && cp /web/src/lib/about.ts src/lib/ \
+        && npm install --no-audit --no-fund --no-update-notifier --loglevel=error '"$packages"' && { npx playwright test "$@"; status=$?; cp -r /tmp/results/. /results; exit "$status"; }' bash "$@" || status=$?
 if [ "$status" -ne 0 ]; then
     for name in $(docker ps -a --filter "name=^$run-" --format '{{.Names}}'); do
         echo "--- ${name#"$run-"}'s log" && docker logs "$name" 2>&1 | tail -20
