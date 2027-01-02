@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import PageSheet from '../common/PageSheet.vue'
+import PasswordSaved from '../settings/PasswordSaved.vue'
 import { same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withoutPassword, type SourceRow } from '../../lib/server-settings'
 import { messageOf } from '../../lib/errors'
 import { useSettings } from '../../stores/settings'
@@ -32,6 +33,8 @@ watch(
   },
   { immediate: true },
 )
+// As long as the address is the one it's for
+const hasPassword = (row: SourceRow) => settings.current?.pluginSources.some((source) => source.hasPassword && source.address === row.address.trim()) ?? false
 const changed = computed(() => rows.value !== null && !same(sourcesFrom(rows.value), sourcesFrom(kept.value)))
 const errors = computed(() => sourceErrors(rows.value ?? []))
 const valid = computed(() => errors.value.every((each) => !each.name && !each.address))
@@ -86,6 +89,7 @@ async function save(): Promise<void> {
             </UFormField>
             <UFormField :label="t('plugins.sources.address')" :error="showErrors ? errors[index]?.address : undefined">
               <UInput v-model="row.address" :placeholder="feedExample" dir="ltr" class="w-full" @blur="nameIfEmpty(row)" />
+              <template v-if="hasPassword(row)" #help><PasswordSaved /></template>
             </UFormField>
           </div>
           <div class="source__actions">

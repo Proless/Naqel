@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { iconOf, type LocationInfo } from '../../lib/locations'
 import { draftOf, fileTypes, folderNames, ruleFrom, ruleTransferTypes, type DestinationRule, type RuleDraft } from '../../lib/rules'
+import { placeOf } from '../../lib/destinations'
 import { typeLooks, typeOf } from '../../lib/transfers'
 import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
@@ -10,6 +11,7 @@ import { useServer } from '../../stores/server'
 import FieldGroup from '../common/FieldGroup.vue'
 import LabelField from '../common/LabelField.vue'
 import LocationDialog from '../locations/LocationDialog.vue'
+import PasswordSaved from './PasswordSaved.vue'
 
 // Adds or edits a rule for where transfers go: which transfers it's for, and the location and folder they go to, the
 // folder with names in braces for what's known of each, which the buttons below it put in.
@@ -37,7 +39,10 @@ const sources = computed(() => [
   ...draft.value.locations.filter((name) => !locations.all.some((location) => location.name === name)).map((name) => ({ label: name, value: name })),
 ])
 const NEW = '__new__'
+// A rule may save to a link, as the API allows, which stays a choice
+const link = computed(() => (props.rule && !placeOf(props.rule.destination) ? props.rule.destination : null))
 const choices = computed(() => [
+  ...(link.value ? [{ label: link.value, value: link.value, icon: 'i-lucide-link' }] : []),
   ...locations.all.map((location) => ({ label: location.title, value: location.uri, icon: iconOf(location) })),
   { label: t('settings.transfers.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
@@ -93,6 +98,7 @@ async function save(): Promise<void> {
           </UFormField>
           <UFormField class="field field--half" :label="t('settings.rules.saveTo')">
             <USelect v-model="location" :items="choices" :placeholder="t('transfers.adding.chooseLocation')" class="w-full" />
+            <template v-if="rule?.hasPassword && location === rule.destination" #help><PasswordSaved /></template>
           </UFormField>
           <UFormField class="field field--half" :label="t('locations.folder.label')">
             <UInput v-model="draft.folder" dir="auto" icon="i-lucide-folder" autocomplete="off" :placeholder="t('locations.folder.none')" class="w-full" />

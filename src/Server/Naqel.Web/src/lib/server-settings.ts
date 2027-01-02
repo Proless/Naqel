@@ -146,7 +146,7 @@ export function sourceErrors(rows: readonly SourceRow[]): { name?: string; addre
 
 /** The rows as the settings keep them. */
 export function sourcesFrom(rows: readonly SourceRow[]): PluginSource[] {
-  return rows.map((row) => ({ name: row.name.trim(), address: row.address.trim(), enabled: row.enabled }))
+  return rows.map((row) => ({ name: row.name.trim(), address: row.address.trim(), enabled: row.enabled, hasPassword: false }))
 }
 
 /** Whether two lists of fields or sources say the same. */

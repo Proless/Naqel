@@ -170,6 +170,9 @@ public sealed partial class NaqelContractTests
         var given = await naqel.Settings.GetAsync(Token);
         Assert.All(new[] { answered, told.Settings, given }, each => Assert.DoesNotContain("secret", JsonSerializer.Serialize(each, NaqelJson.Options), StringComparison.Ordinal));
 
+        // But that there's one is said, whatever who sets them says
+        Assert.Equal((true, true, true), (given.DefaultDestinationHasPassword, given.Rules.All(rule => rule.HasPassword), given.PluginSources.Single().HasPassword));
+
         // Saved as they came, in another order, and with a rule changed
         await naqel.Settings.SetAsync(given with { MaxActiveTransfers = 7, Rules = [given.Rules[1], given.Rules[0] with { Labels = ["other"] }] }, Token);
         // As the web UI sends it, which names the default one
@@ -178,7 +181,8 @@ public sealed partial class NaqelContractTests
         await UsesAsync(new AddTransferRequest(file) { Labels = ["other"] }, "me:first-secret");
 
         // Another link isn't who the password is for
-        await naqel.Settings.SetAsync(given with { DefaultDestination = new Uri("upload://other.test/in/"), Rules = [] }, Token);
+        var other = await naqel.Settings.SetAsync(given with { DefaultDestination = new Uri("upload://other.test/in/"), Rules = [], PluginSources = [new PluginSource("Other", "https://feed.test/") { HasPassword = true }] }, Token);
+        Assert.Equal((false, false), (other.DefaultDestinationHasPassword, other.PluginSources.Single().HasPassword));
         await UsesAsync(new AddTransferRequest(file), "");
 
         async Task UsesAsync(AddTransferRequest request, string signIn)

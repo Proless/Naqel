@@ -9,6 +9,7 @@ import { ruleSubject, ruleTarget, type DestinationRule } from '../../lib/rules'
 import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
 import { useSettings } from '../../stores/settings'
+import PasswordSaved from './PasswordSaved.vue'
 import RuleDialog from './RuleDialog.vue'
 
 // The rules for where transfers go that are added without choosing, the first that fits first: each says what it's for
@@ -67,6 +68,7 @@ const save = async (rule: DestinationRule) => void (await keep(editing.value ===
           <USwitch :model-value="rule.enabled" :disabled="saving" :aria-label="t('settings.rules.use', { rule: ruleSubject(rule) })" @update:model-value="(on: boolean) => change(replaced(index, { ...rule, enabled: on }))" />
         </template>
         <span class="line"><UIcon name="i-lucide-corner-down-right" class="shrink-0 rtl:-scale-x-100" aria-hidden="true" /> <span class="path"><bdi>{{ ruleTarget(rule) }}</bdi></span></span>
+        <PasswordSaved v-if="rule.hasPassword" />
         <span v-if="isGone(rule)" class="line line--gone"><UIcon name="i-lucide-triangle-alert" aria-hidden="true" /> {{ t('settings.rules.locationNotFound') }}</span>
         <template #actions>
           <AppButton kind="quiet" icon="i-lucide-arrow-up" :disabled="index === 0 || saving" :aria-label="t('settings.rules.up', { rule: ruleSubject(rule) })" @click="move(index, -1)" />

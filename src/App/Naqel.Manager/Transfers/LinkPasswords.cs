@@ -30,6 +30,9 @@ public sealed record LinkPasswords(Uri? Source, Uri? Destination)
     /// <summary>A link without the user name and password in it, or as it is where it has none.</summary>
     public static Uri Without(Uri link) => HasOne(link) ? new Uri(link.GetComponents(UriComponents.AbsoluteUri & ~UriComponents.UserInfo, UriFormat.UriEscaped)) : link;
 
+    /// <summary>Whether there's a user name, and maybe a password, in the address of a link or a folder.</summary>
+    public static bool HasOne(string address) => Uri.TryCreate(address, UriKind.Absolute, out var link) && HasOne(link);
+
     /// <summary>The address of a link or a folder without the user name and password in it, or as it is where it has none.</summary>
     public static string Without(string address) => Uri.TryCreate(address, UriKind.Absolute, out var link) && HasOne(link) ? Without(link).AbsoluteUri : address;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { draftOf, ruleFrom, ruleSubject, ruleTarget, type DestinationRule } from './rules'
 
-const rule = (values: Partial<DestinationRule>): DestinationRule => ({ destination: 'location://media/', folder: '', sites: [], locations: [], transferTypes: [], types: [], labels: [], enabled: true, ...values })
+const rule = (values: Partial<DestinationRule>): DestinationRule => ({ destination: 'location://media/', folder: '', sites: [], locations: [], transferTypes: [], types: [], labels: [], enabled: true, hasPassword: false, ...values })
 // Without the marks that keep a part's direction
 const plain = (text: string) => text.replace(/[⁦-⁩]/g, '')
 

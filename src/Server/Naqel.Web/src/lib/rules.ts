@@ -38,7 +38,7 @@ export function draftOf(rule: DestinationRule | null, location: string | undefin
 }
 
 export function ruleFrom(draft: RuleDraft, enabled: boolean): DestinationRule {
-  return { destination: draft.location!, folder: draft.folder.trim(), sites: draft.sites, locations: draft.locations, transferTypes: draft.transferTypes, types: draft.types, labels: draft.labels, enabled }
+  return { destination: draft.location!, folder: draft.folder.trim(), sites: draft.sites, locations: draft.locations, transferTypes: draft.transferTypes, types: draft.types, labels: draft.labels, enabled, hasPassword: false }
 }
 
 /** What a rule is for, such as Videos · youtube.com, or every transfer. */

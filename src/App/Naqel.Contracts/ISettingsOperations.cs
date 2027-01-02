@@ -79,6 +79,9 @@ public sealed record NaqelSettings
     /// </summary>
     public Uri? DefaultDestination { get; init; }
 
+    /// <summary>Whether a user name or password is kept for <see cref="DefaultDestination"/>. Only Naqel says so; what's set is ignored.</summary>
+    public bool DefaultDestinationHasPassword { get; init; }
+
     /// <summary>
     /// Where transfers added without a destination go by what they are, such as videos into a folder of their own: the first
     /// rule that's for a transfer says, once its engine knows what it holds, before anything is saved.
@@ -302,4 +305,7 @@ public sealed record PluginSource(string Name, string Address)
 {
     /// <summary>Whether the catalog searches it, and looks for updates in it.</summary>
     public bool Enabled { get; init; } = true;
+
+    /// <summary>Whether a user name or password is kept for <see cref="Address"/>. Only Naqel says so; what's set is ignored.</summary>
+    public bool HasPassword { get; init; }
 }

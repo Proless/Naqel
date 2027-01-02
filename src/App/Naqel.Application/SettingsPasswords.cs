@@ -6,8 +6,8 @@ namespace Naqel.Application;
 
 /// <summary>
 /// The user names and passwords in the links of the settings, such as <c>https://me:secret@example.com/</c> as the default
-/// destination: only what transfers to them or reads from them gets them. Whoever asks for the settings gets the links without, and
-/// one that comes back as it was given keeps its own.
+/// destination: only what transfers to them or reads from them gets them. Whoever asks for the settings gets the links without, told
+/// which have one, and one that comes back as it was given keeps its own.
 /// </summary>
 internal static class SettingsPasswords
 {
@@ -15,6 +15,7 @@ internal static class SettingsPasswords
     public static NaqelSettings Hide(NaqelSettings settings) => settings with
     {
         DefaultDestination = settings.DefaultDestination == null ? null : LinkPasswords.Without(settings.DefaultDestination),
+        DefaultDestinationHasPassword = settings.DefaultDestination is { } destination && LinkPasswords.HasOne(destination),
         Rules = [.. settings.Rules.Select(Hide)],
         PluginSources = [.. settings.PluginSources.Select(Hide)]
     };
@@ -23,8 +24,9 @@ internal static class SettingsPasswords
     public static NaqelSettings Restore(NaqelSettings settings, NaqelSettings kept) => settings with
     {
         DefaultDestination = Restore(settings.DefaultDestination, kept),
-        Rules = Restore(settings.Rules, kept.Rules, Hide, rule => rule.Destination.OriginalString, KeyOf, (rule, whole) => rule with { Destination = whole.Destination }),
-        PluginSources = Restore(settings.PluginSources, kept.PluginSources, Hide, source => source.Address?.Trim() ?? "", source => source.Name?.Trim() ?? "", (source, whole) => source with { Address = whole.Address })
+        DefaultDestinationHasPassword = false,
+        Rules = Restore([.. settings.Rules.Select(rule => rule with { HasPassword = false })], kept.Rules, Hide, rule => rule.Destination.OriginalString, KeyOf, (rule, whole) => rule with { Destination = whole.Destination }),
+        PluginSources = Restore([.. settings.PluginSources.Select(source => source with { HasPassword = false })], kept.PluginSources, Hide, source => source.Address?.Trim() ?? "", source => source.Name?.Trim() ?? "", (source, whole) => source with { Address = whole.Address })
     };
 
     /// <summary>A destination someone chose, which is the default one where it's the same link.</summary>
@@ -32,11 +34,11 @@ internal static class SettingsPasswords
         destination != null && kept.DefaultDestination is { } whole && LinkPasswords.HasOne(whole) && destination.OriginalString == LinkPasswords.Without(whole).OriginalString ? whole : destination;
 
     /// <summary>A rule by all it says but whether it's on.</summary>
-    public static string KeyOf(DestinationRule rule) => JsonSerializer.Serialize(rule with { Enabled = true }, NaqelJson.Options);
+    public static string KeyOf(DestinationRule rule) => JsonSerializer.Serialize(rule with { Enabled = true, HasPassword = false }, NaqelJson.Options);
 
-    private static DestinationRule Hide(DestinationRule rule) => rule with { Destination = LinkPasswords.Without(rule.Destination) };
+    private static DestinationRule Hide(DestinationRule rule) => rule with { Destination = LinkPasswords.Without(rule.Destination), HasPassword = LinkPasswords.HasOne(rule.Destination) };
 
-    private static PluginSource Hide(PluginSource source) => source with { Address = LinkPasswords.Without(source.Address) };
+    private static PluginSource Hide(PluginSource source) => source with { Address = LinkPasswords.Without(source.Address), HasPassword = LinkPasswords.HasOne(source.Address) };
 
     // Several may have the same link with other passwords: each gets that of the one it still is by its key, and one that was changed
     // that of one no other is

@@ -3298,6 +3298,10 @@
           "enabled": {
             "type": "boolean",
             "description": "Whether it's used."
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether a user name or password is kept for Uri DestinationRule.Destination. Only Naqel says so; what's set is ignored."
           }
         },
         "description": "Where transfers of some kind go: those from a site or a location, of a type, holding files of a type, or with a label. A rule is\nfor a transfer that has one of each it names; one that names none is for every transfer. A rule whose destination a transfer's engine can't save to, such\nas a torrent's to WebDAV, isn't for that transfer."
@@ -4029,6 +4033,10 @@
             ],
             "description": "Where transfers save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or\n`null`. A user name and password in a link here, in a rule or in a plugin source is kept but not given out: the link\ncomes without, and keeps them when it's set as it came.",
             "format": "uri"
+          },
+          "defaultDestinationHasPassword": {
+            "type": "boolean",
+            "description": "Whether a user name or password is kept for Uri? NaqelSettings.DefaultDestination. Only Naqel says so; what's set is ignored."
           },
           "rules": {
             "type": "array",
@@ -4795,6 +4803,10 @@
           "enabled": {
             "type": "boolean",
             "description": "Whether the catalog searches it, and looks for updates in it."
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether a user name or password is kept for string PluginSource.Address. Only Naqel says so; what's set is ignored."
           }
         },
         "description": "A place the catalog finds plugins: a NuGet feed or a folder of packages."

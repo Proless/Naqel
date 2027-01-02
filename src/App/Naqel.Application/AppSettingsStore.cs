@@ -58,7 +58,7 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             (settings, text) => AppHttp.IsUserAgent(text) ? settings with { UserAgent = text } : settings),
         new("pluginSources", settings => Json(settings.PluginSources),
             (settings, text) => ReadList<PluginSource>(text) is { } sources ? settings with { PluginSources = sources } : settings,
-            settings => settings.PluginSources.Any(source => Uri.TryCreate(source.Address, UriKind.Absolute, out var address) && LinkPasswords.HasOne(address))),
+            settings => settings.PluginSources.Any(source => LinkPasswords.HasOne(source.Address))),
         new("pluginsOffered", settings => settings.PluginsOffered ? "true" : "false",
             (settings, text) => bool.TryParse(text, out var offered) ? settings with { PluginsOffered = offered } : settings),
         new("scheme", settings => settings.Scheme.ToString(),

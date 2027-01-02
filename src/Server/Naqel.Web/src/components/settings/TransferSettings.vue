@@ -7,6 +7,7 @@ import { placeOf } from '../../lib/destinations'
 import FieldGroup from '../common/FieldGroup.vue'
 import DestinationFolder from '../locations/DestinationFolder.vue'
 import LocationDialog from '../locations/LocationDialog.vue'
+import PasswordSaved from './PasswordSaved.vue'
 import { iconOf, type LocationInfo } from '../../lib/locations'
 import { writeModes } from '../../lib/transfers'
 import { messageOf } from '../../lib/errors'
@@ -43,8 +44,12 @@ const changed = computed(() => fields.value !== null && kept.value !== null && !
 const NONE = '__none__'
 // A location can be made here, and is then the one chosen, to save with the rest
 const NEW = '__new__'
+// The default may be a link, as the API allows, which stays a choice
+const link = computed(() => (settings.current?.defaultDestination && !placeOf(settings.current.defaultDestination) ? settings.current.defaultDestination : null))
+const hasPassword = computed(() => settings.current?.defaultDestinationHasPassword && fields.value?.defaultDestination === settings.current.defaultDestination)
 const destinations = computed(() => [
   { label: t('settings.transfers.noDefault'), value: NONE },
+  ...(link.value ? [{ label: link.value, value: link.value, icon: 'i-lucide-link' }] : []),
   ...locations.all.map((location) => ({ label: location.title, value: location.uri, icon: iconOf(location) })),
   { label: t('settings.transfers.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
@@ -102,6 +107,7 @@ async function save(): Promise<void> {
       </UFormField>
       <UFormField class="field" :label="t('settings.transfers.defaultLocation')">
         <USelect v-model="destination" :items="destinations" class="w-full" />
+        <template v-if="hasPassword" #help><PasswordSaved /></template>
       </UFormField>
       <DestinationFolder v-model="fields.defaultDestination" class="field" />
       <UFormField class="field" :label="t('settings.transfers.whenThere')">

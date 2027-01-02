@@ -763,6 +763,7 @@
     }
   },
   "settings": {
+    "passwordSaved": "Password saved",
     "transfers": {
       "loading": "Loading settings",
       "atOnce": "Simultaneous transfers",

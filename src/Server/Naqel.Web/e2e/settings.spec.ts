@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { ensureLocations, screenshots, servers, setAppearance, settled } from './servers'
 
 type Settings = { maxActiveTransfers: number; maxActiveTransfersPerHost: number; connectionsPerTransfer: number; maxBytesPerSecond: number; defaultDestination: string | null; startFollowUps: boolean; pluginSources: Source[] }
@@ -96,6 +96,35 @@ test.describe("Naqel's settings", () => {
     // A location is the default whichever folder of it is
     await page.goto('/locations')
     await expect(page.locator('[data-location="e2e-out"]').getByText('Default', { exact: true })).toBeVisible()
+  })
+
+  test('a link with a password says that it is saved, and never what it is', async ({ page, request }) => {
+    const rule = { destination: 'https://me:secret@files.test/films/', types: ['Video'] }
+    const saved = await request.put('/api/v1/settings', { data: { ...before, defaultDestination: 'https://me:secret@files.test/in/', rules: [rule], pluginSources: [...before.pluginSources, { name: 'Mine', address: 'https://me:secret@feed.test/index.json', enabled: false }] } })
+    expect(saved.ok()).toBe(true)
+    const marks = (within: Locator) => within.getByTestId('password-saved')
+
+    await page.goto('/settings/transfers')
+    await expect(page.getByRole('combobox', { name: 'Default location' })).toHaveText('https://files.test/in/')
+    await expect(marks(page.getByTestId('transfers'))).toHaveText('Password saved')
+    await expect(marks(page.getByTestId('rules'))).toHaveText('Password saved')
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/settings-passwords.png`, fullPage: true })
+    await page.getByTestId('rules').getByRole('button', { name: /^Edit/ }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('combobox', { name: 'Save to' })).toHaveText('https://files.test/films/')
+    await expect(marks(dialog)).toBeVisible()
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/settings-passwords-rule.png` })
+
+    // Another address isn't the one it's for
+    await page.goto('/settings/plugin-sources')
+    const sources = page.getByTestId('sources')
+    await expect(marks(sources)).toBeVisible()
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/settings-passwords-sources.png` })
+    await sources.getByLabel('Address').last().fill('https://other.test/index.json')
+    await expect(marks(sources)).toHaveCount(0)
   })
 
   test('the work folder says where it is and how much room it has, and another is tried before it is kept', async ({ page, request }) => {

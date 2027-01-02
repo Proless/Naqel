@@ -1517,6 +1517,8 @@ export interface components {
             labels?: string[];
             /** @description Whether it's used. */
             enabled?: boolean;
+            /** @description Whether a user name or password is kept for Uri DestinationRule.Destination. Only Naqel says so; what's set is ignored. */
+            hasPassword?: boolean;
         };
         /** @description A file of the user's device. */
         DeviceFile: {
@@ -1891,6 +1893,8 @@ export interface components {
              *     comes without, and keeps them when it's set as it came.
              */
             defaultDestination?: null | string;
+            /** @description Whether a user name or password is kept for Uri? NaqelSettings.DefaultDestination. Only Naqel says so; what's set is ignored. */
+            defaultDestinationHasPassword?: boolean;
             /**
              * @description Where transfers added without a destination go by what they are, such as videos into a folder of their own: the first
              *     rule that's for a transfer says, once its engine knows what it holds, before anything is saved.
@@ -2270,6 +2274,8 @@ export interface components {
             address: string;
             /** @description Whether the catalog searches it, and looks for updates in it. */
             enabled?: boolean;
+            /** @description Whether a user name or password is kept for string PluginSource.Address. Only Naqel says so; what's set is ignored. */
+            hasPassword?: boolean;
         };
         /**
          * @description Whether a plugin is loaded.

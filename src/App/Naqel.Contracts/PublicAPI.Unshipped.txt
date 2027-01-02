@@ -898,3 +898,9 @@ Naqel.Contracts.NaqelSettings.WriteMode.get -> Naqel.Plugins.TransferWriteMode
 Naqel.Contracts.AddTransferRequest.WriteMode.get -> Naqel.Plugins.TransferWriteMode?
 Naqel.Contracts.PluginPackage.Included.init -> void
 Naqel.Contracts.PluginPackage.Included.get -> bool
+Naqel.Contracts.DestinationRule.HasPassword.get -> bool
+Naqel.Contracts.DestinationRule.HasPassword.init -> void
+Naqel.Contracts.NaqelSettings.DefaultDestinationHasPassword.get -> bool
+Naqel.Contracts.PluginSource.HasPassword.get -> bool
+Naqel.Contracts.PluginSource.HasPassword.init -> void
+Naqel.Contracts.NaqelSettings.DefaultDestinationHasPassword.init -> void
