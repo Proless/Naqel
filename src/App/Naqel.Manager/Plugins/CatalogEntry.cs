@@ -41,7 +41,7 @@ public sealed record CatalogEntry(string Id, string Version, string Title, strin
     public IReadOnlyList<string> Publishers => Origin.Publishers;
 
     internal static IReadOnlyList<string> PublishersOf(string source, bool fromNuGetOrg, IReadOnlyList<string> owners) =>
-        fromNuGetOrg ? [.. owners.Select(owner => $"nuget.org/{owner.ToLowerInvariant()}")] : [source];
+        fromNuGetOrg ? [.. owners.Select(owner => $"nuget.org/{owner.ToLowerInvariant()}")] : [LinkPasswords.Without(source)];
 }
 
 /// <summary>

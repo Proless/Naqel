@@ -74,9 +74,13 @@ public sealed record NaqelSettings
 
     /// <summary>
     /// Where transfers save to when they're added without a destination and none of the <see cref="Rules"/> is for them, or
-    /// <c>null</c>.
+    /// <c>null</c>. A user name and password in a link here, in a rule or in a plugin source is kept but not given out: the link
+    /// comes without, and keeps them when it's set as it came.
     /// </summary>
     public Uri? DefaultDestination { get; init; }
+
+    /// <summary>Whether a user name or password is kept for <see cref="DefaultDestination"/>. Only Naqel says so; what's set is ignored.</summary>
+    public bool DefaultDestinationHasPassword { get; init; }
 
     /// <summary>
     /// Where transfers added without a destination go by what they are, such as videos into a folder of their own: the first
@@ -301,4 +305,7 @@ public sealed record PluginSource(string Name, string Address)
 {
     /// <summary>Whether the catalog searches it, and looks for updates in it.</summary>
     public bool Enabled { get; init; } = true;
+
+    /// <summary>Whether a user name or password is kept for <see cref="Address"/>. Only Naqel says so; what's set is ignored.</summary>
+    public bool HasPassword { get; init; }
 }

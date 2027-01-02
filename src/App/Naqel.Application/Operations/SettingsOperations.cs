@@ -1,15 +1,17 @@
 using Naqel.Contracts;
+using Naqel.Manager;
 using Naqel.Plugins;
 
 namespace Naqel.Application;
 
 internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperations
 {
-    public Task<NaqelSettings> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(app.AppSettings.Current);
+    public Task<NaqelSettings> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(SettingsPasswords.Hide(app.AppSettings.Current));
 
     public Task<NaqelSettings> SetAsync(NaqelSettings settings, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
         ArgumentNullException.ThrowIfNull(settings);
+        settings = SettingsPasswords.Restore(settings, app.AppSettings.Current);
         if (settings.MaxActiveTransfers <= 0)
         {
             throw Errors.Invalid("settings.maxActiveTransfers");
@@ -27,8 +29,8 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
             app.Destinations.Check(destination);
         }
         // A rule kept already stays as it is, also once its location is gone, so other settings can still be changed
-        var known = app.AppSettings.Current.Rules.Select(KeyOf).ToHashSet(StringComparer.Ordinal);
-        settings = settings with { Rules = [.. settings.Rules.Select(rule => known.Contains(KeyOf(rule)) ? rule : app.Rules.Checked(rule))] };
+        var known = app.AppSettings.Current.Rules.Select(SettingsPasswords.KeyOf).ToHashSet(StringComparer.Ordinal);
+        settings = settings with { Rules = [.. settings.Rules.Select(rule => known.Contains(SettingsPasswords.KeyOf(rule)) ? rule : app.Rules.Checked(rule))] };
         if (settings.PluginSources.Any(source => string.IsNullOrWhiteSpace(source.Address)))
         {
             throw Errors.Invalid("settings.emptySource");
@@ -39,7 +41,7 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         }
         if (settings.PluginSources.GroupBy(source => source.Address.Trim(), StringComparer.OrdinalIgnoreCase).FirstOrDefault(same => same.Count() > 1) is { } twice)
         {
-            throw Errors.Invalid("settings.sameSource", ("address", twice.Key));
+            throw Errors.Invalid("settings.sameSource", ("address", LinkPasswords.Without(twice.Key)));
         }
         if (settings.ResolverOrder.Count > 1_000 || settings.ResolverOrder.Any(string.IsNullOrWhiteSpace) || settings.ResolverOrder.Distinct(StringComparer.Ordinal).Count() != settings.ResolverOrder.Count)
         {
@@ -76,7 +78,8 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         }
         var kept = settings with { PluginSources = [.. settings.PluginSources.Select(source => source with { Name = source.Name.Trim(), Address = source.Address.Trim() })] };
         await app.SaveSettingsAsync(kept, cancellationToken).ConfigureAwait(false);
-        app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });
+        var shown = SettingsPasswords.Hide(kept);
+        app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = shown });
 
         // They're the user's now, so Naqel does as they say whether or not the caller still waits
         if (settings.MaxActiveTransfers != before.MaxActiveTransfers)
@@ -103,7 +106,7 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             app.Events.Publish(new EnginesChanged { Time = app.Now });
         }
-        return kept;
+        return shown;
     }, cancellationToken);
 
     public Task<WorkFolderInfo> GetWorkFolderAsync(CancellationToken cancellationToken = default) =>
@@ -118,8 +121,6 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         await app.Manager.CheckQueueAsync(cancellationToken).ConfigureAwait(false);
         return details;
     });
-
-    private static string KeyOf(DestinationRule rule) => System.Text.Json.JsonSerializer.Serialize(rule with { Enabled = true }, NaqelJson.Options);
 
     // A language tag as the UI matches it: a language of two or three letters, and optionally a region or script
     internal static bool IsLanguageTag([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? tag) =>

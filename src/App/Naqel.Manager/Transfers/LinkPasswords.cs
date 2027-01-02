@@ -9,7 +9,7 @@ namespace Naqel.Manager;
 /// </summary>
 /// <param name="Source">The transfer's link, or <c>null</c> where there's nothing secret in it</param>
 /// <param name="Destination">Where the transfer goes, likewise</param>
-internal sealed record LinkPasswords(Uri? Source, Uri? Destination)
+public sealed record LinkPasswords(Uri? Source, Uri? Destination)
 {
     /// <summary>Those of a transfer as it's added, or <c>null</c> where its links have none.</summary>
     public static LinkPasswords? Of(TransferInfo transfer)
@@ -30,6 +30,19 @@ internal sealed record LinkPasswords(Uri? Source, Uri? Destination)
     /// <summary>A link without the user name and password in it, or as it is where it has none.</summary>
     public static Uri Without(Uri link) => HasOne(link) ? new Uri(link.GetComponents(UriComponents.AbsoluteUri & ~UriComponents.UserInfo, UriFormat.UriEscaped)) : link;
 
+    /// <summary>Whether there's a user name, and maybe a password, in the address of a link or a folder.</summary>
+    public static bool HasOne(string address) => Uri.TryCreate(address, UriKind.Absolute, out var link) && HasOne(link);
+
+    /// <summary>The address of a link or a folder without the user name and password in it, or as it is where it has none.</summary>
+    public static string Without(string address) => Uri.TryCreate(address, UriKind.Absolute, out var link) && HasOne(link) ? Without(link).AbsoluteUri : address;
+
+    /// <summary>What's said about a link, without the user name and password in it.</summary>
+    public static string HideIn(string text, Uri link) => HasOne(link)
+        // A link is written in a message as it was typed, or as Uri writes it, with some of its escapes undone
+        ? new[] { link.UserInfo, link.GetComponents(UriComponents.UserInfo, UriFormat.SafeUnescaped), Uri.UnescapeDataString(link.UserInfo) }
+            .Aggregate(text, (hidden, signIn) => hidden.Replace(signIn + "@", "", StringComparison.Ordinal))
+        : text;
+
     /// <summary>A transfer's link as its engine gets it, unless it isn't the same link anymore.</summary>
     public static Uri Whole(Uri shown, Uri? whole) => whole != null && Without(whole) == shown ? whole : shown;
 
@@ -39,12 +52,10 @@ internal sealed record LinkPasswords(Uri? Source, Uri? Destination)
         Arguments = error.Arguments.ToDictionary(argument => argument.Key, argument => Hide(argument.Value))
     };
 
-    // A link is written in a message as it was typed, or as Uri writes it, with some of its escapes undone
-    private string Hide(string text) => new[] { Source, Destination }.OfType<Uri>()
-        .SelectMany(link => new[] { link.UserInfo, link.GetComponents(UriComponents.UserInfo, UriFormat.SafeUnescaped), Uri.UnescapeDataString(link.UserInfo) })
-        .Aggregate(text, (hidden, signIn) => hidden.Replace(signIn + "@", "", StringComparison.Ordinal));
+    private string Hide(string text) => new[] { Source, Destination }.OfType<Uri>().Aggregate(text, HideIn);
 
-    private static bool HasOne(Uri link) => link is { IsAbsoluteUri: true, UserInfo.Length: > 0, Host.Length: > 0 };
+    /// <summary>Whether there's a user name, and maybe a password, in a link.</summary>
+    public static bool HasOne(Uri link) => link is { IsAbsoluteUri: true, UserInfo.Length: > 0, Host.Length: > 0 };
 }
 
 /// <summary>

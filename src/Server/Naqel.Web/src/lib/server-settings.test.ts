@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultLimit, mostInWorkFolder, transferErrors, transferFields, same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withTransfers, withWorkFolder, workFolderFields, type NaqelSettings, type WorkFolderInfo } from './server-settings'
+import { defaultLimit, mostInWorkFolder, transferErrors, transferFields, same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withoutPassword, withTransfers, withWorkFolder, workFolderFields, type NaqelSettings, type WorkFolderInfo } from './server-settings'
 
 const settings: NaqelSettings = {
   maxActiveTransfers: 3,
@@ -7,6 +7,7 @@ const settings: NaqelSettings = {
   connectionsPerTransfer: 4,
   maxBytesPerSecond: 0,
   defaultDestination: null,
+  defaultDestinationHasPassword: false,
   rules: [],
   writeMode: 'KeepBoth',
   resolverOrder: [],
@@ -17,8 +18,8 @@ const settings: NaqelSettings = {
   workFolderLimit: null, workFolderUse: null,
   pluginsOffered: true,
   pluginSources: [
-    { name: 'feed', address: '/app/feed', enabled: true },
-    { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false },
+    { name: 'feed', address: '/app/feed', enabled: true, hasPassword: false },
+    { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false, hasPassword: false },
   ],
   scheme: 'System',
   language: null,
@@ -68,7 +69,7 @@ describe("Naqel's settings", () => {
       { name: 'feed', address: '/app/feed', enabled: true },
       { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false },
     ])
-    expect(sourcesFrom([{ name: ' Mine ', address: ' /srv/feed ', enabled: true }])).toEqual([{ name: 'Mine', address: '/srv/feed', enabled: true }])
+    expect(sourcesFrom([{ name: ' Mine ', address: ' /srv/feed ', enabled: true }])).toEqual([{ name: 'Mine', address: '/srv/feed', enabled: true, hasPassword: false }])
   })
 
   it('name a plugin source after its address, as the server does', () => {
@@ -77,6 +78,12 @@ describe("Naqel's settings", () => {
     expect(sourceNameFor(' /srv/naqel/packages/ ')).toBe('packages')
     expect(sourceNameFor('C:\\Plugins\\feed')).toBe('feed')
     expect(sourceNameFor('  ')).toBe('')
+  })
+
+  it('has no password in an address once it is saved', () => {
+    expect(withoutPassword('https://me:secret@feed.test/v3/index.json')).toBe('https://feed.test/v3/index.json')
+    expect(withoutPassword('https://feed.test/v3')).toBe('https://feed.test/v3')
+    expect(withoutPassword('/srv/me@home/packages')).toBe('/srv/me@home/packages')
   })
 
   it('need a name and an address for each plugin source, and no address twice', () => {

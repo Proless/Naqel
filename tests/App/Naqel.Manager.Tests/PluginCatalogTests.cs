@@ -663,4 +663,22 @@ public sealed class PluginCatalogTests : IDisposable
         await Assert.ThrowsAnyAsync<Exception>(() => alone.FindUpdateAsync("Acme.Greeting", null, Token));
         Assert.IsNotType<KeyNotFoundException>(await Assert.ThrowsAnyAsync<Exception>(() => alone.InstallAsync("Acme.Greeting", cancellationToken: Token)));
     }
+
+    [Fact]
+    public async Task A_sources_password_is_never_said_and_it_installs_by_its_address_without()
+    {
+        using var feed = new FakeFeed(knowsTypes: true, ["Acme.Greeting"]);
+        var shown = feed.Index;
+        var found = Assert.Single((await new PluginCatalog(Plugins, [shown.Replace("://", "://me:secret@", StringComparison.Ordinal)]).SearchAsync(cancellationToken: Token)).Entries);
+        Assert.Equal((shown, shown), (found.Source, Assert.Single(found.Publishers)));
+
+        // Nothing listens on port 1
+        PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
+        var catalog = new PluginCatalog(Plugins, ["http://me:secret@127.0.0.1:1/index.json", Feed]) { Patience = TimeSpan.FromSeconds(3) };
+        Assert.Equal(["http://127.0.0.1:1/index.json"], (await catalog.SearchAsync(cancellationToken: Token)).Unreachable);
+        var problem = await Assert.ThrowsAnyAsync<Exception>(() => catalog.InstallAsync("Acme.Greeting", source: "http://127.0.0.1:1/index.json", cancellationToken: Token));
+        // It was asked
+        Assert.IsNotType<KeyNotFoundException>(problem);
+        Assert.DoesNotContain("secret", problem.ToString(), StringComparison.Ordinal);
+    }
 }

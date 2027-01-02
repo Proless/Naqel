@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Naqel.Application;
@@ -142,13 +143,68 @@ public sealed partial class NaqelContractTests
         await StopAsync(naqel);
         naqel = await StartAsync();
         var back = await naqel.Settings.GetAsync(Token);
-        Assert.Equal(settings.DefaultDestination.OriginalString, back.DefaultDestination?.OriginalString);
-        Assert.Equal(settings.Rules[0].Destination.OriginalString, Assert.Single(back.Rules).Destination.OriginalString);
-        Assert.Equal(settings.PluginSources, back.PluginSources);
+        Assert.Equal("https://files.test/in/", back.DefaultDestination?.OriginalString);
 
         // Without one it's kept as the others are, which don't need the keys
-        await naqel.Settings.SetAsync(back with { DefaultDestination = new Uri("https://files.test/in/") }, Token);
-        Assert.Contains("https://files.test/in/", await KeptSettingsAsync());
+        await naqel.Settings.SetAsync(back with { DefaultDestination = new Uri("https://files.test/other/") }, Token);
+        Assert.Contains("https://files.test/other/", await KeptSettingsAsync());
+    }
+
+    [Fact]
+    public async Task A_password_in_a_link_of_the_settings_is_never_given_out_and_stays_until_the_link_changes()
+    {
+        var used = new ConcurrentQueue<string>();
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.upload", registry => registry.AddResolver(new TransferResolver { Targets = new NotingTargets(used), Role = ResolverRole.Protocol })));
+        await using var events = new EventRecorder(naqel);
+        var file = new Uri(WriteFile("in/a.txt", "hello"));
+        DestinationRule Rule(string signIn, string label) => new(new Uri($"upload://{signIn}files.test/films/")) { Labels = [label] };
+        var settings = (await naqel.Settings.GetAsync(Token)) with
+        {
+            DefaultDestination = new Uri("upload://me:default-secret@files.test/in/"),
+            Rules = [Rule("me:first-secret@", "first"), Rule("me:second-secret@", "second")],
+            PluginSources = [new PluginSource("Mine", "http://me:feed-secret@127.0.0.1:1/index.json")]
+        };
+
+        var answered = await naqel.Settings.SetAsync(settings, Token);
+        var told = await events.WaitForAsync<SettingsChanged>(_ => true, "the settings changed");
+        var given = await naqel.Settings.GetAsync(Token);
+        Assert.All(new[] { answered, told.Settings, given }, each => Assert.DoesNotContain("secret", JsonSerializer.Serialize(each, NaqelJson.Options), StringComparison.Ordinal));
+
+        // But that there's one is said, whatever who sets them says
+        Assert.Equal((true, true, true), (given.DefaultDestinationHasPassword, given.Rules.All(rule => rule.HasPassword), given.PluginSources.Single().HasPassword));
+
+        // Saved as they came, in another order, and with a rule changed
+        await naqel.Settings.SetAsync(given with { MaxActiveTransfers = 7, Rules = [given.Rules[1], given.Rules[0] with { Labels = ["other"] }] }, Token);
+        // As the web UI sends it, which names the default one
+        await UsesAsync(new AddTransferRequest(file) { Destination = given.DefaultDestination }, "me:default-secret");
+        await UsesAsync(new AddTransferRequest(file) { Labels = ["second"] }, "me:second-secret");
+        await UsesAsync(new AddTransferRequest(file) { Labels = ["other"] }, "me:first-secret");
+
+        // Another link isn't who the password is for
+        var other = await naqel.Settings.SetAsync(given with { DefaultDestination = new Uri("upload://other.test/in/"), Rules = [], PluginSources = [new PluginSource("Other", "https://feed.test/") { HasPassword = true }] }, Token);
+        Assert.Equal((false, false), (other.DefaultDestinationHasPassword, other.PluginSources.Single().HasPassword));
+        await UsesAsync(new AddTransferRequest(file), "");
+
+        async Task UsesAsync(AddTransferRequest request, string signIn)
+        {
+            await naqel.Transfers.AddAsync(request, Token);
+            string? got = null;
+            await Eventually.Async(() => used.TryDequeue(out got), "the transfer looked for where it goes");
+            Assert.Equal(signIn, got);
+            used.Clear();
+        }
+    }
+
+    // Notes who a transfer signs in as where it saves to
+    private sealed class NotingTargets(ConcurrentQueue<string> used) : ITargetResolver
+    {
+        public bool CanResolve(Uri destination) => destination.Scheme == "upload";
+
+        public ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken)
+        {
+            used.Enqueue(destination.UserInfo);
+            throw new TransferException("Uploads aren't real here", TransferErrorKind.Unsupported);
+        }
     }
 
     private async Task<List<string>> KeptSettingsAsync()

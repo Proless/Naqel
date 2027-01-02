@@ -40,6 +40,9 @@ public sealed record DestinationRule(Uri Destination)
     /// <summary>Whether it's used.</summary>
     public bool Enabled { get; init; } = true;
 
+    /// <summary>Whether a user name or password is kept for <see cref="Destination"/>. Only Naqel says so; what's set is ignored.</summary>
+    public bool HasPassword { get; init; }
+
     /// <summary>
     /// The names <see cref="Folder"/> can have in braces: the transfer's <c>site</c>, <c>type</c> of file, and <c>label</c> (the
     /// one the rule is for, or else its first), the <c>year</c> and <c>month</c>, and what its engine knows of what it

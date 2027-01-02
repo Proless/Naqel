@@ -81,6 +81,7 @@ internal sealed class TransferOperations(NaqelApp app) : ITransferOperations
         {
             throw Errors.Invalid("transfers.linkNotAbsolute");
         }
+        request = request with { Destination = SettingsPasswords.Restore(request.Destination, app.AppSettings.Current) };
         if (!RelativePath.IsValid(request.Folder) || request.Folder.Contains('\\', StringComparison.Ordinal))
         {
             throw Errors.Invalid("transfers.folder", ("folder", request.Folder));

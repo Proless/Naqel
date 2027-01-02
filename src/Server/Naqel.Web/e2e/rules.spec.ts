@@ -62,8 +62,8 @@ test('rules are made in the settings, which says what is wrong with one', async 
   await settled(page)
   await page.screenshot({ path: `${screenshots}/rules.png`, fullPage: true })
   expect((await settingsOf(request)).rules).toEqual([
-    { destination: 'location://e2e-out/', folder: 'sorted/{label}/{type}', types: [], sites: [], locations: [], transferTypes: [], labels: ['work'], enabled: true },
-    { destination: 'location://e2e-out/', folder: '{channel}', types: ['Video', 'Audio'], sites: ['youtube.com'], locations: [], transferTypes: [], labels: [], enabled: true },
+    { destination: 'location://e2e-out/', folder: 'sorted/{label}/{type}', types: [], sites: [], locations: [], transferTypes: [], labels: ['work'], enabled: true, hasPassword: false },
+    { destination: 'location://e2e-out/', folder: '{channel}', types: ['Video', 'Audio'], sites: ['youtube.com'], locations: [], transferTypes: [], labels: [], enabled: true, hasPassword: false },
   ])
 })
 
