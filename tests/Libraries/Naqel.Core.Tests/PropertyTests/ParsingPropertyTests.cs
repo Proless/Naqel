@@ -141,8 +141,8 @@ public sealed class ParsingPropertyTests
                 (1, Gen.Char),
                 (1, Gen.Char["é中ا"]))
             .Array[0, 300].Select(chars => new string(chars))),
-        (1, Gen.Select(Gen.OneOfConst("CON", "nul", "Com1", "LPT9", "aux", "CONIN$", "prn "), Gen.OneOfConst("", ".txt", ".tar.gz", " .log", "."), (stem, extension) => stem + extension)),
-        (1, Gen.Select(Gen.OneOfConst("\U0001F600", "é", "a"), Gen.Int[1, 200], (unit, count) => string.Concat(Enumerable.Repeat(unit, count)) + ".txt")));
+        (1, Gen.Select(Gen.OneOf("CON", "nul", "Com1", "LPT9", "aux", "CONIN$", "prn "), Gen.OneOf("", ".txt", ".tar.gz", " .log", "."), (stem, extension) => stem + extension)),
+        (1, Gen.Select(Gen.OneOf("\U0001F600", "é", "a"), Gen.Int[1, 200], (unit, count) => string.Concat(Enumerable.Repeat(unit, count)) + ".txt")));
 
     private static readonly string[] Reserved =
     [
